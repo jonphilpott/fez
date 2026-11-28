@@ -6,7 +6,7 @@
 #ifndef FEZ_REG_NAMES_H
 #define FEZ_REG_NAMES_H
 enum {
-  REG_LFO0 = 1,
+  REG_LFO = 1,
   REG_ENV = 2,
   REG_PITCH = 100,
   REG_FOLD = 101,

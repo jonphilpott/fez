@@ -86,7 +86,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <h4>Scratch registers and private ones</h4>
 
-<p>You will often want somewhere to keep a number between ticks. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767.</p>
+<p>You will often want somewhere to keep a number between ticks. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767. To see what one holds, put the editor's cursor on it: the line under the code shows its value as it changes, such as <code>P0 = 5 in B2</code> (block 2's P0). This works for any register you can read, such as <code>CUTOFF = 342Hz</code>.</p>
 
 <pre class="fez">P0 @ 1 + P0 !     \ count how many times this block has run</pre>
 

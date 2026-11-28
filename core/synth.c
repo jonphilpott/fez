@@ -197,7 +197,7 @@ void fez_all_notes_off(FezSynth *s) {
 /* The value of one matrix source, named by the register address SRC_TABLE gives it. Each is a signed number, nominally
    -32768..32767. Most are a register as it stands; a few are scaled so that "around the middle" is 0. */
 static int source_value(const FezSynth *s, int addr) {
-  if (addr == REG_LFO0) return s->lfo_val;
+  if (addr == REG_LFO) return s->lfo_val;
   if (addr == REG_ENV) return fez_round(s->env.v * 32767);
   if (addr == REG_CADENS) return fez_ca_read(s, REG_CADENS);
   if (addr >= REG_LZX && addr <= REG_LZZ) return fez_lz_read(s, addr);

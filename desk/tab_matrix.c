@@ -1,12 +1,12 @@
 /* The MATRIX tab: the modulation routes.
 
-   A route says "add (weight / 32768) x SOURCE to DESTINATION". The source is one of 34 moving values (LFO0, ENV, CV0..3,
+   A route says "add (weight / 32768) x SOURCE to DESTINATION". The source is one of 34 moving values (LFO, ENV, CV0..3,
    the pots, the automaton, the Lorenz axes, the sequencer ...); the destination is any parameter register. Both are
    picked from lists grouped and explained like the CTRL tab. Up to 16
    routes. The voice hears the register plus everything routed to it; the register itself never changes.
 
      #  SOURCE  DEST      WEIGHT  [bar centred on zero]     NOW
-     1  LFO0    CUTOFF      4000  ----|=======-------      +812
+     1  LFO     CUTOFF      4000  ----|=======-------      +812
 
    NOW is what the route is adding at this moment, in the destination's own units.
 

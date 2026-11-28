@@ -55,7 +55,7 @@
 
 <p>The sound reads the effective value. The register itself is not changed: the CTRL tab shows it, <code>CUTOFF @</code> reads it, and the sound moves around it. A weight of 32767 passes the whole source, 16384 passes half, and a negative weight turns the source upside down. You can have 16 routes. They are set in the MATRIX tab, or from code with <code>ROUTE</code>:</p>
 
-<pre class="fez">LFO0 CUTOFF 4000 ROUTE      \ the LFO sways the cutoff
+<pre class="fez">LFO CUTOFF 4000 ROUTE       \ the LFO sways the cutoff
 ENV FMAMT 8000 ROUTE        \ each note starts bright
 ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
@@ -67,11 +67,11 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
 <h4>The sources</h4>
 
-<p>Most sources are named by the register that holds them. Three have a different name in code, shown in the last column.</p>
+<p>Most sources are named by the register that holds them. Three have a different name in code, shown in the last column. A block can also read a source's register directly: <code>LFO @</code> gives where the LFO is now, and <code>ENV @</code> the envelope.</p>
 
 <table class="regs">
 <tr><th>Source</th><th>What it is</th><th>Range</th><th>Name in <code>ROUTE</code></th></tr>
-<tr><td>LFO0</td><td>a slow sine wave, 0.05 Hz to 20 Hz (<code>LFORATE</code>)</td><td>-32767 to 32767</td><td><code>LFO0</code></td></tr>
+<tr><td>LFO</td><td>a slow sine wave, 0.05 Hz to 20 Hz (<code>LFORATE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
 <tr><td>ENV</td><td>the envelope: rises when the gate fires, falls over REL</td><td>0 to 32767</td><td><code>ENV</code></td></tr>
 <tr><td>CV0 to CV3</td><td>numbers written by blocks</td><td>-32768 to 32767</td><td><code>CV0</code> to <code>CV3</code></td></tr>
 <tr><td>MP0 to MP15</td><td>sixteen read-only registers for knobs and controllers: the program cannot write them, only the outside world can (on the Brick, the two sticks are MP0 to MP3)</td><td>0 to 32767</td><td><code>MP0</code> to <code>MP15</code></td></tr>

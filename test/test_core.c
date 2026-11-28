@@ -17,6 +17,8 @@ void test_tables(void) {
   CHECK(strcmp(PATCH_TABLE[0].name, "Glass Bells") == 0, "first patch is Glass Bells");
   for (int i = 0; i < HELP_COUNT; i++)
     CHECK(strlen(HELP_TABLE[i].text) <= 49, "help line fits the Brick screen (49 characters)");
+  for (int i = 0; i < NAME_COUNT; i++)                     /* the editor's help line and the manual show it for every register name */
+    if (!regview_help(NAME_TABLE[i].name)[0]) { printf("  no help for %s\n", NAME_TABLE[i].name); CHECK(0, "every register name has a help line"); }
   int found = 0;
   for (int i = 0; i < PARAM_COUNT; i++) if (strcmp(PARAM_TABLE[i].name, "MDRES") == 0 && PARAM_TABLE[i].addr == REG_MDRES) found = 1;
   CHECK(found, "the table and the generated REG_MDRES agree on where MDRES lives");

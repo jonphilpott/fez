@@ -497,15 +497,38 @@ static int word_under_cursor(const char *t, int c, char *out, int cap) {
   return 1;
 }
 
-/* A line about the word under the cursor, for the status line: an operation's stack picture ("SCALE ( index scale --
-   pitch )", from core/words.c) or a register's one-line help (from tables.c). Returns 0 if it is neither. */
-static int word_help(const char *t, int c, char *out, int cap) {
+/* A register's value now, for the help line: "CUTOFF = 342Hz", "P3 = 5 in B2". The private registers P0..P15 are read
+   from the block being edited (each block has its own); a parameter is shown in its units, as CTRL shows it; anything
+   else as a plain number. Returns 0 for a register that cannot be read (GATE, CASTEP and the other write-only ones). */
+static int reg_value(Desk *d, int a, char *out, size_t n) {
+  if (a >= REG_P0 && a <= REG_P15) { snprintf(out, n, "%d in B%X", d->synth->priv[d->ed.blk][a - REG_P0], d->ed.blk); return 1; }
+  for (int k = 0; k < d->nregs; k++) {
+    if (d->regs[k].addr != a) continue;
+    if (d->regs[k].wo) return 0;
+    int v = regview_read(d->synth, a);
+    if (d->synth->param_index[a] >= 0 && a != REG_GATE) regview_fmt_param(out, n, a, v); else snprintf(out, n, "%d", v);
+    return 1;
+  }
+  return 0;
+}
+
+/* A line about the word under the cursor, for the status line, in three parts: `name` (a register's), `val` (its value
+   now, "" if it has none) and `text` (the rest). An operation gives its stack picture as the text ("SCALE ( index scale
+   -- pitch )", from core/words.c); a register its name, value and one-line help (from tables.c), so a counter kept in P0
+   can be watched by standing on it. Drawn every frame, so the value is live. Returns 0 if the word is neither. */
+static int word_help(Desk *d, const char *t, int c, char *name, char *val, char *text, int cap) {
   char w[32];
+  name[0] = val[0] = text[0] = '\0';
   if (!word_under_cursor(t, c, w, sizeof w)) return 0;
   for (int i = 0; i < WORD_COUNT; i++)
-    if (!strcasecmp(w, WORD_TABLE[i].name)) { snprintf(out, (size_t)cap, "%s %s", WORD_TABLE[i].name, WORD_TABLE[i].stack); return 1; }
+    if (!strcasecmp(w, WORD_TABLE[i].name)) { snprintf(text, (size_t)cap, "%s %s", WORD_TABLE[i].name, WORD_TABLE[i].stack); return 1; }
   for (int i = 0; i < NAME_COUNT; i++)
-    if (!strcasecmp(w, NAME_TABLE[i].name)) { snprintf(out, (size_t)cap, "%s: %s", NAME_TABLE[i].name, regview_help(NAME_TABLE[i].name)); return 1; }
+    if (!strcasecmp(w, NAME_TABLE[i].name)) {
+      snprintf(name, (size_t)cap, "%s", NAME_TABLE[i].name);
+      if (!reg_value(d, NAME_TABLE[i].addr, val, (size_t)cap)) val[0] = '\0';
+      snprintf(text, (size_t)cap, "%s", regview_help(NAME_TABLE[i].name));
+      return 1;
+    }
   return 0;
 }
 
@@ -609,7 +632,7 @@ void tab_editor_draw(Desk *d, View *v) {
   /* 5. the completion popup, under the word being typed (above it if there is no room below) */
   char prefix[16]; int wstart, wlen;
   const char *cand[MAX_CAND];
-  if (v->focused && current_word(d, prefix, &wstart, &wlen)) {
+  if (v->focused && !d->handheld && current_word(d, prefix, &wstart, &wlen)) {   /* not on the handheld: no Tab to accept one, and its word cursor always sits after a word */
     int n = build_candidates(prefix, cand);
     if (n > 0 && !(e->cycle && n == 1)) {         /* with one choice, accepting it closes the popup */
       int shown = imin(n, POPUP_ROWS), next = e->cycle ? e->cycle_idx : 0;   /* highlight the word now in the editor (before the first Tab, the one Tab will insert) */
@@ -633,7 +656,7 @@ void tab_editor_draw(Desk *d, View *v) {
   }
 
   /* 6. status: size and state on one line, the problem (or a reminder) on the next */
-  char line[128];
+  char line[128], hname[128], hval[128];
   snprintf(line, sizeof line, "B%X  %d/%d slots  %s", e->blk, tmp.ok ? tmp.count : blk->c.count, BLOCK_SLOTS, dirty ? "CHANGED" : "applied");
   gfx_fill(&d->cv, v->x, v->y + (v->rows - 2) * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
   view_text(v, 0, v->rows - 2, line, dirty ? COL_AMB : COL_DIM);
@@ -653,6 +676,23 @@ void tab_editor_draw(Desk *d, View *v) {
   }
   else if (!tmp.ok) { snprintf(line, sizeof line, "ERR %.100s", tmp.err); view_text(v, 0, v->rows - 1, line, COL_RED); }
   else if (why[0] && !dirty) view_text(v, 0, v->rows - 1, why, COL_AMB);   /* it ran on, but something went wrong (until re-applied) */
-  else if (word_help(t, e->cursor, line, sizeof line)) view_text(v, 0, v->rows - 1, line, COL_CYN);   /* what the word under the cursor does */
+  else if (word_help(d, t, e->cursor, hname, hval, line, sizeof line)) {   /* what the word under the cursor does (and a register's value) */
+    /* 1) a register's name and value stay put on the left: "P0 = 5:", the name cyan like register names, the value magenta
+          like everything that moves */
+    int col = 0, row = v->rows - 1;
+    if (hname[0]) {
+      view_text(v, col, row, hname, COL_CYN); col += (int)strlen(hname);
+      if (hval[0]) { view_text(v, col, row, " =", COL_CYN); col += 3; view_text(v, col, row, hval, COL_MAG); col += (int)strlen(hval); }
+      view_text(v, col, row, ":", COL_CYN); col += 2;
+    }
+    /* 2) the rest in the room left. Too long for it (the handheld's line is about 50 characters): it scrolls by itself, a
+          wrapped line at a time (view_lines_scroll), from the top again whenever the cursor moves to another word. */
+    int key = e->blk * BLOCK_SRC_MAX + e->cursor;
+    if (key != e->help_key) { e->help_key = key; e->help_since = d->now_ms; }
+    static char lines[8][64]; int cols[8];
+    int n = wrap_text(line, imin(v->cols - col, 63), lines, 8);
+    for (int i = 0; i < n; i++) cols[i] = COL_CYN;
+    view_lines_scroll(v, col, row, 1, lines, cols, n, e->help_since);
+  }
   else view_text(v, 0, v->rows - 1, d->handheld ? (dirty ? "X applies this block" : "Menu: apply and run") : dirty ? "Ctrl+Enter applies, Ctrl+R applies and runs" : "Ctrl+R runs it once", COL_DIM);
 }

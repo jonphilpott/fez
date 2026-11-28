@@ -62,7 +62,7 @@ const ParamDef PARAM_TABLE[] = {
 const int PARAM_COUNT = (int)(sizeof PARAM_TABLE / sizeof PARAM_TABLE[0]);   /* counted by the compiler, so adding a row cannot leave the count stale */
 
 const NameDef NAME_TABLE[] = {
-  { "LFO0", REG_LFO0 },
+  { "LFO", REG_LFO },
   { "ENV", REG_ENV },
   { "PITCH", REG_PITCH },
   { "FOLD", REG_FOLD },
@@ -300,7 +300,10 @@ const HelpDef HELP_TABLE[] = {
   { "LFORATE", "Slow modulator (LFO) rate" },
   { "FMAMT", "FM depth: mod oscillator into the voice" },
   { "LEVEL", "Master volume: set on CTRL, not by blocks" },
+  { "LFO", "The LFO now: a sine swinging at LFORATE" },
+  { "ENV", "The envelope now: up over ATK, down over REL" },
   { "GATE", "Write nonzero to fire the envelope" },
+  { "SPRWID", "Spring width: 0 mono, full a tank per ear" },
   { "GATELEVEL", "How far the gate stays open, plus the envelope" },
   { "CV#", "Signed value for blocks to write, matrix source" },
   { "MIXCX", "Mixer: complex oscillator level" },
@@ -333,6 +336,7 @@ const HelpDef HELP_TABLE[] = {
   { "SLT#", "Slew time for CV#, 1 ms to 5 s, 0 is off" },
   { "SLO#", "CV# smoothed by its slew, matrix source" },
   { "S#", "Scratch slot shared by every block" },
+  { "P#", "Private slot: each block has its own" },
   { "CARULE", "Automaton rule, 0 to 255" },
   { "CAROW", "The 16 automaton cells as bits" },
   { "CASTEP", "Run this many generations (0 to 16)" },
@@ -410,7 +414,7 @@ const int HELP_COUNT = (int)(sizeof HELP_TABLE / sizeof HELP_TABLE[0]);
    (rows of a group stay together), and the help line says what the source gives. Patch files store the name. */
 const SrcDef SRC_TABLE[] = {
   { "", 0, "", "" },
-  { "LFO0", REG_LFO0, "LFO AND ENVELOPE", "The LFO: a sine wave swinging up and down at LFORATE." },
+  { "LFO", REG_LFO, "LFO AND ENVELOPE", "The LFO: a sine wave swinging up and down at LFORATE." },
   { "ENV", REG_ENV, "LFO AND ENVELOPE", "The envelope: rises over ATK at each gate, falls over REL. 0 to full." },
   { "CV0", REG_CV0, "CV", "CV0 as a block last wrote it: any signed number, held." },
   { "CV1", REG_CV1, "CV", "CV1 as a block last wrote it: any signed number, held." },
@@ -470,7 +474,7 @@ const PatchDef PATCH_TABLE[] = {
       "",
       "" },
     { {1,50,0}, {1,10,1}, {0,120,0}, {0,120,0} },
-    3, { {"ENV", REG_FOLD, 12000}, {"ENV", REG_FMAMT, 14000}, {"LFO0", REG_CUTOFF, 3000} },
+    3, { {"ENV", REG_FOLD, 12000}, {"ENV", REG_FMAMT, 14000}, {"LFO", REG_CUTOFF, 3000} },
     0, { 0 },
     {30,10836,0,4}, {8000,15300,4},
     16384
@@ -551,7 +555,7 @@ const PatchDef PATCH_TABLE[] = {
       "",
       "" },
     { {1,240,0}, {1,15,1}, {0,120,0}, {0,120,0} },
-    2, { {"ENV", REG_CUTOFF, 18000}, {"LFO0", REG_DLYTIME, 52} },
+    2, { {"ENV", REG_CUTOFF, 18000}, {"LFO", REG_DLYTIME, 52} },
     1, { 9 },
     {30,10836,0,4}, {8000,15300,4},
     16384
@@ -632,7 +636,7 @@ const PatchDef PATCH_TABLE[] = {
       "",
       "" },
     { {1,40,0}, {0,120,0}, {0,120,0}, {0,120,0} },
-    3, { {"LFO0", REG_MDCUT, 7000}, {"LZX", REG_MDCUT, 9000}, {"CADENS", REG_MDLVL, 5000} },
+    3, { {"LFO", REG_MDCUT, 7000}, {"LZX", REG_MDCUT, 9000}, {"CADENS", REG_MDLVL, 5000} },
     0, { 0 },
     {30,10836,0,4}, {9000,15300,4},
     16384
@@ -686,7 +690,7 @@ const PatchDef PATCH_TABLE[] = {
       "",
       "" },
     { {1,70,0}, {0,120,0}, {0,120,0}, {0,120,0} },
-    2, { {"ENV", REG_FOLD, 8000}, {"LFO0", REG_GPOS0, 200} },
+    2, { {"ENV", REG_FOLD, 8000}, {"LFO", REG_GPOS0, 200} },
     0, { 0 },
     {30,10836,0,4}, {8000,15300,4},
     16384
@@ -740,7 +744,7 @@ const PatchDef PATCH_TABLE[] = {
       "",
       "" },
     { {1,36,0}, {0,120,0}, {0,120,0}, {0,120,0} },
-    3, { {"LFO0", REG_MDCUT, 12000}, {"LZX", REG_MDCUT, 6000}, {"LZZ", REG_MDLVL, 4000} },
+    3, { {"LFO", REG_MDCUT, 12000}, {"LZX", REG_MDCUT, 6000}, {"LZZ", REG_MDLVL, 4000} },
     0, { 0 },
     {30,10836,0,4}, {7000,15300,4},
     16384
@@ -767,7 +771,7 @@ const PatchDef PATCH_TABLE[] = {
       "",
       "" },
     { {1,10,0}, {1,13,1}, {1,11,2}, {0,120,0} },
-    2, { {"ENV", REG_CUTOFF, 7000}, {"LFO0", REG_MDCUT, 8000} },
+    2, { {"ENV", REG_CUTOFF, 7000}, {"LFO", REG_MDCUT, 8000} },
     0, { 0 },
     {30,10836,0,4}, {8000,15300,4},
     16384

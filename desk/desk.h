@@ -69,6 +69,7 @@ typedef struct {
   int cur_y;                     /* where the cursor was last drawn: the pixel row of its top, -1 if out of sight (the F3 palette keeps clear of it) */
   int seen_runs[NUM_BLOCKS];     /* each block's run count at the last look, to notice when it runs */
   double flash_at[NUM_BLOCKS];   /* when each block last ran (now_ms), for the flash in the block grid */
+  int help_key; double help_since;   /* the help line's word (block * BLOCK_SRC_MAX + cursor) and when it first showed: a long line scrolls from the top */
 } Editor;
 
 /* A number (or a note name) being typed into a cell, shared by every tab that takes typed values. `editing` is 1 from the

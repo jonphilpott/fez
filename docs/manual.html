@@ -369,7 +369,7 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
 
 <h4>Scratch registers and private ones</h4>
 
-<p>You will often want somewhere to keep a number between ticks. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767.</p>
+<p>You will often want somewhere to keep a number between ticks. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767. To see what one holds, put the editor's cursor on it: the line under the code shows its value as it changes, such as <code>P0 = 5 in B2</code> (block 2's P0). This works for any register you can read, such as <code>CUTOFF = 342Hz</code>.</p>
 
 <pre class="fez"><code><span class="reg">P0</span> <span class="op">@</span> <span class="num">1</span> <span class="op">+</span> <span class="reg">P0</span> <span class="op">!</span>     <span class="cmt">\ count how many times this block has run</span></code></pre>
 
@@ -603,7 +603,7 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
 
 <p>The sound reads the effective value. The register itself is not changed: the CTRL tab shows it, <code>CUTOFF @</code> reads it, and the sound moves around it. A weight of 32767 passes the whole source, 16384 passes half, and a negative weight turns the source upside down. You can have 16 routes. They are set in the MATRIX tab, or from code with <code>ROUTE</code>:</p>
 
-<pre class="fez"><code><span class="reg">LFO0</span> <span class="reg">CUTOFF</span> <span class="num">4000</span> <span class="op">ROUTE</span>      <span class="cmt">\ the LFO sways the cutoff</span>
+<pre class="fez"><code><span class="reg">LFO</span> <span class="reg">CUTOFF</span> <span class="num">4000</span> <span class="op">ROUTE</span>       <span class="cmt">\ the LFO sways the cutoff</span>
 <span class="reg">ENV</span> <span class="reg">FMAMT</span> <span class="num">8000</span> <span class="op">ROUTE</span>        <span class="cmt">\ each note starts bright</span>
 <span class="reg">ENV</span> <span class="reg">CUTOFF</span> <span class="num">6000</span> <span class="op">NEG</span> <span class="op">ROUTE</span>   <span class="cmt">\ a negative weight</span></code></pre>
 
@@ -615,11 +615,11 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
 
 <h4>The sources</h4>
 
-<p>Most sources are named by the register that holds them. Three have a different name in code, shown in the last column.</p>
+<p>Most sources are named by the register that holds them. Three have a different name in code, shown in the last column. A block can also read a source's register directly: <code>LFO @</code> gives where the LFO is now, and <code>ENV @</code> the envelope.</p>
 
 <table class="regs">
 <tr><th>Source</th><th>What it is</th><th>Range</th><th>Name in <code>ROUTE</code></th></tr>
-<tr><td>LFO0</td><td>a slow sine wave, 0.05 Hz to 20 Hz (<code>LFORATE</code>)</td><td>-32767 to 32767</td><td><code>LFO0</code></td></tr>
+<tr><td>LFO</td><td>a slow sine wave, 0.05 Hz to 20 Hz (<code>LFORATE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
 <tr><td>ENV</td><td>the envelope: rises when the gate fires, falls over REL</td><td>0 to 32767</td><td><code>ENV</code></td></tr>
 <tr><td>CV0 to CV3</td><td>numbers written by blocks</td><td>-32768 to 32767</td><td><code>CV0</code> to <code>CV3</code></td></tr>
 <tr><td>MP0 to MP15</td><td>sixteen read-only registers for knobs and controllers: the program cannot write them, only the outside world can (on the Brick, the two sticks are MP0 to MP3)</td><td>0 to 32767</td><td><code>MP0</code> to <code>MP15</code></td></tr>
@@ -702,7 +702,7 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
 <pre class="fez"><code><span class="num">1</span> <span class="reg">QON</span> <span class="op">!</span>
 <span class="num">4</span> <span class="reg">QSCALE</span> <span class="op">!</span>                   <span class="cmt">\ major pentatonic</span>
 <span class="note">C3</span> <span class="reg">QROOT</span> <span class="op">!</span>
-<span class="reg">LFO0</span> <span class="reg">PITCH</span> <span class="num">3000</span> <span class="op">ROUTE</span>        <span class="cmt">\ an octave each way, in key</span></code></pre>
+<span class="reg">LFO</span> <span class="reg">PITCH</span> <span class="num">3000</span> <span class="op">ROUTE</span>         <span class="cmt">\ an octave each way, in key</span></code></pre>
 
 <h3 id="turing">Turing machine</h3>
 
@@ -883,6 +883,7 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
   <li><b>Ctrl+R</b> applies the block and runs it once, now. If it does not compile, nothing runs and the mistake is marked.</li>
   <li><b>Ctrl+1</b> to <b>Ctrl+4</b> switch on or off whether pulsers 0 to 3 run this block.</li>
   <li><b>Tab</b> completes the word you are typing, and cycles through the matches if there are several.</li>
+  <li>The line under the code explains the word under the cursor: what an operation does, or what a register is for and what it holds now (<code>P0 = 5 in B2</code>), so you can watch a counter count.</li>
   <li><b>F3</b> opens the <b>palette</b>: every word and register, in ten lists (STACK, MATHS, CHANCE, LOGIC, MEMORY, FLOW, NOTES, NUMS, REGS under the CTRL headings, SCRATCH: S0 to S15 and P0 to P15), the same as on the handheld. Type the first letters of a word to find it in any list, or move with the arrows; <b>Tab</b> or <b>[</b> <b>]</b> change the list, <b>Enter</b> puts the word in at the cursor, <b>Backspace</b> takes back a letter, and <b>Esc</b> or <b>F3</b> closes it. Ctrl keys work as usual while it is open. The box shows the help for the highlighted word (its stack picture and what it does, or what a register is for; a long one scrolls by itself), and it sits at the bottom of the editor, moving to the top when the cursor is low down.</li>
   <li><b>Ctrl+Z</b> and <b>Ctrl+Y</b> undo and redo. <b>Ctrl+C</b>, <b>Ctrl+X</b> and <b>Ctrl+V</b> copy, cut and paste.</li>
   <li>There are no Home, End or Page keys: the arrows are enough for blocks of 128 slots at the most.</li>
@@ -1326,6 +1327,9 @@ block 0                     its code; lines start "> "
 <h2 id="registers-h"><span class="num">13</span><svg class="px" style="--w:107" viewBox="0 0 107 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM6 1h4v1h-4zM6 2h1v1h-1zM6 3h3v1h-3zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM12 4h1v1h-1zM14 4h2v1h-2zM12 5h1v1h-1zM15 5h1v1h-1zM13 6h2v1h-2zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM19 6h3v1h-3zM25 1h2v1h-2zM24 2h1v1h-1zM27 2h1v1h-1zM25 3h1v1h-1zM26 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM25 6h2v1h-2zM31 1h3v1h-3zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1zM32 5h1v1h-1zM32 6h1v1h-1zM36 1h4v1h-4zM36 2h1v1h-1zM36 3h3v1h-3zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4zM42 1h3v1h-3zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM42 4h3v1h-3zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h1v1h-1zM45 6h1v1h-1zM54 1h3v1h-3zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h3v1h-3zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM60 1h4v1h-4zM60 2h1v1h-1zM60 3h3v1h-3zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h1v1h-1zM72 1h4v1h-4zM72 2h1v1h-1zM72 3h3v1h-3zM72 4h1v1h-1zM72 5h1v1h-1zM72 6h4v1h-4zM78 1h3v1h-3zM78 2h1v1h-1zM81 2h1v1h-1zM78 3h1v1h-1zM81 3h1v1h-1zM78 4h3v1h-3zM78 5h1v1h-1zM81 5h1v1h-1zM78 6h1v1h-1zM81 6h1v1h-1zM84 1h4v1h-4zM84 2h1v1h-1zM84 3h3v1h-3zM84 4h1v1h-1zM84 5h1v1h-1zM84 6h4v1h-4zM90 1h1v1h-1zM93 1h1v1h-1zM90 2h2v1h-2zM93 2h1v1h-1zM90 3h2v1h-2zM93 3h1v1h-1zM90 4h1v1h-1zM92 4h2v1h-2zM90 5h1v1h-1zM92 5h2v1h-2zM90 6h1v1h-1zM93 6h1v1h-1zM97 1h2v1h-2zM96 2h1v1h-1zM99 2h1v1h-1zM96 3h1v1h-1zM96 4h1v1h-1zM96 5h1v1h-1zM99 5h1v1h-1zM97 6h2v1h-2zM102 1h4v1h-4zM102 2h1v1h-1zM102 3h3v1h-3zM102 4h1v1h-1zM102 5h1v1h-1zM102 6h4v1h-4z"/></svg><span class="sr">Register reference</span></h2>
 <p>Every register, in address order under the same headings as the CTRL tab. A register's name is its address, so <code>CUTOFF @</code> reads it and <code>12000 CUTOFF !</code> writes it. Most hold 0 to 32767. (The per-block registers P0 to P15 are private to each block and are not listed.)</p>
 <table class="regs"><tbody>
+<tr class="grp"><th colspan="5">LFO AND ENVELOPE</th></tr>
+<tr class="ref-row"><td class="name" id="r-LFO">LFO</td><td class="addr">1</td><td class="def"></td><td class="def">read only</td><td>The LFO now: a sine swinging at LFORATE</td></tr>
+<tr class="ref-row"><td class="name" id="r-ENV">ENV</td><td class="addr">2</td><td class="def"></td><td class="def">read only</td><td>The envelope now: up over ATK, down over REL</td></tr>
 <tr class="grp"><th colspan="5">VOICE</th></tr>
 <tr class="ref-row"><td class="name" id="r-PITCH">PITCH</td><td class="addr">100</td><td class="def">15360 = C4</td><td class="def"></td><td>Voice pitch, 256 to a semitone (C4 is 15360)</td></tr>
 <tr class="ref-row"><td class="name" id="r-FOLD">FOLD</td><td class="addr">101</td><td class="def">12000 = 37%</td><td class="def"></td><td>Wavefolder depth: more folds, more harmonics</td></tr>
@@ -1370,7 +1374,7 @@ block 0                     its code; lines start "> "
 <tr class="ref-row"><td class="name" id="r-DLYIN">DLYIN</td><td class="addr">137</td><td class="def">32767 = 100%</td><td class="def"></td><td>Delay loop input level (0 closes the loop)</td></tr>
 <tr class="ref-row"><td class="name" id="r-SPRMIX">SPRMIX</td><td class="addr">138</td><td class="def">0 = 0%</td><td class="def"></td><td>Spring reverb wet level</td></tr>
 <tr class="ref-row"><td class="name" id="r-SPRDEC">SPRDEC</td><td class="addr">139</td><td class="def">16000 = 49%</td><td class="def"></td><td>Spring reverb decay</td></tr>
-<tr class="ref-row"><td class="name" id="r-SPRWID">SPRWID</td><td class="addr">140</td><td class="def">0 = 0%</td><td class="def"></td><td></td></tr>
+<tr class="ref-row"><td class="name" id="r-SPRWID">SPRWID</td><td class="addr">140</td><td class="def">0 = 0%</td><td class="def"></td><td>Spring width: 0 mono, full a tank per ear</td></tr>
 <tr class="ref-row"><td class="name" id="r-SPRTONE">SPRTONE</td><td class="addr">141</td><td class="def">16384 = 50%</td><td class="def"></td><td>Spring: 0 metallic and pingy, full soft wash</td></tr>
 <tr class="grp"><th colspan="5">SLEW</th></tr>
 <tr class="ref-row"><td class="name" id="r-SLT0">SLT0</td><td class="addr">144</td><td class="def"></td><td class="def"></td><td>Slew time for CV0, 1 ms to 5 s, 0 is off</td></tr>

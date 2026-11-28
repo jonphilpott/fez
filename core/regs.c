@@ -69,6 +69,8 @@ int fez_read(FezSynth *s, int a, int b, unsigned *fault) {
   if (in(a, REG_SQEN, REG_SQDRV) || in(a, REG_SQ0, REG_SQ7)) return s->mem[a];
   if (in(a, REG_CV0, REG_CV3) || in(a, REG_MP0, REG_MP15) || in(a, REG_SLT0, REG_SLT3) || in(a, REG_SLO0, REG_SLO3) || in(a, REG_S0, REG_S15)) return s->mem[a];
   if (in(a, REG_P0, REG_P15)) return s->priv[b][a - REG_P0];                /* P0..P15 belong to the running block */
+  if (a == REG_LFO) return s->lfo_val;                                     /* the LFO and envelope as they stand, as the matrix reads them */
+  if (a == REG_ENV) return fez_round(s->env.v * 32767);
   *fault |= FAULT_ADDR;
   return 0;
 }
