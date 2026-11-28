@@ -1,0 +1,59 @@
+<p>FEZ also comes as a <b>USB stick image</b>: a stick that starts an ordinary PC straight into FEZ, full screen, with nothing else on it. It suits an old laptop that has nothing better to do, or a stage, where a slip of the hand should not open a web browser. Nothing is installed: the computer's own disk is not touched, and taking the stick out leaves the machine as it was.</p>
+
+<p>The stick holds a small Linux system that runs from memory and starts FEZ with no desktop around it. It is the same program as on a computer, so everything in the other chapters applies; this one covers making the stick, starting it, and what is different.</p>
+
+<h3 id="usb-needs">What you need</h3>
+
+<ul>
+  <li>A PC with a 64-bit Intel or AMD processor and at least 1 GB of memory. Old laptops are fine: it has run on a 2014 MacBook Air and on a ThinkPad T14. The CPU bar in the status bar shows whether a machine copes.</li>
+  <li>A USB stick of 1 GB or more. Writing the image <b>erases everything on it</b>. The space beyond the first 96 MB becomes room for your patches and recordings, so a bigger stick holds more recordings.</li>
+  <li><b>Secure Boot</b> turned off, in the computer's firmware settings. Many PCs ship with it on, and it refuses to start the stick.</li>
+</ul>
+
+<h3 id="usb-make">Making the stick</h3>
+
+<ol>
+  <li>Download <code>FEZ-usb-vX.Y.Z.zip</code> from the <a href="https://github.com/jonphilpott/fez/releases">releases page</a> and unzip it. Inside is one file, <code>FEZ-usb-vX.Y.Z.img</code>, the image: an exact copy of a stick, 96 MB.</li>
+  <li>Write the image to the stick with a program that copies an image block by block, such as balenaEtcher or Raspberry Pi Imager (choose "use custom" and pick the <code>.img</code>). Copying the file onto the stick in the usual way does not work: the stick would hold a file, not a system that starts.</li>
+  <li>On Linux or a Mac, <code>dd</code> does the same. Check the device name twice first: <code>dd</code> overwrites whatever disk it is given, without asking.</li>
+</ol>
+
+<h3 id="usb-start">Starting it</h3>
+
+<ol>
+  <li>Put the stick in and switch the computer on while pressing its <b>boot menu</b> key. The key differs between makers: often F12 (Dell, Lenovo), F9 (HP), Esc or F10 (others); on a Mac, hold Option (Alt). The start-up screen usually names it.</li>
+  <li>Choose the USB stick in the menu. It may be listed twice, once as "UEFI": either works, since the stick starts on old machines (BIOS) and new ones (UEFI).</li>
+  <li>The <b>first start</b> takes a moment longer: FEZ makes the stick's data area, a part named <code>FEZ</code> in all the free space. Later starts skip this.</li>
+  <li>FEZ opens full screen, from a blank patch, as it does on a computer. Load an example from the PATCHES tab to hear something.</li>
+</ol>
+
+<h3 id="usb-stop">Stopping it</h3>
+
+<p>Press <b>Ctrl+Q</b>. A box asks whether to quit; press <b>Enter</b> (or Ctrl+Q again) to confirm, or any other key to carry on, so a stray Ctrl+Q cannot end a performance. On the stick, quitting also finishes writing your files to the stick and <b>switches the computer off</b>. Take the stick out once the screen is dark.</p>
+
+<p>Pulling the stick out while FEZ runs is not fatal, since files are written to it as they are saved, but a recording in progress is cut short.</p>
+
+<h3 id="usb-files">Your files</h3>
+
+<p>The data area on the stick is an ordinary FAT32 drive named <code>FEZ</code>, which any computer can open. Plug the stick into a computer to copy recordings off or patches on. In it, the folder <code>FEZ</code> holds:</p>
+
+<ul>
+  <li><code>patches/</code>: your saved patches, as on a computer (<code>~/FEZ/patches/</code> there), so patches move freely between the stick, a computer and the handheld.</li>
+  <li><code>recordings/</code>: recordings made with Ctrl+T.</li>
+  <li><code>setup.txt</code>: the choices from the F2 setup page.</li>
+  <li><code>fez.log</code> and <code>xorg.log</code>, written on each start: what happened, for when a machine will not play. For deeper digging, <b>Alt+F2</b> gives a command line.</li>
+</ul>
+
+<p>The stick's other part, <code>FEZBOOT</code>, holds the system. Leave it alone; there is a <code>SOURCE.txt</code> in it that says where the system's source code is.</p>
+
+<h3 id="usb-sound">Sound and MIDI</h3>
+
+<p>FEZ plays through the computer's default sound output. On some machines that is the HDMI socket, so the speakers stay silent: open the <b>F2</b> setup page and choose another output. The choice is kept in <code>setup.txt</code> on the stick, so it holds the next time on the same machine. The same page chooses a MIDI keyboard or controller, plugged in by USB.</p>
+
+<h3 id="usb-limits">What does not work yet</h3>
+
+<ul>
+  <li>Only a US keyboard layout: on other keyboards some symbols are in different places. The KEYS tab plays by key position, so it is not affected.</li>
+  <li>Some newer AMD graphics cards stay on a blank screen, because the stick carries no drivers' firmware for them. Older machines, and those with Intel graphics, are fine.</li>
+  <li>Only 64-bit PCs. Not a Raspberry Pi, and not an Apple computer with an M-series chip.</li>
+</ul>
