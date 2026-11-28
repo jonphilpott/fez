@@ -830,8 +830,35 @@ const PatchDef PATCH_TABLE[] = {
     {30,36653,0,4}, {3904,15291,1},
     29696
   },
+  {
+    "Marimba Repeat",
+    "A percussive organ figure at 117 beats a minute: a sine blended with a square, with the mod voice an octave above it (MDTRACK) and opened by the envelope (ENV to MDLVL), so both are struck together. Pulser 0 ticks every sixteenth; one mask (0x7F55, a bit for each of the bar's sixteen steps) says which ticks strike: every eighth, and steps 9, 11 and 13, where the rhythm goes double time for a moment. Each bar takes its root from S0..S3 (F, C, B flat, F) and each step an interval from the figure in S8..S15, both set by block 1 at load. Each note samples the LFO for its brightness (a sample and hold), and the delay repeats it a dotted eighth later, with some tape wobble.",
+    "A bouncing organ figure in eighths over F, C and B flat that breaks into sixteenths for a moment in every bar, echoed a dotted eighth later.",
+    { {REG_FOLD,0}, {REG_CUTOFF,26000}, {REG_ATK,0}, {REG_REL,17000}, {REG_LFORATE,9800}, {REG_FMAMT,0}, {REG_CXWAVE,16384}, {REG_CXBLEND,12000}, {REG_MDPITCH,18432}, {REG_MDCUT,30000}, {REG_MDTRACK,16384}, {REG_DLYTIME,1050}, {REG_DLYMIX,7000}, {REG_DLYWOB,10813}, {REG_SPRMIX,5000}, {REG_SPRWID,16000} },
+    { "\\ P0 counts 0..63: the bar is P0 / 16, the sixteenth step P0 mod 16\nP0 @ 1 + 64 MOD DUP P0 !\n\\ strike only on the steps set in the mask: every eighth (the even\n\\ steps) and steps 9 11 13, where it goes double time\nDUP 16 MOD 0x7F55 SWAP SHR 1 AND 0 = SKIP EXIT\n\\ the note: the bar's root (S0..S3) plus figure entry P0 mod 8 (S8..S15)\nDUP 16 / S0 + @\nSWAP 8 MOD S8 + @ ST + PITCH !\n\\ sample and hold: the LFO, read now, sets this note's brightness\nLFO @ 8 / 26000 + CUTOFF !\n1 GATE !",
+      "\\ setup, run once at load (Ctrl+R after editing): the four bars' roots, then the figure\nF3 S0 !  C3 S1 !  Bb2 S2 !  F3 S3 !\n12 S8 !  19 S9 !  24 S10 !  12 S11 !  19 S12 !  16 S13 !  24 S14 !  12 S15 !",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "",
+      "" },
+    { {1,468,0}, {0,120,0}, {0,120,0}, {0,120,0} },
+    1, { {"ENV", REG_MDLVL, 6000} },
+    1, { 1 },
+    {30,10836,0,4}, {8000,15300,4},
+    12000
+  },
 };
-const int PATCH_COUNT = 14;
+const int PATCH_COUNT = (int)(sizeof PATCH_TABLE / sizeof PATCH_TABLE[0]);   /* counted by the compiler, so a new patch cannot leave it stale */
 
 const int HZ_TAB[257] = { 0, 369, 736, 1102, 1466, 1829, 2190, 2551, 2909, 3267, 3623, 3978, 4331, 4683, 5034, 5384, 5732, 6079, 6425, 6769, 7112, 7454, 7795, 8134, 8473, 8810, 9146, 9480, 9814, 10146, 10477, 10807, 11136, 11464, 11791, 12116, 12440, 12764, 13086, 13407, 13727, 14046, 14363, 14680, 14996, 15310, 15624, 15937, 16248, 16559, 16868, 17177, 17484, 17791, 18096, 18401, 18704, 19007, 19308, 19609, 19909, 20207, 20505, 20802, 21098, 21393, 21687, 21980, 22272, 22564, 22854, 23144, 23433, 23720, 24007, 24293, 24579, 24863, 25146, 25429, 25711, 25992, 26272, 26551, 26830, 27108, 27384, 27660, 27936, 28210, 28484, 28757, 29029, 29300, 29571, 29840, 30109, 30378, 30645, 30912, 31178, 31443, 31707, 31971, 32234, 32496, 32758, 33019, 33279, 33538, 33797, 34055, 34312, 34569, 34825, 35080, 35334, 35588, 35841, 36094, 36346, 36597, 36847, 37097, 37346, 37595, 37842, 38090, 38336, 38582, 38827, 39072, 39316, 39559, 39802, 40044, 40286, 40527, 40767, 41006, 41246, 41484, 41722, 41959, 42196, 42432, 42667, 42902, 43137, 43370, 43603, 43836, 44068, 44300, 44530, 44761, 44990, 45220, 45448, 45676, 45904, 46131, 46357, 46583, 46809, 47034, 47258, 47482, 47705, 47928, 48150, 48372, 48593, 48813, 49034, 49253, 49472, 49691, 49909, 50127, 50344, 50560, 50776, 50992, 51207, 51422, 51636, 51850, 52063, 52276, 52488, 52700, 52911, 53122, 53332, 53542, 53751, 53960, 54169, 54377, 54584, 54791, 54998, 55204, 55410, 55615, 55820, 56025, 56229, 56432, 56635, 56838, 57040, 57242, 57443, 57644, 57845, 58045, 58245, 58444, 58643, 58841, 59039, 59237, 59434, 59631, 59827, 60023, 60219, 60414, 60609, 60803, 60997, 61190, 61384, 61576, 61769, 61961, 62152, 62343, 62534, 62725, 62915, 63104, 63294, 63483, 63671, 63859, 64047, 64234, 64421, 64608, 64794, 64980, 65166, 65351, 65536 };   /* log2(1 + i/256) in Q16 */
 const int HZ_K = 793201;   /* log2(4400) in Q16: 4400 tenths of a hertz is A4 */

@@ -164,6 +164,7 @@ typedef struct Desk {
     PatchInfo info;                          /* description and listen text of the loaded patch, kept for the next save */
     char shown[PATCH_NAME_MAX]; PatchInfo shown_info;   /* the selected user patch's header, read from disk once, not every frame */
     int text_key; double text_since;    /* which patch's text is shown (list and row), and since when: its scroll starts at the top */
+    double drawn_ms;                         /* when the tab was last drawn: a gap means it has just come to the front */
   } pat;
   RegEntry regs[MAX_LIST]; int nregs;
   int pars[MAX_LIST];      int npars;

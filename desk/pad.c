@@ -746,8 +746,8 @@ static void draw_confirm(Pad *p) {
   gfx_text(cv, x + 8, y + 6, title, 1, gfx_colour(COL_RED));
   gfx_text(cv, x + 8, y + 20, line1, 1, gfx_colour(COL_FG));
   gfx_text(cv, x + 8, y + 30, line2, 1, gfx_colour(COL_DIM));
-  /* the two answers, drawn as the buttons they are */
-  gfx_fill(cv, x + 12, y + 44, 80, 14, gfx_colour(COL_AMBD)); gfx_text(cv, x + 20, y + 47, "A  Yes", 1, gfx_colour(COL_AMB));
+  /* the two answers, drawn alike as the buttons they are: amber would mark one as selected, as if Left/Right chose */
+  gfx_frame(cv, x + 12, y + 44, 80, 14, gfx_colour(COL_DIM)); gfx_text(cv, x + 20, y + 47, "A  Yes", 1, gfx_colour(COL_FG));
   gfx_frame(cv, x + 100, y + 44, 80, 14, gfx_colour(COL_DIM)); gfx_text(cv, x + 108, y + 47, "B  No", 1, gfx_colour(COL_FG));
 }
 

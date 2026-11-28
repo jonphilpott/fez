@@ -5,7 +5,7 @@
 
      P0 [ON ] [=====-----] 120 BPM  [SEQ] [GRN]   <- controls (the dot lights when it fires)
      blocks 0 1 2 3 4 5 6 7 8 9 A B C D E F       <- the blocks it runs (lit = runs)
-     running  every 0.50 s  runs B0 B3 SEQ         <- a summary
+     running  every 0.50 s                         <- a summary
 
    A cursor sits on one cell. Up/Down change pulser; Left/Right and Tab/Shift+Tab move between cells.
      Space or Enter   toggle the cell (on/off, SEQ, GRN, or a block)
@@ -29,40 +29,53 @@ static void set_rate(Desk *d, int row, int rate) { fez_reg_write(d->synth, REG_P
 
 /* ---------------------------------------------------------------- drawing */
 
+/* One row of the tab as a View of its own, `h` pixels tall at pixel `y`, so a row can be taller than a text row. */
+static View row_at(const View *v, int y, int h) { View r = *v; r.y = y; r.rh = h; r.rows = 1; return r; }
+
 void tab_pulsers_draw(Desk *d, View *v) {
   FezSynth *s = d->synth;
-  int visible = (v->rows - 2) / 3;                            /* cards that fit: three rows each, under a header row */
+  int sc = d->scale;
+  /* 1) The layout. A card is a row of controls, a row of block cells and a summary line. When all four cards fit with
+        taller rows for the two rows of boxes (the handheld's screen has just the room), the boxes get air around their
+        text; otherwise the cards are three plain text rows and as many as fit are shown. */
+  int th, card, visible;                                      /* th: height of a row of boxes; card: one card's height */
+  if (v->h - v->rh >= NUM_PULSERS * (3 * v->rh + 11 * sc)) {  /* two rows of rh + 5 pixels, the summary, 1 pixel apart */
+    th = v->rh + 5 * sc; card = (v->h - v->rh) / NUM_PULSERS; visible = NUM_PULSERS;
+  } else {
+    th = v->rh; card = 3 * v->rh; visible = fez_clamp((v->rows - 2) / 3, 0, NUM_PULSERS);
+  }
   if (visible < 1) return;
-  if (visible > NUM_PULSERS) visible = NUM_PULSERS;
   int first = fez_clamp(d->pul.row - visible / 2, 0, NUM_PULSERS - visible);
 
   view_text(v, 0, 0, "PULSERS", COL_AMB);
   view_text_right(v, 10, v->cols - 10, 0, d->handheld ? (d->pulsers_on ? "all on" : "all OFF") : d->pulsers_on ? "all on (Ctrl+P)" : "all OFF (Ctrl+P)", d->pulsers_on ? COL_DIM : COL_RED);
 
   for (int k = 0; k < visible; k++) {
-    int p = first + k, r0 = 1 + k * 3, sel = p == d->pul.row;
+    int p = first + k, sel = p == d->pul.row;
+    int y0 = v->y + v->rh + k * card, y1 = y0 + th, y2 = y1 + th;            /* the tops of the card's three rows */
+    View boxes0 = row_at(v, y0, th), boxes1 = row_at(v, y1, th);           /* rows of boxes, for view_cell */
+    View text0 = row_at(v, y0 + (th - v->rh) / 2, v->rh), text1 = row_at(v, y1 + (th - v->rh) / 2, v->rh), text2 = row_at(v, y2, v->rh);   /* plain text, centred in its row */
     char buf[48];
     int on = s->pulsers[p].on, rate = s->mem[REG_PRATE0 + p];
     int cur_field = sel ? d->pul.field : -1;
-    int sc = d->scale;
 
-    if (sel) view_fill(v, 0, r0, v->cols - 1, 3, COL_PNL);
+    if (sel) gfx_fill(&d->cv, v->x, y0, (v->cols - 1) * v->cw, 2 * th + v->rh, gfx_colour(COL_PNL));
 
-    /* controls row: name and firing light, ON, rate, period, SEQ, GRN */
+    /* 2) controls row: name and firing light, ON, rate, period, SEQ, GRN */
     snprintf(buf, sizeof buf, "P%d", p);
-    view_text(v, 0, r0, buf, sel ? COL_AMB : COL_FG);
+    view_text(&text0, 0, 0, buf, sel ? COL_AMB : COL_FG);
     unsigned long since = s->tick_count - s->pulsers[p].last_fire;      /* ticks since it fired (last_fire 0 = never) */
     double light = s->pulsers[p].last_fire && since < FIRE_LIGHT_TICKS ? 1.0 - (double)since / FIRE_LIGHT_TICKS : 0.0;
-    gfx_fill(&d->cv, v->x + 3 * v->cw, v->y + r0 * v->rh + 5 * sc, 4 * sc, 4 * sc, gfx_mix(gfx_colour(COL_SEL), gfx_colour(COL_MAG), light));
+    gfx_fill(&d->cv, v->x + 3 * v->cw, y0 + (th - 4 * sc) / 2, 4 * sc, 4 * sc, gfx_mix(gfx_colour(COL_SEL), gfx_colour(COL_MAG), light));
 
-    view_cell(v, 5, r0, 4, on ? "ON" : "off", on ? COL_GRN : COL_DIM, cur_field == F_ON ? COL_AMBD : COL_PNL, cur_field == F_ON);
+    view_cell(&boxes0, 5, 0, 4, on ? "ON" : "off", on ? COL_GRN : COL_DIM, cur_field == F_ON ? COL_AMBD : COL_PNL, cur_field == F_ON);
     /* the rate: a slider across RATE_MIN..RATE_MAX, then the number (or the number being typed) */
     int adjusting = sel && d->pul.adjusting && cur_field == F_RATE;
-    view_cell(v, 10, r0, 18, "", COL_FG, cur_field == F_RATE ? COL_AMBD : COL_PNL, cur_field == F_RATE);
+    view_cell(&boxes0, 10, 0, 18, "", COL_FG, cur_field == F_RATE ? COL_AMBD : COL_PNL, cur_field == F_RATE);
     if (adjusting)                                                   /* a brighter fill: the slider is live */
-      gfx_fill(&d->cv, v->x + 10 * v->cw + 1, v->y + r0 * v->rh + sc + 1, 18 * v->cw - 2 * sc - 2, v->rh - 2 * sc - 2, gfx_mix(gfx_colour(COL_AMBD), gfx_colour(COL_AMB), 0.45));
+      gfx_fill(&d->cv, v->x + 10 * v->cw + 1, y0 + sc + 1, 18 * v->cw - 2 * sc - 2, th - 2 * sc - 2, gfx_mix(gfx_colour(COL_AMBD), gfx_colour(COL_AMB), 0.45));
     {
-      int bx = v->x + 10 * v->cw + 4 * sc, bw = 9 * v->cw, by = v->y + r0 * v->rh + v->rh / 2 - sc;
+      int bx = v->x + 10 * v->cw + 4 * sc, bw = 9 * v->cw, by = y0 + th / 2 - sc;
       double frac = (double)(rate - RATE_MIN) / (RATE_MAX - RATE_MIN);
       frac = frac < 0 ? 0 : frac > 1 ? 1 : frac;
       gfx_fill(&d->cv, bx, by, bw, 2 * sc, gfx_colour(COL_SEL));                              /* the track */
@@ -70,28 +83,25 @@ void tab_pulsers_draw(Desk *d, View *v) {
       gfx_fill(&d->cv, bx + (int)(frac * (bw - 3 * sc)), by - 3 * sc, 3 * sc, 8 * sc, gfx_colour(cur_field == F_RATE ? COL_AMB : COL_FG));   /* the handle */
     }
     if (sel && d->pul.in.editing) snprintf(buf, sizeof buf, "%s_", d->pul.in.buf); else snprintf(buf, sizeof buf, "%d BPM", rate);
-    view_text_right(v, 20, 7, r0, buf, sel && d->pul.in.editing ? COL_AMB : COL_FG);
+    view_text_right(&text0, 20, 7, 0, buf, sel && d->pul.in.editing ? COL_AMB : COL_FG);
     int sq = (s->mem[REG_SQPUL] >> p) & 1, gr = (s->mem[REG_GRPUL] >> p) & 1;
-    view_cell(v, 29, r0, 4, "SEQ", sq ? COL_GRN : COL_DIM, cur_field == F_SEQ ? COL_AMBD : COL_PNL, cur_field == F_SEQ);
-    view_cell(v, 34, r0, 4, "GRN", gr ? COL_GRN : COL_DIM, cur_field == F_GRN ? COL_AMBD : COL_PNL, cur_field == F_GRN);
+    view_cell(&boxes0, 29, 0, 4, "SEQ", sq ? COL_GRN : COL_DIM, cur_field == F_SEQ ? COL_AMBD : COL_PNL, cur_field == F_SEQ);
+    view_cell(&boxes0, 34, 0, 4, "GRN", gr ? COL_GRN : COL_DIM, cur_field == F_GRN ? COL_AMBD : COL_PNL, cur_field == F_GRN);
 
-    /* blocks row: lit cells are the blocks this pulser runs */
-    view_text(v, 0, r0 + 1, "blocks", COL_DIM);
+    /* 3) blocks row: lit cells are the blocks this pulser runs */
+    view_text(&text1, 0, 0, "blocks", COL_DIM);
     for (int b = 0; b < NUM_BLOCKS; b++) {
       int runs = (s->mem[REG_BP0 + b] >> p) & 1, here = cur_field == F_BLOCK0 + b;
       char lab[2] = { "0123456789ABCDEF"[b], '\0' };
-      view_cell(v, 7 + b * 2, r0 + 1, 2, lab, runs ? COL_BG : COL_DIM, runs ? COL_MAG : (here ? COL_AMBD : COL_PNL), here);
+      view_cell(&boxes1, 7 + b * 2, 0, 2, lab, runs ? COL_BG : COL_DIM, runs ? COL_MAG : (here ? COL_AMBD : COL_PNL), here);
     }
 
-    /* summary row */
-    size_t l = (size_t)snprintf(buf, sizeof buf, "%s  every %.2f s  runs", on ? "running" : "stopped", 60.0 / s->mem[REG_PRATE0 + p]);
-    int any = 0;
-    for (int b = 0; b < NUM_BLOCKS && l < sizeof buf - 6; b++) if ((s->mem[REG_BP0 + b] >> p) & 1) { l += (size_t)snprintf(buf + l, sizeof buf - l, " B%X", b); any = 1; }
-    if (sq && l < sizeof buf - 6) { l += (size_t)snprintf(buf + l, sizeof buf - l, " SEQ"); any = 1; }
-    if (gr && l < sizeof buf - 6) { l += (size_t)snprintf(buf + l, sizeof buf - l, " GRN"); any = 1; }
-    if (!any) snprintf(buf + l, sizeof buf - l, " nothing");
-    view_text(v, 0, r0 + 2, buf, COL_DIM);
-    gfx_fill(&d->cv, v->x, v->y + (r0 + 3) * v->rh - 2, v->w, 1, gfx_colour(COL_LINE));
+    /* 4) summary row: running or not, and the rate as a period (what it runs is lit in the cells above) */
+    snprintf(buf, sizeof buf, "%s  every %.2f s", on ? "running" : "stopped", 60.0 / s->mem[REG_PRATE0 + p]);
+    view_text(&text2, 0, 0, buf, COL_DIM);
+    /* a rule between cards, in the space under the summary (or along its bottom edge when there is none) */
+    int gap = card - 2 * th - v->rh;
+    if (k < visible - 1 || !gap) gfx_fill(&d->cv, v->x, gap ? y2 + v->rh + (gap - 1) / 2 : y2 + v->rh - 2, v->w, 1, gfx_colour(COL_LINE));
   }
 }
 

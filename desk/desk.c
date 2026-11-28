@@ -141,7 +141,8 @@ void view_cell(View *v, int col, int row, int cols, const char *label, int text_
   gfx_fill(&v->d->cv, x, y + s, w, h, gfx_colour(fill_colour));
   gfx_frame(&v->d->cv, x, y + s, w, h, gfx_colour(cursor ? COL_AMB : COL_LINE));
   int len = (int)strlen(label);
-  gfx_text(&v->d->cv, x + (w - len * GFX_CELL_W * s) / 2, y + s + (h - 8 * s) / 2, label, s, gfx_colour(text_colour));
+  /* centred; most letters leave their last column blank, so count it out (+ s) or the text sits a pixel left of centre */
+  gfx_text(&v->d->cv, x + (w - len * GFX_CELL_W * s + s) / 2, y + s + (h - 8 * s) / 2, label, s, gfx_colour(text_colour));
 }
 
 void view_fill(View *v, int col, int row, int cols, int rows, int colour) {

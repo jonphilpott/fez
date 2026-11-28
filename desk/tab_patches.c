@@ -130,7 +130,24 @@ void desk_patches_begin_new(Desk *d) { d->pat.mode = PAT_CONFIRM_NEW; }
 
 /* ---------------------------------------------------------------- drawing */
 
+/* Read the folder again, keeping the same patch selected (a file added before it would otherwise shift the selection). */
+static void refresh_keep_selection(Desk *d) {
+  int rows[MAX_USER_PATCHES], *sel = &d->pat.sel[SUB_MINE];
+  char keep[PATCH_NAME_MAX] = "";
+  int n = d->pat.sub == SUB_MINE ? visible_rows(d, rows, MAX_USER_PATCHES) : 0;
+  if (*sel >= 0 && *sel < n) snprintf(keep, sizeof keep, "%s", d->pat.names[rows[*sel]]);
+  desk_patches_refresh(d);
+  if (d->pat.sub != SUB_MINE) return;
+  n = visible_rows(d, rows, MAX_USER_PATCHES);
+  for (int i = 0; i < n; i++) if (!strcmp(d->pat.names[rows[i]], keep)) *sel = i;
+  if (*sel >= n) *sel = n > 0 ? n - 1 : 0;
+}
+
 void tab_patches_draw(Desk *d, View *v) {
+  /* The tab was not drawn a moment ago, so it has just come to the front: read the folder again, so patches copied in
+     from outside (the Finder, a card reader, another program) show without a restart. Not every frame: it is a disk read. */
+  if (d->now_ms - d->pat.drawn_ms > 500) refresh_keep_selection(d);
+  d->pat.drawn_ms = d->now_ms;
   int rows[MAX_USER_PATCHES > 64 ? MAX_USER_PATCHES : 64];
   int sub = d->pat.sub, n = visible_rows(d, rows, MAX_USER_PATCHES);
   int wide = v->cols >= 60;                                   /* wide: list on the left, text on the right */
