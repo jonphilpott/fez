@@ -95,7 +95,6 @@ int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t 
   put(&o, "ca %d %d %d %d\n", s->ca.rule, s->ca.row, s->ca.tap, s->ca.trig);
   put(&o, "lz %d %d %d\n", s->mem[REG_LZRATE], s->lz.rho, s->lz.trig);
   for (int i = 0; i < NUM_BLOCKS; i++) put_source(&o, "block", i, s->vm.blocks[i].src);
-  for (int i = 0; i < NUM_WORDS; i++) put_source(&o, "word", i, s->vm.word_src[i]);
   return o.over ? -1 : (int)o.n;
 }
 
@@ -129,7 +128,7 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
   int bad = 0, lineno = 0;
   int grains = 0;                                              /* looping grains to start again (the "grains" line) */
   int fmrate = 8000;                                           /* FMRATE, which files before version 3 may hold (8000 was its default) */
-  int kind = 0, index = 0;                                     /* source being collected: 1 block, 2 word */
+  int kind = 0, index = 0;                                     /* source being collected: 1 block, 2 an old word (ignored) */
   char src[BLOCK_SRC_MAX];
   size_t srclen = 0;
   const char *p = strchr(text, '\n');                          /* skip the header line */
@@ -148,14 +147,14 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
       if (!kind) { complain(err, errcap, &bad, lineno, "source line outside a block:", line); continue; }
       const char *t = line[1] == ' ' ? line + 2 : line + 1;
       size_t tl = strlen(t);
-      size_t cap = kind == 1 ? BLOCK_SRC_MAX : WORD_SRC_MAX;    /* what vm_set_block / vm_set_word can store */
-      if (srclen + tl + 2 >= cap) { complain(err, errcap, &bad, lineno, "source too long in", kind == 1 ? "block" : "word"); continue; }
+      if (kind == 2) continue;                                 /* an old word's source: dropped (see "word" below) */
+      if (srclen + tl + 2 >= BLOCK_SRC_MAX) { complain(err, errcap, &bad, lineno, "source too long in", "block"); continue; }
       if (srclen) src[srclen++] = '\n';
       memcpy(src + srclen, t, tl); srclen += tl; src[srclen] = '\0';
       continue;
     }
     if (kind) {                                                /* any other line ends the source: store it */
-      if (kind == 1) vm_set_block(&s->vm, index, src); else vm_set_word(&s->vm, index, src);
+      if (kind == 1) vm_set_block(&s->vm, index, src);
       kind = 0;
     }
     if (!line[0] || line[0] == '#') continue;
@@ -204,10 +203,10 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
       fez_lz_write(s, REG_LZRATE, a, &f); fez_lz_write(s, REG_LZRHO, b, &f); fez_lz_write(s, REG_LZTRIG, c, &f);
     }
     else if (!strcmp(word, "block") && sscanf(rest, "%d", &e) == 1 && e >= 0 && e < NUM_BLOCKS) { kind = 1; index = e; src[0] = '\0'; srclen = 0; }
-    else if (!strcmp(word, "word") && sscanf(rest, "%d", &e) == 1 && e >= 0 && e < NUM_WORDS) { kind = 2; index = e; src[0] = '\0'; srclen = 0; }
+    else if (!strcmp(word, "word")) kind = 2;                   /* words (W) were removed on 28 Nov 2026: an old file's word and its source are read and ignored */
     else complain(err, errcap, &bad, lineno, "cannot read", line);
   }
-  if (kind) { if (kind == 1) vm_set_block(&s->vm, index, src); else vm_set_word(&s->vm, index, src); }
+  if (kind == 1) vm_set_block(&s->vm, index, src);
 
   /* 3) FMRATE, the mod oscillator's speed on its own log scale, is gone (version 3); MDPITCH tunes that oscillator now. An
         older file keeps the frequency it had, as a pitch (8.8 is MIDI note x 256; 69 is A at 440 Hz; below about 8 Hz the

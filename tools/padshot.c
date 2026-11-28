@@ -52,6 +52,7 @@ int main(int argc, char **argv) {
   desk.cpu = 0.35f; desk.cpu_peak = 0.5f; desk.now_ms = 1000;
   static const char *names[TAB_COUNT] = { "editor", "patches", "ctrl", "devices", "buffer", "pulsers", "seq", "matrix", "keys", "sticks", "scope" };
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
+  tap(BTN_DOWN); tap(BTN_RIGHT); tap(BTN_RIGHT);            /* the editor's word cursor on a word of the second line, so it shows lit */
   for (int i = 0; i < TAB_COUNT - 1; i++) {              /* R1 walks the screens, as on the device (there is no KEYS screen) */
     int t = desk.layouts[LAYOUT_HAND].tab[0];
     if (t == TAB_STICKS) { pad_stick(&pad, 0, 26000); pad_stick(&pad, 1, -26000); }   /* the left stick pushed up and right: degree 1 lit */
@@ -77,6 +78,9 @@ int main(int argc, char **argv) {
   tap(BTN_B);
   tap(BTN_MENU); for (int i = 0; i < 8; i++) tap(BTN_DOWN); tap(BTN_A);   /* the editor menu's Reference: the palette with help */
   tap(BTN_R2); tap(BTN_R2); for (int i = 0; i < 13; i++) tap(BTN_RIGHT); dump(prefix, "11d_palette_reference");   /* the picture in the manual (it lands on STACK, DROP) */
+  tap(BTN_B);
+  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_A);              /* the cursor after the 1 of "DUP 1 +": A opens the number editor */
+  tap(BTN_LEFT); tap(BTN_UP); tap(BTN_UP); dump(prefix, "11e_number");
   tap(BTN_B);
   tap(BTN_MENU); dump(prefix, "12_menu");                 /* opens on the editor's actions */
   synth.mem[REG_BP0] = 0;                                  /* so the two ticks below are the only ones */

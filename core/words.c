@@ -60,7 +60,6 @@ const WordDef WORD_TABLE[] = {
   { "YIELD", "( -- )",              "Stop here, and next time this block runs, carry on from this point instead of the top. The way to make a block step through a sequence. Not allowed inside a word." },
   { "TRIG",  "( n -- )",            "Fire pulser n (0 to 3): the blocks that pulser is wired to run at the next tick." },
   { "ROUTE", "( src dst w -- )",    "Wire a modulation source to a register, with a weight: the same as a line in the MATRIX tab. A pair already wired just changes its weight." },
-  { "W",     "( n -- )",            "Run word n (0 to 15), a short program kept apart from the blocks (24 slots). It shares the stack. Not allowed inside a word." },
 
   /* ---- numbers and pitch ---- */
   { "RND",   "( n -- r )",          "A random whole number from 0 up to n-1. Gives 0 if n is not above 0." },

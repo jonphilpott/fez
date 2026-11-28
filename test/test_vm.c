@@ -22,11 +22,10 @@ static int run_and_read(const char *src, int reg) {
   return fez_reg_read(&s, reg);
 }
 
-/* Run source as block 0 once and return the one-line fault message (vm_fault_text). Word 0 holds `word`. */
-static const char *why_of(const char *src, const char *word) {
+/* Run source as block 0 once and return the one-line fault message (vm_fault_text). */
+static const char *why_of(const char *src) {
   static FezSynth s; static char out[80];
   fez_init(&s, 1);
-  vm_set_word(&s.vm, 0, word);
   vm_set_block(&s.vm, 0, src);
   vm_run_block(&s.vm, 0);
   vm_fault_text(&s.vm.blocks[0], out, sizeof out);
@@ -35,14 +34,13 @@ static const char *why_of(const char *src, const char *word) {
 
 void test_vm(void) {
   /* fault messages: one line that names the mistake */
-  CHECK(!strcmp(why_of("5 !", ""), "! needs 2, stack had 1"), "underflow says what the word needs and what it had");
-  CHECK(!strcmp(why_of("5 KBGATE !", ""), "! to KBGATE: cannot be written"), "a bad write names the register");
-  CHECK(!strcmp(why_of("9999 @ DROP", ""), "@ from 9999: cannot be read"), "a bad read gives the address");
-  CHECK(!strcmp(why_of("3 JMP", ""), "JMP to label 3: no such label"), "a missing label is named");
-  CHECK(!strcmp(why_of("5 0 / DROP", ""), "/ by zero (gave 0)"), "divide by zero is named, and the block runs on");
-  CHECK(!strcmp(why_of("0 W", "+"), "in a word: + needs 2, stack had 0"), "a fault inside a word names the word's own operation");
-  CHECK(!strcmp(why_of("1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17", ""), "a number: stack full (16 deep)"), "overflow says the stack is full");
-  CHECK(!strcmp(why_of("1 2 +", ""), ""), "no fault, no message");
+  CHECK(!strcmp(why_of("5 !"), "! needs 2, stack had 1"), "underflow says what the word needs and what it had");
+  CHECK(!strcmp(why_of("5 KBGATE !"), "! to KBGATE: cannot be written"), "a bad write names the register");
+  CHECK(!strcmp(why_of("9999 @ DROP"), "@ from 9999: cannot be read"), "a bad read gives the address");
+  CHECK(!strcmp(why_of("3 JMP"), "JMP to label 3: no such label"), "a missing label is named");
+  CHECK(!strcmp(why_of("5 0 / DROP"), "/ by zero (gave 0)"), "divide by zero is named, and the block runs on");
+  CHECK(!strcmp(why_of("1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17"), "a number: stack full (16 deep)"), "overflow says the stack is full");
+  CHECK(!strcmp(why_of("1 2 +"), ""), "no fault, no message");
 
   /* a block sets a pulser's rate: 600 per minute is every 100 ms, so in one second of 5 ms ticks pulser 0 fires 10 times */
   CHECK(run_and_read("600 PRATE0 !", REG_PRATE0) == 600 && run_and_read("5 PRATE0 !", REG_PRATE0) == 10, "PRATE is written by a block, clamped to 10..600");
@@ -82,7 +80,7 @@ void test_vm(void) {
     s.mem[REG_GATELEVEL] = 32767; fez_tick(&s, 5);
     CHECK(f == 0 && fez_source_index("SWELL") > 0 && s.eff[REG_CUTOFF] - shut > 16000, "SWELL is a source: an open swell lifts what it is routed to");
   }
-  CHECK(!strcmp(why_of("5 0 / DROP 1 !", ""), "! needs 2, stack had 1"), "a halt replaces an earlier fault that did not stop the block");
+  CHECK(!strcmp(why_of("5 0 / DROP 1 !"), "! needs 2, stack had 1"), "a halt replaces an earlier fault that did not stop the block");
 
   /* note names: one reader for the compiler, the editor's colours and the sequencer */
   { int p;
@@ -125,11 +123,6 @@ void test_vm(void) {
     vm_run_block(&s.vm, 0);
     CHECK(s.vm.blocks[0].halted && s.vm.blocks[0].c.pos[s.vm.blocks[0].fault_slot] == (int)(strrchr(src, 'D') - src),
           "a halt points at the instruction that halted, not at the earlier divide by zero");
-    vm_set_word(&s.vm, 0, "DROP");
-    vm_set_block(&s.vm, 0, "0 W");
-    vm_run_block(&s.vm, 0);
-    CHECK(s.vm.blocks[0].halted && s.vm.blocks[0].c.pos[s.vm.blocks[0].fault_slot] == 2, "a fault inside a word points at the W that called it");
-    vm_set_word(&s.vm, 0, "");
   }
   /* a number has no sign: the sign is the word NEG, so a token is never two slots */
   CHECK(!compiles("1 -5 +"), "a negative literal is refused");

@@ -65,7 +65,6 @@ static void reset_machine(FezSynth *s) {
 
   /* 2) code: every block and word empty */
   for (int i = 0; i < NUM_BLOCKS; i++) { vm_set_block(&s->vm, i, ""); s->vm.blocks[i].runs = 0; s->vm.blocks[i].steps = 0; }
-  for (int i = 0; i < NUM_WORDS; i++) vm_set_word(&s->vm, i, "");
   s->vm.pending = 0;
   s->sw_run = 0;
 
@@ -100,7 +99,6 @@ void fez_load_patch(FezSynth *s, int index) {
 
   /* 2) code */
   for (int i = 0; i < NUM_BLOCKS; i++) vm_set_block(&s->vm, i, p->blocks[i]);
-  for (int i = 0; i < NUM_WORDS; i++) vm_set_word(&s->vm, i, p->words[i]);
 
   /* 3) pulsers. The patch says which block each pulser runs; the registers store it the other way round,
      as a 4-bit mask of pulsers per block (BP0..BP15), plus one mask each for the sequencer (SQPUL) and the grains (GRPUL). */

@@ -12,7 +12,7 @@
 const char *const OP_NAMES[OP_COUNT] = {
   "DUP", "DROP", "SWAP", "OVER", "ROT", "+", "-", "*", "F*", "/", "*/", "NEG", "ABS", "MIN",
   "MAX", "MOD", "AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<", "@", "!",
-  "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD", "TRIG", "ROUTE", "W", "RND", "ST", "HZ",
+  "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD", "TRIG", "ROUTE", "RND", "ST", "HZ",
   "COLOUR", "?", "SCALE", "P"
 };
 
@@ -203,22 +203,19 @@ enum { EXEC_END = 0, EXEC_EXIT = 1, EXEC_YIELD = 2, EXEC_HALT = -1 };
 /* Stop the run, recording why. Used inside exec() only. */
 #define HALT(bit) do { *vm->fault |= (bit); NOTE_FAULT(1); NOTE_WHY(1, bit); return EXEC_HALT; } while (0)
 /* Remember what went wrong (see FaultWhy in vm.h): the operation, the stack depth when it started, and the value it was given.
-   Uses `op`, `sp0`, `a` and `depth` from exec(). Unlike NOTE_FAULT this is kept at any depth, so a fault inside a word names
-   the word's own operation, not the W that called it. */
+   Uses `op`, `sp0` and `a` from exec(). */
 #define NOTE_WHY(force, fbit) do { if (vm->cur && ((force) || vm->cur->why.bit == 0)) { \
-    FaultWhy w_ = { (fbit), op, sp0, a, depth > 0 }; vm->cur->why = w_; } } while (0)
-/* Remember which slot of the block's own code caused a fault, for an editor to highlight. Inside a word (depth > 0) the
-   caller notes its own W instead, so the slot always points into the block. `force` is for a halt, which replaces an
-   earlier note left by a fault that did not stop the block. Uses `here` and `depth` from exec(). */
-#define NOTE_FAULT(force) do { if (depth == 0 && vm->cur && (force || vm->cur->fault_slot < 0)) vm->cur->fault_slot = here; } while (0)
+    FaultWhy w_ = { (fbit), op, sp0, a }; vm->cur->why = w_; } } while (0)
+/* Remember which slot caused a fault, for an editor to highlight. `force` is for a halt, which replaces an earlier note
+   left by a fault that did not stop the block. Uses `here` from exec(). */
+#define NOTE_FAULT(force) do { if (vm->cur && (force || vm->cur->fault_slot < 0)) vm->cur->fault_slot = here; } while (0)
 /* Pop into a variable, or halt on underflow. */
 #define POP(var) do { if (vm->sp == 0) HALT(FAULT_UNDER); (var) = vm->stack[--vm->sp]; } while (0)
 /* Push a value, or halt on overflow. */
 #define PUSH(val) do { if (vm->sp >= STACK_DEPTH) HALT(FAULT_OVER); vm->stack[vm->sp++] = (val); } while (0)
 
-/* Run one compiled program from slot `ip`. Words run through the same function one level deeper, sharing the
-   stack and the step counter. Returns EXEC_END, EXEC_EXIT, EXEC_YIELD or EXEC_HALT. */
-static int exec(Vm *vm, const Compiled *c, int ip, int b, int depth) {
+/* Run one compiled program from slot `ip`. Returns EXEC_END, EXEC_EXIT, EXEC_YIELD or EXEC_HALT. */
+static int exec(Vm *vm, const Compiled *c, int ip, int b) {
   while (ip < c->count) {
     int here = ip;                                    /* the slot being run, for NOTE_FAULT */
     unsigned f0 = *vm->fault;                         /* to tell whether this instruction added a fault */
@@ -272,7 +269,7 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b, int depth) {
         if (x != 0) { if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL); ip = c->labels[a]; } break;
       case OP_SKIP: POP(a); if (a == 0) ip++; break;
       case OP_EXIT: return EXEC_EXIT;
-      case OP_YIELD: if (depth > 0) HALT(FAULT_CTX); vm->yield_ip = ip; return EXEC_YIELD;
+      case OP_YIELD: vm->yield_ip = ip; return EXEC_YIELD;
       case OP_TRIG: POP(a); if (a >= 0 && a < 4) vm->pending |= 1u << a; else *vm->fault |= FAULT_ADDR; break;
       case OP_ROUTE: POP(a); POP(x); POP(d); vm->host.route(vm->host.ctx, d, x, a, vm->fault); break;
       case OP_ST:   POP(a); PUSH(sat(a * 256)); break;
@@ -290,15 +287,6 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b, int depth) {
         break;
       }
       case OP_RND:  POP(a); PUSH(a > 0 ? (int)floor(vm->host.rnd(vm->host.ctx) * a) : 0); break;
-      case OP_WORD: {
-        POP(a);
-        if (depth > 0) HALT(FAULT_CTX);
-        if (a < 0 || a >= NUM_WORDS || !vm->words[a].ok || vm->words[a].count == 0) { *vm->fault |= FAULT_WORD; break; }
-        int r = exec(vm, &vm->words[a], 0, b, depth + 1);
-        if (*vm->fault != f0) NOTE_FAULT(r == EXEC_HALT);      /* the fault was in the word: point at the W that called it */
-        if (r == EXEC_HALT) return EXEC_HALT;
-        continue;                                             /* the word recorded its own NOTE_WHY; do not overwrite it with W */
-      }
       default: break;
     }
     if (*vm->fault != f0) {                           /* a fault that did not stop the block (divide by zero, bad address) */
@@ -313,7 +301,6 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b, int depth) {
 void vm_init(Vm *vm, VmHost host) {
   memset(vm, 0, sizeof *vm);
   vm->host = host;
-  for (int i = 0; i < NUM_WORDS; i++) vm_compile(&vm->words[i], "", WORD_SLOTS);
   for (int i = 0; i < NUM_BLOCKS; i++) vm_set_block(vm, i, "");
 }
 
@@ -329,16 +316,9 @@ void vm_set_block(Vm *vm, int b, const char *src) {
 const char *vm_fault_name(unsigned fault) {
   static const struct { unsigned bit; const char *name; } names[] = {
     { FAULT_UNDER, "stack underflow" }, { FAULT_OVER, "stack overflow" }, { FAULT_DIV0, "divide by zero" },
-    { FAULT_ADDR, "bad address" }, { FAULT_LABEL, "bad label" }, { FAULT_CAP, "step cap" },
-    { FAULT_WORD, "empty word" }, { FAULT_CTX, "not allowed in a word" } };
+    { FAULT_ADDR, "bad address" }, { FAULT_LABEL, "bad label" }, { FAULT_CAP, "step cap" } };
   for (unsigned i = 0; i < sizeof names / sizeof *names; i++) if (fault & names[i].bit) return names[i].name;
   return "";
-}
-
-void vm_set_word(Vm *vm, int w, const char *src) {
-  strncpy(vm->word_src[w], src, WORD_SRC_MAX - 1);
-  vm->word_src[w][WORD_SRC_MAX - 1] = '\0';
-  vm_compile(&vm->words[w], vm->word_src[w], WORD_SLOTS);  /* compile what was kept (see vm_set_block) */
 }
 
 /* Run block b once. A halted or empty block does nothing. After YIELD the next run continues where it stopped. */
@@ -350,7 +330,7 @@ void vm_run_block(Vm *vm, int b) {
   vm->steps = 0; vm->sp = 0;
   int ip = 0;
   if (blk->resume >= 0) { ip = blk->resume; blk->resume = -1; }
-  int r = exec(vm, &blk->c, ip, b, 0);
+  int r = exec(vm, &blk->c, ip, b);
   if (r == EXEC_YIELD) blk->resume = vm->yield_ip;
   else if (r == EXEC_HALT) { blk->halted = 1; blk->resume = -1; }
   blk->steps = vm->steps;
@@ -389,8 +369,6 @@ void vm_fault_text(const Block *blk, char *out, int cap) {
     case FAULT_DIV0:  snprintf(body, sizeof body, "%s by zero (gave 0)", name); break;
     case FAULT_LABEL: snprintf(body, sizeof body, "%s to label %d: no such label", name, w->arg); break;
     case FAULT_CAP:   snprintf(body, sizeof body, "over %d steps: a loop that never ends?", STEP_CAP); break;
-    case FAULT_WORD:  snprintf(body, sizeof body, "W %d: no such word, or it is empty", w->arg); break;
-    case FAULT_CTX:   snprintf(body, sizeof body, "%s is not allowed inside a word", name); break;
     case FAULT_ADDR:
       if (w->op == OP_FETCH)      snprintf(body, sizeof body, "@ from %s: cannot be read", reg);
       else if (w->op == OP_STORE) snprintf(body, sizeof body, "! to %s: cannot be written", reg);
@@ -400,5 +378,5 @@ void vm_fault_text(const Block *blk, char *out, int cap) {
       break;
     default: snprintf(body, sizeof body, "%s", vm_fault_name(w->bit)); break;
   }
-  snprintf(out, (size_t)cap, "%s%s", w->in_word ? "in a word: " : "", body);
+  snprintf(out, (size_t)cap, "%s", body);
 }

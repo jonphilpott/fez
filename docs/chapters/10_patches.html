@@ -26,8 +26,7 @@ ca 30 10836 0 4             automaton: rule, row, tap, trigger
 lz 8000 15300 4             Lorenz: rate, rho, trigger
 block 0                     its code; lines start "> "
 > 3 RND 0 =  1 JZ
-> ...
-word 2                      the same for a word</pre>
+> ...</pre>
 
 <p>Only registers that differ from the defaults are written, so a file stays short, and registers are stored by name, so a patch keeps working if a register ever moves. Blank lines and lines beginning with <code>#</code> are ignored. A line FEZ does not understand is skipped, and the patch loads without it; the status bar says how many were skipped. A file that is not a patch at all is refused.</p>
 

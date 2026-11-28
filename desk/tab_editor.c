@@ -7,7 +7,7 @@
 
    Keys (Ctrl and Alt are interchangeable; nothing needs Home, End or the Page keys):
      arrows            move (with Shift: select)         Ctrl+A / Ctrl+E   start / end of line
-     Backspace, Delete erase                             Ctrl+K            delete to end of line
+     Backspace, Delete erase (Ctrl+Backspace: the word)  Ctrl+K            delete to end of line
      Ctrl+C X V        copy, cut, paste (system clipboard)   Ctrl+Z   undo      Ctrl+Y or Ctrl+Shift+Z   redo
      Ctrl+/            comment or uncomment the line (a backslash starts a comment)
      Tab               complete the word (press again for the next choice); else two spaces
@@ -18,6 +18,7 @@
 #include "words.h"
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>           /* abs */
 #include <string.h>
 #include <strings.h>          /* strcasecmp: POSIX, and glibc hides it from <string.h> under -std=c99 */
 
@@ -36,6 +37,7 @@ static int imax(int a, int b) { return a > b ? a : b; }
 
 static int line_start(const char *t, int c) { while (c > 0 && t[c - 1] != '\n') c--; return c; }
 static int line_end(const char *t, int c) { while (t[c] && t[c] != '\n') c++; return c; }
+static int blank_ch(char c) { return c == ' ' || c == '\n' || c == '\0'; }
 
 /* Long lines are wrapped on screen every `width` characters. A screen row is a "chunk" of a line: chunk k covers
    positions [ls + k*width, ls + (k+1)*width). The position just past a line's last character belongs to the chunk
@@ -230,17 +232,21 @@ static void paste(Desk *d) {
   begin_edit(d, 0);
   if (!d->handheld) { insert_raw(d, clean, n); return; }                 /* the desktop pastes exactly what is on the clipboard */
   /* The handheld edits a list of words, so keep the pasted text apart from its neighbours (as inserting a word from the palette
-     does), and leave the cursor after a separator, ready for the next word: no need to find ENT afterwards. */
+     does), and leave the cursor right after its last word (a stop of the word cursor, below). A selection of words made
+     with the word cursor starts with a space, so blanks at either end of the clipboard are dropped first. */
   Editor *e = ed(d);
+  char *s = clean;
+  while (n > 0 && (*s == ' ' || *s == '\n')) { s++; n--; }
+  while (n > 0 && (s[n - 1] == ' ' || s[n - 1] == '\n')) n--;
+  if (!n) return;
   delete_selection(d);
   const char *t = txt(d);
   int c = e->cursor;
-  if (c > 0 && t[c - 1] != ' ' && t[c - 1] != '\n' && clean[0] != ' ' && clean[0] != '\n') insert_raw(d, " ", 1);   /* 1) not glued to the word before */
-  insert_raw(d, clean, n);                                                                                         /* 2) the text itself */
-  t = txt(d); c = e->cursor;
-  if (t[c] == ' ' || t[c] == '\n') e->cursor = c + 1;                                                              /* 3) a separator follows already: step over it */
-  else if (clean[n - 1] != ' ' && clean[n - 1] != '\n') insert_raw(d, " ", 1);                                      /*    or make one (also at the end of the text) */
-  e->want_col = e->cursor - chunk_start(txt(d), e->cursor, imax(e->width, 8));
+  if (c > 0 && t[c - 1] != ' ' && t[c - 1] != '\n') insert_raw(d, " ", 1);   /* 1) not glued to the word before */
+  insert_raw(d, s, n);                                                       /* 2) the text itself */
+  c = e->cursor;
+  if (!blank_ch(txt(d)[c])) { insert_raw(d, " ", 1); e->cursor = c; }        /* 3) nor to the word after */
+  e->want_col = e->cursor - line_start(txt(d), e->cursor);
 }
 
 /* Ctrl+/: put "\ " at the start of the line's text, or take it off if it is there. */
@@ -288,19 +294,78 @@ static void move_vertical(Desk *d, int dir, int mods) {
     }
   } else {
     if (cs + width <= le) target = cs + width + imin(want, le - (cs + width));   /* the chunk below, in the same line */
-    else if (!t[le]) {                                                  /* already on the last row */
-      if (d->handheld && !(mods & MOD_SHIFT) && le > ls) {              /* handheld: Down off the end of the code opens an empty line below, to go on writing there */
-        begin_edit(d, 0);
-        e->cursor = le; e->anchor = -1;
-        insert_raw(d, "\n", 1);                                         /* (a second Down on that empty line adds nothing: le == ls) */
-        e->want_col = 0; e->typing = 0;
-        return;
-      }
-      target = le;
-    }
+    else if (!t[le]) target = le;                                       /* already on the last row */
     else { int nls = le + 1, nle = line_end(t, nls); target = nls + imin(want, nle - nls); }
   }
   move_to(d, target, mods, 1);
+}
+
+/* ---------------------------------------------------------------- the handheld's word cursor
+
+   The handheld has no keyboard: a program is a list of words picked from the palette. So its cursor never stands inside
+   a word. It stops only at a "stop": just after a word, or at the start of a line. The word just before the cursor is
+   drawn lit; it is the one B deletes and the help line explains, and a new word goes in after it. Two things this rules
+   out: deleting half a number (the cursor on the 6 of 456), and six presses to cross CUTOFF. */
+static int is_stop(const char *t, int c) { return c == 0 || t[c - 1] == '\n' || (!blank_ch(t[c - 1]) && blank_ch(t[c])); }
+
+/* Left / Right: to the next stop that way (across line ends too). */
+static void word_move(Desk *d, int dir, int mods) {
+  const char *t = txt(d);
+  int len = txt_len(d), x = ed(d)->cursor;
+  do x += dir; while (x > 0 && x < len && !is_stop(t, x));
+  x = imax(0, imin(x, len));
+  move_to(d, x, mods, 1);
+  ed(d)->want_col = x - line_start(t, x);           /* the column Up and Down aim for */
+}
+
+/* Up / Down: to the stop in the line above or below nearest the column last chosen with Left / Right. Lines are logical
+   lines, not wrapped screen rows. Down on the last line opens an empty line below it (to go on writing there), once. */
+static void word_vertical(Desk *d, int dir, int mods) {
+  Editor *e = ed(d);
+  const char *t = txt(d);
+  int c = e->cursor, ls = line_start(t, c), le = line_end(t, c), nls, nle;
+  if (dir < 0) {
+    if (ls == 0) { move_to(d, 0, mods, 1); return; }                  /* the first line: go to its start */
+    nle = ls - 1; nls = line_start(t, nle);
+  } else {
+    if (!t[le]) {                                                     /* the last line */
+      if (!(mods & MOD_SHIFT) && le > ls) { begin_edit(d, 0); e->cursor = le; e->anchor = -1; insert_raw(d, "\n", 1); e->want_col = 0; e->typing = 0; }
+      else move_to(d, le, mods, 1);
+      return;
+    }
+    nls = le + 1; nle = line_end(t, nls);
+  }
+  int best = nls;
+  for (int x = nls; x <= nle; x++)
+    if (is_stop(t, x) && abs(x - nls - e->want_col) < abs(best - nls - e->want_col)) best = x;
+  move_to(d, best, mods, 1);
+}
+
+/* Delete the whole word before the cursor (Ctrl+Backspace; the handheld's B, and Y in the palette), as one undo step.
+   1) A selection: just that.
+   2) The cursor inside a word (only the desktop puts it there): the whole word goes, not just the part on the left.
+   3) The cursor at the start of a line, with only spaces before it: join this line onto the one above, with one space
+      between the two words that meet, so they do not run together.
+   4) Otherwise the word and the spaces before it; at the start of a line, the spaces after it too. */
+static void delete_word(Desk *d) {
+  Editor *e = ed(d);
+  begin_edit(d, 0);
+  if (delete_selection(d)) return;                                    /* 1) */
+  const char *t = txt(d);
+  int b = e->cursor;
+  if (b > 0 && !blank_ch(t[b - 1])) while (!blank_ch(t[b])) b++;      /* 2) */
+  int a = b;
+  while (a > 0 && t[a - 1] == ' ') a--;
+  if (a > 0 && t[a - 1] == '\n') {                                    /* 3) only blanks between the line start and the cursor */
+    delete_range(d, a - 1, b);
+    if (a - 1 > 0 && !blank_ch(txt(d)[a - 2]) && !blank_ch(txt(d)[a - 1])) { insert_raw(d, " ", 1); e->cursor = a - 1; }
+  } else {                                                            /* 4) */
+    while (a > 0 && !blank_ch(t[a - 1])) a--;
+    while (a > 0 && t[a - 1] == ' ') a--;
+    delete_range(d, a, b);
+    if (a == 0 || txt(d)[a - 1] == '\n') while (txt(d)[a] == ' ') delete_range(d, a, a + 1);
+  }
+  e->want_col = e->cursor - line_start(txt(d), e->cursor);
 }
 
 static void newline(Desk *d) {
@@ -349,6 +414,7 @@ void tab_editor_key(Desk *d, int key, int mods) {
         break;
       }
       case '/': toggle_comment(d); break;
+      case KEY_BACKSPACE: delete_word(d); break;            /* the whole word before the cursor */
       case KEY_ENTER: apply_block(d); break;
       case 'r':                                               /* apply, then run once: one key to hear what you typed */
         apply_block(d);
@@ -366,10 +432,10 @@ void tab_editor_key(Desk *d, int key, int mods) {
 
   int c = e->cursor, len = txt_len(d);
   switch (key) {
-    case KEY_LEFT:  move_to(d, c > 0 ? c - 1 : 0, mods, 0); break;
-    case KEY_RIGHT: move_to(d, c < len ? c + 1 : len, mods, 0); break;
-    case KEY_UP:    move_vertical(d, -1, mods); break;
-    case KEY_DOWN:  move_vertical(d, 1, mods); break;
+    case KEY_LEFT:  if (d->handheld) word_move(d, -1, mods); else move_to(d, c > 0 ? c - 1 : 0, mods, 0); break;
+    case KEY_RIGHT: if (d->handheld) word_move(d, 1, mods); else move_to(d, c < len ? c + 1 : len, mods, 0); break;
+    case KEY_UP:    if (d->handheld) word_vertical(d, -1, mods); else move_vertical(d, -1, mods); break;
+    case KEY_DOWN:  if (d->handheld) word_vertical(d, 1, mods); else move_vertical(d, 1, mods); break;
     case KEY_ENTER: newline(d); break;
     case KEY_BACKSPACE:
       begin_edit(d, 0);
@@ -495,6 +561,9 @@ void tab_editor_draw(Desk *d, View *v) {
   else if (blk->halted && !dirty && blk->fault_slot >= 0 && blk->fault_slot < blk->c.count) bad_s = blk->c.pos[blk->fault_slot];
   if (bad_s >= 0) { bad_e = bad_s; while (t[bad_e] && !isspace((unsigned char)t[bad_e]) && t[bad_e] != '\\') bad_e++; }
   int sa = 0, sb = 0, has_sel = selection(d, &sa, &sb);
+  /* the handheld lights the word just before the cursor (see the word cursor): [lit_s, lit_e) */
+  int lit_e = d->handheld && e->cursor > 0 && !blank_ch(t[e->cursor - 1]) ? e->cursor : -1, lit_s = lit_e;
+  while (lit_s > 0 && !blank_ch(t[lit_s - 1])) lit_s--;
   int row = 0, ls = 0;
   for (;;) {
     int le = line_end(t, ls);
@@ -509,8 +578,10 @@ void tab_editor_draw(Desk *d, View *v) {
           if (has_sel && ci >= sa && ci < sb) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_SEL);
           int bad = ci >= bad_s && ci < bad_e;                 /* the flagged word: red block, dark letters */
           if (bad) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_RED);
+          int lit = ci >= lit_s && ci < lit_e && v->focused;
+          if (lit) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_AMB);
           char ch[2] = { t[ci], '\0' };
-          view_text(v, x, HEADER_ROWS + sr, ch, bad ? COL_BG : colours[ci - ls]);
+          view_text(v, x, HEADER_ROWS + sr, ch, bad || lit ? COL_BG : colours[ci - ls]);
         }
       if (cs + vis_cols > le) { row++; break; }               /* that was the line's last chunk */
     }
@@ -519,12 +590,14 @@ void tab_editor_draw(Desk *d, View *v) {
   }
 
   /* 4. the cursor: a block that blinks. It stays solid for half a second after each key so you never lose it while
-        typing. In an unfocused tile it is an outline. */
+        typing. In an unfocused tile it is an outline. On the handheld the lit word (step 3) is the cursor; with no word
+        before it (the start of a line) it is a thin bar. */
   int cx = cur_col, cy = cur_row - e->top;
   e->cur_y = cy >= 0 && cy < vis_rows ? v->y + (HEADER_ROWS + cy) * v->rh : -1;
   if (cy >= 0 && cy < vis_rows && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0)) {
     int x = v->x + cx * v->cw, y = v->y + (HEADER_ROWS + cy) * v->rh;
-    if (v->focused) {
+    if (d->handheld && v->focused) { if (lit_e < 0) gfx_fill(&d->cv, x, y, imax(1, v->cw / 4), v->rh, gfx_colour(COL_AMB)); }
+    else if (v->focused) {
       gfx_fill(&d->cv, x, y, v->cw, v->rh, gfx_colour(COL_AMB));
       if (t[e->cursor] && t[e->cursor] != '\n') {             /* draw the character under the block in the background colour */
         char ch[2] = { t[e->cursor], '\0' };

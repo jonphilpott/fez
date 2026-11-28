@@ -71,24 +71,80 @@ void test_pad(void) {
   d.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR; desk_reload_editor(&d);
   vm_set_block(&s.vm, d.ed.blk, ""); desk_reload_editor(&d);
   tap(BTN_A); CHECK(pad.pal, "A in the editor opens the palette");
-  tap(BTN_A); CHECK(strncmp(d.ed.text[d.ed.blk], "DUP ", 4) == 0, "A in the palette types the highlighted word and a space");
+  tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "DUP") && d.ed.cursor == 3, "A in the palette types the highlighted word, the cursor right after it");
   tap(BTN_Y); CHECK(d.ed.text[d.ed.blk][0] == '\0', "Y in the palette deletes the last word");
   tap(BTN_B); CHECK(!pad.pal, "B closes the palette");
 
-  /* inserting keeps words apart wherever the cursor is: a 1 put in front of CASTEP must not give 1CASTEP */
+  /* inserting keeps words apart wherever the cursor is: a number put in front of CASTEP must not give 12CASTEP */
   vm_set_block(&s.vm, d.ed.blk, "CASTEP"); desk_reload_editor(&d);
-  tap(BTN_A); for (int i = 0; i < 7; i++) tap(BTN_R2); tap(BTN_RIGHT);          /* palette, NUMS tab, the item "1" */
-  tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "1 CASTEP"), "a digit inserted before a word gets a space after it");
-  tap(BTN_RIGHT); tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "12 CASTEP"), "the next digit joins the number");
-  tap(BTN_B); tap(BTN_LEFT); tap(BTN_LEFT); tap(BTN_LEFT);                      /* close the palette, cursor to the start */
-  desk_key(&d, KEY_LEFT, 0); desk_key(&d, KEY_LEFT, 0); desk_key(&d, KEY_LEFT, 0); desk_key(&d, KEY_LEFT, 0);
+  tap(BTN_A); pad.ptab = 7; pad.num_val = 12; tap(BTN_A);                        /* the NUMS dial, set to 12 */
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "12 CASTEP"), "a number put in before a word gets a space after it");
+  tap(BTN_B);
   vm_set_block(&s.vm, d.ed.blk, "A B"); desk_reload_editor(&d); desk_key(&d, KEY_RIGHT, 0);   /* between A and the space */
   tap(BTN_A); pad.ptab = 0; pad.psel = 0; tap(BTN_A);                            /* DUP */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "A DUP B"), "a word inserted mid-line gets one space either side, not two");
   tap(BTN_B);
   vm_set_block(&s.vm, d.ed.blk, ""); desk_reload_editor(&d);
   tap(BTN_A); tap(BTN_A); tap(BTN_A);                                           /* DUP DUP at the end of an empty block */
-  CHECK(!strcmp(d.ed.text[d.ed.blk], "DUP DUP "), "words appended at the end are separated, with a space after the last");
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "DUP DUP"), "words appended at the end are separated by one space");
+  tap(BTN_B);
+
+  /* the NUMS dial on a lit number at the end of a line that has more lines below: everything stays on that line */
+  vm_set_block(&s.vm, d.ed.blk, "1\nB"); desk_reload_editor(&d); desk_key(&d, KEY_RIGHT, 0);   /* just after the 1 */
+  tap(BTN_A); CHECK(pad.pal && pad.ptab == 7 && pad.num_val == 1 && pad.num_replace, "A on a lit number opens the palette on the dial, holding that number");
+  tap(BTN_UP); tap(BTN_A);
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "2\nB") && d.ed.cursor == 1, "A on the dial puts the turned number in place of the lit one");
+  tap(BTN_A);
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "2 2\nB") && d.ed.cursor == 3, "a second A adds a new number after it, on the same line");
+  pad.ptab = 0; pad.psel = 0; tap(BTN_A);                                        /* DUP */
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "2 2 DUP\nB"), "a word at the end of a line stays on that line");
+  tap(BTN_B);
+
+  /* the word cursor: Left/Right stop only after words and at line starts; B deletes the whole lit word */
+  vm_set_block(&s.vm, d.ed.blk, "456 CUTOFF !\nB"); desk_reload_editor(&d);
+  tap(BTN_RIGHT); CHECK(d.ed.cursor == 3, "Right goes to just after the first word");
+  tap(BTN_RIGHT); CHECK(d.ed.cursor == 10, "and jumps a whole word, not a letter");
+  tap(BTN_RIGHT); tap(BTN_RIGHT); CHECK(d.ed.cursor == 13, "a line start is a stop too");
+  tap(BTN_LEFT); tap(BTN_LEFT); tap(BTN_LEFT); tap(BTN_B);
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "CUTOFF !\nB") && d.ed.cursor == 0, "B deletes the whole number before the cursor");
+  d.ed.cursor = 2; tap(BTN_B);                                                   /* inside a word (only the desktop puts it there) */
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "!\nB"), "the cursor inside a word deletes all of it, not the left part");
+  d.ed.cursor = 2; tap(BTN_B);                                                   /* at the start of the second line */
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "! B") && d.ed.cursor == 1, "B at the start of a line joins it to the line above, with a space");
+  /* a tap of Y starts a new line at the cursor; Y held with the D-pad still selects */
+  pad_button(&pad, BTN_Y, 1); pad_button(&pad, BTN_Y, 0);
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "!\nB") && d.ed.cursor == 2, "a tap of Y breaks the line after the lit word");
+  pad_button(&pad, BTN_Y, 1); pad_button(&pad, BTN_LEFT, 1); pad_button(&pad, BTN_LEFT, 0); pad_button(&pad, BTN_Y, 0);
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "!\nB") && d.ed.anchor == 2 && d.ed.cursor == 1, "Y held with the D-pad selects and adds no line");
+  d.ed.anchor = -1;
+  /* the dial: Left/Right pick a digit, Up/Down turn it */
+  vm_set_block(&s.vm, d.ed.blk, "456 S12 DUP"); desk_reload_editor(&d); tap(BTN_RIGHT);
+  tap(BTN_A); CHECK(pad.pal && pad.ptab == 7 && pad.num_val == 456, "A on a lit number opens the dial with it");
+  tap(BTN_UP); tap(BTN_LEFT); tap(BTN_UP); tap(BTN_UP); tap(BTN_LEFT); tap(BTN_DOWN);
+  CHECK(pad.num_val == 377, "Up/Down turn the chosen digit: 456 +1 +20 -100");
+  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP);
+  CHECK(pad.num_val == 370, "a digit turns from 9 to 0 on its own, leaving the digit to its left alone");
+  tap(BTN_DOWN); CHECK(pad.num_val == 379, "and from 0 down to 9");
+  tap(BTN_B); CHECK(!pad.pal && !strcmp(d.ed.text[d.ed.blk], "456 S12 DUP"), "B closes the palette and leaves the number as it was");
+  tap(BTN_A); for (int i = 0; i < 4; i++) tap(BTN_LEFT); for (int i = 0; i < 4; i++) tap(BTN_UP);
+  CHECK(pad.num_val == 456, "the ten-thousands digit turns 0 to 3 and round");
+  tap(BTN_UP); tap(BTN_UP); tap(BTN_UP); tap(BTN_RIGHT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP);
+  CHECK(pad.num_val == 32767, "a number past 32767 stops there");
+  tap(BTN_A); CHECK(pad.pal && !strcmp(d.ed.text[d.ed.blk], "32767 S12 DUP") && d.ed.cursor == 5, "A puts the new number in its place");
+  /* the common numbers left of the dial: Left past the biggest digit, Up/Down pick, A puts one in */
+  tap(BTN_LEFT); tap(BTN_LEFT); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_DOWN);
+  CHECK(pad.num_digit == 5 && pad.num_row == 3, "Left past the dial goes into the common numbers; Down stops at the last row");
+  tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 S12 DUP") && pad.num_val == 32767, "A puts the common number in after the lit one, and onto the dial");
+  tap(BTN_LEFT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP); tap(BTN_A);
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 0 S12 DUP"), "the first column starts with 0");
+  tap(BTN_RIGHT); tap(BTN_RIGHT); CHECK(pad.num_digit == 4, "Right goes back to the dial's biggest digit");
+  tap(BTN_B); tap(BTN_RIGHT); tap(BTN_A); CHECK(pad.pal && !pad.num_replace, "on a word like S12, A opens the palette with nothing to replace");
+  tap(BTN_B);
+
+  /* a word that ends a statement, put in at the end of a line, starts the next line */
+  vm_set_block(&s.vm, d.ed.blk, "A\nB"); desk_reload_editor(&d); d.ed.cursor = 1;
+  tap(BTN_A); pad.ptab = 4; pad.psel = 1; tap(BTN_A);                            /* MEMORY, ! */
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "A !\n\nB") && d.ed.cursor == 4, "! at the end of a line opens a fresh line for the next statement");
   tap(BTN_B);
 
   /* the palette's register tab is grouped like CTRL: headings take rows of their own, and Up/Down skip them */
@@ -223,21 +279,21 @@ void test_pad(void) {
     if (pad.menu != -1) tap(BTN_B);
     snprintf(d.ed.text[0], sizeof d.ed.text[0], "alpha beta");
     d.ed.cursor = 10; d.ed.anchor = -1;
-    for (int k = 0; k < 4; k++) { pad_button(&pad, BTN_Y, 1); pad_button(&pad, BTN_LEFT, 1); pad_button(&pad, BTN_LEFT, 0); pad_button(&pad, BTN_Y, 0); }
-    CHECK(d.ed.anchor == 10 && d.ed.cursor == 6, "holding Y with the D-pad selects text");
+    pad_button(&pad, BTN_Y, 1); pad_button(&pad, BTN_LEFT, 1); pad_button(&pad, BTN_LEFT, 0); pad_button(&pad, BTN_Y, 0);
+    CHECK(d.ed.anchor == 10 && d.ed.cursor == 5, "holding Y with the D-pad selects a word");
     editor_action(3);                                                           /* Copy */
-    CHECK(strcmp(test_clip, "beta") == 0 && strcmp(d.ed.text[0], "alpha beta") == 0, "Copy puts the selection on the clipboard and leaves the text");
+    CHECK(strcmp(test_clip, " beta") == 0 && strcmp(d.ed.text[0], "alpha beta") == 0, "Copy puts the selection on the clipboard and leaves the text");
     d.ed.cursor = 0; d.ed.anchor = -1;
     editor_action(5);                                                           /* Paste */
     CHECK(strcmp(d.ed.text[0], "beta alpha beta") == 0, "Paste inserts the clipboard at the cursor, apart from the word after it");
-    CHECK(d.ed.cursor == 5, "Paste leaves the cursor after the separator, ready for the next word");
+    CHECK(d.ed.cursor == 4, "Paste drops the blank at the clipboard's start and leaves the cursor right after the pasted word");
     /* pasted text never joins a neighbour, in the middle of a line, after a word, or at the end */
     snprintf(d.ed.text[0], sizeof d.ed.text[0], "A B"); snprintf(test_clip, sizeof test_clip, "100");
     d.ed.cursor = 1; d.ed.anchor = -1; editor_action(5);                           /* on the gap between A and B */
-    CHECK(strcmp(d.ed.text[0], "A 100 B") == 0 && d.ed.cursor == 6, "Paste on the gap between two words gives one space each side");
+    CHECK(strcmp(d.ed.text[0], "A 100 B") == 0 && d.ed.cursor == 5, "Paste on the gap between two words gives one space each side");
     snprintf(d.ed.text[0], sizeof d.ed.text[0], "DUP");
     d.ed.cursor = 3; d.ed.anchor = -1; editor_action(5);
-    CHECK(strcmp(d.ed.text[0], "DUP 100 ") == 0 && d.ed.cursor == 8, "Paste at the end of a word is spaced from it and leaves a separator, so no ENT is needed");
+    CHECK(strcmp(d.ed.text[0], "DUP 100") == 0 && d.ed.cursor == 7, "Paste at the end of a word is spaced from it");
     snprintf(d.ed.text[0], sizeof d.ed.text[0], "alpha beta");
     /* New line: stand on the gap between words with the D-pad, choose it, and the gap becomes the break */
     d.ed.cursor = 5; d.ed.anchor = -1; editor_action(6);                           /* New line, on the space */
@@ -285,7 +341,7 @@ void test_pad(void) {
     snprintf(d.ed.text[0], sizeof d.ed.text[0], "alpha beta");
     d.ed.cursor = 10; d.ed.anchor = -1;
     tap(BTN_B);
-    CHECK(strcmp(d.ed.text[0], "alpha ") == 0, "B with no selection still deletes the last word");
+    CHECK(strcmp(d.ed.text[0], "alpha") == 0, "B with no selection still deletes the last word, and the space before it");
   }
 
   /* New blank patch: asks first, and changes nothing until the answer is yes */

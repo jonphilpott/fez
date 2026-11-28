@@ -16,17 +16,16 @@ static int held(const Pad *p, Button b) { return (p->held >> b) & 1; }
 
 /* ---------------------------------------------------------------- the editor's palette of words */
 
-/* A program is built by picking words. Each tab is a list; "NUMS" digits are glued together (typing 1 then 2 makes 12) and
-   ENT ends the number; every other word is followed by a space, or a line break after the words that end a statement. */
+/* A program is built by picking words. Each tab is a list, except NUMS, which is a dial for a number (see "the number
+   dial" below). Every word is kept apart from its neighbours, with a line break after the words that end a statement. */
 typedef struct { const char *name; const char *const *items; int n; } PalTab;
 #define LIST(a) a, (int)(sizeof a / sizeof *a)
 static const char *const P_STK[] = { "DUP", "DROP", "SWAP", "OVER", "ROT", "?" };
 static const char *const P_MTH[] = { "+", "-", "*", "F*", "/", "*/", "NEG", "ABS", "MIN", "MAX", "MOD", "ST", "HZ", "COLOUR", "SCALE" };
 static const char *const P_LOG[] = { "AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<" };
 static const char *const P_CHC[] = { "RND", "P" };
-static const char *const P_MEM[] = { "@", "!", "TRIG", "ROUTE", "W" };
+static const char *const P_MEM[] = { "@", "!", "TRIG", "ROUTE" };
 static const char *const P_FLW[] = { "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD" };
-static const char *const P_NUM[] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "ENT", "100", "1000", "4096", "16384", "32767" };
 /* S0..S15 are scratch registers every block shares; P0..P15 are private: each block has its own (the list was once
    called PULSERS, wrongly: P0 is a register, not pulser 0) */
 static const char *const P_SCR[] = { "S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13", "S14", "S15",
@@ -35,7 +34,7 @@ static char note_text[60][5];                  /* C1 to B5, built once */
 static const char *note_items[60];
 static const PalTab PAL[PAD_PAL_TABS] = {
   { "STACK", LIST(P_STK) }, { "MATHS", LIST(P_MTH) }, { "CHANCE", LIST(P_CHC) }, { "LOGIC", LIST(P_LOG) }, { "MEMORY", LIST(P_MEM) }, { "FLOW", LIST(P_FLW) },
-  { "NOTES", note_items, 60 }, { "NUMS", LIST(P_NUM) }, { "REGS", NULL, 0 }, { "SCRATCH", LIST(P_SCR) } };
+  { "NOTES", note_items, 60 }, { "NUMS", NULL, 0 }, { "REGS", NULL, 0 }, { "SCRATCH", LIST(P_SCR) } };
 #define PT_NOTES 6
 #define PT_NUMS 7
 #define PT_REGS 8
@@ -49,56 +48,59 @@ static const char *pal_item(const Pad *p, int tab, int i) {
 
 /* After these words a new line starts, so a program reads like Forth source (the same list the old handheld editor used). */
 static int ends_statement(const char *w) {
-  static const char *const B[] = { "L", "!", "JMP", "JZ", "JNZ", "EXIT", "YIELD", "TRIG", "ROUTE", "W" };
+  static const char *const B[] = { "L", "!", "JMP", "JZ", "JNZ", "EXIT", "YIELD", "TRIG", "ROUTE" };
   for (unsigned i = 0; i < sizeof B / sizeof *B; i++) if (!strcmp(w, B[i])) return 1;
   return 0;
 }
 
 static void type_string(Desk *d, const char *s) { for (; *s; s++) desk_text(d, *s); }
 
-/* The editor's text is a plain string with a cursor, but on the handheld it is really a list of words, so an insertion
-   must keep the words apart wherever the cursor is: a space before the new word unless one is already there, and a
-   separator after it (a line break after the words that end a statement). Without this, a 1 put in front of CASTEP
-   would give 1CASTEP.
-   `glue` is for digits of a number being built from the NUMS tab: a digit joins the digit before it
-   instead of starting a new word, and the cursor stays in front of the separator so the next digit can join too. */
+/* The editor's text is a plain string with a cursor, but the palette puts in whole words, so an insertion must keep the
+   words apart wherever the cursor is. Without this, a 1 put in front of CASTEP would give 1CASTEP. */
 static int blank(char c) { return c == ' ' || c == '\n' || c == '\0'; }
 
-static void insert_token(Pad *p, const char *w, int glue, int newline_after) {
+/* The desktop's F3 palette: the cursor is a text cursor there, so it is left after a separator, ready for typing.
+     1) a space before the word unless one is there already;  2) the word;
+     3) a space after it is stepped over; otherwise one is made (a line break after a word that ends a statement).
+   A line break is never stepped over: that would carry the cursor onto the next line. */
+static void insert_token(Pad *p, const char *w, int newline_after) {
   Desk *d = p->d;
   const char *t = d->ed.text[d->ed.blk];
   char before = d->ed.cursor > 0 ? t[d->ed.cursor - 1] : '\0';
-  int joins = glue && before >= '0' && before <= '9';
-  if (!blank(before) && !joins) desk_text(d, ' ');                      /* 1) keep it apart from the word before */
-  type_string(d, w);                                                   /* 2) the word itself */
+  if (!blank(before)) desk_text(d, ' ');                                /* 1) */
+  type_string(d, w);                                                   /* 2) */
+  t = d->ed.text[d->ed.blk];
+  if (t[d->ed.cursor] == ' ') { desk_key(d, KEY_RIGHT, 0); return; }    /* 3) */
+  desk_text(d, newline_after ? '\n' : ' ');
+}
+
+/* The handheld's insertion. Its cursor stops only just after a word or at the start of a line (see the word cursor in
+   tab_editor.c), and it stays that way after an insertion: the cursor ends right after the new word, which is then the
+   lit one. There is no hidden separator to step over.
+     1) a space before the word, unless it starts a line or follows a blank;
+     2) the word;
+     3) after a word that ends a statement, the rest of the line moves to a new line (unless a space follows: then the
+        word went into the middle of a line, which is left as it is); otherwise a space if a word follows directly. */
+static void insert_hand(Pad *p, const char *w, int stmt) {
+  Desk *d = p->d;
+  const char *t = d->ed.text[d->ed.blk];
+  char before = d->ed.cursor > 0 ? t[d->ed.cursor - 1] : '\0';
+  if (!blank(before)) desk_text(d, ' ');                                /* 1) */
+  type_string(d, w);                                                   /* 2) */
   t = d->ed.text[d->ed.blk];
   char after = t[d->ed.cursor];
-  if (after == ' ' || after == '\n') { if (!glue) desk_key(d, KEY_RIGHT, 0); return; }   /* 3) a separator is already there: step over it (a digit stays in front of it) */
-  desk_text(d, glue ? ' ' : newline_after ? '\n' : ' ');               /*    otherwise make one ... */
-  if (glue) desk_key(d, KEY_LEFT, 0);                                   /*    ... and a digit stays in front of it, so the next digit joins */
+  if (stmt && after != ' ') desk_key(d, KEY_ENTER, 0);                  /* 3) a new line (newline() in tab_editor.c) */
+  else if (!blank(after)) { desk_text(d, ' '); d->ed.cursor--; }        /*    or a space, with the cursor kept right after the word */
 }
 
 static void insert_word(Pad *p, const char *w) {
-  Desk *d = p->d;
-  if (p->ptab == PT_NUMS && !strcmp(w, "ENT")) {                        /* ENT ends a number: move on past the separator, making one if need be */
-    const char *t = d->ed.text[d->ed.blk];
-    char before = d->ed.cursor > 0 ? t[d->ed.cursor - 1] : '\0', after = t[d->ed.cursor];
-    if (after == ' ' || after == '\n') desk_key(d, KEY_RIGHT, 0);
-    else if (!blank(before)) desk_text(d, ' ');
-    return;
-  }
-  int digit = p->ptab == PT_NUMS && strlen(w) == 1;                     /* a digit builds a number; 100, 1000 ... are whole words */
-  insert_token(p, w, digit, p->ptab != PT_NUMS && ends_statement(w));
+  p->num_replace = 0;                                                   /* a word went in: the dial no longer stands for the lit number */
+  if (p->d->handheld) insert_hand(p, w, ends_statement(w));
+  else insert_token(p, w, ends_statement(w));
 }
 
-/* Delete back to the start of the previous word (and any blanks just before the cursor). */
-static void delete_word(Desk *d) {
-  if (d->ed.anchor >= 0 && d->ed.anchor != d->ed.cursor) { desk_key(d, KEY_BACKSPACE, 0); return; }   /* a selection (held Y and the D-pad): delete just that */
-  const char *t = d->ed.text[d->ed.blk];
-  int c = d->ed.cursor;
-  while (c > 0 && (t[c - 1] == ' ' || t[c - 1] == '\n')) { desk_key(d, KEY_BACKSPACE, 0); c--; }
-  while (c > 0 && t[c - 1] != ' ' && t[c - 1] != '\n') { desk_key(d, KEY_BACKSPACE, 0); c--; }
-}
+/* Delete the word before the cursor, all of it (Ctrl+Backspace in tab_editor.c: one undo step). */
+static void delete_word(Pad *p) { p->num_replace = 0; desk_key(p->d, KEY_BACKSPACE, MOD_CTRL); }
 
 /* ---------------------------------------------------------------- menu */
 
@@ -220,10 +222,62 @@ static void name_key(Pad *p, Button b) {
   else if (b == BTN_Y) desk_key(d, KEY_ESC, 0);
 }
 
+/* ---------------------------------------------------------------- the number dial (the palette's NUMS tab)
+
+   A number is not built from digit buttons: NUMS shows it as five digits (registers and literals run 0 to 32767).
+   Left/Right pick a digit, Up/Down turn it, A puts the number in. A in the editor with a number lit opens the palette
+   here, with that number on the dial, and then A puts the new number in its place (p->num_replace) instead of after it;
+   any other word put in, or a deletion, ends that, so the next A adds a new number. Changing a number is turning it. */
+
+/* The number just before the cursor: where it starts, or -1 if the lit word is not a plain number. */
+static int lit_number(Desk *d, int *value) {
+  const char *t = d->ed.text[d->ed.blk];
+  int c = d->ed.cursor, a = c;
+  if (!blank(t[c])) return -1;                                          /* the cursor is not just after a word */
+  while (a > 0 && t[a - 1] >= '0' && t[a - 1] <= '9') a--;
+  if (a == c || c - a > 5 || (a > 0 && !blank(t[a - 1]))) return -1;  /* no digits, too long, or part of a word like S12 */
+  *value = atoi(t + a);
+  return a;
+}
+
+/* Common numbers, in two columns of four on the left of the dial: the first column 0, 1, 2, 100, the second 1000 ... 32767
+   (half and full scale). Left past the dial's biggest digit goes into them: p->num_digit 5 is the second column, 6 the
+   first (so Left keeps going left), and p->num_row the row. Up/Down there move; A puts the number in. */
+static const int PRESETS[8] = { 0, 1, 2, 100, 1000, 4096, 16384, 32767 };
+#define PRESET_ROWS 4
+static int preset_at(const Pad *p) { return PRESETS[(6 - p->num_digit) * PRESET_ROWS + p->num_row]; }
+
+static void dial_key(Pad *p, Button b) {
+  static const int STEP[5] = { 1, 10, 100, 1000, 10000 };
+  if (b == BTN_LEFT && p->num_digit < 6) p->num_digit++;               /* the digits are drawn left to right, biggest first, then the presets */
+  else if (b == BTN_RIGHT && p->num_digit > 0) p->num_digit--;
+  else if ((b == BTN_UP || b == BTN_DOWN) && p->num_digit >= 5)        /* in the presets: a row up or down */
+    p->num_row = fez_clamp(p->num_row + (b == BTN_DOWN ? 1 : -1), 0, PRESET_ROWS - 1);
+  else if (b == BTN_UP || b == BTN_DOWN) {
+    /* Each digit turns on its own, like one wheel of a combination lock: 9 up gives 0 and the digit to its left stays
+       put. The ten-thousands digit only turns 0..3, and a number past 32767 stops there. */
+    int step = STEP[p->num_digit], base = p->num_digit == 4 ? 4 : 10;
+    int old = p->num_val / step % 10, now = (old + (b == BTN_UP ? 1 : base - 1)) % base;
+    p->num_val = fez_clamp(p->num_val + (now - old) * step, 0, 32767);
+  }
+}
+
+/* A on the dial: the number in place of the lit one (see above), or after it as a new word. */
+static void dial_put(Pad *p) {
+  Desk *d = p->d;
+  if (p->num_digit >= 5) p->num_val = preset_at(p);                     /* a preset goes in, and onto the dial, to turn from there */
+  char buf[8]; snprintf(buf, sizeof buf, "%d", p->num_val);
+  int v, a = p->num_replace ? lit_number(d, &v) : -1;
+  if (a >= 0) { d->ed.anchor = a; type_string(d, buf); p->num_replace = 0; }   /* select the old number and type over it: one undo step */
+  else insert_word(p, buf);
+}
+
 /* ---------------------------------------------------------------- palette keys */
 
 static void palette_key(Pad *p, Button b) {
   Desk *d = p->d;
+  if (p->ptab == PT_NUMS && b <= BTN_RIGHT) { dial_key(p, b); return; }   /* the D-pad turns the dial (BTN_UP..BTN_RIGHT come first) */
+  if (p->ptab == PT_NUMS && b == BTN_A) { dial_put(p); return; }
   int n = pal_count(p, p->ptab);
   if (b == BTN_LEFT) p->psel = (p->psel + n - 1) % n;
   else if (b == BTN_RIGHT) p->psel = (p->psel + 1) % n;
@@ -243,7 +297,7 @@ static void palette_key(Pad *p, Button b) {
   else if (b == BTN_A) insert_word(p, pal_item(p, p->ptab, p->psel));
   else if (b == BTN_B) p->pal = 0;
   else if (b == BTN_X) desk_key(d, KEY_ENTER, MOD_CTRL);           /* apply the block */
-  else if (b == BTN_Y) delete_word(d);
+  else if (b == BTN_Y) delete_word(p);
 }
 
 /* ---------------------------------------------------------------- the button help page */
@@ -265,7 +319,13 @@ static const char *const HELP_LINES[] = {
   "Sticks     modulation pots MP0 to MP3",
   "",
   "SCREENS",
-  "Editor     build programs from words",
+  "Editor     build programs from words: the",
+  "           cursor jumps word to word, A adds",
+  "           a word after it, B deletes the lit",
+  "           word, a tap of Y starts a new line.",
+  "           NUMS in the palette is a dial: L/R",
+  "           digit, U/D turn. A on a lit number",
+  "           opens it there, to change it",
   "Patches    load, save (X), delete (B)",
   "Control    every register, in units",
   "Devices    cellular, Lorenz, quantiser,",
@@ -311,8 +371,12 @@ static void screen_key(Pad *p, Button b) {
   int overlay_q = tab == TAB_PATCHES && d->pat.mode != PAT_NORMAL;   /* a question (overwrite? delete?) is open: A says yes, B no */
   switch (tab) {
     case TAB_EDITOR:
-      if (b == BTN_A) { p->pal = 1; p->ref = 0; p->psel = 0; }
-      else if (b == BTN_B) delete_word(d);
+      if (b == BTN_A) {
+        int v;
+        p->pal = 1; p->ref = 0; p->psel = 0; p->num_replace = 0;
+        if (lit_number(d, &v) >= 0) { p->ptab = PT_NUMS; p->num_val = v; p->num_digit = 0; p->num_replace = 1; }   /* a lit number: open on the dial, to change it */
+      }
+      else if (b == BTN_B) delete_word(p);
       else if (b == BTN_X) desk_key(d, KEY_ENTER, MOD_CTRL);
       break;
     case TAB_PATCHES:
@@ -416,8 +480,16 @@ void pad_button(Pad *p, Button b, int down) {
     desk_gamepad_dpad(p->d, bit, down);                      /* (a release always reaches it, even with R2 held by then, or the note would hang) */
     return;
   }
-  if (!down) { p->held &= ~(1u << b); return; }
+  if (!down) {
+    p->held &= ~(1u << b);
+    /* A tap of Y in the editor (down and up with nothing pressed between) starts a new line at the cursor; Y held with
+       the D-pad still selects. The tap acts on release, because only then is it known that no D-pad press came. */
+    if (b == BTN_Y && p->y_alone && cur_tab(p) == TAB_EDITOR && !p->pal && !p->help && p->menu == MENU_CLOSED) desk_key(p->d, KEY_ENTER, 0);
+    if (b == BTN_Y) p->y_alone = 0;
+    return;
+  }
   if (held(p, b)) return;                                    /* the operating system's own key repeat: ignore, we do our own */
+  p->y_alone = b == BTN_Y && cur_tab(p) == TAB_EDITOR && !p->pal && !p->help && p->menu == MENU_CLOSED;   /* any other press while Y is down makes Y a Shift, not a tap */
   p->held |= 1u << b;
   press(p, b);
   p->repeat_at[b] = p->d->now_ms + 380;
@@ -438,9 +510,10 @@ static const char *tab_hint(const Pad *p) {
   if (p->menu != MENU_CLOSED) return "L/R tab  A choose  B close";
   if (cur_tab(p) == TAB_PATCHES && d->pat.mode == PAT_NAMING) return "L/R A add B del X ok Y no";
   if (cur_tab(p) == TAB_PATCHES && d->pat.mode != PAT_NORMAL) return "A yes  B no";
+  if (p->pal && cur_tab(p) == TAB_EDITOR && p->ptab == PT_NUMS) return p->num_digit >= 5 ? (p->num_replace ? "U/D pick  A replace  R dial" : "U/D pick  A put in  R dial") : p->num_replace ? "L/R digit U/D turn A replace" : "L/R digit U/D turn A put in";
   if (p->pal && cur_tab(p) == TAB_EDITOR) return "A insert B close X apply Y del";
   switch (cur_tab(p)) {
-    case TAB_EDITOR:  return "A words  B del  X apply  Y select";
+    case TAB_EDITOR:  return "A words B del X apply Y line";
     case TAB_PATCHES: return "A load  X save  B delete  L2 list";
     case TAB_CTRL:    return "A/B +/-  Y coarse  X units";
     case TAB_DEVICES:                       /* X is the page's main action (see action() in tab_devices.c) */
@@ -494,16 +567,16 @@ static void draw_menu(Pad *p) {
 }
 
 /* One word's help for the desktop palette: a word of the language gives its stack picture and what it does (words.c), a
-   register its line from HELP_TABLE, a note its pitch; the NUMS list explains itself. The same tables feed the manual. */
+   register its line from HELP_TABLE, a note its pitch; the NUMS dial explains itself. The same tables feed the manual. */
 static void word_help(const Pad *p, int tab, int i, char *out, size_t n) {
-  const char *w = pal_item(p, tab, i);
   out[0] = 0;
-  if (tab == PT_NUMS) {
-    if (!strcmp(w, "ENT")) snprintf(out, n, "ENT ends the number being built, so the next digit starts a new one.");
-    else if (strlen(w) == 1) snprintf(out, n, "The digit %s. Digits put in one after another join into one number; ENT ends it.", w);
-    else snprintf(out, n, "The number %s.", w);
+  if (tab == PT_NUMS) {                                          /* the dial has no items: check it before pal_item */
+    if (p->num_digit >= 5) snprintf(out, n, "The number %d, a common one. A puts it in%s; Right goes back to the dial.", preset_at(p), p->num_replace ? " in place of the lit number" : "");
+    else snprintf(out, n, "The number %d. Left/Right pick a digit, Up/Down turn it (0 to 32767); A puts it in%s. Left past the first digit: common numbers. There is no minus sign: write 5 NEG.",
+                  p->num_val, p->num_replace ? " in place of the lit number" : "");
     return;
   }
+  const char *w = pal_item(p, tab, i);
   if (tab == PT_NOTES) {                                         /* NOTES: C1 is MIDI note 24, and a pitch is 256 to a semitone */
     snprintf(out, n, "%s: a pitch, %d (MIDI note %d times 256). Store it in PITCH to play it, or add ST semitones to it.", w, (24 + i) * 256, 24 + i);
     return;
@@ -522,9 +595,46 @@ static void word_help(const Pad *p, int tab, int i, char *out, size_t n) {
 /* s is the text scale (1 on the handheld, the desktop's own size there) and rows the number of rows of words shown.
    The handheld draws it full width over its status bar; the desktop over the bottom of the editor's tile (its status
    lines included), with a line of keys at the bottom. */
+/* A small triangle, 5 pixels wide and 3 high (times the scale s), pointing up or down, its top-left corner at (x, y). */
+static void triangle(Canvas *cv, int x, int y, int up, int s, uint32_t col) {
+  for (int r = 0; r < 3; r++) {
+    int wide = up ? r : 2 - r;                                          /* half-width of this pixel row: the point is 1 wide */
+    gfx_fill(cv, x + (2 - wide) * s, y + r * s, (2 * wide + 1) * s, s, col);
+  }
+}
+
+/* The NUMS page, from `top` down (about 33 pixels at scale 1) across the width w from x. On the left the presets, two
+   columns of four, the chosen one highlighted as in a word list (only while the cursor is in them). On the right the dial:
+   five big digits, each with an arrow above and below it (Up and Down turn it); the chosen digit is amber in a frame, its
+   arrows amber too. Leading zeros are dim: they are not written. */
+static void draw_dial(Pad *p, int x, int w, int top, int s) {
+  Canvas *cv = &p->d->cv;
+  int colw = 32 * s, rh = 10 * s;                                       /* a preset column fits "32767" (5 letters of 5 pixels) and a margin */
+  for (int i = 0; i < 8; i++) {
+    int col = i / PRESET_ROWS, row = i % PRESET_ROWS, cx = x + 4 * s + col * colw, cy = top + row * rh;
+    int sel = p->num_digit == 6 - col && p->num_row == row;
+    char t[8]; snprintf(t, sizeof t, "%d", PRESETS[i]);
+    if (sel) gfx_fill(cv, cx - 1, cy - 1, colw - 1, rh, gfx_colour(COL_AMBD));
+    gfx_text(cv, cx, cy, t, s, gfx_colour(sel ? COL_AMB : COL_FG));
+  }
+  char buf[8]; snprintf(buf, sizeof buf, "%05d", p->num_val);
+  int left = x + 4 * s + 2 * colw, cx = (left + x + w) / 2;             /* the dial is centred in the room right of the presets */
+  int lead = 1, pitch = 14 * s, dx = cx - (5 * pitch) / 2 + 2 * s, dy = top + 10 * s;
+  for (int i = 0; i < 5; i++) {
+    int digit = 4 - i, sel = digit == p->num_digit;                     /* digit: 4 is the ten-thousands, 0 the ones */
+    if (buf[i] != '0' || digit == 0) lead = 0;
+    char c[2] = { buf[i], 0 };
+    gfx_text(cv, dx + i * pitch, dy, c, 2 * s, gfx_colour(sel ? COL_AMB : lead ? COL_DIM : COL_FG));
+    if (sel) gfx_frame(cv, dx + i * pitch - 3 * s, dy - 3 * s, pitch - s, 21 * s, gfx_colour(COL_AMB));
+    uint32_t ac = gfx_colour(sel ? COL_AMB : COL_DIM);
+    triangle(cv, dx + i * pitch + 2 * s, dy - 9 * s, 1, s, ac);         /* the digit is 8 pixels wide: the arrows sit over its middle */
+    triangle(cv, dx + i * pitch + 2 * s, dy + 20 * s, 0, s, ac);
+  }
+}
+
 static void draw_palette(Pad *p, int s, int rows) {
   Desk *d = p->d; Canvas *cv = &d->cv;
-  int desk = !d->handheld, n = pal_count(p, p->ptab), cw = 41 * s, rh = 10 * s;
+  int desk = !d->handheld, n = pal_count(p, p->ptab), cw = 41 * s, rh = 10 * s;   /* cw: a column, 8 letters wide (cut to fit, below) */
   int help = desk ? 3 : p->ref ? 5 : 0;                     /* lines for the highlighted word's help: the desktop, and the handheld's Reference */
   int h = rows * rh + 24 * s + (help ? (help + 1) * rh : 0); /* (+1: the line of keys under the help) */
   int x = 4, w = cv->w - 8, y = cv->h - 13 - h;
@@ -532,6 +642,7 @@ static void draw_palette(Pad *p, int s, int rows) {
     x = d->rect[d->focus].x; w = d->rect[d->focus].w; y = d->rect[d->focus].y + d->rect[d->focus].h - h;
     if (d->ed.cur_y >= 0 && d->ed.cur_y + rh > y) y = d->rect[d->focus].y;
   }
+  if (cw > (w - 8 * s) / PAL_COLS) cw = (w - 8 * s) / PAL_COLS;   /* the columns fit inside the frame, so the last one's highlight keeps the same margin as the first */
   panel(d, x, y, w, h);
   char t[64];
   if (!desk) snprintf(t, sizeof t, "%s  (L2/R2 tab)", PAL[p->ptab].name);
@@ -556,6 +667,7 @@ static void draw_palette(Pad *p, int s, int rows) {
     for (int i = 0; i < nl; i++) colours[i] = i == 0 ? COL_CYN : COL_FG;
     view_lines_scroll(&hv, 0, 0, help, lines, colours, nl, p->help_since);
   }
+  if (p->ptab == PT_NUMS) { draw_dial(p, x, w, y + 16 * s, s); return; }
   if (p->ptab == PT_REGS) {                                 /* grouped under CTRL's headings: each cell and heading has its own grid row */
     int sel_row = p->cells[p->psel].row, top = sel_row - rows / 2;
     if (top > p->reg_rows - rows) top = p->reg_rows - rows;
@@ -680,7 +792,7 @@ int pad_desk_key(Pad *p, int key, int mods) {
     case KEY_ENTER: palette_key(p, BTN_A); break;                                  /* put the word in at the cursor */
     case KEY_BACKSPACE:                                          /* takes back a typed letter; with none, deletes the word before the cursor */
       if (nf > 0) { p->find[nf - 1] = 0; if (nf > 1) find_word(p); }
-      else palette_key(p, BTN_Y);
+      else delete_word(p);
       return 1;
     default: return 1;                                           /* any other key does nothing while it is open */
   }

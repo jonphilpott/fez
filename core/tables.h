@@ -21,7 +21,6 @@ typedef struct {
   const char *listen;       /* what to listen for */
   Preset presets[PATCH_MAX_PRESETS];   /* the list ends at the first unused entry (address 0, which no preset uses) */
   const char *blocks[16];   /* source text of each block ("" = empty) */
-  const char *words[16];
   PulserDef pulsers[4];
   int nroutes;   RouteSpec routes[PATCH_MAX_ROUTES];
   int nsetup;    int setup[8];   /* blocks to run once at load */

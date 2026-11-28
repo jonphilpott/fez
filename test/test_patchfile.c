@@ -22,7 +22,7 @@ static int same_setup(const FezSynth *a, const FezSynth *b) {
   if (a->ca.rule != b->ca.rule || a->ca.row != b->ca.row || a->ca.tap != b->ca.tap || a->ca.trig != b->ca.trig) return 0;
   if (a->mem[REG_LZRATE] != b->mem[REG_LZRATE] || a->lz.rho != b->lz.rho || a->lz.trig != b->lz.trig) return 0;
   for (int i = 0; i < NUM_BLOCKS; i++)
-    if (strcmp(a->vm.blocks[i].src, b->vm.blocks[i].src) || strcmp(a->vm.word_src[i], b->vm.word_src[i])) return 0;
+    if (strcmp(a->vm.blocks[i].src, b->vm.blocks[i].src)) return 0;
   return 1;
 }
 
@@ -129,13 +129,10 @@ void test_patchfile(void) {
     patchfile_read(&copy, longtext, &back, err, sizeof err);
     CHECK(strlen(back.desc) == PATCH_TEXT_MAX - 1, "an overlong description is cut to fit"); }
 
-  /* word source longer than a word can hold is refused, so what runs is always what a save would write */
-  { static char longword[1000];
-    int n = snprintf(longword, sizeof longword, "FEZ PATCH 1\nword 0\n> \\ ");
-    memset(longword + n, 'c', 300); n += 300;
-    snprintf(longword + n, sizeof longword - n, "\n> 7\n");
-    fez_init(&copy, 7);
-    CHECK(patchfile_read(&copy, longword, &back, err, sizeof err) >= 1, "word source over the word limit is reported"); }
+  /* words (W) are gone: an old file's word and its source are read without complaint and dropped, and the block after it still loads */
+  fez_init(&copy, 7);
+  CHECK(patchfile_read(&copy, "FEZ PATCH 3\nword 0\n> 8 SHL S3 @ +\nblock 2\n> 1 GATE !\n", &back, err, sizeof err) == 0
+        && !strcmp(copy.vm.blocks[2].src, "1 GATE !"), "an old file's words are ignored, and what follows still loads");
 
   /* routes are written and read by source NAME, so renumbering the sources can never change a saved patch */
   fez_init(&orig, 7); fez_load_blank(&orig);
