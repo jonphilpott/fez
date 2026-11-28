@@ -9,18 +9,21 @@ licence text is in the source archive below.
 
 The complete source code for all of it, with the files that control how the
 image is built (the Buildroot build system at the version used, and this
-repository's os/ folder), is in the file
+repository's os/ folder), is in a file named
 
     FEZ-usb-source-vX.Y.Z.tar.gz
 
-on the same GitHub release page as the image you downloaded:
+on the GitHub releases page:
 
     https://github.com/jonphilpott/fez/releases
 
-X.Y.Z is the version in the image's file name. The archive holds manifest.csv
-(every package, its version and licence), a folder of licence texts, and
-README-SOURCE.txt, which says how to rebuild the image.
+The archive is attached only to a release in which the system part of the
+image changed, and it stays correct for every later release until the next one
+has its own. So take the newest release, at or before the version in your
+image's file name, that has the file. The archive holds manifest.csv (every package, its
+version and licence), a folder of licence texts, and README-SOURCE.txt,
+which says how to rebuild the image.
 
-If a release is ever missing that file, open an issue at
+If you cannot find the file, open an issue at
 https://github.com/jonphilpott/fez/issues and it will be put there. This offer
 holds for at least three years after the release.
