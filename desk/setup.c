@@ -29,10 +29,11 @@ static const char *const MODE_NAMES[CC_MODES] = { "abs", "rel64", "rel2c" };
 void setup_defaults(Setup *s) {
   memset(s, 0, sizeof *s);
   for (int i = 0; i < NUM_POTS; i++) s->pot[i].cc = -1;      /* nothing mapped until you choose */
+  s->pad_swap = 1;
 }
 
 int setup_write(const Setup *s, char *out, int cap) {
-  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\n", s->audio, s->midi, s->chan);
+  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\n", s->audio, s->midi, s->chan, s->pad_swap);
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
     else n += snprintf(out + n, (size_t)(cap - n), "pot %d %d %s\n", i, s->pot[i].cc, MODE_NAMES[s->pot[i].mode]);
@@ -54,6 +55,7 @@ void setup_read(Setup *s, const char *text) {
     if (!strncmp(line, "audio ", 6)) take_name(s->audio, line, 6);
     else if (!strncmp(line, "midi ", 5)) take_name(s->midi, line, 5);
     else if (sscanf(line, "channel %d", &ch) == 1) s->chan = fez_clamp(ch, 0, 16);
+    else if (sscanf(line, "padswap %d", &ch) == 1) s->pad_swap = ch != 0;
     else if (sscanf(line, "pot %d %15s %15s", &i, a, m) == 3 && i >= 0 && i < NUM_POTS) {
       s->pot[i].cc = sscanf(a, "%d", &cc) == 1 ? fez_clamp(cc, 0, 127) : -1;     /* "off" (or anything not a number) is unmapped */
       for (int k = 0; k < CC_MODES; k++) if (!strcmp(m, MODE_NAMES[k])) s->pot[i].mode = k;

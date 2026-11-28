@@ -1096,6 +1096,7 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
   <li><b>New blank patch</b>: throw the current patch away and start empty. It takes you to the Patches screen and opens a question box: <b>A</b> yes, <b>B</b> no. Deleting or replacing a saved patch asks the same way.</li>
   <li><b>Record to WAV</b>: start or stop a recording.</li>
   <li><b>Pulsers</b>: switch them all off or on.</li>
+  <li><b>Swap A/B and X/Y</b>: a tick box, on at first because the Brick reports A and B the wrong way round. Untick it for another handheld or a gamepad whose buttons come out swapped. FEZ remembers the choice (in <code>FEZ/setup.txt</code>).</li>
   <li><b>Button help</b>: a list of these buttons, on the device.</li>
   <li><b>Quit</b>: leave FEZ and return to the launcher.</li>
 </ul>
@@ -1120,12 +1121,12 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
 
 <h3 id="on-a-computer">The handheld on a computer</h3>
 
-<p>The handheld screens also run on a computer: start FEZ with <code>fez --brick</code>. This is handy for trying them out, or for showing them to a room on a projector. Plug in a gamepad, before or after starting, and it works as the Brick's buttons: the shoulder buttons and triggers are L1, R1, L2 and R2, Start and Back are Start and Select, the Guide button (the one with the logo) is Menu, and the sticks are the pots. Without a pad the keyboard stands in: the arrows are the D-pad, <b>X</b> <b>Z</b> are A and B, <b>S</b> <b>A</b> are X and Y, <b>Q</b> <b>W</b> <b>E</b> <b>R</b> the shoulders, <b>Return</b> Start, <b>Shift</b> Select, <b>Esc</b> Menu, and <b>-</b> and <b>=</b> the volume.</p>
+<p>The handheld screens also run on a computer: start FEZ with <code>fez --brick</code>. This is handy for trying them out, or for showing them to a room on a projector. Plug in a gamepad, before or after starting, and it works as the Brick's buttons: the shoulder buttons and triggers are L1, R1, L2 and R2, Start and Back are Start and Select, the Guide button (the one with the logo) is Menu, and so are a click of the right stick and the Share or Capture button, and the sticks are the pots. Without a pad the keyboard stands in: the arrows are the D-pad, <b>X</b> <b>Z</b> are A and B, <b>S</b> <b>A</b> are X and Y, <b>Q</b> <b>W</b> <b>E</b> <b>R</b> the shoulders, <b>Return</b> Start, <b>Shift</b> Select, <b>Esc</b> Menu, and <b>-</b> and <b>=</b> the volume.</p>
 
 <ul>
   <li><b>Ctrl+F</b> switches full screen on and off, and <code>fez --brick --fullscreen</code> starts that way. The picture grows by whole numbers, so it stays sharp; on a 1920 by 1080 projector it is five times 384 by 216.</li>
-  <li>The Brick's A and B arrive swapped, so FEZ swaps them back, and X and Y with them. On an ordinary pad that puts them the wrong way round: start FEZ with the setting <code>FEZ_PAD_SWAP=0</code> (<code>FEZ_PAD_SWAP=0 fez --brick</code>) to turn the swap off.</li>
-  <li>On macOS the Guide button is often taken by the system. If Menu does not open, press <b>Esc</b>.</li>
+  <li>The Brick's A and B arrive swapped, so FEZ swaps them back, and X and Y with them. On an ordinary pad that puts them the wrong way round: untick <b>Swap A/B and X/Y</b> in the menu's MENU tab. (Until you do, the buttons you need are the ones opposite: on an Xbox-style pad, B where the screen says A.) For a script, <code>FEZ_PAD_SWAP=0 fez --brick</code> starts with the swap off.</li>
+  <li>macOS keeps the Guide button for itself, so there use a click of the right stick for Menu (or <b>Esc</b> on the keyboard).</li>
 </ul>
 </section>
 <section class="chapter" id="patches">

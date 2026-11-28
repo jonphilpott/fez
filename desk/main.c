@@ -277,10 +277,10 @@ static Button key_to_button(SDL_Keycode k) {
 /* A game controller's buttons (the Brick shows up as one). SDL names buttons by position on an Xbox pad: A is the bottom
    one. The Brick is laid out like a Nintendo pad (A right, B bottom, X top, Y left), so its A and B arrive swapped. Measured on
    a real Brick, 25 Nov 2026 (A and B; X and Y assumed to follow). Swapping A with B and X with Y is therefore the default;
-   FEZ_PAD_SWAP=0 turns it off for a pad with the Xbox layout. */
+   the handheld Menu's "Swap A/B and X/Y" checkbox turns it off for a pad with the Xbox layout (desk.setup.pad_swap, saved in
+   setup.txt), and so does FEZ_PAD_SWAP=0 at start. */
 static Button controller_to_button(Uint8 b) {
-  static int swap = -1;
-  if (swap < 0) { const char *e = getenv("FEZ_PAD_SWAP"); swap = !(e && e[0] == '0'); }
+  int swap = desk.setup.pad_swap;
   switch (b) {
     case SDL_CONTROLLER_BUTTON_DPAD_UP: return BTN_UP;       case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return BTN_DOWN;
     case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return BTN_LEFT;   case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return BTN_RIGHT;
@@ -289,6 +289,9 @@ static Button controller_to_button(Uint8 b) {
     case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: return BTN_L1;  case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: return BTN_R1;
     case SDL_CONTROLLER_BUTTON_START: return BTN_START;      case SDL_CONTROLLER_BUTTON_BACK: return BTN_SELECT;
     case SDL_CONTROLLER_BUTTON_GUIDE: return BTN_MENU;
+    /* macOS keeps the Guide button (the one with the logo) for itself, so Menu is also on two buttons it leaves alone:
+       a click of the right stick, which every modern pad has, and Share / Capture (SDL's MISC1) where there is one. */
+    case SDL_CONTROLLER_BUTTON_RIGHTSTICK: case SDL_CONTROLLER_BUTTON_MISC1: return BTN_MENU;
     default: return BTN_COUNT;
   }
 }
@@ -367,8 +370,11 @@ int main(int argc, char **argv) {
     }
   }
 
-  /* The F2 setup page (desktop only): the saved choices, then the devices they name. */
-  if (!brick_mode) { desk.setup_scan = setup_scan; desk.setup_apply = setup_apply; setup_load(); }
+  /* The saved setup: the F2 page's choices (the page is desktop only) and the handheld's pad swap, then the devices they name.
+     The handheld saves through setup_apply too (SETUP_SAVE, from its Menu). FEZ_PAD_SWAP, if set, overrides the saved swap. */
+  desk.setup_apply = setup_apply; setup_load();
+  if (!brick_mode) desk.setup_scan = setup_scan;
+  { const char *e = getenv("FEZ_PAD_SWAP"); if (e) desk.setup.pad_swap = e[0] != '0'; }
   if (patch_arg) desk_patches_load_path(&desk, patch_arg);   /* before the audio starts, so the first sound is the patch's */
   if (open_audio(desk.setup.audio) < 0) { fprintf(stderr, "audio: %s\n", SDL_GetError()); SDL_Quit(); return 1; }
   if (desk.setup.midi[0] && midi_open(desk.setup.midi) != 0) desk_say(&desk, "THE SAVED MIDI INPUT IS NOT THERE (F2 TO CHOOSE)");
@@ -392,7 +398,13 @@ int main(int argc, char **argv) {
         Button b = key_to_button(ev.key.keysym.sym);
         if (b != BTN_COUNT) { SDL_LockAudioDevice(dev); pad_button(&pad, b, ev.type == SDL_KEYDOWN); SDL_UnlockAudioDevice(dev); }
       } else if (brick_mode && (ev.type == SDL_CONTROLLERBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONUP)) {
-        Button b = controller_to_button(ev.cbutton.button);
+        /* A release goes to the button its press went to, even if the mapping changed in between: ticking "Swap A/B and X/Y"
+           with A would otherwise send that A's release as B, leaving A held, and the next A would look like a key repeat. */
+        static Button pressed_as[SDL_CONTROLLER_BUTTON_MAX];
+        Uint8 cb = ev.cbutton.button;
+        Button b = cb < SDL_CONTROLLER_BUTTON_MAX ? controller_to_button(cb) : BTN_COUNT;
+        if (b != BTN_COUNT && ev.type == SDL_CONTROLLERBUTTONDOWN) pressed_as[cb] = b;
+        else if (b != BTN_COUNT) b = pressed_as[cb];
         if (b != BTN_COUNT) { SDL_LockAudioDevice(dev); pad_button(&pad, b, ev.type == SDL_CONTROLLERBUTTONDOWN); SDL_UnlockAudioDevice(dev); }
       } else if (brick_mode && ev.type == SDL_CONTROLLERAXISMOTION &&
                  (ev.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || ev.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) {   /* the lower shoulder buttons are analogue triggers: past halfway is a press */

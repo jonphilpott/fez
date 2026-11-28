@@ -86,6 +86,8 @@ typedef struct {
   char midi[SETUP_NAME];                     /* the MIDI input's name; "" = none */
   int chan;                                  /* the MIDI channel listened to: 0 = every channel, or 1..16 */
   struct { int cc, mode; } pot[NUM_POTS];    /* cc -1 = no CC moves this pot */
+  int pad_swap;                              /* the handheld UI: swap a gamepad's A with B and X with Y (1, the default: the Brick
+                                                needs it; 0 for an Xbox-style pad). A checkbox in the handheld's Menu. */
 } Setup;
 
 /* One setting on a device or buffer page: its label, register, range, and the step for a key press (coarse with Shift). */
