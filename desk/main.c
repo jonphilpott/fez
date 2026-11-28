@@ -296,6 +296,65 @@ static Button controller_to_button(Uint8 b) {
   }
 }
 
+/* The margin round the desktop picture, in points: on the iPad it keeps the screen's rounded corners off the text. */
+#ifdef __IPHONEOS__
+#define INSET 10
+#else
+#define INSET 0
+#endif
+
+/* Touch screens (the iPad; any touch screen SDL reports): fingers move the modulation pots. A finger on the left half of the
+   screen moves MP0 (across) and MP1 (up and down), one on the right half MP2 and MP3, so two fingers reach all four.
+   A drag is relative, like a trackpad: the pots move by how far the finger travels from where it landed (a fifth of the
+   screen's height is half the pot's range) and stay where they are when it lifts, so the next drag carries on from there.
+   The exception is the STICKS tab, where a left finger is a stick that plays notes: there it goes through
+   desk_gamepad_axis as a real gamepad's stick would, and springs back to the centre on release (which ends the note). */
+typedef struct { int on, stick; SDL_FingerID id; float x0, y0; int pot_x, pot_y; } TouchDrag;
+static TouchDrag touch_drag[2];                   /* [0] the left half, [1] the right half; one finger each */
+
+static void touch_event(SDL_Window *win, const SDL_TouchFingerEvent *f, Uint32 type) {
+  /* 1) only real touch screens: a Mac trackpad also sends finger events (as "indirect" touches), and those must not move pots */
+  if (SDL_GetTouchDeviceType(f->touchId) != SDL_TOUCH_DEVICE_DIRECT) return;
+  /* 2) find the drag: a new finger takes its half if that half is free, and notes the pots' values as its starting point;
+        a moving or lifted finger is looked up by its id */
+  int s = -1;
+  SDL_LockAudioDevice(dev);
+  if (type == SDL_FINGERDOWN) {
+    s = f->x < 0.5f ? 0 : 1;
+    if (touch_drag[s].on) { SDL_UnlockAudioDevice(dev); return; }   /* a second finger on the same half is ignored */
+    int stick = s == 0 && desk.layouts[desk.layout].tab[desk.focus] == TAB_STICKS;   /* decided once, so a drag keeps its kind */
+    touch_drag[s] = (TouchDrag){ 1, stick, f->fingerId, f->x, f->y,
+                                 fez_reg_read(&synth, REG_MP0 + 2 * s), fez_reg_read(&synth, REG_MP0 + 2 * s + 1) };
+  } else {
+    for (int i = 0; i < 2; i++) if (touch_drag[i].on && touch_drag[i].id == f->fingerId) s = i;
+    if (s < 0) { SDL_UnlockAudioDevice(dev); return; }
+  }
+  TouchDrag *t = &touch_drag[s];
+  /* 3) how far the finger has moved since it landed, in units of `reach`. SDL gives positions as 0..1 of the window's width
+        and height, so both are turned into pixels first, which keeps the same distance worth the same both ways. */
+  int w, h;
+  SDL_GetWindowSize(win, &w, &h);
+  float reach = h / 5.0f;
+  float dx = (f->x - t->x0) * w / reach, dy = (f->y - t->y0) * h / reach;   /* screen y grows downwards */
+  if (type == SDL_FINGERUP) t->on = 0;
+  if (t->stick) {
+    /* 4a) the STICKS tab: a stick, -32767..32767 with a full push at `reach`; lifting the finger sends the centre */
+    int rx = 0, ry = 0;
+    if (type != SDL_FINGERUP) {
+      rx = (int)(32767 * (dx < -1 ? -1 : dx > 1 ? 1 : dx));
+      ry = (int)(32767 * (dy < -1 ? -1 : dy > 1 ? 1 : dy));   /* down is positive, as a gamepad's Y; desk_gamepad_axis flips it */
+    }
+    desk_gamepad_axis(&desk, 0, rx);
+    desk_gamepad_axis(&desk, 1, ry);
+  } else if (type != SDL_FINGERUP) {
+    /* 4b) anywhere else: the starting values plus the movement (up raises the pot); fez_set_pot keeps them in 0..32767.
+           Lifting the finger changes nothing. */
+    fez_set_pot(&synth, 2 * s,     t->pot_x + (int)(dx * 16384));
+    fez_set_pot(&synth, 2 * s + 1, t->pot_y - (int)(dy * 16384));
+  }
+  SDL_UnlockAudioDevice(dev);
+}
+
 /* Ctrl+F: full screen on the desktop the window is on, or back to a window. (The handheld's picture then grows to the
    largest whole-number scale that fits: desk_hand_size, worked out every frame from the window's size.) */
 static void toggle_fullscreen(SDL_Window *win) {
@@ -313,8 +372,17 @@ int main(int argc, char **argv) {
     else if (argv[i][0] != '-') patch_arg = argv[i];
     /* other "-" options (macOS adds -psn_... when launched from Finder) are ignored */
   }
+#ifdef __IPHONEOS__
+  start_fullscreen = 1;   /* the iPad: SDL hides iOS's status bar (clock, battery) only over a full-screen window */
+#endif
   if (SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1; }
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
+#ifdef __IPHONEOS__
+  /* iOS sorts apps' sound into "categories". SDL's default, ambient, is silenced by the ring/silent switch and stops when the
+     app leaves the screen; "playback" is the one for instruments: it ignores the switch and keeps sounding in the background
+     (with UIBackgroundModes audio in the app's Info.plist). It must be set before the audio opens. */
+  SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "playback");
+#endif
   /* 1024x600 is the Raspberry Pi LCD; the window can be resized, or taken full screen with Ctrl+F */
   SDL_Window *win = NULL;
   int win_w = 1024, win_h = brick_mode ? 768 : 600;          /* the handheld's is 4 x 256x192; 1024x600 is the Pi LCD */
@@ -339,6 +407,11 @@ int main(int argc, char **argv) {
   desk_init(&desk, &synth);
   if (brick_mode) { desk_set_handheld(&desk); pad_init(&pad, &desk); }
   else pad_palette_init(&pad, &desk);                        /* the desktop uses only the pad's palette of words (F3 in the editor) */
+#ifdef __IPHONEOS__
+  /* On the iPad fingers are the sticks (touch_event), so MP0..MP3 start where a stick rests, the middle, as pad_init does for
+     the handheld. (On a computer they stay at 0: there they are MIDI knobs, set by the controller.) */
+  if (!brick_mode) for (int i = 0; i < 4; i++) fez_set_pot(&synth, i, 16384);
+#endif
   desk.scope = scope_ring; desk.scope_head = &scope_head;
   desk.clip_set = clip_set; desk.clip_get = clip_get;
   {                                                           /* one visible folder: ~/FEZ/patches/ and ~/FEZ/recordings/ (easy to find, back up and share) */
@@ -387,10 +460,34 @@ int main(int argc, char **argv) {
      already plugged in at start too) */
 
   Uint32 last_frame = SDL_GetTicks();
+#ifdef __IPHONEOS__
+  /* iOS sends a hardware key's press and release but never repeats it, so held arrows and Backspace would step once. We make
+     the repeats ourselves: the last key pressed (not a modifier) is kept, and while it is down a copy marked as a repeat is
+     put back into SDL's queue, after REP_DELAY ms and then every REP_EVERY ms, as macOS and Linux would. */
+  enum { REP_DELAY = 400, REP_EVERY = 40 };
+  SDL_Event rep = { 0 };                                      /* the held key's press; rep.type 0 = none held */
+  Uint32 rep_at = 0;                                          /* when the next repeat is due */
+#endif
   while (!desk.quit) {
     SDL_Event ev;
     int got = SDL_WaitEventTimeout(&ev, 16);
     while (got) {
+#ifdef __IPHONEOS__
+      if (!brick_mode && ev.type == SDL_KEYDOWN && !ev.key.repeat &&
+          !(ev.key.keysym.scancode >= SDL_SCANCODE_LCTRL && ev.key.keysym.scancode <= SDL_SCANCODE_RGUI)) {
+        rep = ev; rep_at = SDL_GetTicks() + REP_DELAY;
+      } else if ((ev.type == SDL_KEYUP && ev.key.keysym.scancode == rep.key.keysym.scancode) ||
+                 (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST)) {
+        rep.type = 0;
+      }
+      /* Typed text reaches SDL on iOS only through a hidden text field that holds the keyboard focus. SDL loses that focus
+         without telling us: asked for at start-up, before the window is on screen, it is noted as on but never taken, and when
+         iOS hides its keyboard (the app leaving the screen, say) SDL turns typing off. Keys still arrive, so navigation works
+         and only typing dies. So: when FEZ comes back to the front, ask again from scratch (off, then on) ... */
+      if (!brick_mode && ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
+        SDL_StopTextInput(); SDL_StartTextInput();
+      }
+#endif
       if (ev.type == SDL_QUIT) desk.quit = 1;
       else if (brick_mode && ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & KMOD_CTRL) && ev.key.keysym.sym == SDLK_f) {
         if (!ev.key.repeat) toggle_fullscreen(win);             /* Ctrl+F, as on the desktop (F is not a button, so nothing else is lost) */
@@ -415,6 +512,8 @@ int main(int argc, char **argv) {
         SDL_LockAudioDevice(dev);
         pad_stick(&pad, ev.caxis.axis, ev.caxis.value);
         SDL_UnlockAudioDevice(dev);
+      } else if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERMOTION || ev.type == SDL_FINGERUP) {   /* both UIs: fingers are sticks */
+        touch_event(win, &ev.tfinger, ev.type);
       } else if (brick_mode && ev.type == SDL_CONTROLLERDEVICEADDED) {
         SDL_GameControllerOpen(ev.cdevice.which);
       } else if (brick_mode) {
@@ -446,6 +545,15 @@ int main(int argc, char **argv) {
           /* a note key: nothing more to do (its text event will be ignored by the KEYS tab) */
         } else if ((mods & MOD_CTRL) && key == 'f') {
           toggle_fullscreen(win);
+#ifdef __IPHONEOS__
+        } else if (!mods && (ev.key.keysym.scancode == SDL_SCANCODE_LEFTBRACKET || ev.key.keysym.scancode == SDL_SCANCODE_RIGHTBRACKET)) {
+          /* Plain [ and ] (pages, blocks): on a computer they arrive as text, but iOS never passed them on as text, so here
+             they come from the key itself (by its place on the keyboard, as the piano keys do), and the text is ignored below. */
+          char c = ev.key.keysym.scancode == SDL_SCANCODE_LEFTBRACKET ? '[' : ']';
+          SDL_LockAudioDevice(dev);
+          if (!pad_desk_text(&pad, c)) desk_text(&desk, c);
+          SDL_UnlockAudioDevice(dev);
+#endif
         } else if (ev.key.repeat && key == KEY_ESC && (mods & MOD_SHIFT)) {
           /* a held Shift+Esc must not flicker the mute on and off */
         } else if (key != KEY_NONE && (key >= 256 || (mods & (MOD_CTRL | MOD_ALT)))) {
@@ -470,11 +578,24 @@ int main(int argc, char **argv) {
       } else if (ev.type == SDL_TEXTINPUT) {
         const char *t = ev.text.text;
         SDL_LockAudioDevice(dev);
-        for (; *t; t++) if ((unsigned char)*t >= 32 && (unsigned char)*t < 127 && !pad_desk_text(&pad, *t)) desk_text(&desk, *t);
+        for (; *t; t++) {
+#ifdef __IPHONEOS__
+          if (*t == '[' || *t == ']') continue;                /* taken from the key press instead (see SDL_KEYDOWN) */
+#endif
+          if ((unsigned char)*t >= 32 && (unsigned char)*t < 127 && !pad_desk_text(&pad, *t)) desk_text(&desk, *t);
+        }
         SDL_UnlockAudioDevice(dev);
       }
       got = SDL_PollEvent(&ev);
     }
+#ifdef __IPHONEOS__
+    if (!brick_mode && !SDL_IsTextInputActive()) SDL_StartTextInput();   /* ... and whenever SDL has turned typing off */
+    if (rep.type && SDL_TICKS_PASSED(SDL_GetTicks(), rep_at)) {   /* a repeat is due: queue it, the next pass of the loop handles it */
+      SDL_Event r = rep; r.key.repeat = 1;
+      SDL_PushEvent(&r);
+      rep_at = SDL_GetTicks() + REP_EVERY;
+    }
+#endif
     if (setup_pending >= 0) setup_do();                        /* a change on the F2 page: reopen a device, save (without the lock) */
     {                                                          /* MIDI that arrived since the last pass. ponytail: up to 16 ms late (the loop's pace); a MIDI thread if notes feel late */
       unsigned char mb[512]; int n;
@@ -492,6 +613,9 @@ int main(int argc, char **argv) {
 
     int w, h;
     SDL_GetWindowSize(win, &w, &h);
+    /* The iPad's screen has rounded corners that hide what is drawn in them (the first letters of the tab bar). SDL2 cannot
+       tell us how much they cover, so the desktop picture is drawn INSET points in from every edge, on black. */
+    w -= 2 * INSET; h -= 2 * INSET;
     if (brick_mode) {                                        /* the handheld: a picture sized for the screen's real pixels, which SDL scales up */
       int ow, oh, k;
       SDL_GetRendererOutputSize(ren, &ow, &oh);
@@ -540,7 +664,8 @@ int main(int argc, char **argv) {
     last_frame = now;
     SDL_UpdateTexture(tex, NULL, pixels, pw * (int)sizeof *pixels);
     SDL_RenderClear(ren);
-    SDL_RenderCopy(ren, tex, NULL, NULL);
+    SDL_Rect dst = { INSET, INSET, pw, ph };                 /* (brick mode: INSET is 0 there, and the logical size does the placing) */
+    SDL_RenderCopy(ren, tex, NULL, brick_mode ? NULL : &dst);
     SDL_RenderPresent(ren);
   }
 
