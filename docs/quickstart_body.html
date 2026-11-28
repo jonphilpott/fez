@@ -1,0 +1,100 @@
+<p class="lede">FEZ is a synthesiser you program. One voice makes the sound; short blocks of code decide what it plays and when. This guide gets you from switching on to a patch of your own. The <a href="manual.html">full manual</a> explains everything here in depth.</p>
+
+<h3 id="q-start">1. Start it</h3>
+
+<ul>
+  <li><b>Mac, Windows, Linux:</b> download FEZ from <code>github.com/jonphilpott/fez/releases</code> and open it. The Mac and Windows builds are unsigned, so their first launch takes an extra step, described in the README on that page.</li>
+  <li><b>A handheld</b> (TrimUI Brick, or KNULLI devices): copy the folder from the matching zip onto the card and start FEZ from the launcher's Tools or Apps menu.</li>
+  <li><b>An old PC:</b> write the USB image to a stick with balenaEtcher, then start the PC from the stick (its boot menu key: often F12, F9 or Esc). Secure Boot must be off.</li>
+</ul>
+
+<p>The window is split into tiles, each showing a tab: the <b>editor</b> (code), <b>CTRL</b> (every setting), the <b>scope</b> (the sound wave), and others. FEZ starts with a blank patch, which is silent until something plays it.</p>
+
+<h3 id="q-keys">2. The keys you need</h3>
+
+<table class="keys">
+<tr><th>Ctrl+[ &nbsp;Ctrl+]</th><td>previous / next tab</td><th>Ctrl+G</th><td>play one note</td></tr>
+<tr><th>[ &nbsp;]</th><td>previous / next page in a tab</td><th>Ctrl+P</th><td>all pulsers on / off</td></tr>
+<tr><th>Ctrl+arrows</th><td>move to another tile</td><th>Shift+Esc</th><td>mute / unmute</td></tr>
+<tr><th>Ctrl+Tab</th><td>next layout of tiles</td><th>Ctrl+S</th><td>save the patch</td></tr>
+<tr><th>Up / Down</th><td>pick a row</td><th>Ctrl+N</th><td>new blank patch</td></tr>
+<tr><th>Left / Right</th><td>change it (Shift: big steps)</td><th>Ctrl+T</th><td>record to WAV, start / stop</td></tr>
+<tr><th>Ctrl+Enter</th><td>apply the code in the editor</td><th>F1</th><td>every key, on one page</td></tr>
+<tr><th>Ctrl+R</th><td>apply it and run it once</td><th>F2</th><td>sound output, MIDI</td></tr>
+<tr><th>F3</th><td>palette of words and registers</td><th>Ctrl+Q</th><td>quit (asks first)</td></tr>
+</table>
+
+<p>Alt works like Ctrl everywhere. On a handheld, <b>L1</b> and <b>R1</b> change screen, <b>L2</b> and <b>R2</b> change page, <b>Start</b> plays a note, <b>Select</b> mutes and <b>Menu</b> opens a menu with everything else; the bar at the bottom says what A, B and X do on the screen in front.</p>
+
+<h3 id="q-listen">3. Hear something</h3>
+
+<ol>
+  <li>Go to the <b>PATCHES</b> tab, press <b>Right</b> for EXAMPLES, pick one and press <b>Enter</b>. Glass Bells plays by itself.</li>
+  <li>Go to <b>CTRL</b>, pick <b>CUTOFF</b> and press Left and Right while it plays: the sound darkens and brightens. Every number on that list is a <b>register</b>, a setting the sound reads. The first one, LEVEL, is the master volume.</li>
+  <li>Press <b>Shift+Esc</b> to silence it at any time.</li>
+</ol>
+
+<h3 id="q-code">4. Write a note</h3>
+
+<p>Press <b>Ctrl+N</b> for a blank patch, go to the <b>EDITOR</b> tab and type:</p>
+
+<pre class="fez">C4 PITCH !
+1 GATE !</pre>
+
+<p>Read it as "C4, into PITCH; 1, into GATE". The first line sets the note, the second plays it: <b>GATE</b> starts a note's envelope, its rise and fall. Typing changes nothing until you apply it. Press <b>Ctrl+R</b> to apply the block and run it once: you hear a C. Change <code>C4</code> to <code>E4</code> and press Ctrl+R again.</p>
+
+<h3 id="q-pulse">5. Make it play by itself</h3>
+
+<p>A <b>pulser</b> is a clock that runs blocks of code. There are four, P0 to P3. Replace the code with:</p>
+
+<pre class="fez">\ a random note of a pentatonic scale, each time pulser 0 fires
+8 RND 13 COLOUR C4 + PITCH !
+1 GATE !</pre>
+
+<ol>
+  <li>Press <b>Ctrl+Enter</b> to apply it, then <b>Ctrl+1</b> so this block runs on pulser 0 (the P0 box above the code lights).</li>
+  <li>Go to the <b>PULSERS</b> tab and switch P0 <b>ON</b> (Enter on its ON box). Notes start, twice a second.</li>
+  <li>On the same tab, move to the slider and press Enter, then Left and Right to change the speed.</li>
+</ol>
+
+<p>A line starting with <code>\</code> is a comment. <code>8 RND</code> is a random number from 0 to 7; <code>13 COLOUR</code> turns it into a note of a five-note scale; <code>C4 +</code> puts it above middle C.</p>
+
+<h3 id="q-lang">6. The language in a page</h3>
+
+<p>FEZ code is a list of words read left to right. Numbers go onto a <b>stack</b>, a pile where the last one on is the first one off, and each word takes what it needs from the top and puts its answer back. So <code>2 3 +</code> leaves 5. A <b>register name</b> stands for where that setting lives: <code>CUTOFF @</code> reads it, <code>12000 CUTOFF !</code> writes it.</p>
+
+<table class="keys words">
+<tr><th>+ - * /</th><td>arithmetic on whole numbers</td><th>@ &nbsp;!</th><td>read / write a register</td></tr>
+<tr><th>DUP DROP SWAP</th><td>copy, drop, swap the top</td><th>RND</th><td>random: <code>10 RND</code> is 0 to 9</td></tr>
+<tr><th>MOD</th><td>remainder: counting round</td><th>P</th><td><code>30 P</code>: true 30% of the time</td></tr>
+<tr><th>C4 Eb3 F#2</th><td>note names, as pitches</td><th>ST</th><td>semitones as a pitch step</td></tr>
+<tr><th>COLOUR SCALE</th><td>a note of a scale</td><th>SKIP</th><td>skip the next word if 0</td></tr>
+<tr><th>5 NEG</th><td>minus 5 (no "-5" literals)</td><th>ROUTE</th><td>connect a modulator</td></tr>
+</table>
+
+<p>Two kinds of register keep numbers for your code: <b>S0 to S15</b> are shared by every block, and <b>P0 to P15</b> are private, a separate set in each block. A step counter, kept in P0, that walks a block through eight notes:</p>
+
+<pre class="fez">P0 @ 1 + 8 MOD DUP P0 !
+13 COLOUR C3 + PITCH !
+1 GATE !</pre>
+
+<p>Put the cursor on any word: the line under the code says what it does, and for a register, what it holds now. <b>F3</b> lists every word with its help.</p>
+
+<h3 id="q-regs">7. Registers worth knowing</h3>
+
+<table class="keys">
+<tr><th>PITCH</th><td>the note (C4, or 60 ST)</td><th>DLYTIME</th><td>delay time, 0 to 12 s</td></tr>
+<tr><th>CUTOFF</th><td>how open the filter is</td><th>DLYFB</th><td>delay feedback</td></tr>
+<tr><th>ATK &nbsp;REL</th><td>attack and release times</td><th>DLYMIX</th><td>delay dry to wet</td></tr>
+<tr><th>FOLD</th><td>wavefolding: more harmonics</td><th>SPRMIX</th><td>spring reverb amount</td></tr>
+<tr><th>CXBLEND</th><td>sine to square or saw</td><th>MDLVL</th><td>the second (mod) voice's level</td></tr>
+<tr><th>FMAMT</th><td>FM depth: metallic tones</td><th>LFO &nbsp;ENV</th><td>the LFO and envelope now</td></tr>
+</table>
+
+<p>Most hold 0 to 32767. <b>Modulation</b> moves a register without code: <code>LFO CUTOFF 4000 ROUTE</code> makes the LFO sway the cutoff, and the MATRIX tab shows every route.</p>
+
+<h3 id="q-files">8. Files</h3>
+
+<p>Patches are saved in <code>~/FEZ/patches/</code> (on a handheld or USB stick, the <code>FEZ</code> folder on the card or stick) as plain text you can read, edit and share. Recordings go to <code>~/FEZ/recordings/</code>. There is no autosave: save before you quit.</p>
+
+<p class="next">Next: the examples teach one idea each, and the manual takes four of them apart line by line. Read it at <code>jonphilpott.github.io/fez</code>.</p>

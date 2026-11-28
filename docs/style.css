@@ -106,13 +106,25 @@ table.regs td.addr { padding-right: 1.5rem; }
 table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px solid var(--line); letter-spacing: .08em; }
 .hide { display: none; }
 
+/* ---- the quick start (docs/quickstart.html): one column, no contents list, two-pair key tables; short enough to print ---- */
+body.quick main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
+body.quick header.top { max-width: 52rem; margin: 0 auto; }
+body.quick .lede { color: var(--fg); }
+body.quick .next { margin-top: 2rem; color: var(--dim); }
+table.keys { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
+table.keys th, table.keys td { text-align: left; vertical-align: top; padding: .2rem .6rem .2rem 0; border-top: 1px solid var(--sel); }
+table.keys th { color: var(--amb); white-space: nowrap; font-weight: bold; }
+table.keys.words th { color: var(--cyn); }
+
 /* ---- a narrow screen: the contents list goes above the text ---- */
-@media (max-width: 52rem) {
+@media screen and (max-width: 52rem) {   /* screen only: a printed page is narrow too, but has room for the tables */
   .page { flex-direction: column; align-items: stretch; gap: 0; padding: 0 1rem 3rem; }   /* stretch: the text takes the screen's width, not its own */
   nav#toc { position: static; flex-basis: auto; max-height: none; width: 100%; }
   header.top { padding: 1.5rem 1rem 1rem; }
   header.top h1 { --px: 6px; }
   table.regs td.addr { display: none; }
+  table.keys th, table.keys td { display: block; border-top: 0; padding: 0; }   /* the key tables stack, a pair under a pair */
+  table.keys th { padding-top: .4rem; border-top: 1px solid var(--sel); }
 }
 
 /* ---- on paper: black on white, no contents list ---- */
@@ -123,4 +135,9 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
   header.top { padding: 0 0 1rem; }
   section.chapter { break-before: page; }
   pre, .warn, .ref, table.regs tr { break-inside: avoid; }
+  body.quick { font-size: 9.5pt; line-height: 1.45; }
+  body.quick main, body.quick header.top { max-width: none; padding: 0; }
+  body.quick h3 { margin: 1.1rem 0 .3rem; break-after: avoid; }
+  body.quick table.keys, body.quick ol, body.quick ul { break-inside: avoid; }
+  @page { margin: 14mm; }
 }

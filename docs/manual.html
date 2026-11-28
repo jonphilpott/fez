@@ -129,13 +129,25 @@ table.regs td.addr { padding-right: 1.5rem; }
 table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px solid var(--line); letter-spacing: .08em; }
 .hide { display: none; }
 
+/* ---- the quick start (docs/quickstart.html): one column, no contents list, two-pair key tables; short enough to print ---- */
+body.quick main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
+body.quick header.top { max-width: 52rem; margin: 0 auto; }
+body.quick .lede { color: var(--fg); }
+body.quick .next { margin-top: 2rem; color: var(--dim); }
+table.keys { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
+table.keys th, table.keys td { text-align: left; vertical-align: top; padding: .2rem .6rem .2rem 0; border-top: 1px solid var(--sel); }
+table.keys th { color: var(--amb); white-space: nowrap; font-weight: bold; }
+table.keys.words th { color: var(--cyn); }
+
 /* ---- a narrow screen: the contents list goes above the text ---- */
-@media (max-width: 52rem) {
+@media screen and (max-width: 52rem) {   /* screen only: a printed page is narrow too, but has room for the tables */
   .page { flex-direction: column; align-items: stretch; gap: 0; padding: 0 1rem 3rem; }   /* stretch: the text takes the screen's width, not its own */
   nav#toc { position: static; flex-basis: auto; max-height: none; width: 100%; }
   header.top { padding: 1.5rem 1rem 1rem; }
   header.top h1 { --px: 6px; }
   table.regs td.addr { display: none; }
+  table.keys th, table.keys td { display: block; border-top: 0; padding: 0; }   /* the key tables stack, a pair under a pair */
+  table.keys th { padding-top: .4rem; border-top: 1px solid var(--sel); }
 }
 
 /* ---- on paper: black on white, no contents list ---- */
@@ -146,6 +158,11 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
   header.top { padding: 0 0 1rem; }
   section.chapter { break-before: page; }
   pre, .warn, .ref, table.regs tr { break-inside: avoid; }
+  body.quick { font-size: 9.5pt; line-height: 1.45; }
+  body.quick main, body.quick header.top { max-width: none; padding: 0; }
+  body.quick h3 { margin: 1.1rem 0 .3rem; break-after: avoid; }
+  body.quick table.keys, body.quick ol, body.quick ul { break-inside: avoid; }
+  @page { margin: 14mm; }
 }
 
 </style>
@@ -153,7 +170,7 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
 <body>
 <header class="top">
   <h1><svg class="px" style="--w:17" viewBox="0 0 17 8" aria-hidden="true" focusable="false"><path d="M0 1h4v1h-4zM0 2h1v1h-1zM0 3h3v1h-3zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM6 1h4v1h-4zM6 2h1v1h-1zM6 3h3v1h-3zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM12 1h4v1h-4zM15 2h1v1h-1zM14 3h1v1h-1zM13 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4z"/></svg><span class="sr">FEZ</span></h1>
-  <p><b>Personal Sound Computer</b><br>a forth programmable virtual analog synth engine</p>
+  <p><b>Personal Sound Computer</b><br>a forth programmable virtual analog synth engine<br><a href="quickstart.html">Quick start</a> (three printable pages)</p>
 </header>
 <div class="page">
   <nav id="toc" aria-label="Contents">
@@ -1140,7 +1157,7 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
 <h3 id="usb-needs">What you need</h3>
 
 <ul>
-  <li>A PC with a 64-bit Intel or AMD processor and at least 1 GB of memory. Old laptops are fine: it has run on a 2014 MacBook Air and on a ThinkPad T14. The CPU bar in the status bar shows whether a machine copes.</li>
+  <li>A PC with a 64-bit Intel or AMD processor and at least 1 GB of memory. Old laptops are fine: it has run on an HP G62 from about 2010 (a first Core i3, with the CPU bar peaking around 40 percent), a 2014 MacBook Air and a ThinkPad T14. The CPU bar in the status bar shows whether a machine copes.</li>
   <li>A USB stick of 1 GB or more. Writing the image <b>erases everything on it</b>. The space beyond the first 96 MB becomes room for your patches and recordings, so a bigger stick holds more recordings.</li>
   <li><b>Secure Boot</b> turned off, in the computer's firmware settings. Many PCs ship with it on, and it refuses to start the stick.</li>
 </ul>

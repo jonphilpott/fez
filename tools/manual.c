@@ -1,4 +1,5 @@
-/* Builds the manual: docs/manual.html, one page, from
+/* Builds the manual: docs/manual.html, one page (and the short, printable docs/quickstart.html from
+   docs/quickstart_template.html and docs/quickstart_body.html, with the same style and the same code checks), from
      docs/template.html     the page skeleton, with {{STYLE}} {{TITLE}} {{NAV}} {{CONTENT}} marking where things go
      docs/style.css         the look (its colours are NOT in it: they are written in front of it from core/palette.c)
      docs/chapters/ (html)    the prose, one file per chapter, written by hand
@@ -331,14 +332,16 @@ static void fill_template(FILE *out, const char *tpl) {
     else if (strcmp(name, "TITLE") == 0)   { pixel_text(out, "FEZ"); fputs("<span class=\"sr\">FEZ</span>", out); }
     else if (strcmp(name, "NAV") == 0)     contents(out);
     else if (strcmp(name, "CONTENT") == 0) all_chapters(out);
+    else if (strcmp(name, "QUICK") == 0)   { char *q = read_file("docs/quickstart_body.html"); chapter_prose(out, q); free(q); }   /* the quick start: prose, coloured and checked like a chapter */
     else { fprintf(stderr, "manual: unknown marker {{%s}}\n", name); exit(1); }
     p = close + 2;
   }
 }
 
+/* ./manual_gen [OUT [TEMPLATE]]: the manual by default; with docs/quickstart_template.html, the printable quick start. */
 int main(int argc, char **argv) {
   const char *path = argc > 1 ? argv[1] : "docs/manual.html";
-  char *tpl = read_file("docs/template.html");
+  char *tpl = read_file(argc > 2 ? argv[2] : "docs/template.html");
   FILE *out = fopen(path, "wb");
   if (!out) { fprintf(stderr, "manual: cannot write %s\n", path); return 1; }
   fill_template(out, tpl);

@@ -30,7 +30,7 @@ The tree is a Buildroot external one: `configs/fez_x86_64_defconfig` (what goes 
 
 ## Known gaps
 
-- Tested in QEMU (BIOS and UEFI) and on real machines (27 Nov 2026): a 2014 MacBook Air and a Ryzen ThinkPad T14, both from the small image on a 32 GB stick, with recordings landing on the data partition. Not yet tried on a BIOS-only machine. The first-start step has not been tried on a stick that holds other partitions (it should refuse), nor on one smaller than about 160 MB.
+- Tested in QEMU (BIOS and UEFI) and on real machines (27 Nov 2026): a 2014 MacBook Air and a Ryzen ThinkPad T14, both from the small image on a 32 GB stick, with recordings landing on the data partition. Also an HP G62 (about 2010, a first-generation Core i3; 28 Nov 2026): the CPU marker peaked around 40 percent, so that is a reasonable floor. Not yet tried on a BIOS-only machine. The first-start step has not been tried on a stick that holds other partitions (it should refuse), nor on one smaller than about 160 MB.
 - No GPU firmware is included, so some newer AMD and Radeon cards will not start (the Xorg `vesa` and `fbdev` drivers are the fallback). Old Intel graphics need none.
 - Secure Boot must be off. US keyboard layout only.
 - The sound has not been judged: the pretend sound card only proves that FEZ opens a device and writes samples.

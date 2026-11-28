@@ -67,11 +67,14 @@ dist/probe: brick/probe.c
 	$(CC) -std=c99 -O2 -Wall $(shell pkg-config --cflags sdl2) brick/probe.c -o $@ $(shell pkg-config --libs sdl2) -lm
 
 # The manual: one HTML page built from docs/ and the tables in core/ (see tools/manual.c). Output: docs/manual.html.
-manual: docs/manual.html
+manual: docs/manual.html docs/quickstart.html
 
 docs/manual.html: $(CORE) tools/manual.c core/*.h docs/template.html docs/style.css $(wildcard docs/chapters/*.html) $(wildcard docs/shots/*.png)
 	$(CC) $(CFLAGS) -Icore $(CORE) tools/manual.c -o tools/manual_gen -lm
 	./tools/manual_gen docs/manual.html
+
+docs/quickstart.html: docs/manual.html docs/quickstart_template.html docs/quickstart_body.html
+	./tools/manual_gen docs/quickstart.html docs/quickstart_template.html
 
 # A zip of the Brick pak for a GitHub release: run brick/build.sh first (it needs Docker), then   make brick-zip VERSION=0.1.0
 # The zip holds one folder, FEZ.pak, which the user copies to Tools/tg5040/ on the card.
