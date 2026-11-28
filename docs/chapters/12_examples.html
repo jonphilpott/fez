@@ -1,4 +1,4 @@
-<p>FEZ comes with fifteen patches, built in and listed under EXAMPLES on the PATCHES tab. Each one is meant to show something. Load one, listen, then open the editor and read its blocks. This chapter lists them and takes three apart.</p>
+<p>FEZ comes with fifteen patches, built in and listed under EXAMPLES on the PATCHES tab. Each one is meant to show something. Load one, listen, then open the editor and read its blocks. This chapter lists them and takes four apart.</p>
 
 <h3 id="the-fifteen">The fifteen</h3>
 
@@ -23,7 +23,7 @@
 <tr><td>Marimba Repeat</td><td>a bouncing organ figure in eighths that breaks into sixteenths for a moment each bar, with a dotted-eighth echo</td><td>a rhythm drawn as a bit mask (a set bit strikes); a sample and hold made by reading <code>LFO @</code> at each note; a setup block that fills scratch registers</td></tr>
 </table>
 
-<h3 id="annotated">Three of them, line by line</h3>
+<h3 id="annotated">Four of them, line by line</h3>
 
 <h4>Glass Bells</h4>
 
@@ -88,3 +88,53 @@ CACOUNT @ 10 SHL FMAMT !
 1 L</pre>
 
 <p>This one picks a new input level for the delay, from 6000 to 21999, so the loop slowly swells and thins. Block 1 is the same as block 0 but one octave higher and one time in four.</p>
+
+<h4>Marimba Repeat</h4>
+
+<p>The most involved of the examples, and the shortest way to a whole rhythm. Pulser 0 ticks every sixteenth note at 117 beats a minute (468 times a minute). It runs block 0 on every tick, and the block decides for itself whether to play. A rhythm, a chord progression and a melody all come out of one counter and three small tables.</p>
+
+<p>The tables live in scratch registers, filled by block 1 when the patch loads:</p>
+
+<pre class="fez">\ setup, run once at load: the four bars' roots, then the figure
+F3 S0 !  C3 S1 !  Bb2 S2 !  F3 S3 !
+12 S8 !  19 S9 !  24 S10 !  12 S11 !  19 S12 !  16 S13 !  24 S14 !  12 S15 !</pre>
+
+<ul>
+  <li>S0 to S3 hold one root note for each bar of a four-bar loop: F, C, B flat, F.</li>
+  <li>S8 to S15 hold the <b>figure</b>: eight distances above the root, in semitones (12 is an octave, 19 an octave and a fifth, 24 two octaves, 16 an octave and a major third).</li>
+  <li>Change either and run the block (Ctrl+R) to hear a new progression or a new figure. The third table, the rhythm, is a number in block 0.</li>
+</ul>
+
+<p>Block 0, a line at a time. The stack pictures follow one tick, when the counter goes from 24 to 25: the second bar, sixteenth step 9.</p>
+
+<pre class="fez">P0 @ 1 + 64 MOD DUP P0 !</pre>
+
+<p>The counter. <code>P0 @</code> reads it (24), <code>1 +</code> adds one (25), <code>64 MOD</code> wraps it back to 0 after 63, so it runs through four bars of sixteen steps and starts again. <code>DUP P0 !</code> stores it and keeps a copy on the stack for the lines below. Stack: <code>25</code>. From this one number, <code>25 / 16</code> is the bar (1, the second; counting starts at 0) and <code>25 MOD 16</code> the step in the bar (9).</p>
+
+<pre class="fez">DUP 16 MOD 0x7F55 SWAP SHR 1 AND 0 = SKIP EXIT</pre>
+
+<p>The rhythm: should this tick play? <code>0x7F55</code> is a <b>mask</b>, a number read as sixteen on-off switches, one for each step of the bar. Written in binary, from step 15 down to step 0, it is <code>0111 1111 0101 0101</code>: steps 0, 2, 4 and 6 (eighth notes), then every step from 8 to 14 (double time), and not 15.</p>
+
+<ul>
+  <li><code>DUP 16 MOD</code> gives the step. Stack: <code>25 9</code>.</li>
+  <li><code>0x7F55 SWAP SHR</code> shifts the mask right by 9 places, so step 9's switch arrives at the bottom. <code>1 AND</code> keeps that one switch: 1 to play, 0 to rest. Stack: <code>25 1</code>.</li>
+  <li><code>0 =</code> turns it round: 1 if this tick rests. <code>SKIP</code> skips the next word when its flag is 0, so on a tick that plays, <code>EXIT</code> is skipped and the block carries on; on a tick that rests, <code>EXIT</code> runs and the block stops here, silent. Stack: <code>25</code>.</li>
+</ul>
+
+<p>To change the rhythm, change the mask. <code>0x5555</code> is plain eighth notes; <code>0x7FFF</code> plays every step but the last. Step 15 cannot be used: numbers in FEZ stop at 32767, so the top switch is always off.</p>
+
+<pre class="fez">DUP 16 / S0 + @</pre>
+
+<p>The bar's root. <code>DUP 16 /</code> is the bar number (1). A register's name stands for its address, so <code>S0 +</code> moves along the table: S0 plus 1 is S1. <code>@</code> reads it: C3. Stack: <code>25 C3</code>.</p>
+
+<pre class="fez">SWAP 8 MOD S8 + @ ST + PITCH !</pre>
+
+<p>The note. <code>SWAP</code> brings the counter back to the top, and <code>8 MOD</code> picks entry 1 of the eight-entry figure (25 mod 8; the figure runs twice a bar). <code>S8 + @</code> reads it from S9: 19 semitones. <code>ST</code> turns semitones into FEZ's pitch units, <code>+</code> adds the root, and <code>PITCH !</code> sets the note: C3 plus 19 semitones is G4. Stack: empty.</p>
+
+<pre class="fez">LFO @ 8 / 26000 + CUTOFF !</pre>
+
+<p>A <b>sample and hold</b>. The LFO swings smoothly between about -32767 and 32767, but it is read only here, once a note, so each note gets the value it had at that moment and keeps it: the brightness jumps from note to note instead of sliding. <code>8 /</code> narrows the swing to about 4000 either way, and <code>26000 +</code> centres it, so the cutoff wanders between about 22000 and 30000. (A matrix route from LFO to CUTOFF would slide instead.)</p>
+
+<pre class="fez">1 GATE !</pre>
+
+<p>Plays the note. The rest of the sound is set outside the code: a square wave blended into the sine, a short release (REL), the mod voice an octave above the voice (MDTRACK on, MDPITCH at C5) and opened by a route from ENV to MDLVL so that it is struck with each note, and a delay a dotted eighth long (DLYTIME 1050, 0.38 s) with some tape wobble.</p>

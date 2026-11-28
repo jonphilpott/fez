@@ -4,7 +4,7 @@
    and headings, cyan register names, green notes, red errors and warnings, magenta group headings. */
 
 * { box-sizing: border-box; }
-html { scroll-behavior: smooth; scroll-padding-top: 1rem; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* no text enlarging on phones */
+html { scroll-padding-top: 1rem; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* no text enlarging on phones */
 body {
   margin: 0; background: var(--bg); color: var(--fg);
   font: 15px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
