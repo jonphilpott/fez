@@ -1117,6 +1117,16 @@ table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px s
   <li>There is no KEYS screen. The <a href="#stick-page">STICKS screen</a> takes its place: the left stick plays the notes of a scale.</li>
   <li>The handheld screens are smaller, so a few details, such as the longest register help lines, are shortened.</li>
 </ul>
+
+<h3 id="on-a-computer">The handheld on a computer</h3>
+
+<p>The handheld screens also run on a computer: start FEZ with <code>fez --brick</code>. This is handy for trying them out, or for showing them to a room on a projector. Plug in a gamepad, before or after starting, and it works as the Brick's buttons: the shoulder buttons and triggers are L1, R1, L2 and R2, Start and Back are Start and Select, the Guide button (the one with the logo) is Menu, and the sticks are the pots. Without a pad the keyboard stands in: the arrows are the D-pad, <b>X</b> <b>Z</b> are A and B, <b>S</b> <b>A</b> are X and Y, <b>Q</b> <b>W</b> <b>E</b> <b>R</b> the shoulders, <b>Return</b> Start, <b>Shift</b> Select, <b>Esc</b> Menu, and <b>-</b> and <b>=</b> the volume.</p>
+
+<ul>
+  <li><b>Ctrl+F</b> switches full screen on and off, and <code>fez --brick --fullscreen</code> starts that way. The picture grows by whole numbers, so it stays sharp; on a 1920 by 1080 projector it is five times 384 by 216.</li>
+  <li>The Brick's A and B arrive swapped, so FEZ swaps them back, and X and Y with them. On an ordinary pad that puts them the wrong way round: start FEZ with the setting <code>FEZ_PAD_SWAP=0</code> (<code>FEZ_PAD_SWAP=0 fez --brick</code>) to turn the swap off.</li>
+  <li>On macOS the Guide button is often taken by the system. If Menu does not open, press <b>Esc</b>.</li>
+</ul>
 </section>
 <section class="chapter" id="patches">
 <h2 id="patches-h"><span class="num">10</span><svg class="px" style="--w:41" viewBox="0 0 41 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM0 6h1v1h-1zM7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h4v1h-4zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM13 1h3v1h-3zM14 2h1v1h-1zM14 3h1v1h-1zM14 4h1v1h-1zM14 5h1v1h-1zM14 6h1v1h-1zM19 1h2v1h-2zM18 2h1v1h-1zM21 2h1v1h-1zM18 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM19 6h2v1h-2zM24 1h1v1h-1zM27 1h1v1h-1zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h4v1h-4zM24 4h1v1h-1zM27 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM24 6h1v1h-1zM27 6h1v1h-1zM30 1h4v1h-4zM30 2h1v1h-1zM30 3h3v1h-3zM30 4h1v1h-1zM30 5h1v1h-1zM30 6h4v1h-4zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM37 3h1v1h-1zM38 4h1v1h-1zM36 5h1v1h-1zM39 5h1v1h-1zM37 6h2v1h-2z"/></svg><span class="sr">Patches</span></h2>

@@ -148,3 +148,13 @@
   <li>There is no KEYS screen. The <a href="#stick-page">STICKS screen</a> takes its place: the left stick plays the notes of a scale.</li>
   <li>The handheld screens are smaller, so a few details, such as the longest register help lines, are shortened.</li>
 </ul>
+
+<h3 id="on-a-computer">The handheld on a computer</h3>
+
+<p>The handheld screens also run on a computer: start FEZ with <code>fez --brick</code>. This is handy for trying them out, or for showing them to a room on a projector. Plug in a gamepad, before or after starting, and it works as the Brick's buttons: the shoulder buttons and triggers are L1, R1, L2 and R2, Start and Back are Start and Select, the Guide button (the one with the logo) is Menu, and the sticks are the pots. Without a pad the keyboard stands in: the arrows are the D-pad, <b>X</b> <b>Z</b> are A and B, <b>S</b> <b>A</b> are X and Y, <b>Q</b> <b>W</b> <b>E</b> <b>R</b> the shoulders, <b>Return</b> Start, <b>Shift</b> Select, <b>Esc</b> Menu, and <b>-</b> and <b>=</b> the volume.</p>
+
+<ul>
+  <li><b>Ctrl+F</b> switches full screen on and off, and <code>fez --brick --fullscreen</code> starts that way. The picture grows by whole numbers, so it stays sharp; on a 1920 by 1080 projector it is five times 384 by 216.</li>
+  <li>The Brick's A and B arrive swapped, so FEZ swaps them back, and X and Y with them. On an ordinary pad that puts them the wrong way round: start FEZ with the setting <code>FEZ_PAD_SWAP=0</code> (<code>FEZ_PAD_SWAP=0 fez --brick</code>) to turn the swap off.</li>
+  <li>On macOS the Guide button is often taken by the system. If Menu does not open, press <b>Esc</b>.</li>
+</ul>

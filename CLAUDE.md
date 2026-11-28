@@ -49,6 +49,7 @@ Targets: the desktop app (macOS, Linux; works now), a Raspberry Pi build of the 
     make test            # builds and runs the tests; must end "all tests ok"
     make && ./fez        # desktop app (needs SDL2: brew install sdl2, or apt install libsdl2-dev)
     ./fez --brick        # the handheld UI (256x192, scaled up) on the desktop; the keyboard stands in for the buttons
+    ./fez --brick --fullscreen  # the same, full screen (Ctrl+F toggles in both UIs; added 28 Nov 2026 for demos on a projector with a gamepad; FEZ_PAD_SWAP=0 for an Xbox-style pad)
     ./fez some/where/x.fez # loads that patch at start (any path; with --brick too). Ctrl+S then saves into ~/FEZ/patches/; a file dropped on the window (SDL_DROPFILE) loads the same way, which is also how a Finder double-click arrives (mac/Info.plist declares the .fez type)
     make render && ./render all     # peak and RMS of every example patch (NaN, silence and runaway feedback show here)
     make deskshot / make padshot    # screens to .ppm files

@@ -9,7 +9,8 @@
    display the window is measured in points, so SDL stretches the picture by a whole number and it stays sharp.
 
    `fez --brick` runs the handheld version: a picture of at least 256x192 scaled up by a whole number (desk_hand_size), the same screens, and the controls of the
-   TrimUI Brick (see pad.c). A game controller works; so does the keyboard, standing in for the buttons (see key_to_button). */
+   TrimUI Brick (see pad.c). A game controller works; so does the keyboard, standing in for the buttons (see key_to_button).
+   Ctrl+F and --fullscreen work in both, so the handheld can be shown on a projector with a gamepad. */
 #include <SDL.h>
 #include <math.h>
 #include <stdio.h>
@@ -292,6 +293,12 @@ static Button controller_to_button(Uint8 b) {
   }
 }
 
+/* Ctrl+F: full screen on the desktop the window is on, or back to a window. (The handheld's picture then grows to the
+   largest whole-number scale that fits: desk_hand_size, worked out every frame from the window's size.) */
+static void toggle_fullscreen(SDL_Window *win) {
+  SDL_SetWindowFullscreen(win, (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+}
+
 int main(int argc, char **argv) {
   /* Arguments, in any order: --brick for the handheld UI, --fullscreen to start full screen (the live USB image does), and a
      patch file to load at start (fez my.fez). */
@@ -306,16 +313,21 @@ int main(int argc, char **argv) {
   if (SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1; }
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
   /* 1024x600 is the Raspberry Pi LCD; the window can be resized, or taken full screen with Ctrl+F */
-  SDL_Window *win;
+  SDL_Window *win = NULL;
+  int win_w = 1024, win_h = brick_mode ? 768 : 600;          /* the handheld's is 4 x 256x192; 1024x600 is the Pi LCD */
+  Uint32 win_flags = SDL_WINDOW_RESIZABLE;
+#ifdef __linux__
   SDL_Rect screen;
-  if (start_fullscreen && !brick_mode && SDL_GetDisplayBounds(0, &screen) == 0) {
-    /* --fullscreen: a borderless window exactly the size of the screen. (Asking SDL for fullscreen does nothing under X with no
-       window manager, which is how the live USB image runs; a window placed by hand needs no manager to honour it.) */
+  if (start_fullscreen && SDL_GetDisplayBounds(0, &screen) == 0)
+    /* --fullscreen on Linux: a borderless window exactly the size of the screen. (Asking SDL for full screen does nothing under X
+       with no window manager, which is how the live USB image runs; a window placed by hand needs no manager to honour it.) */
     win = SDL_CreateWindow("FEZ", screen.x, screen.y, screen.w, screen.h, SDL_WINDOW_BORDERLESS);
-  } else {
-    win = brick_mode ? SDL_CreateWindow("FEZ", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1024, 768, SDL_WINDOW_RESIZABLE)    /* 4 x 256x192 */
-                     : SDL_CreateWindow("FEZ", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, 1024, 600, SDL_WINDOW_RESIZABLE);
-  }
+#else
+  /* --fullscreen elsewhere: the system's own full screen, as Ctrl+F gives. A borderless window the size of the screen is not
+     enough on macOS: the menu bar and the Dock stay on top of it. */
+  if (start_fullscreen) win_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+#endif
+  if (!win) win = SDL_CreateWindow("FEZ", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, win_w, win_h, win_flags);
   SDL_Renderer *ren = win ? SDL_CreateRenderer(win, -1, 0) : NULL;
   if (!win || !ren) { fprintf(stderr, "window: %s\n", SDL_GetError()); SDL_Quit(); return 1; }
   if (brick_mode) SDL_RenderSetIntegerScale(ren, SDL_TRUE);  /* the handheld's picture is scaled by whole numbers only (desk_hand_size) */
@@ -374,7 +386,9 @@ int main(int argc, char **argv) {
     int got = SDL_WaitEventTimeout(&ev, 16);
     while (got) {
       if (ev.type == SDL_QUIT) desk.quit = 1;
-      else if (brick_mode && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP)) {          /* the keyboard standing in for the buttons */
+      else if (brick_mode && ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & KMOD_CTRL) && ev.key.keysym.sym == SDLK_f) {
+        if (!ev.key.repeat) toggle_fullscreen(win);             /* Ctrl+F, as on the desktop (F is not a button, so nothing else is lost) */
+      } else if (brick_mode && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP)) {          /* the keyboard standing in for the buttons */
         Button b = key_to_button(ev.key.keysym.sym);
         if (b != BTN_COUNT) { SDL_LockAudioDevice(dev); pad_button(&pad, b, ev.type == SDL_KEYDOWN); SDL_UnlockAudioDevice(dev); }
       } else if (brick_mode && (ev.type == SDL_CONTROLLERBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONUP)) {
@@ -419,7 +433,7 @@ int main(int argc, char **argv) {
         if (played) {
           /* a note key: nothing more to do (its text event will be ignored by the KEYS tab) */
         } else if ((mods & MOD_CTRL) && key == 'f') {
-          SDL_SetWindowFullscreen(win, (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+          toggle_fullscreen(win);
         } else if (ev.key.repeat && key == KEY_ESC && (mods & MOD_SHIFT)) {
           /* a held Shift+Esc must not flicker the mute on and off */
         } else if (key != KEY_NONE && (key >= 256 || (mods & (MOD_CTRL | MOD_ALT)))) {
