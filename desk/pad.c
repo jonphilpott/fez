@@ -24,12 +24,12 @@ static const char *const P_STK[] = { "DUP", "DROP", "SWAP", "OVER", "ROT", "?" }
 static const char *const P_MTH[] = { "+", "-", "*", "F*", "/", "*/", "NEG", "ABS", "MIN", "MAX", "MOD", "ST", "HZ", "COLOUR", "SCALE" };
 static const char *const P_LOG[] = { "AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<" };
 static const char *const P_CHC[] = { "RND", "P" };
-static const char *const P_MEM[] = { "@", "!", "TRIG", "ROUTE" };
+static const char *const P_MEM[] = { "@", "!", "INC", "DEC", "TRIG", "ROUTE" };
 static const char *const P_FLW[] = { "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD" };
 /* S0..S15 are scratch registers every block shares; P0..P15 are private: each block has its own (the list was once
    called PULSERS, wrongly: P0 is a register, not pulser 0) */
 static const char *const P_SCR[] = { "S0", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9", "S10", "S11", "S12", "S13", "S14", "S15",
-  "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15" };
+  "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8", "P9", "P10", "P11", "P12", "P13", "P14", "P15", "CTR" };
 static char note_text[60][5];                  /* C1 to B5, built once */
 static const char *note_items[60];
 static const PalTab PAL[PAD_PAL_TABS] = {
@@ -113,7 +113,8 @@ static const Action A_EDITOR[]  = { { "Apply and run", 'r', MOD_CTRL, 0, 0 }, { 
   { "Runs on P0", '1', MOD_CTRL, 0, 1 }, { "Runs on P1", '2', MOD_CTRL, 0, 1 }, { "Runs on P2", '3', MOD_CTRL, 0, 1 }, { "Runs on P3", '4', MOD_CTRL, 0, 1 } };
 static const Action A_PATCHES[] = { { "Save patch", 's', MOD_CTRL, 0, 0 }, { "Delete patch", 'd', MOD_CTRL, 0, 0 }, { "New blank patch", 'n', MOD_CTRL, 0, 0 }, { "Other list", '[', 0, 1, 0 } };
 static const Action A_CTRL[]    = { { "Units / raw", KEY_TAB, 0, 0, 0 } };
-static const Action A_DEVICES[] = { { "Next page", ']', 0, 1, 0 }, { "Previous page", '[', 0, 1, 0 }, { "Cellular: new row", 'n', 0, 1, 0 }, { "Cellular: single cell", 'c', 0, 1, 0 }, { "Lorenz: reset", 'r', 0, 1, 0 }, { "Turing: new bits", 'n', 0, 1, 0 } };
+static const Action A_DEVICES[] = { { "Next page", ']', 0, 1, 0 }, { "Previous page", '[', 0, 1, 0 }, { "Lorenz: reset", 'r', 0, 1, 0 }, { "Cellular: new row", 'n', 0, 1, 0 }, { "Cellular: single cell", 'c', 0, 1, 0 }, { "Turing: new bits", 'n', 0, 1, 0 } };
+static const Action A_DELAY[]   = { { "Freeze / unfreeze", ' ', 0, 1, 0 } };
 static const Action A_BUFFER[]  = { { "Trigger voice", ' ', 0, 1, 0 }, { "Stop voice", 's', 0, 1, 0 }, { "Record one-shot", 'r', 0, 1, 0 }, { "Freeze / run head", 'f', 0, 1, 0 }, { "Clear tape", 'c', 0, 1, 0 } };
 static const Action A_PULSERS[] = { { "Fire pulser", 'f', 0, 1, 0 }, { "Rate up", '+', 0, 1, 0 }, { "Rate down", '-', 0, 1, 0 } };
 static const Action A_SEQ[]     = { { "Clock one step", KEY_ENTER, 0, 0, 0 }, { "Length up", '+', 0, 1, 0 }, { "Length down", '-', 0, 1, 0 }, { "Pitch drive", 'p', 0, 1, 0 }, { "Trigger drive", 't', 0, 1, 0 }, { "Restart", 'r', 0, 1, 0 } };
@@ -121,11 +122,11 @@ static const Action A_MATRIX[]  = { { "Delete route", KEY_BACKSPACE, 0, 0, 0 } }
 static const Action A_STICKS[]  = { { "Play / swell", ' ', 0, 1, 0 } };
 #define ACT(a) a, (int)(sizeof a / sizeof *a)
 static const struct { const Action *a; int n; } ACTIONS[TAB_COUNT] = {
-  [TAB_EDITOR] = { ACT(A_EDITOR) }, [TAB_PATCHES] = { ACT(A_PATCHES) }, [TAB_CTRL] = { ACT(A_CTRL) }, [TAB_DEVICES] = { ACT(A_DEVICES) },
+  [TAB_EDITOR] = { ACT(A_EDITOR) }, [TAB_PATCHES] = { ACT(A_PATCHES) }, [TAB_CTRL] = { ACT(A_CTRL) }, [TAB_DEVICES] = { ACT(A_DEVICES) }, [TAB_DELAY] = { ACT(A_DELAY) },
   [TAB_BUFFER] = { ACT(A_BUFFER) }, [TAB_PULSERS] = { ACT(A_PULSERS) }, [TAB_SEQ] = { ACT(A_SEQ) }, [TAB_MATRIX] = { ACT(A_MATRIX) },
   [TAB_KEYS] = { NULL, 0 }, [TAB_STICKS] = { ACT(A_STICKS) }, [TAB_SCOPE] = { NULL, 0 } };
 
-static const char *const TAB_NAMES[TAB_COUNT] = { "Editor", "Patches", "Control", "Devices", "Buffer", "Pulsers", "Sequencer", "Matrix", "Keys", "Sticks", "Scope" };
+static const char *const TAB_NAMES[TAB_COUNT] = { "Editor", "Patches", "Control", "Devices", "Delay", "Buffer", "Pulsers", "Sequencer", "Matrix", "Keys", "Sticks", "Scope" };
 
 /* Go to screen lists the screens this machine has (no KEYS on the handheld): row r of the list is tab goto_tab(r). */
 static int goto_count(const Pad *p) { int n = 0; for (int t = 0; t < TAB_COUNT; t++) n += desk_tab_shown(p->d, t); return n; }
@@ -245,16 +246,24 @@ static int lit_number(Desk *d, int *value) {
   return a;
 }
 
-/* Common numbers, in two columns of four on the left of the dial: the first column 0, 1, 2, 100, the second 1000 ... 32767
-   (half and full scale). Left past the dial's biggest digit goes into them: p->num_digit 5 is the second column, 6 the
-   first (so Left keeps going left), and p->num_row the row. Up/Down there move; A puts the number in. */
-static const int PRESETS[8] = { 0, 1, 2, 100, 1000, 4096, 16384, 32767 };
+/* Common numbers, in three columns of four on the left of the dial: fractions of full scale (.125 .25 .5 .75, put in as
+   written, so the code reads .5 rather than 16384), then 0, 1, 2, 100, then 1000 ... 32767 (half and full scale). Left past
+   the dial's biggest digit goes into them: p->num_digit 5 is the column next to the dial, 6 the middle one, 7 the
+   fractions (so Left keeps going left), and p->num_row the row. Up/Down there move; A puts the number in. Each preset is
+   its text and its value (a fraction is that share of 32768, as the compiler reads it). */
+typedef struct { const char *text; int value; } NumPreset;
+static const NumPreset PRESETS[] = {
+  { ".125", 4096 }, { ".25", 8192 }, { ".5", 16384 }, { ".75", 24576 },
+  { "0", 0 }, { "1", 1 }, { "2", 2 }, { "100", 100 },
+  { "1000", 1000 }, { "4096", 4096 }, { "16384", 16384 }, { "32767", 32767 } };
 #define PRESET_ROWS 4
-static int preset_at(const Pad *p) { return PRESETS[(6 - p->num_digit) * PRESET_ROWS + p->num_row]; }
+#define PRESET_COLS 3
+#define DIAL_LAST (4 + PRESET_COLS)                                         /* num_digit of the leftmost column */
+static const NumPreset *preset_at(const Pad *p) { return &PRESETS[(DIAL_LAST - p->num_digit) * PRESET_ROWS + p->num_row]; }
 
 static void dial_key(Pad *p, Button b) {
   static const int STEP[5] = { 1, 10, 100, 1000, 10000 };
-  if (b == BTN_LEFT && p->num_digit < 6) p->num_digit++;               /* the digits are drawn left to right, biggest first, then the presets */
+  if (b == BTN_LEFT && p->num_digit < DIAL_LAST) p->num_digit++;               /* the digits are drawn left to right, biggest first, then the presets */
   else if (b == BTN_RIGHT && p->num_digit > 0) p->num_digit--;
   else if ((b == BTN_UP || b == BTN_DOWN) && p->num_digit >= 5)        /* in the presets: a row up or down */
     p->num_row = fez_clamp(p->num_row + (b == BTN_DOWN ? 1 : -1), 0, PRESET_ROWS - 1);
@@ -270,8 +279,11 @@ static void dial_key(Pad *p, Button b) {
 /* A on the dial: the number in place of the lit one (see above), or after it as a new word. */
 static void dial_put(Pad *p) {
   Desk *d = p->d;
-  if (p->num_digit >= 5) p->num_val = preset_at(p);                     /* a preset goes in, and onto the dial, to turn from there */
   char buf[8]; snprintf(buf, sizeof buf, "%d", p->num_val);
+  if (p->num_digit >= 5) {                                              /* a preset goes in as written, and its value onto the dial, to turn from there */
+    p->num_val = preset_at(p)->value;
+    snprintf(buf, sizeof buf, "%s", preset_at(p)->text);
+  }
   int v, a = p->num_replace ? lit_number(d, &v) : -1;
   if (a >= 0) { d->ed.anchor = a; type_string(d, buf); p->num_replace = 0; }   /* select the old number and type over it: one undo step */
   else insert_word(p, buf);
@@ -439,8 +451,7 @@ static const char *tab_hint(const Pad *p);
 /* ---------------------------------------------------------------- set-up, repeat, input */
 
 void pad_init(Pad *p, Desk *d) {
-  for (int i = 0; i < 4; i++) fez_set_pot(d->synth, i, 16384);      /* the sticks start at rest, which sends no event until they move */
-  pad_palette_init(p, d);
+  pad_palette_init(p, d);                                         /* the sticks' pots start at 0, which is where a stick rests */
 }
 
 void pad_palette_init(Pad *p, Desk *d) {
@@ -525,9 +536,9 @@ static const char *tab_hint(const Pad *p) {
       switch (d->dev.sub) {
         case DEV_CELLULAR: case DEV_TURING: return "A act  X step  L2/R2 page";
         case DEV_QUANTISER:                 return "A act  X on/off  L2/R2 page";
-        case DEV_DELAY:                     return "A act  X freeze  L2/R2 page";
         default:                            return "A act  X restart  L2/R2 page";   /* Lorenz */
       }
+    case TAB_DELAY:   return "A act  X freeze  Y coarse";
     case TAB_BUFFER:  return "A adjust  X trigger  L2/R2 page";
     case TAB_PULSERS: return "A edit  X toggle  Y coarse";
     case TAB_SEQ:     return "A clock  X on/off  Y snap";
@@ -576,8 +587,10 @@ static void draw_menu(Pad *p) {
 static void word_help(const Pad *p, int tab, int i, char *out, size_t n) {
   out[0] = 0;
   if (tab == PT_NUMS) {                                          /* the dial has no items: check it before pal_item */
-    if (p->num_digit >= 5) snprintf(out, n, "The number %d, a common one. A puts it in%s; Right goes back to the dial.", preset_at(p), p->num_replace ? " in place of the lit number" : "");
-    else snprintf(out, n, "The number %d. Left/Right pick a digit, Up/Down turn it (0 to 32767); A puts it in%s. Left past the first digit: common numbers. There is no minus sign: write 5 NEG.",
+    const NumPreset *q = preset_at(p);
+    if (p->num_digit >= 5 && q->text[0] == '.') snprintf(out, n, "The fraction %s, %d: that share of full scale (32768). A puts it in as written%s; Right goes back to the dial.", q->text, q->value, p->num_replace ? ", in place of the lit number" : "");
+    else if (p->num_digit >= 5) snprintf(out, n, "The number %d, a common one. A puts it in%s; Right goes back to the dial.", q->value, p->num_replace ? " in place of the lit number" : "");
+    else snprintf(out, n, "The number %d. Left/Right pick a digit, Up/Down turn it (0 to 32767); A puts it in%s. Left past the first digit: common numbers and fractions. There is no minus sign: write 5 NEG.",
                   p->num_val, p->num_replace ? " in place of the lit number" : "");
     return;
   }
@@ -587,7 +600,8 @@ static void word_help(const Pad *p, int tab, int i, char *out, size_t n) {
     return;
   }
   if (tab == PAD_PAL_TABS - 1) {                            /* SCRATCH */
-    if (w[0] == 'S') snprintf(out, n, "%s: a scratch register. Every block sees the same S0 to S15, so blocks can leave each other numbers here.", w);
+    if (!strcmp(w, "CTR")) snprintf(out, n, "CTR: the block's counter, how many times it has run, read only. 0 on the first run; after 32767 it starts again at 0, so CTR @ 4 MOD 0 = is 1 every fourth run.");
+    else if (w[0] == 'S') snprintf(out, n, "%s: a scratch register. Every block sees the same S0 to S15, so blocks can leave each other numbers here.", w);
     else snprintf(out, n, "%s: a private register. Each block has its own P0 to P15, for a number kept between its runs (a step counter, say).", w);
     return;
   }
@@ -608,22 +622,21 @@ static void triangle(Canvas *cv, int x, int y, int up, int s, uint32_t col) {
   }
 }
 
-/* The NUMS page, from `top` down (about 33 pixels at scale 1) across the width w from x. On the left the presets, two
+/* The NUMS page, from `top` down (about 33 pixels at scale 1) across the width w from x. On the left the presets, three
    columns of four, the chosen one highlighted as in a word list (only while the cursor is in them). On the right the dial:
    five big digits, each with an arrow above and below it (Up and Down turn it); the chosen digit is amber in a frame, its
    arrows amber too. Leading zeros are dim: they are not written. */
 static void draw_dial(Pad *p, int x, int w, int top, int s) {
   Canvas *cv = &p->d->cv;
   int colw = 32 * s, rh = 10 * s;                                       /* a preset column fits "32767" (5 letters of 5 pixels) and a margin */
-  for (int i = 0; i < 8; i++) {
+  for (int i = 0; i < PRESET_ROWS * PRESET_COLS; i++) {
     int col = i / PRESET_ROWS, row = i % PRESET_ROWS, cx = x + 4 * s + col * colw, cy = top + row * rh;
-    int sel = p->num_digit == 6 - col && p->num_row == row;
-    char t[8]; snprintf(t, sizeof t, "%d", PRESETS[i]);
+    int sel = p->num_digit == DIAL_LAST - col && p->num_row == row;
     if (sel) gfx_fill(cv, cx - 1, cy - 1, colw - 1, rh, gfx_colour(COL_AMBD));
-    gfx_text(cv, cx, cy, t, s, gfx_colour(sel ? COL_AMB : COL_FG));
+    gfx_text(cv, cx, cy, PRESETS[i].text, s, gfx_colour(sel ? COL_AMB : COL_FG));
   }
   char buf[8]; snprintf(buf, sizeof buf, "%05d", p->num_val);
-  int left = x + 4 * s + 2 * colw, cx = (left + x + w) / 2;             /* the dial is centred in the room right of the presets */
+  int left = x + 4 * s + PRESET_COLS * colw, cx = (left + x + w) / 2;             /* the dial is centred in the room right of the presets */
   int lead = 1, pitch = 14 * s, dx = cx - (5 * pitch) / 2 + 2 * s, dy = top + 10 * s;
   for (int i = 0; i < 5; i++) {
     int digit = 4 - i, sel = digit == p->num_digit;                     /* digit: 4 is the ten-thousands, 0 the ones */
@@ -643,10 +656,9 @@ static void draw_palette(Pad *p, int s, int rows) {
   int help = desk ? 3 : p->ref ? 5 : 0;                     /* lines for the highlighted word's help: the desktop, and the handheld's Reference */
   int h = rows * rh + 24 * s + (help ? (help + 1) * rh : 0); /* (+1: the line of keys under the help) */
   int x = 4, w = cv->w - 8, y = cv->h - 13 - h;
-  if (desk) {                                               /* at the bottom of the tile, or at its top if the cursor is down there */
-    x = d->rect[d->focus].x; w = d->rect[d->focus].w; y = d->rect[d->focus].y + d->rect[d->focus].h - h;
-    if (d->ed.cur_y >= 0 && d->ed.cur_y + rh > y) y = d->rect[d->focus].y;
-  }
+  if (desk) { x = d->rect[d->focus].x; w = d->rect[d->focus].w; y = d->rect[d->focus].y + d->rect[d->focus].h - h; }
+  /* at the bottom, or at the top of the tile if that would cover the line being edited (both UIs) */
+  if (d->ed.cur_y >= 0 && d->ed.cur_y + rh > y) y = d->rect[d->focus].y;
   if (cw > (w - 8 * s) / PAL_COLS) cw = (w - 8 * s) / PAL_COLS;   /* the columns fit inside the frame, so the last one's highlight keeps the same margin as the first */
   panel(d, x, y, w, h);
   char t[64];

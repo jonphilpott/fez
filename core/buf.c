@@ -1,7 +1,7 @@
 /* The buffer device. See buf.h. It makes one call per sample (buf_process), which suits the voice that feeds it
    sample by sample. */
 #include "buf.h"
-#include "filters.h"   /* flush_denormal */
+#include "filters.h"   /* flush_denormal, dc_block */
 #include <math.h>
 #include <string.h>
 
@@ -79,6 +79,7 @@ void buf_trig(BufEngine *e, int mask) {
 void buf_clear(BufEngine *e) {                                 /* empty the buffer and silence every voice */
   memset(e->buf, 0, sizeof e->buf);
   e->wp = 0;
+  e->dc.y = 0;
   for (int i = 0; i < BUF_VOICES; i++) { BufVoice *o = &e->vo[i]; o->on = 0; o->started = 0; o->env = 0; o->lvl_s = 0; }
 }
 
@@ -138,7 +139,9 @@ double buf_process(BufEngine *e, double x) {
     } else o->env = 0;
   }
   if (e->state != 0) {                                         /* the head writes unless frozen */
-    double w = x * c->bin + sum * c->fb;
+    /* The DC blocker sits on the feedback alone: round the loop an offset could otherwise grow until the soft clip below
+       pins it, the tape full of -1s. The input is written untouched, so a recording is exact. */
+    double w = x * c->bin + dc_block(&e->dc, sum) * c->fb;
     /* Soft clip every write: above 0.8 the signal bends toward 1.0. Feedback is not only BWFB: the buffer can also loop
        back to itself through the gate (MIXBP into the gate, and BWSRC taking the gate's output), so the clip must not
        depend on BWFB. Without it that loop grows to infinity, and then NaN, which sticks in the filters. */

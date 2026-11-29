@@ -18,7 +18,7 @@ enum {
   REG_CXWAVE = 108,
   REG_CXBLEND = 109,
   REG_GATE = 110,
-  REG_GATELEVEL = 111,
+  REG_LPG = 111,
   REG_CV0 = 112,
   REG_CV1 = 113,
   REG_CV2 = 114,
@@ -73,6 +73,7 @@ enum {
   REG_P13 = 213,
   REG_P14 = 214,
   REG_P15 = 215,
+  REG_CTR = 216,      /* read only, per block: how many times the running block has run */
   REG_S0 = 300,
   REG_S1 = 301,
   REG_S2 = 302,
@@ -202,7 +203,7 @@ enum {
   REG_TMSTEP = 543,
   REG_TMBITS = 544,
   REG_TMOUT = 545,
-  REG_KBMODE = 546,          /* keyboard: 0 keys play notes, 1 keys swell GATELEVEL (the first of the KEYBOARD group) */
+  REG_KBMODE = 546,          /* keyboard: 0 keys play notes, 1 keys swell LPG (the first of the KEYBOARD group) */
   REG_KBSWELL = 547,         /* keyboard swell time, ms, 50 to 4000 */
   REG_KBTYPE = 548,          /* keyboard: 0 chromatic, 1 the white keys play a colour */
   REG_KBCOL = 549,           /* keyboard: which colour, 0 to 15 */

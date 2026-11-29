@@ -74,10 +74,10 @@ void test_vm(void) {
     fez_set_route(&s, REG_MP0, REG_PRATE0, 32767, &f); fez_tick(&s, 5);
     CHECK(s.eff[REG_PRATE0] == PRATE_MAX, "a pulser rate stops at 600 however much is routed to it");
     s.nroutes = 0; f = 0;
-    fez_set_route(&s, REG_GATELEVEL, REG_CUTOFF, 16384, &f);           /* SWELL (the GATELEVEL register) moves the cutoff */
-    s.mem[REG_CUTOFF] = 0; s.mem[REG_GATELEVEL] = 0; fez_tick(&s, 5);
+    fez_set_route(&s, REG_LPG, REG_CUTOFF, 16384, &f);           /* SWELL (the LPG register) moves the cutoff */
+    s.mem[REG_CUTOFF] = 0; s.mem[REG_LPG] = 0; fez_tick(&s, 5);
     int shut = s.eff[REG_CUTOFF];
-    s.mem[REG_GATELEVEL] = 32767; fez_tick(&s, 5);
+    s.mem[REG_LPG] = 32767; fez_tick(&s, 5);
     CHECK(f == 0 && fez_source_index("SWELL") > 0 && s.eff[REG_CUTOFF] - shut > 16000, "SWELL is a source: an open swell lifts what it is routed to");
   }
   CHECK(!strcmp(why_of("5 0 / DROP 1 !"), "! needs 2, stack had 1"), "a halt replaces an earlier fault that did not stop the block");
@@ -163,6 +163,27 @@ void test_vm(void) {
   CHECK(run_and_read("0x1234 16 ROR S0 !", REG_S0) == 0x1234, "ROL and ROR use the low four bits of n: 16 is 0");
   CHECK(run_and_read("0x1234 5 ROL 5 ROR S0 !", REG_S0) == 0x1234, "ROR undoes ROL");
   CHECK(run_and_read("0x1234 3 ROL S1 ! 0x1234 13 ROR S0 !", REG_S0) == run_and_read("0x1234 3 ROL S0 !", REG_S0), "ROL n is ROR 16-n");
+  /* INC and DEC: read, add or take 1, write back; saturating like + and -, and the register's own limits apply */
+  CHECK(run_and_read("5 S0 ! S0 INC S0 INC", REG_S0) == 7, "INC adds 1 to a register");
+  CHECK(run_and_read("0 S0 ! S0 DEC", REG_S0) == -1, "DEC takes 1, and a scratch register goes below 0");
+  CHECK(run_and_read("32767 S0 ! S0 INC", REG_S0) == 32767, "INC sticks at 32767");
+  CHECK(run_and_read("0 CUTOFF ! CUTOFF DEC", REG_CUTOFF) == 0, "CUTOFF DEC stops at 0");
+  /* CTR: each block's own count of its runs, read only, 0 on the first run, rolling over at 32767 */
+  {
+    static FezSynth s;
+    fez_init(&s, 1);
+    vm_set_block(&s.vm, 0, "CTR @ S0 !");
+    vm_set_block(&s.vm, 1, "CTR @ S1 !");
+    for (int i = 0; i < 3; i++) vm_run_block(&s.vm, 0);
+    vm_run_block(&s.vm, 1);
+    CHECK(fez_reg_read(&s, REG_S0) == 2 && fez_reg_read(&s, REG_S1) == 0, "CTR counts the running block's own runs from 0");
+    s.vm.blocks[0].runs = 32767; vm_run_block(&s.vm, 0); vm_run_block(&s.vm, 0);
+    CHECK(fez_reg_read(&s, REG_S0) == 0, "CTR rolls over from 32767 to 0");
+    vm_set_block(&s.vm, 0, "CTR @ S0 !"); vm_run_block(&s.vm, 0);
+    CHECK(fez_reg_read(&s, REG_S0) == 0, "applying a block's code sets CTR back to 0");
+    vm_set_block(&s.vm, 2, "5 CTR !"); vm_run_block(&s.vm, 2);
+    CHECK(s.vm.blocks[2].fault != 0, "CTR cannot be written");
+  }
   /* sixteen modulation pots: set by the host, read by blocks, usable as matrix sources */
   {
     static FezSynth s;
@@ -170,7 +191,7 @@ void test_vm(void) {
     fez_load_blank(&s);                       /* no routes and plain registers, so the sums below are exact */
     fez_set_pot(&s, 0, 1000); fez_set_pot(&s, 15, 32767); fez_set_pot(&s, 7, 99999); fez_set_pot(&s, 3, -5);
     CHECK(fez_reg_read(&s, REG_MP0) == 1000 && fez_reg_read(&s, REG_MP15) == 32767, "the first and last pot read back");
-    CHECK(fez_reg_read(&s, REG_MP7) == 32767 && fez_reg_read(&s, REG_MP3) == 0, "a pot value is clamped to 0..32767");
+    CHECK(fez_reg_read(&s, REG_MP7) == 32767 && fez_reg_read(&s, REG_MP3) == -5, "a pot is signed and clamped to -32767..32767");
     CHECK(fez_matrix_source(&s, 7) == 1000 && fez_matrix_source(&s, 22) == 32767, "MP0 is source 7 and MP15 is source 22");
     vm_set_block(&s.vm, 0, "MP15 @ S0 ! 5 MP12 !");
     fez_reg_write(&s, REG_RUN, 0); fez_tick(&s, 20);

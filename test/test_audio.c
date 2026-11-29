@@ -7,6 +7,7 @@
 #include "test.h"
 #include "regview.h"
 #include "scales.h"
+#include "buf.h"
 
 static FezSynth s;
 static float lr[2 * 4800];
@@ -47,7 +48,7 @@ static double gate_peak_from(int level, int fire, int blocks, int from) {
   fez_reg_write(&s, REG_MIXCX, 20000); fez_reg_write(&s, REG_CUTOFF, 32767); fez_reg_write(&s, REG_FOLD, 0);
   fez_reg_write(&s, REG_FMAMT, 0); fez_reg_write(&s, REG_DLYMIX, 0); fez_reg_write(&s, REG_SPRMIX, 0);
   fez_reg_write(&s, REG_ATK, 0); fez_reg_write(&s, REG_REL, 4000);          /* a short envelope, so a fired gate has faded before the end */
-  fez_reg_write(&s, REG_GATELEVEL, level);
+  fez_reg_write(&s, REG_LPG, level);
   if (fire) fez_reg_write(&s, REG_GATE, 1);
   double peak = 0;
   for (int b = 0; b < blocks; b++) {
@@ -60,6 +61,30 @@ static double gate_peak_from(int level, int fire, int blocks, int from) {
 
 void test_audio(void) {
   double diff, peak; int bad;
+
+  /* The buffer's feedback cannot latch onto a constant: a steady offset in, full feedback, a tap reading it back. Without
+     the DC blocker the tape climbs until the soft clip pins it near 1. */
+  { static BufEngine e;
+    buf_init(&e);
+    BufCfg c = e.c;
+    c.ms = 100; c.fb = 1; c.v[0].flags = 1; c.v[0].pos = 16384; c.v[0].lvl = 32767; c.v[0].len = 0;
+    buf_set_cfg(&e, &c);
+    double worst = 0;
+    for (int i = 0; i < 2 * FEZ_SAMPLE_RATE; i++) buf_process(&e, 0.05);
+    for (int i = 0; i < e.len; i++) worst = fmax(worst, fabs(e.buf[i]));
+    CHECK(worst < 0.2, "buffer feedback does not build a DC offset up to full scale"); }
+
+  /* LPG has its own small vactrol: a jump written by a block opens over a few ms and closes more slowly, never at once */
+  { static float buf[2 * 4800];
+    fez_init(&s, 1); fez_load_blank(&s);
+    fez_reg_write(&s, REG_LPG, 32767);
+    fez_render_stereo(&s, buf, 48);                        /* 1 ms */
+    double one_ms = s.audio.lpg;
+    fez_render_stereo(&s, buf, 1440);                      /* 31 ms in all */
+    double open = s.audio.lpg;
+    fez_reg_write(&s, REG_LPG, 0);
+    fez_render_stereo(&s, buf, 1440);                      /* 30 ms later */
+    CHECK(one_ms < 0.3 && open > 0.99 && s.audio.lpg > 0.4 && s.audio.lpg < 0.7, "LPG opens in a few ms and closes over tens of ms"); }
 
   /* A one-shot writes over BWLEN of the tape from where the head is, and keeps the rest (it used to empty the whole tape
      and start from the top) */
@@ -144,7 +169,7 @@ void test_audio(void) {
      this second feedback path once grew to NaN, which stuck in the gate's filter and silenced the synth until a restart. */
   fez_init(&s, 1);
   fez_load_blank(&s);
-  fez_reg_write(&s, REG_MIXCX, 32767); fez_reg_write(&s, REG_GATELEVEL, 32767);
+  fez_reg_write(&s, REG_MIXCX, 32767); fez_reg_write(&s, REG_LPG, 32767);
   fez_reg_write(&s, REG_BWSRC, 1); fez_reg_write(&s, REG_BWMODE, 1); fez_reg_write(&s, REG_BIN, 32767); fez_reg_write(&s, REG_BWFB, 0);
   fez_reg_write(&s, REG_MIXBP, 32767);
   fez_reg_write(&s, REG_GLVL0, 32767); fez_reg_write(&s, REG_GPOS0, 300); fez_reg_write(&s, REG_GFLG0, 1);
@@ -152,11 +177,11 @@ void test_audio(void) {
   for (int b = 0; b < 100; b++) fez_render_stereo(&s, lr, 4800);   /* 10 seconds */
   CHECK(s.audio.nan_count == 0, "the buffer looping through the gate stays finite");
 
-  /* GATELEVEL: the gate is open by this much plus whatever the envelope adds */
-  CHECK(gate_peak(0, 0, 12) < 0.001, "GATELEVEL 0 and no envelope: the gate is shut and the voice is silent");
-  CHECK(gate_peak(32767, 0, 12) > 0.02, "GATELEVEL full: the gate stays open and the voice drones with no envelope");
+  /* LPG: the gate is open by this much plus whatever the envelope adds */
+  CHECK(gate_peak(0, 0, 12) < 0.001, "LPG 0 and no envelope: the gate is shut and the voice is silent");
+  CHECK(gate_peak(32767, 0, 12) > 0.02, "LPG full: the gate stays open and the voice drones with no envelope");
   double half = gate_peak(14000, 0, 12), more = gate_peak(30000, 0, 12);
-  CHECK(half > 0.001 && more > half, "a higher GATELEVEL is louder (and brighter)");
+  CHECK(half > 0.001 && more > half, "a higher LPG is louder (and brighter)");
   CHECK(gate_peak(0, 1, 12) < 0.001, "a fired envelope alone has faded to silence by the end of the test");
-  CHECK(gate_peak_from(14000, 1, 12, 0) > gate_peak_from(14000, 0, 12, 0) * 1.3, "the envelope adds to GATELEVEL: a fired gate is louder than the level alone");
+  CHECK(gate_peak_from(14000, 1, 12, 0) > gate_peak_from(14000, 0, 12, 0) * 1.3, "the envelope adds to LPG: a fired gate is louder than the level alone");
 }

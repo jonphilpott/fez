@@ -306,7 +306,7 @@ static Button controller_to_button(Uint8 b) {
 /* Touch screens (the iPad; any touch screen SDL reports): fingers move the modulation pots. A finger on the left half of the
    screen moves MP0 (across) and MP1 (up and down), one on the right half MP2 and MP3, so two fingers reach all four.
    A drag is relative, like a trackpad: the pots move by how far the finger travels from where it landed (a fifth of the
-   screen's height is half the pot's range) and stay where they are when it lifts, so the next drag carries on from there.
+   screen's height is half the pot's range, which runs -32767..32767 like a stick's) and stay where they are when it lifts, so the next drag carries on from there.
    The exception is the STICKS tab, where a left finger is a stick that plays notes: there it goes through
    desk_gamepad_axis as a real gamepad's stick would, and springs back to the centre on release (which ends the note). */
 typedef struct { int on, stick; SDL_FingerID id; float x0, y0; int pot_x, pot_y; } TouchDrag;
@@ -347,10 +347,10 @@ static void touch_event(SDL_Window *win, const SDL_TouchFingerEvent *f, Uint32 t
     desk_gamepad_axis(&desk, 0, rx);
     desk_gamepad_axis(&desk, 1, ry);
   } else if (type != SDL_FINGERUP) {
-    /* 4b) anywhere else: the starting values plus the movement (up raises the pot); fez_set_pot keeps them in 0..32767.
+    /* 4b) anywhere else: the starting values plus the movement (up raises the pot); fez_set_pot keeps them in -32767..32767.
            Lifting the finger changes nothing. */
-    fez_set_pot(&synth, 2 * s,     t->pot_x + (int)(dx * 16384));
-    fez_set_pot(&synth, 2 * s + 1, t->pot_y - (int)(dy * 16384));
+    fez_set_pot(&synth, 2 * s,     t->pot_x + (int)(dx * 32767));
+    fez_set_pot(&synth, 2 * s + 1, t->pot_y - (int)(dy * 32767));
   }
   SDL_UnlockAudioDevice(dev);
 }
@@ -407,11 +407,6 @@ int main(int argc, char **argv) {
   desk_init(&desk, &synth);
   if (brick_mode) { desk_set_handheld(&desk); pad_init(&pad, &desk); }
   else pad_palette_init(&pad, &desk);                        /* the desktop uses only the pad's palette of words (F3 in the editor) */
-#ifdef __IPHONEOS__
-  /* On the iPad fingers are the sticks (touch_event), so MP0..MP3 start where a stick rests, the middle, as pad_init does for
-     the handheld. (On a computer they stay at 0: there they are MIDI knobs, set by the controller.) */
-  if (!brick_mode) for (int i = 0; i < 4; i++) fez_set_pot(&synth, i, 16384);
-#endif
   desk.scope = scope_ring; desk.scope_head = &scope_head;
   desk.clip_set = clip_set; desk.clip_get = clip_get;
   {                                                           /* one visible folder: ~/FEZ/patches/ and ~/FEZ/recordings/ (easy to find, back up and share) */

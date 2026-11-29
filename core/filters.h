@@ -15,6 +15,13 @@ typedef struct { double y; } OnePole;
 double onepole_coef(double hz);                          /* a in y += a * (x - y) */
 double onepole_run(OnePole *f, double a, double x);
 
+/* ---- DC blocker: a highpass at 10 Hz ----
+   The input minus a one-pole lowpass of it: what is left is everything except the slowest drift. In a feedback loop it
+   stops a constant offset building up: a loop with any gain can grow a tiny offset until the soft clip pins it at full
+   scale, and the tape then holds a flat line (silence you cannot hear, but it takes up all the headroom). 10 Hz is below
+   anything heard. The OnePole holds the lowpass's state. */
+double dc_block(OnePole *f, double x);
+
 /* ---- state-variable filter ---- */
 typedef struct { double ic1, ic2; } Svf;                 /* the two integrator states */
 typedef struct { double a1, a2, a3, k; } SvfCoef;        /* k = 1/Q: damping */

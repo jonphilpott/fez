@@ -50,7 +50,7 @@ int main(int argc, char **argv) {
     head += 480; desk.peak = 0.3f;
   }
   desk.cpu = 0.35f; desk.cpu_peak = 0.5f; desk.now_ms = 1000;
-  static const char *names[TAB_COUNT] = { "editor", "patches", "ctrl", "devices", "buffer", "pulsers", "seq", "matrix", "keys", "sticks", "scope" };
+  static const char *names[TAB_COUNT] = { "editor", "patches", "ctrl", "devices", "delay", "buffer", "pulsers", "seq", "matrix", "keys", "sticks", "scope" };
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
   tap(BTN_DOWN); tap(BTN_RIGHT); tap(BTN_RIGHT);            /* the editor's word cursor on a word of the second line, so it shows lit */
   for (int i = 0; i < TAB_COUNT - 1; i++) {              /* R1 walks the screens, as on the device (there is no KEYS screen) */
@@ -63,10 +63,10 @@ int main(int argc, char **argv) {
   }
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_DEVICES;                  /* every page of the Devices tab (R2 is the next page) */
   for (int p = 1; p < DEV_PAGES; p++) {
-    static const char *const pages[] = { "delay", "cellular", "lorenz", "quantiser", "turing" };
+    static const char *const pages[] = { "lorenz", "cellular", "turing", "quantiser" };
     tap(BTN_R2);
-    if (p == 1) for (int i = 0; i < 14; i++) { tap(BTN_X); fez_render_stereo(&synth, out, 480); desk_tick(&desk, 16); }   /* step the automaton so the picture has a history */
     char n[32]; snprintf(n, sizeof n, "03%c_%s", 'a' + p, pages[p]);
+    if (p == DEV_CELLULAR) for (int k = 0; k < 14; k++) { tap(BTN_X); fez_render_stereo(&synth, out, 480); desk_tick(&desk, 16); }   /* step the automaton so the picture has a history */
     dump(prefix, n);
   }
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
@@ -79,8 +79,9 @@ int main(int argc, char **argv) {
   tap(BTN_MENU); for (int i = 0; i < 8; i++) tap(BTN_DOWN); tap(BTN_A);   /* the editor menu's Reference: the palette with help */
   tap(BTN_R2); tap(BTN_R2); for (int i = 0; i < 13; i++) tap(BTN_RIGHT); dump(prefix, "11d_palette_reference");   /* the picture in the manual (it lands on STACK, DROP) */
   tap(BTN_B);
-  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_A);              /* the cursor after the 1 of "DUP 1 +": A opens the number editor */
-  tap(BTN_LEFT); tap(BTN_UP); tap(BTN_UP); dump(prefix, "11e_number");
+  tap(BTN_A); for (int i = 0; i < 10 && pad.ptab != 7; i++) tap(BTN_R2);   /* the palette's NUMS page (the 8th list): the number dial */
+  for (int i = 0; i < 7; i++) tap(BTN_LEFT); tap(BTN_DOWN); tap(BTN_DOWN);   /* into the fractions column, on .5 */
+  dump(prefix, "11e_number");
   tap(BTN_B);
   tap(BTN_MENU); dump(prefix, "12_menu");                 /* opens on the editor's actions */
   synth.mem[REG_BP0] = 0;                                  /* so the two ticks below are the only ones */
@@ -93,6 +94,11 @@ int main(int argc, char **argv) {
   tap(BTN_MENU); tap(BTN_RIGHT); tap(BTN_DOWN); tap(BTN_A); dump(prefix, "16_confirm");   /* MENU tab, second row: New blank patch */
   tap(BTN_B);
   tap(BTN_MENU); tap(BTN_RIGHT); for (int i = 0; i < 4; i++) tap(BTN_DOWN); tap(BTN_A); dump(prefix, "15_help");          /* MENU tab, fifth row: Button help */
+  tap(BTN_B); tap(BTN_B);                                  /* close the help and the menu */
+  desk.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
+  for (int i = 0; i < 30; i++) tap(BTN_DOWN);              /* the cursor at the bottom: the palette must move to the top, clear of it */
+  for (int i = 0; i < 8; i++) tap(BTN_Y);                  /* (a tap of Y alone breaks the line: blank lines push the cursor down) */
+  tap(BTN_A); dump(prefix, "17_palette_low");
   printf("done\n");
   return 0;
 }

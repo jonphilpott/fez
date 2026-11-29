@@ -95,7 +95,8 @@ static void handle(Desk *d, int status, int d1, int d2) {
       if (mode == CC_ABS) fez_set_pot(s, i, d2 * 32767 / 127);              /* 0 is the bottom, 127 the top */
       else {
         int step = mode == CC_REL64 ? d2 - 64 : d2 < 64 ? d2 : d2 - 128;   /* clicks: up is positive, down negative */
-        fez_set_pot(s, i, now + step * REL_STEP);                           /* fez_set_pot keeps it in 0..32767 */
+        int v = now + step * REL_STEP;
+        fez_set_pot(s, i, v < 0 ? 0 : v);                                    /* a knob stays in 0..32767 (fez_set_pot keeps the top) */
       }
     }
   }

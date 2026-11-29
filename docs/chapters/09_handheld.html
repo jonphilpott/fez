@@ -40,9 +40,9 @@
   <li><b>Right stick</b>: left and right is <code>MP2</code>, up and down is <code>MP3</code>.</li>
 </ul>
 
-<p>At rest a stick holds its pot at the middle of the range, 16384. Push right or up and the pot rises towards 32767; push left or down and it falls towards 0. A small dead zone around the centre keeps a stick that does not quite return to zero from nudging the sound. The pots do nothing until you route them. To make the left stick open the filter, send <code>MP0</code> to <code>CUTOFF</code> in the matrix:</p>
+<p>At rest a stick holds its pot at 0. Push right or up and the pot rises towards 32767; push left or down and it falls towards -32767. A small dead zone around the centre keeps a stick that does not quite return to zero from nudging the sound. The pots do nothing until you route them. Routed, a stick swings a register either side of where the patch set it, and when you let go it springs back to exactly that value. To make the left stick move the filter around its setting, send <code>MP0</code> to <code>CUTOFF</code> in the matrix:</p>
 
-<pre class="fez">MP0 CUTOFF 16384 ROUTE      \ left-right sweeps the cutoff</pre>
+<pre class="fez">MP0 CUTOFF 8000 ROUTE      \ left-right moves the cutoff around its own setting</pre>
 
 <p>Loading a patch leaves the pots where they are, because they belong to your hands and not to the patch. The CTRL screen shows all sixteen under the POTS heading. <code>MP4</code> to <code>MP15</code> are not connected to anything yet.</p>
 
@@ -66,7 +66,7 @@
 
 <p>In <b>play</b> mode (0) the stick works like a key. Pushing it out plays the note with a fresh attack, moving round to another direction plays the next note, and letting the stick spring back lets go, so the release runs. Because it goes through the keyboard device, <code>KBNOTE</code>, <code>KBGATE</code> and the pulsers in <code>KBPUL</code> follow the stick as they follow keys. A colour's just notes fall between the keys: <code>KBNOTE</code> holds the nearest key, and <code>PITCH</code> the exact note.</p>
 
-<p>In <b>swell</b> mode (1) the direction only moves <code>PITCH</code>, with no attack, and how far you push sets <code>GATELEVEL</code>, which holds the gate open by hand. Push gently for a quiet note, push to the edge for full volume, and let the stick return to fade it out. Turning the stick round while it is pushed out glides through the scale without a break. Swell mode owns <code>GATELEVEL</code>: leaving the screen or switching mode sets it back to 0.</p>
+<p>In <b>swell</b> mode (1) the direction only moves <code>PITCH</code>, with no attack, and how far you push sets <code>LPG</code>, which holds the gate open by hand. Push gently for a quiet note, push to the edge for full volume, and let the stick return to fade it out. Turning the stick round while it is pushed out glides through the scale without a break. Swell mode owns <code>LPG</code>: leaving the screen or switching mode sets it back to 0.</p>
 
 <p>The D-pad cannot tell how hard it is pressed, so in swell mode the time you hold it stands in for how far you push. While any direction is held the gate opens steadily, taking <code>STKSWELL</code> to open fully; let go and it closes over the same time. A tap barely opens it, a long hold blooms to full, and moving to another direction while holding changes the note without restarting the swell.</p>
 
@@ -88,7 +88,7 @@
 <figure class="shot pad"><img src="shots/pad-patches.png" alt="The Patches screen"><figcaption>The Patches screen: the two lists (MY PATCHES and EXAMPLES) with the description of the picked patch below.</figcaption></figure>
 <figure class="shot pad"><img src="shots/pad-ctrl.png" alt="The Control screen"><figcaption>The Control screen: every register, in real units.</figcaption></figure>
 
-<p>The bottom line of each screen says what X does there, and on the Devices screen it changes with the page (X steps the automaton, freezes the delay, and so on).</p>
+<p>The bottom line of each screen says what X does there, and on the Devices screen it changes with the page (X steps the automaton, restarts Lorenz, and so on). On the Delay screen X freezes the loop..</p>
 
 <h3 id="palette">Writing code without a keyboard</h3>
 
@@ -106,7 +106,7 @@
 
 <p>In the editor itself the cursor moves a word at a time. It stops only just after a word or at the start of a line, and the word just before it is lit. <b>Left</b> and <b>Right</b> jump a whole word; <b>Up</b> and <b>Down</b> go to the nearest word on the line above or below. The lit word is the one the bottom line explains, the one <b>B</b> deletes (all of it, never half a number), and the one a new word goes in after. At the start of a line the cursor is a thin bar, and <b>B</b> there joins the line to the one above.</p>
 
-<p>On the <b>NUMS</b> page, <b>Left</b> and <b>Right</b> pick a digit and <b>Up</b> and <b>Down</b> turn it, as the arrows over and under each digit show (hold them to repeat). Each digit turns on its own, like a wheel of a combination lock: 9 goes round to 0 without changing the digit to its left. <b>A</b> puts the number in. On the left are common numbers (0, 1, 2, 100, 1000, 4096, 16384 and 32767): <b>Left</b> past the first digit moves into them, <b>Up</b> and <b>Down</b> pick one, <b>A</b> puts it in (and onto the dial, to turn from there) and <b>Right</b> goes back. When the lit word is a number, <b>A</b> in the editor opens the palette straight on this page with that number on the dial; turn it and <b>A</b> puts the new number in place of the old (the status bar says "A replace"). After that, or after any other word, <b>A</b> adds a new number instead. To put a word after a number, switch page with <b>L2</b> or <b>R2</b> as usual.</p>
+<p>On the <b>NUMS</b> page, <b>Left</b> and <b>Right</b> pick a digit and <b>Up</b> and <b>Down</b> turn it, as the arrows over and under each digit show (hold them to repeat). Each digit turns on its own, like a wheel of a combination lock: 9 goes round to 0 without changing the digit to its left. <b>A</b> puts the number in. On the left are common numbers (0, 1, 2, 100, 1000, 4096, 16384 and 32767) and, furthest left, common fractions (<code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>). <b>Left</b> past the first digit moves into them, <b>Up</b> and <b>Down</b> pick one, and <b>Right</b> goes back. <b>A</b> puts the chosen one in and its value onto the dial, to turn from there. A fraction goes into the code as written, so it reads <code>.5</code>, not 16384. When the lit word is a number, <b>A</b> in the editor opens the palette straight on this page with that number on the dial; turn it and <b>A</b> puts the new number in place of the old (the status bar says "A replace"). After that, or after any other word, <b>A</b> adds a new number instead. To put a word after a number, switch page with <b>L2</b> or <b>R2</b> as usual.</p>
 
 <p>To look a word up, choose <b>Reference</b> in the editor's Menu. It opens the same palette, taller, with the highlighted word's help underneath: its stack picture and what it does, or what a register is for. A long description scrolls by itself. <b>A</b> still puts the word in, and <b>B</b> closes it.</p>
 

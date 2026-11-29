@@ -27,13 +27,13 @@ conv "$t/gb_16_confirm.ppm"       pad-confirm
 conv "$t/gb_15_help.ppm"          pad-help
 conv "$t/gb_01_patches.ppm"       pad-patches
 conv "$t/gb_02_ctrl.ppm"          pad-ctrl
-conv "$t/gb_07_matrix.ppm"        pad-matrix
-conv "$t/gb_05_pulsers.ppm"       pad-pulsers
-conv "$t/gb_09_sticks.ppm"        pad-sticks
-conv "$t/r30_03b_cellular.ppm"    pad-cellular
-conv "$t/lz_03c_lorenz.ppm"       pad-lorenz
-conv "$t/sm_06_seq.ppm"           pad-seq
-conv "$t/dl_04_buffer.ppm"        pad-buffer
+conv "$t/gb_08_matrix.ppm"        pad-matrix
+conv "$t/gb_06_pulsers.ppm"       pad-pulsers
+conv "$t/gb_10_sticks.ppm"        pad-sticks
+conv "$t/r30_03b_cellular.ppm"   pad-cellular
+conv "$t/lz_03_devices.ppm"      pad-lorenz
+conv "$t/sm_07_seq.ppm"           pad-seq
+conv "$t/dl_05_buffer.ppm"        pad-buffer
 
 # the desktop layouts, at the width of the manual's text column so they are shown at full sharpness
 FEZ_SHOT_CLEAN=1 ./deskshot 1 648 380 "$t/dk"  >/dev/null

@@ -1,17 +1,16 @@
 /* The DEVICES tab: the virtual machines that make things happen on their own. One page per device, switched with [ and ].
 
+   LORENZ    three numbers (X, Y, Z) that swirl forever and never repeat. The picture is X across and Z up: the famous
+             butterfly. RATE sets the speed, RHO how wild it is; X crossing zero can fire a pulser (TRIG).
    CELLULAR  16 cells in a ring. Each generation a cell becomes 0 or 1 from itself and its two neighbours, by the bits of
              RULE. The picture is the history: the newest generation at the bottom, older ones above it. The automaton
              only moves when something steps it (a block writing CASTEP, or Space here). A "birth" in the TAP column
              can fire a pulser (TRIG).
-   LORENZ    three numbers (X, Y, Z) that swirl forever and never repeat. The picture is X across and Z up: the famous
-             butterfly. RATE sets the speed, RHO how wild it is; X crossing zero can fire a pulser (TRIG).
-
-   QUANTISER a piano keyboard: the keys lit are the notes of the scale over the root. When ON, the pitch the voice hears
-             snaps to the nearest lit key. The PITCH register itself is left alone.
    TURING    a ring of bits that is read, sometimes flipped, and fed back in. The picture is its history, newest at the
              bottom; the bits slide left each step. CHANCE 0 repeats forever, 50 percent is random. It steps when a
              pulser in PULSERS fires, or on Space.
+   QUANTISER a piano keyboard: the keys lit are the notes of the scale over the root. When ON, the pitch the voice hears
+             snaps to the nearest lit key. The PITCH register itself is left alone.
 
    DELAY     the output tape delay: every sound, including the buffer's return, goes through it (then the spring, then the
              compressor). The picture is the train of echoes it makes: one bar per repeat, each as tall as the feedback
@@ -60,7 +59,7 @@ static const Setting KB_SETTINGS[] = {
   { "OCTAVE", REG_KBOCT, 0, 8, 1, 1 }, { "PULSERS", REG_KBPUL, 0, 15, 1, 1 },
   { "TYPE", REG_KBTYPE, 0, 1, 1, 1 }, { "COLOUR", REG_KBCOL, 0, 15, 1, 4 },            /* chromatic, or the white keys play a colour */
   { "ROOT", REG_KBROOT, 0, 32767, 256, 1792 },                                         /* the colour's first step: a semitone, or a fifth with Shift */
-  { "MODE", REG_KBMODE, 0, 1, 1, 1 }, { "SWELL", REG_KBSWELL, 50, 4000, 50, 500 } };   /* play notes, or swell GATELEVEL by time held */
+  { "MODE", REG_KBMODE, 0, 1, 1, 1 }, { "SWELL", REG_KBSWELL, 50, 4000, 50, 500 } };   /* play notes, or swell LPG by time held */
 static const Setting STK_SETTINGS[] = {
   { "TYPE", REG_STKTYPE, 0, 1, 1, 1 }, { "SCALE", REG_STKSCALE, 0, 15, 1, 4 },      /* SCALE: 0..7 for scales, 0..15 for colours (see setting_hi) */
   { "ROOT", REG_STKROOT, 0, 32767, 256, 1792 }, { "MODE", REG_STKMODE, 0, 1, 1, 1 },     /* ROOT: a semitone, or a fifth with Shift */
@@ -136,14 +135,14 @@ static void draw_settings(Desk *d, View *v, int sub, int col, int row, int width
     else if (st[i].addr >= REG_DLYTIME && st[i].addr <= REG_DLYIN) regview_fmt_param(extra, sizeof extra, st[i].addr, val);      /* the tape delay's registers */
     else if (st[i].addr == REG_KBOCT) snprintf(extra, sizeof extra, fez_reg_read(d->synth, REG_KBTYPE) ? "C%d to B%d (unused: ROOT)" : "C%d to B%d", val, val + 1);     /* the two rows of keys */
     else if (st[i].addr == REG_KBTYPE) snprintf(extra, sizeof extra, "%s", val ? "colour (white keys)" : "chromatic");
-    else if (st[i].addr == REG_KBMODE) snprintf(extra, sizeof extra, "%s", val ? "swell (GATELEVEL)" : "play notes");
+    else if (st[i].addr == REG_KBMODE) snprintf(extra, sizeof extra, "%s", val ? "swell (LPG)" : "play notes");
     else if (st[i].addr == REG_KBSWELL) snprintf(extra, sizeof extra, "%d ms", val);
     else if (st[i].addr == REG_KBCOL) snprintf(extra, sizeof extra, "%s", fez_reg_read(d->synth, REG_KBTYPE) ? "just intoned" : "(TYPE 0: unused)");
     else if (st[i].addr == REG_KBROOT) { regview_fmt_note(extra, sizeof extra, val); if (!fez_reg_read(d->synth, REG_KBTYPE)) strcat(extra, " (TYPE 0: unused)"); }
     else if (st[i].addr == REG_STKTYPE) snprintf(extra, sizeof extra, "%s", val ? "colours (just)" : "scales");
     else if (st[i].addr == REG_STKSCALE) snprintf(extra, sizeof extra, "%s", fez_reg_read(d->synth, REG_STKTYPE) ? "colour" : fez_scale_name(val));
     else if (st[i].addr == REG_STKROOT) regview_fmt_note(extra, sizeof extra, val);
-    else if (st[i].addr == REG_STKMODE) snprintf(extra, sizeof extra, "%s", val ? "swell (GATELEVEL)" : "play notes");
+    else if (st[i].addr == REG_STKMODE) snprintf(extra, sizeof extra, "%s", val ? "swell (LPG)" : "play notes");
     else if (st[i].addr == REG_STKSWELL) snprintf(extra, sizeof extra, "%d ms (D-pad)", val);
     else if (st[i].addr == REG_TMPUL || st[i].addr == REG_KBPUL) {
       size_t l = 0; extra[0] = '\0';
@@ -362,7 +361,7 @@ static void draw_lorenz(Desk *d, View *v, int pane_w, int prows, int sx, int sy,
   if (!d->handheld && sy + 8 < v->rows) view_text(v, sx, sy + 8, "Space or r: restart", COL_DIM);
 }
 
-/* The DEVICES tab turns through its first five pages; KEYS and STICK are tabs of their own (see the end of this file). */
+/* The DEVICES tab turns through its first four pages; DELAY, KEYS and STICK are tabs of their own (see the end of this file). */
 static void turn_page(Desk *d, int step) {                                                /* step +1 or -1, wrapping */
   d->dev.sub = (d->dev.sub + step + DEV_PAGES) % DEV_PAGES;
 }
@@ -373,12 +372,12 @@ static void turn_page(Desk *d, int step) {                                      
    degree, so the eight directions are degrees 0 to 7 (a seven-note scale reaches the octave at up-left). Two modes:
      play   pushing out plays the note (through fez_note_on, like a key: the envelope fires and holds; KBPUL pulsers fire);
             moving round to another direction plays the next, and letting the stick go back to the centre lets go.
-     swell  the direction sets PITCH without a new attack, and how far the stick is pushed sets GATELEVEL (the gate held
+     swell  the direction sets PITCH without a new attack, and how far the stick is pushed sets LPG (the gate held
             open by hand), so a note swells in and fades as the stick returns. */
 #define PI_ 3.14159265358979323846     /* C99 has no M_PI */
 #define STK_ON  12000                  /* pushed this far (of 32767) the stick picks a direction */
 #define STK_OFF 8000                   /* and lets go only back inside this: the gap stops a note chattering at the edge */
-#define STK_DEAD 4096                  /* GATELEVEL is 0 inside this (a stick at rest is never exactly at the centre) */
+#define STK_DEAD 4096                  /* LPG is 0 inside this (a stick at rest is never exactly at the centre) */
 #define STK_HOLD 30.0                  /* degrees: the direction changes only this far past the middle of its slice (22.5 + 7.5) */
 
 static int stick_pitch(const Desk *d, int dir) {        /* the pitch (8.8) of direction dir: the root plus degree dir of the scale or colour */
@@ -390,7 +389,7 @@ static int stick_pitch(const Desk *d, int dir) {        /* the pitch (8.8) of di
 
 void tab_devices_stick_release(Desk *d) {
   if (d->dev.stk_note >= 0) fez_note_off(d->synth, d->dev.stk_note);
-  if (d->dev.stk_swell) fez_reg_write(d->synth, REG_GATELEVEL, 0);
+  if (d->dev.stk_swell) fez_reg_write(d->synth, REG_LPG, 0);
   d->dev.stk_note = d->dev.stk_dir = -1; d->dev.stk_swell = 0;
   d->dev.dpad = 0; d->dev.dpad_level = 0;
 }
@@ -401,7 +400,7 @@ void tab_devices_stick(Desk *d, int x, int y) {
   d->dev.stk_x = x; d->dev.stk_y = y;
   /* 1) a change of mode lets go of what the other mode held */
   if (swell && d->dev.stk_note >= 0) { fez_note_off(s, d->dev.stk_note); d->dev.stk_note = -1; }
-  if (!swell && d->dev.stk_swell) { fez_reg_write(s, REG_GATELEVEL, 0); d->dev.stk_swell = 0; }
+  if (!swell && d->dev.stk_swell) { fez_reg_write(s, REG_LPG, 0); d->dev.stk_swell = 0; }
   /* 2) how far and which way. atan2(x, y) measures the angle from straight up, clockwise, in -180..180 degrees. */
   double mag = sqrt((double)x * x + (double)y * y), ang = atan2((double)x, (double)y) * 180.0 / PI_;
   if (ang < 0) ang += 360;
@@ -432,14 +431,14 @@ void tab_devices_stick(Desk *d, int x, int y) {
   /* 4) swell: the direction moves PITCH (no attack); the distance past the dead zone opens the gate, 0 to full */
   if (d->dev.stk_dir >= 0) fez_reg_write(s, REG_PITCH, stick_pitch(d, d->dev.stk_dir));
   double open = (mag > 32767 ? 32767 : mag) - STK_DEAD;
-  fez_reg_write(s, REG_GATELEVEL, open > 0 ? (int)(open * 32767 / (32767 - STK_DEAD)) : 0);
+  fez_reg_write(s, REG_LPG, open > 0 ? (int)(open * 32767 / (32767 - STK_DEAD)) : 0);
   d->dev.stk_swell = 1;
 }
 
 /* The D-pad on the STICKS tab, for a device with no sticks (or as well as them). Its eight directions, diagonals included, are
    the stick's eight 45 degree slices, so a press is the stick pushed all the way that way. To play notes it goes through
    tab_devices_stick as such a push. A D-pad cannot say how far it is pushed, so for a swell the time held stands in for
-   the distance: tab_devices_dpad_tick opens GATELEVEL over STKSWELL ms while a direction is held and closes it over the
+   the distance: tab_devices_dpad_tick opens LPG over STKSWELL ms while a direction is held and closes it over the
    same time once none is; changing direction meanwhile only changes the note. */
 static const signed char DPAD_DIR[16] = {      /* the bits held (1 up, 2 right, 4 down, 8 left) to a direction, -1 for none or nonsense */
   -1, 0, 2, 1, 4, -1, 3, -1, 6, 7, -1, -1, 5, -1, -1, -1 };
@@ -461,8 +460,8 @@ void tab_devices_dpad_tick(Desk *d, double dt_ms) {
   double step = dt_ms / fez_reg_read(d->synth, REG_STKSWELL);
   d->dev.dpad_level += DPAD_DIR[d->dev.dpad & 15] >= 0 ? step : -step;
   d->dev.dpad_level = d->dev.dpad_level < 0 ? 0 : d->dev.dpad_level > 1 ? 1 : d->dev.dpad_level;
-  fez_reg_write(d->synth, REG_GATELEVEL, (int)lround(d->dev.dpad_level * 32767));
-  d->dev.stk_swell = 1;                                            /* GATELEVEL is ours: leaving the tab puts it back to 0 */
+  fez_reg_write(d->synth, REG_LPG, (int)lround(d->dev.dpad_level * 32767));
+  d->dev.stk_swell = 1;                                            /* LPG is ours: leaving the tab puts it back to 0 */
 }
 
 /* A gamepad's sticks, the handheld's or one plugged into a computer (SDL numbers the axes 0 left X, 1 left Y, 2 right X,
@@ -481,8 +480,8 @@ void desk_gamepad_axis(Desk *d, int axis, int raw) {
   int mag = v < 0 ? -v : v;
   mag = mag <= STICK_DEADZONE ? 0 : (int)((long)(mag - STICK_DEADZONE) * 32767 / (32767 - STICK_DEADZONE));
   v = v < 0 ? -mag : mag;
-  /* 2) -32767..32767 becomes the pot's 0..32767, centre 16384 */
-  fez_set_pot(d->synth, axis, 16384 + v / 2);
+  /* 2) the pot takes the stick as it is: 0 at rest, -32767..32767 at full push */
+  fez_set_pot(d->synth, axis, v);
 }
 
 /* A gamepad's A B X Y (by SDL's names, 0 to 3) on the desktop: on the STICKS tab they fire pulsers P0 to P3. */
@@ -491,7 +490,7 @@ void desk_gamepad_button(Desk *d, int button) {
 }
 
 /* The stick's picture: the eight directions as a ring of note names (degree numbers for colours) round the centre, the one held lit, and a dot where
-   the stick is now. In swell mode a bar along the bottom shows GATELEVEL. */
+   the stick is now. In swell mode a bar along the bottom shows LPG. */
 static void draw_stick(Desk *d, View *v, int pane_w, int prows, int sx, int sy, int swidth) {
   FezSynth *s = d->synth;
   int x0 = v->x, y0 = v->y + 2 * v->rh, w = pane_w, h = prows * v->rh, sc = d->scale;
@@ -514,7 +513,7 @@ static void draw_stick(Desk *d, View *v, int pane_w, int prows, int sx, int sy, 
   int n; settings_of(DEV_STICK, &n);
   if (fez_reg_read(s, REG_STKMODE) == 1) {
     view_text(v, sx, sy + n, "GATE", COL_DIM);
-    view_bar(v, sx + 8, sy + n, swidth - 8 > 4 ? swidth - 8 : 4, fez_reg_read(s, REG_GATELEVEL) / 32767.0, COL_MAG, COL_SEL);
+    view_bar(v, sx + 8, sy + n, swidth - 8 > 4 ? swidth - 8 : 4, fez_reg_read(s, REG_LPG) / 32767.0, COL_MAG, COL_SEL);
   }
   /* The four face buttons fire the pulsers: one pad each, lit for 200 ms (40 ticks) after its pulser fires, by hand or by its clock. */
   static const char *const BUTTON[NUM_PULSERS] = { "A", "B", "X", "Y" };
@@ -629,7 +628,7 @@ static void page_text(Desk *d, int sub, int ch) {
 
 /* ---------------------------------------------------------------- the tabs
 
-   DEVICES turns through its five pages ([ ] or Tab); KEYS and STICKS are one page each, drawn and driven by the same code. */
+   DEVICES turns through its four pages ([ ] or Tab); DELAY, KEYS and STICKS are one page each, drawn and driven by the same code. */
 void tab_devices_key(Desk *d, int key, int mods) {
   if (key == KEY_TAB) { turn_page(d, mods & MOD_SHIFT ? -1 : 1); stop_entry(d); return; }
   page_key(d, d->dev.sub, key, mods);
@@ -638,6 +637,9 @@ void tab_devices_text(Desk *d, int ch) {
   if (ch == '[' || ch == ']') { turn_page(d, ch == ']' ? 1 : -1); stop_entry(d); return; }
   page_text(d, d->dev.sub, ch);
 }
+void tab_delay_draw(Desk *d, View *v)           { page_draw(d, v, DEV_DELAY); }
+void tab_delay_key(Desk *d, int key, int mods)  { page_key(d, DEV_DELAY, key, mods); }
+void tab_delay_text(Desk *d, int ch)            { page_text(d, DEV_DELAY, ch); }
 void tab_keys_draw(Desk *d, View *v)            { page_draw(d, v, DEV_KEYS); }
 void tab_keys_key(Desk *d, int key, int mods)   { page_key(d, DEV_KEYS, key, mods); }
 void tab_keys_text(Desk *d, int ch)             { page_text(d, DEV_KEYS, ch); }

@@ -13,7 +13,7 @@ const char *const OP_NAMES[OP_COUNT] = {
   "DUP", "DROP", "SWAP", "OVER", "ROT", "+", "-", "*", "F*", "/", "*/", "NEG", "ABS", "MIN",
   "MAX", "MOD", "AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<", "@", "!",
   "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD", "TRIG", "ROUTE", "RND", "ST", "HZ",
-  "COLOUR", "?", "SCALE", "P"
+  "COLOUR", "?", "SCALE", "P", "INC", "DEC"
 };
 
 /* ---------------------------------------------------------------- small integer helpers */
@@ -286,6 +286,13 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
         PUSH(sat(fez_scale_degree(floor_mod(a, 8), x)));         /* wrap 0..7 like COLOUR wraps its col */
         break;
       }
+      case OP_INC:                                    /* ( addr -- ): the same as "addr @ 1 + addr !", one word */
+      case OP_DEC: {                                  /* ( addr -- ): the same as "addr @ 1 - addr !" */
+        POP(a);
+        x = vm->host.read(vm->host.ctx, a, b, vm->fault);
+        if (*vm->fault == f0) vm->host.write(vm->host.ctx, a, sat(x + (op == OP_INC ? 1 : -1)), b, vm->fault);   /* no write if the read failed */
+        break;
+      }
       case OP_RND:  POP(a); PUSH(a > 0 ? (int)floor(vm->host.rnd(vm->host.ctx) * a) : 0); break;
       default: break;
     }
@@ -309,7 +316,7 @@ void vm_set_block(Vm *vm, int b, const char *src) {
   strncpy(blk->src, src, BLOCK_SRC_MAX - 1);
   blk->src[BLOCK_SRC_MAX - 1] = '\0';
   vm_compile(&blk->c, blk->src, BLOCK_SLOTS);      /* compile what was kept, so the code that runs is the code a save writes */
-  blk->halted = 0; blk->resume = -1; blk->fault = 0; blk->fault_slot = -1; blk->peak = 0;
+  blk->halted = 0; blk->resume = -1; blk->fault = 0; blk->fault_slot = -1; blk->peak = 0; blk->runs = 0;   /* new code counts from 0 */
   memset(&blk->why, 0, sizeof blk->why);
 }
 
@@ -335,7 +342,9 @@ void vm_run_block(Vm *vm, int b) {
   else if (r == EXEC_HALT) { blk->halted = 1; blk->resume = -1; }
   blk->steps = vm->steps;
   if (vm->steps > blk->peak) blk->peak = vm->steps;
-  blk->runs++;
+  /* CTR: count this run, rolling over from 32767 to 0, so "CTR @ 4 MOD" never sticks. The & keeps the low 15 bits.
+     ponytail: 32768 divides only by powers of two, so a divide by 3 skips a beat once every 32768 runs (an hour at 600 a minute) */
+  blk->runs = (blk->runs + 1) & 32767;
 }
 
 /* How many values an operation takes, read from its stack picture in words.c: the items between "(" and "--".

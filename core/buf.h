@@ -5,6 +5,7 @@
 #define FEZ_BUF_H
 
 #include "rate.h"                                 /* FEZ_SAMPLE_RATE */
+#include "filters.h"                              /* OnePole, for the DC blocker */
 #define BUF_MAX_SECONDS 30                        /* the longest BUFMS */
 #define BUF_SAMPLES (FEZ_SAMPLE_RATE * BUF_MAX_SECONDS + 16)
 #define BUF_VOICES 8
@@ -36,6 +37,7 @@ typedef struct {
   BufVoice vo[BUF_VOICES];
   double ratio[BUF_VOICES];      /* playback speed of each voice, from RATE (and PITCH if tracking); negative plays backwards */
   double k_off, k_lvl, declick;  /* smoothing coefficients; grain edge length in samples */
+  OnePole dc;                    /* the DC blocker on what the head writes (see buf_process) */
 } BufEngine;
 
 void buf_init(BufEngine *e);

@@ -42,6 +42,7 @@ section.chapter > h2 { margin: 0 0 1.5rem; padding-bottom: .6rem; border-bottom:
 section.chapter > h2 .num { color: var(--sel); font-size: 1rem; margin-right: .75rem; vertical-align: middle; }
 h3 { color: var(--amb); font-size: 1.05rem; margin: 2.25rem 0 .5rem; }
 h4 { color: var(--cyn); font-size: 1rem; margin: 1.5rem 0 .25rem; }
+h5 { color: var(--fg); font-size: .95rem; margin: 1.25rem 0 .25rem; }
 p, ul, ol { margin: .75rem 0; }
 li { margin: .3rem 0; }
 
@@ -55,6 +56,10 @@ pre code { background: none; border: 0; padding: 0; }
 .note { color: var(--grn); }
 .num  { color: var(--fg); }
 .cmt  { color: var(--dim); }
+
+/* ---- the stack: what a word does to it, ( a b -- c ), and what it holds at a moment, 25 9. Not code you type, so not in a
+   code panel: magenta (the app's ink for things that move) in a dashed outline. Use <span class="stack"> for both. ---- */
+.stack { color: var(--mag); border: 1px dashed var(--mag); padding: 0 .3em; white-space: nowrap; }
 
 /* ---- boxes ---- */
 .warn, .note-box { margin: 1.25rem 0; padding: .6rem 1rem; background: var(--pnl); border: 1px solid var(--line); }
@@ -96,7 +101,7 @@ svg.flow { display: block; width: 100%; min-width: 660px; height: auto; margin-t
 /* ---- the references ---- */
 .ref { padding: .6rem 0; border-top: 1px solid var(--sel); }
 .ref .name { color: var(--amb); font-weight: bold; }          /* a word: gold, as in the editor */
-.ref .stack { color: var(--dim); margin-left: .75rem; }
+.ref .stack { margin-left: .75rem; }
 .ref p { margin: .25rem 0 0; }
 table.regs { width: 100%; border-collapse: collapse; }
 table.regs th, table.regs td { text-align: left; vertical-align: top; padding: .25rem .6rem .25rem 0; border-top: 1px solid var(--sel); }

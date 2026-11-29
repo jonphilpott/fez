@@ -1,4 +1,4 @@
-<p>The language is small: 46 words, a stack and some registers. It is a cousin of Forth, an old language built on a stack. You do not need to know Forth. Everything here is explained from nothing, and the whole language fits on one page of the word reference at the end of the manual.</p>
+<p>The language is small: 48 words, a stack and some registers. It is a cousin of Forth, an old language built on a stack. You do not need to know Forth. Everything here is explained from nothing, and the whole language fits on one page of the word reference at the end of the manual.</p>
 
 <h3 id="stack">The stack</h3>
 
@@ -12,9 +12,21 @@
 
 <h4>Stack pictures</h4>
 
-<p>Every word in the reference has a picture of what it does to the stack, such as <code>( a b -- c )</code>. Everything left of the two dashes is what the word takes, and everything on the right is what it leaves. The top of the stack is on the right. So <code>-</code> is <code>( a b -- a-b )</code>: it takes b from the top, a from beneath it, and leaves a minus b. <code>10 3 -</code> leaves 7.</p>
+<p>Every word in the reference has a <b>stack picture</b>: a drawing of what the word does to the stack, such as <span class="stack">( a b -- c )</span>. Everything left of the two dashes is what the word takes, and everything on the right is what it leaves. The top of the stack is on the right. So <code>-</code> is <span class="stack">( a b -- a-b )</span>: it takes b from the top, a from beneath it, and leaves a minus b. <code>10 3 -</code> leaves 7.</p>
 
-<p>Four words move numbers about without changing them. <code>DUP</code> copies the top, <code>DROP</code> throws it away, <code>SWAP</code> trades the top two, and <code>OVER</code> copies the second to the top. <code>ROT</code> brings the third to the top: after <code>1 2 3 ROT</code> the stack holds 2, 3, 1 (top).</p>
+<p>This manual also shows what the stack holds at a given moment, drawn the same way but without brackets or dashes: after <code>10 3</code> the stack is <span class="stack">10 3</span>, with 3 on top. Code you type is shown in a dark box, like <code>10 3 -</code>; anything about the stack is shown in a dashed magenta outline, like <span class="stack">10 3</span>.</p>
+
+<p>Five words move numbers about without changing them. Each is shown with its stack picture and what it does to a stack that starts as <span class="stack">1 2 3</span>:</p>
+
+<ul>
+  <li><code>DUP</code> <span class="stack">( a -- a a )</span> copies the top. <code>1 2 3 DUP</code> leaves <span class="stack">1 2 3 3</span>.</li>
+  <li><code>DROP</code> <span class="stack">( a -- )</span> throws the top away. <code>1 2 3 DROP</code> leaves <span class="stack">1 2</span>.</li>
+  <li><code>SWAP</code> <span class="stack">( a b -- b a )</span> trades the top two. <code>1 2 3 SWAP</code> leaves <span class="stack">1 3 2</span>.</li>
+  <li><code>OVER</code> <span class="stack">( a b -- a b a )</span> copies the second number and puts the copy on top, so the top two are left where they were. <code>1 2 3 OVER</code> leaves <span class="stack">1 2 3 2</span>.</li>
+  <li><code>ROT</code> <span class="stack">( a b c -- b c a )</span> takes the third number out and puts it on top. <code>1 2 3 ROT</code> leaves <span class="stack">2 3 1</span>.</li>
+</ul>
+
+<p><code>OVER</code> is the one to practise. It is how a word reaches the number under the top without losing the top: <code>DUP</code> copies the number you just made, and <code>OVER</code> copies the one before it.</p>
 
 
 <h3 id="numbers">Numbers</h3>
@@ -28,10 +40,12 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <p>A fraction is a number between 0 and 1 written with a point. It is stored as that fraction of 32768, so <code>.25</code> is 8192 and <code>.99</code> is 32440. Fractions are the natural way to write a register that runs from nothing to full, such as a filter cutoff. A note name is stored as a pitch; see <a href="#pitch">Pitch</a> for what that number means. A note name always includes its octave: <code>C4</code> is middle C.</p>
 
+<p>On the handheld, numbers are entered on the palette's number dial, which is decimal only: five digits, 0 to 32767. Beside the dial are four common fractions, <code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>, which go in as written. Any other fraction, and any hexadecimal number, has to be entered as its decimal value: 3277 for <code>.1</code>, and 32597 for <code>0x7F55</code>. Note names have a list of their own in the palette (NOTES). A patch written on a computer keeps its hexadecimal and fractions when loaded on the handheld, and the code shows them as written.</p>
+
 
 <h3 id="tokens">Tokens and slots</h3>
 
-<p>A program is a row of <b>tokens</b> separated by spaces: a number, a note name, a register name or a word. Each token takes exactly one <b>slot</b>, which is one place in the block's memory. A block has 128 slots and a word has 24, and the editor shows how many you have used. There is no trick in the counting: five tokens are five slots.</p>
+<p>A program is a row of <b>tokens</b> separated by spaces: a number, a note name, a register name or a word. Each token takes exactly one <b>slot</b>, which is one place in the block's memory. A block has 128 slots, and the editor shows how many you have used. There is no trick in the counting: five tokens are five slots.</p>
 
 <p>That has a consequence for numbers. <b>A number has no sign.</b> To write -5 you write <code>5 NEG</code>: the number, then the word that changes its sign. That is two tokens and two slots, and you can see both. If you type <code>-5</code> the editor says <code>no negative numbers: write 5 NEG</code> and refuses to run the block.</p>
 
@@ -74,21 +88,27 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 <p>A <b>register</b> is a named number that something else reads. The voice reads CUTOFF and PITCH; the delay reads DLYTIME. Each has an address, a small whole number, and the name is only a nickname for it. So when you write <code>CUTOFF</code>, what goes on the stack is the address.</p>
 
 <ul>
-  <li><code>@</code> reads: <code>( address -- value )</code>. <code>CUTOFF @</code> leaves the cutoff on the stack.</li>
-  <li><code>!</code> writes: <code>( value address -- )</code>. <code>12000 CUTOFF !</code> stores 12000 there.</li>
+  <li><code>@</code> reads: <span class="stack">( address -- value )</span>. <code>CUTOFF @</code> leaves the cutoff on the stack.</li>
+  <li><code>!</code> writes: <span class="stack">( value address -- )</span>. <code>12000 CUTOFF !</code> stores 12000 there.</li>
 </ul>
 
 <p>The value goes first because it must already be on the stack when the address arrives. Registers keep their own limits. Most hold 0 to 32767, and a few are read-only, such as KBGATE; writing to one is a fault.</p>
 
-<p>To add one to a register, read it, add, and write it back:</p>
+<p>To change a register by an amount, read it, add, and write it back:</p>
 
 <pre class="fez">CUTOFF @ 100 + CUTOFF !</pre>
+
+<p>Adding or taking away exactly 1 is common enough to have its own words. <code>INC</code> adds 1 to a register and <code>DEC</code> takes 1 away, so <code>CUTOFF INC</code> does the same as <code>CUTOFF @ 1 + CUTOFF !</code>. Both stop at the ends, as <code>+</code> does.</p>
 
 <h4>Scratch registers and private ones</h4>
 
 <p>You will often want somewhere to keep a number between ticks. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767. To see what one holds, put the editor's cursor on it: the line under the code shows its value as it changes, such as <code>P0 = 5 in B2</code> (block 2's P0). This works for any register you can read, such as <code>CUTOFF = 342Hz</code>.</p>
 
-<pre class="fez">P0 @ 1 + P0 !     \ count how many times this block has run</pre>
+<p>Each block also counts its own runs in <b>CTR</b>, which you can read but not write. It is 0 on the block's first run, goes up by 1 each run, and after 32767 starts again at 0; applying the block's code sets it back to 0. That makes it a <b>clock divider</b>, a way to act on only every second, third or fourth run. This block plays a note on every fourth run:</p>
+
+<pre class="fez">CTR @ 4 MOD 0 = 1 JZ      \ go on only every fourth run
+1 GATE !
+1 L</pre>
 
 
 <h3 id="blocks">Blocks and ticks</h3>
@@ -118,9 +138,9 @@ S0 @ 4 < 1 JNZ         \ if S0 is below 4, go back to label 1</pre>
 
 <p>The comparison <code>4 &lt;</code> leaves 1 for true or 0 for false, which is the flag that <code>JNZ</code> tests. After this runs, S0 holds 4.</p>
 
-<p>For the commonest small decision there is <code>?</code>, which picks one of two numbers: <code>( a b flag -- a or b )</code> leaves b if the flag is not zero and a if it is. And <code>SKIP</code> takes a flag and, if it is 0, skips the very next token.</p>
+<p>For the commonest small decision there is <code>?</code>, which picks one of two numbers: <span class="stack">( a b flag -- a or b )</span> leaves b if the flag is not zero and a if it is. And <code>SKIP</code> takes a flag and, if it is 0, skips the very next token.</p>
 
-<p>For chance there is <code>P</code>, <code>( percent -- flag )</code>: it leaves 1 that many times in a hundred and 0 otherwise, so <code>50 P</code> is a coin toss. With <code>?</code> it makes a melody that mostly stays put and sometimes leaps:</p>
+<p>For chance there is <code>P</code>, <span class="stack">( percent -- flag )</span>: it leaves 1 that many times in a hundred and 0 otherwise, so <code>50 P</code> is a coin toss. With <code>?</code> it makes a melody that mostly stays put and sometimes leaps:</p>
 
 <pre class="fez">C4 G4 30 P ? PITCH !   \ C4, but G4 three times in ten
 1 GATE !</pre>

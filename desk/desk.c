@@ -21,6 +21,7 @@ static const TabDef TABS[TAB_COUNT] = {
   { "PATCHES", tab_patches_draw, tab_patches_key, tab_patches_text, "Up/Down pick  [ ] mine/examples  Enter load  Ctrl+S save  Ctrl+D delete  type to filter" },
   { "CTRL",    tab_ctrl_draw,    tab_ctrl_key,    tab_ctrl_text,    "Up/Down pick  Left/Right change (Shift: coarse)  type a number, Enter  Tab units/raw" },
   { "DEVICES", tab_devices_draw, tab_devices_key, tab_devices_text, "[ ] device  Up/Down setting  Left/Right change  Space step/reseed/freeze" },
+  { "DELAY",   tab_delay_draw,   tab_delay_key,   tab_delay_text,   "Up/Down setting  Left/Right change (Shift: coarse)  Space freeze" },
   { "BUFFER",  tab_buffer_draw,  tab_buffer_key,  tab_buffer_text,  "[ ] tape/voices  Space trigger  S stop  R record  F freeze  C clear" },
   { "PULSERS", tab_pulsers_draw, tab_pulsers_key, tab_pulsers_text, "Left/Right cell  Space toggle  Enter on BPM: adjust  type BPM, Enter  F fire" },
   { "SEQ",     tab_seq_draw,     tab_seq_key,     tab_seq_text,     "Up/Down step  Left/Right value (Shift: snap to note)  Space on/off  type a note" },
@@ -437,7 +438,7 @@ int desk_note_key(Desk *d, int ch, int down) {
   pitch = fez_clamp(pitch, 0, 127 * 256);
   int note = (pitch + 128) / 256;
 
-  /* 2) swell mode: the key only moves PITCH, with no attack; kb_swell_tick opens GATELEVEL while any such key is held.
+  /* 2) swell mode: the key only moves PITCH, with no attack; kb_swell_tick opens LPG while any such key is held.
         The key is remembered as a negative number, so its key up knows there is no note to let go of. */
   if (fez_reg_read(d->synth, REG_KBMODE)) {
     fez_reg_write(d->synth, REG_PITCH, pitch);
@@ -452,17 +453,17 @@ int desk_note_key(Desk *d, int ch, int down) {
   return 1;
 }
 
-/* KEYS in swell mode: GATELEVEL opens over KBSWELL ms while any swell key is held, and closes over the same time once none
+/* KEYS in swell mode: LPG opens over KBSWELL ms while any swell key is held, and closes over the same time once none
    is. It runs on every tick, whichever tab is in front: key ups always arrive (or losing focus lets go of them all), so a
    swell left open closes by itself. */
 static void kb_swell_tick(Desk *d, double dt_ms) {
   int held = 0;
   for (int i = 0; i < 128 && !held; i++) held = d->kb_key_note[i] < 0;
-  if (!held && d->kb_swell <= 0) return;                        /* closed and nothing held: leave GATELEVEL alone */
+  if (!held && d->kb_swell <= 0) return;                        /* closed and nothing held: leave LPG alone */
   double step = dt_ms / fez_reg_read(d->synth, REG_KBSWELL);
   d->kb_swell += held ? step : -step;
   d->kb_swell = d->kb_swell < 0 ? 0 : d->kb_swell > 1 ? 1 : d->kb_swell;
-  fez_reg_write(d->synth, REG_GATELEVEL, (int)lround(d->kb_swell * 32767));
+  fez_reg_write(d->synth, REG_LPG, (int)lround(d->kb_swell * 32767));
 }
 
 void desk_all_notes_off(Desk *d) {

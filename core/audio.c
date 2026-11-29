@@ -53,6 +53,15 @@ static double clampd(double x, double lo, double hi) { return x < lo ? lo : x > 
 static void ramp_to(Ramp *r, double target) { r->step = (target - r->cur) / CHUNK; }
 static double ramp_next(Ramp *r) { r->cur += r->step; return r->cur; }
 
+/* LPG's own vactrol: time constants in seconds, opening and closing. A real vactrol opens in a few ms and closes over a
+   few hundred; these are quicker, so a swell still follows the hand. Each coefficient is 1 / (tau * rate), which for taus
+   this long is 1 - e^(-1/(tau * rate)) to within 0.5 percent, and the compiler folds it to a constant (no exp() per sample).
+   ponytail: a plain asymmetric lag; the real part also slows as it closes (as the main vactrol below does), add that if it sounds too even */
+#define LPG_RISE 0.005
+#define LPG_FALL 0.05
+#define LPG_K_RISE (1.0 / (LPG_RISE * FEZ_SAMPLE_RATE))
+#define LPG_K_FALL (1.0 / (LPG_FALL * FEZ_SAMPLE_RATE))
+
 /* The synth's smoothed value of a parameter register (see begin_chunk). */
 static double P(const FezSynth *s, int addr) { return s->audio.sm[s->param_index[addr]]; }
 
@@ -116,6 +125,7 @@ void audio_init(Audio *a) {
 void audio_clear_fx(Audio *a) {
   memset(a->dly, 0, sizeof a->dly);
   a->dly_damp.y = 0;
+  a->dly_dc.y = 0;
   memset(a->spr, 0, sizeof a->spr);                          /* both tanks */
   memset(a->spr_ap, 0, sizeof a->spr_ap);
   memset(a->spr_svf, 0, sizeof a->spr_svf);
@@ -125,6 +135,7 @@ void audio_clear_fx(Audio *a) {
   memset(&a->nz_svf, 0, sizeof a->nz_svf);
   memset(&a->md_ladder, 0, sizeof a->md_ladder);
   a->yf = a->ys = 0;
+  a->lpg = 0;
   a->buf_prev = 0;
 }
 
@@ -304,9 +315,15 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
     a->yf = flush_denormal(a->yf); a->ys = flush_denormal(a->ys);
   }
   double y = 0.7 * a->yf + 0.3 * a->ys;
-  /* GATELEVEL holds the gate open by a fixed amount; the envelope (the vactrol above) adds to it. 0 is the old behaviour, full is a
+  /* LPG holds the gate open by a fixed amount; the envelope (the vactrol above) adds to it. 0 is the old behaviour, full is a
      gate that is always wide open, so the voice drones. Both limits are 0 and 1, the vactrol's own range. */
-  y = clampd(y + P(s, REG_GATELEVEL) / 32767.0, 0.0, 1.0);
+  /* LPG passes through a second, fixed vactrol of its own before it is added: quick to open (LPG_RISE), slower to close
+     (LPG_FALL). So a block can write LPG in jumps (sample and hold, random levels) and each jump comes out as a short swell
+     up or a sag down, never a click. It is a one-pole lag (see filters.h) with a different speed each way. */
+  double lpg_target = P(s, REG_LPG) / 32767.0;
+  a->lpg += (lpg_target - a->lpg) * (lpg_target > a->lpg ? LPG_K_RISE : LPG_K_FALL);
+  a->lpg = flush_denormal(a->lpg);
+  y = clampd(y + a->lpg, 0.0, 1.0);
   /* one gate state drives both the level and the cutoff, as in a west-coast lowpass gate: closing the gate also dulls the sound */
   double gate_hz = 40.0 * exp(y * a->lpg_ln_ratio);
   double lpg_in = mix + a->buf_prev * ramp_next(&a->out_bp);
@@ -359,9 +376,10 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   int i1 = i0 + 1 >= DLY_SAMPLES ? 0 : i0 + 1;
   double fr = rp - i0;
   double d_out = a->dly[i0] * (1 - fr) + a->dly[i1] * fr;
-  double lp = onepole_run(&a->dly_damp, a->dly_damp_a, d_out);
+  /* the loop's two filters: the lowpass (each echo duller) and a 10 Hz DC blocker (so no offset can build up round the loop) */
+  double lp = dc_block(&a->dly_dc, onepole_run(&a->dly_damp, a->dly_damp_a, d_out));
 
-  /* Frozen means: the loop is a perfect copy of itself. No input, no hiss, no lowpass, feedback exactly 1, no soft clip
+  /* Frozen means: the loop is a perfect copy of itself. No input, no hiss, no lowpass or DC blocker, feedback exactly 1, no soft clip
      (the soft clip is what makes ordinary echoes die away, so a frozen loop would fade without this). Each part below is
      blended by frz rather than switched, so the change glides. */
   double damped = d_out + (lp - d_out) * (1.0 - frz);

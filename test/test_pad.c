@@ -139,7 +139,10 @@ void test_pad(void) {
   tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 S12 DUP") && pad.num_val == 32767, "A puts the common number in after the lit one, and onto the dial");
   tap(BTN_LEFT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP); tap(BTN_A);
   CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 0 S12 DUP"), "the first column starts with 0");
-  tap(BTN_RIGHT); tap(BTN_RIGHT); CHECK(pad.num_digit == 4, "Right goes back to the dial's biggest digit");
+  tap(BTN_LEFT); tap(BTN_DOWN); tap(BTN_A);
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 0 .25 S12 DUP") && pad.num_val == 8192, "the fractions go in as written, their value onto the dial");
+  tap(BTN_LEFT); CHECK(pad.num_digit == 7, "the fractions are the last column on the left");
+  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_RIGHT); CHECK(pad.num_digit == 4, "Right goes back to the dial's biggest digit");
   tap(BTN_B); tap(BTN_RIGHT); tap(BTN_A); CHECK(pad.pal && !pad.num_replace, "on a word like S12, A opens the palette with nothing to replace");
   tap(BTN_B);
 
@@ -194,22 +197,22 @@ void test_pad(void) {
   /* every screen draws without trouble, with every overlay */
   for (int t = 0; t < TAB_COUNT; t++) { d.layouts[LAYOUT_HAND].tab[0] = t; tap(BTN_MENU); desk_draw(&d); pad_draw(&pad); tap(BTN_B); desk_draw(&d); pad_draw(&pad); }
 
-  /* the Devices screen has five pages: R2 walks round them (KEYS and STICKS are screens of their own) */
-  d.layouts[LAYOUT_HAND].tab[0] = TAB_DEVICES; d.dev.sub = DEV_DELAY;
+  /* the Devices screen has four pages: R2 walks round them (DELAY, KEYS and STICKS are screens of their own) */
+  d.layouts[LAYOUT_HAND].tab[0] = TAB_DEVICES; d.dev.sub = DEV_LORENZ;
   int pages_seen = 0;
   for (int i = 0; i < 12; i++) { tap(BTN_R2); pages_seen |= 1 << d.dev.sub; }
-  CHECK(pages_seen == (1 << DEV_PAGES) - 1, "R2 visits the five device pages and no others");
-  d.dev.sub = DEV_DELAY; tap(BTN_L2); CHECK(d.dev.sub == DEV_TURING, "L2 from the first page wraps to the last");
+  CHECK(pages_seen == (1 << DEV_PAGES) - 1, "R2 visits the four device pages and no others");
+  d.dev.sub = DEV_LORENZ; tap(BTN_L2); CHECK(d.dev.sub == DEV_QUANTISER, "L2 from the first page wraps to the last");
 
   /* the sticks are modulation pots MP0..MP3 */
-  CHECK(fez_reg_read(&s, REG_MP0) == 16384 && fez_reg_read(&s, REG_MP3) == 16384, "the pots start at the sticks' centre");
-  pad_stick(&pad, 0, 0);       CHECK(fez_reg_read(&s, REG_MP0) == 16384, "a stick at rest is at the centre");
-  pad_stick(&pad, 0, 3000);    CHECK(fez_reg_read(&s, REG_MP0) == 16384, "a small push is inside the dead zone");
+  CHECK(fez_reg_read(&s, REG_MP0) == 0 && fez_reg_read(&s, REG_MP3) == 0, "the pots start at the sticks' centre, 0");
+  pad_stick(&pad, 0, 0);       CHECK(fez_reg_read(&s, REG_MP0) == 0, "a stick at rest is 0");
+  pad_stick(&pad, 0, 3000);    CHECK(fez_reg_read(&s, REG_MP0) == 0, "a small push is inside the dead zone");
   pad_stick(&pad, 0, 32767);   CHECK(fez_reg_read(&s, REG_MP0) == 32767, "full right is the top of the pot");
-  pad_stick(&pad, 0, -32768);  CHECK(fez_reg_read(&s, REG_MP0) == 1, "full left is the bottom of the pot (the dead zone stretch leaves 1)");
+  pad_stick(&pad, 0, -32768);  CHECK(fez_reg_read(&s, REG_MP0) == -32767, "full left is the bottom of the pot");
   pad_stick(&pad, 1, -32768);  CHECK(fez_reg_read(&s, REG_MP1) == 32767, "pushing up (SDL's negative Y) raises the pot");
-  pad_stick(&pad, 3, 20000);   CHECK(fez_reg_read(&s, REG_MP3) < 16384, "pushing the right stick down lowers MP3");
-  pad_stick(&pad, 2, 6000);    CHECK(fez_reg_read(&s, REG_MP2) > 16384 && fez_reg_read(&s, REG_MP2) < 18000, "just outside the dead zone the pot moves only a little");
+  pad_stick(&pad, 3, 20000);   CHECK(fez_reg_read(&s, REG_MP3) < 0, "pushing the right stick down lowers MP3 below 0");
+  pad_stick(&pad, 2, 6000);    CHECK(fez_reg_read(&s, REG_MP2) > 0 && fez_reg_read(&s, REG_MP2) < 3000, "just outside the dead zone the pot moves only a little");
   pad_stick(&pad, 2, 0); pad_stick(&pad, 3, 0);
 
   /* the STICKS screen: the left stick's direction picks a degree of the scale (C major from C4 by default) */
@@ -224,9 +227,9 @@ void test_pad(void) {
   pad_stick(&pad, 2, 20000);   CHECK(fez_reg_read(&s, REG_MP2) != mp2, "the right stick is still a pair of pots");
   pad_stick(&pad, 2, 0);
   fez_reg_write(&s, REG_STKMODE, 1);
-  pad_stick(&pad, 0, 32767);   CHECK(s.mem[REG_KBGATE] == 0 && fez_reg_read(&s, REG_PITCH) == 64 * 256 && fez_reg_read(&s, REG_GATELEVEL) == 32767, "swell: right sets E4 and opens the gate fully, with no key down");
-  pad_stick(&pad, 0, 16000);   CHECK(fez_reg_read(&s, REG_GATELEVEL) > 10000 && fez_reg_read(&s, REG_GATELEVEL) < 20000, "half way is about half open");
-  tap(BTN_R1); desk_tick(&d, 16); CHECK(fez_reg_read(&s, REG_GATELEVEL) == 0, "leaving the screen closes the gate it opened");
+  pad_stick(&pad, 0, 32767);   CHECK(s.mem[REG_KBGATE] == 0 && fez_reg_read(&s, REG_PITCH) == 64 * 256 && fez_reg_read(&s, REG_LPG) == 32767, "swell: right sets E4 and opens the gate fully, with no key down");
+  pad_stick(&pad, 0, 16000);   CHECK(fez_reg_read(&s, REG_LPG) > 10000 && fez_reg_read(&s, REG_LPG) < 20000, "half way is about half open");
+  tap(BTN_R1); desk_tick(&d, 16); CHECK(fez_reg_read(&s, REG_LPG) == 0, "leaving the screen closes the gate it opened");
   fez_reg_write(&s, REG_STKMODE, 0);
   d.layouts[LAYOUT_HAND].tab[0] = TAB_STICKS;
   fez_reg_write(&s, REG_STKTYPE, 1); fez_reg_write(&s, REG_STKSCALE, 10); fez_reg_write(&s, REG_STKROOT, 57 * 256);   /* colour 10 from A3 */
@@ -256,28 +259,28 @@ void test_pad(void) {
     DOWN(BTN_RIGHT); UP(BTN_RIGHT);
     CHECK(s.mem[REG_KBGATE] == 0 && fez_reg_read(&s, REG_PITCH) == pitch0 && fez_reg_read(&s, REG_STKMODE) != mode0, "with R2 held the D-pad edits the settings (here MODE to swell) and plays nothing");
     UP(BTN_R2);
-    /* swell: the time held opens GATELEVEL over STKSWELL (default 1000 ms), and letting go closes it over the same time */
+    /* swell: the time held opens LPG over STKSWELL (default 1000 ms), and letting go closes it over the same time */
     CHECK(fez_reg_read(&s, REG_STKSWELL) == 1000, "STKSWELL defaults to a second");
     DOWN(BTN_LEFT);  CHECK(fez_reg_read(&s, REG_PITCH) == 71 * 256 && s.mem[REG_KBGATE] == 0, "swell: left sets B4 with no key down");
     for (int k = 0; k < 25; k++) desk_tick(&d, 20);                                        /* half a second */
-    int half = fez_reg_read(&s, REG_GATELEVEL);
+    int half = fez_reg_read(&s, REG_LPG);
     CHECK(half > 15000 && half < 18000, "held half the swell time: about half open");
-    DOWN(BTN_UP); UP(BTN_LEFT); CHECK(fez_reg_read(&s, REG_PITCH) == 60 * 256 && abs(fez_reg_read(&s, REG_GATELEVEL) - half) < 400, "a new direction changes the note, not the swell");
+    DOWN(BTN_UP); UP(BTN_LEFT); CHECK(fez_reg_read(&s, REG_PITCH) == 60 * 256 && abs(fez_reg_read(&s, REG_LPG) - half) < 400, "a new direction changes the note, not the swell");
     for (int k = 0; k < 40; k++) desk_tick(&d, 20);
-    CHECK(fez_reg_read(&s, REG_GATELEVEL) == 32767, "held longer than the swell time: fully open");
+    CHECK(fez_reg_read(&s, REG_LPG) == 32767, "held longer than the swell time: fully open");
     UP(BTN_UP); for (int k = 0; k < 25; k++) desk_tick(&d, 20);
-    CHECK(abs(fez_reg_read(&s, REG_GATELEVEL) - 16384) < 1000, "let go: it closes over the same time");
+    CHECK(abs(fez_reg_read(&s, REG_LPG) - 16384) < 1000, "let go: it closes over the same time");
     for (int k = 0; k < 30; k++) desk_tick(&d, 20);
-    CHECK(fez_reg_read(&s, REG_GATELEVEL) == 0, "and ends closed");
+    CHECK(fez_reg_read(&s, REG_LPG) == 0, "and ends closed");
     DOWN(BTN_UP); desk_tick(&d, 200); tap(BTN_R1); desk_tick(&d, 16);
-    CHECK(fez_reg_read(&s, REG_GATELEVEL) == 0 && d.dev.dpad == 0, "leaving the screen mid-swell closes the gate");
+    CHECK(fez_reg_read(&s, REG_LPG) == 0 && d.dev.dpad == 0, "leaving the screen mid-swell closes the gate");
     UP(BTN_UP); fez_reg_write(&s, REG_STKMODE, 0);
     d.layouts[LAYOUT_HAND].tab[0] = TAB_DEVICES;
     #undef DOWN
     #undef UP
   }
-  pad_stick(&pad, 9, 32767);   CHECK(fez_reg_read(&s, REG_MP2) < 18000, "a bad axis is ignored");
-  fez_load_patch(&s, 2);       CHECK(fez_reg_read(&s, REG_MP0) == 1 && fez_reg_read(&s, REG_MP1) == 32767, "loading a patch leaves the pots where they were");
+  pad_stick(&pad, 9, 32767);   CHECK(fez_reg_read(&s, REG_MP2) < 3000, "a bad axis is ignored");
+  fez_load_patch(&s, 2);       CHECK(fez_reg_read(&s, REG_MP0) == -32767 && fez_reg_read(&s, REG_MP1) == 32767, "loading a patch leaves the pots where they were");
 
   /* the editor on the handheld: select with Y + D-pad, then copy, cut and paste from the Screen actions menu */
   {

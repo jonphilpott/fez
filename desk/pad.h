@@ -35,7 +35,7 @@ typedef struct Pad {
   int help_key; double help_since;     /* which word's help is shown (list * 1000 + item), and since when: a long one scrolls from the top */
   int letter;                          /* the patch-name letter picker: index into the letters */
   int num_val, num_digit, num_row;     /* the palette's number dial (NUMS): its number, the digit being turned (0 the ones .. 4 the ten-thousands;
-                                          5 and 6 the two columns of common numbers to its left), and the row in those columns */
+                                          5 to 7 the three columns of common numbers and fractions to its left), and the row in those columns */
   int num_replace;                     /* the palette was opened on a lit number: A on the dial puts the number in its place */
   int y_alone;                         /* Y is down and nothing else has been pressed since: letting go of it is a tap (a new line in the editor) */
   /* The palette's REGS tab lists registers under the same group headings as the CTRL screen, laid out on a grid PAL_COLS wide:

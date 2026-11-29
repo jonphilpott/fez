@@ -48,10 +48,12 @@ typedef struct {
   double yf, ys;                        /* fast and slow parts of the photoresistor's response */
   int led_left;                         /* samples the LED stays on */
   double k_rise, rel;                   /* rise coefficient (per sample); release time of the last gate, seconds */
+  double lpg;                           /* LPG after its own fixed vactrol, 0..1 (see LPG_RISE in audio.c) */
 
   /* ---- effects ---- */
   float dly[DLY_SAMPLES]; int dly_w; double dly_len;        /* delay line, write index, current delay in samples */
   OnePole dly_damp; double dly_damp_a;                      /* the tape delay's feedback lowpass and its coefficient */
+  OnePole dly_dc;                                           /* the tape delay's DC blocker, in the loop with the lowpass */
   double dly_wob, dly_nz_g, dly_frz_target;                  /* per chunk: wobble depth (0..1), hiss gain, freeze (0 or 1) */
   double dly_frz;                                            /* freeze, glided to its target so engaging it does not click */
   double dly_rp;                                             /* where the tape was read last (in samples; wobble included), for the display */

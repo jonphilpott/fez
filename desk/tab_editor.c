@@ -502,6 +502,7 @@ static int word_under_cursor(const char *t, int c, char *out, int cap) {
    else as a plain number. Returns 0 for a register that cannot be read (GATE, CASTEP and the other write-only ones). */
 static int reg_value(Desk *d, int a, char *out, size_t n) {
   if (a >= REG_P0 && a <= REG_P15) { snprintf(out, n, "%d in B%X", d->synth->priv[d->ed.blk][a - REG_P0], d->ed.blk); return 1; }
+  if (a == REG_CTR) { snprintf(out, n, "%d in B%X", d->synth->vm.blocks[d->ed.blk].runs, d->ed.blk); return 1; }
   for (int k = 0; k < d->nregs; k++) {
     if (d->regs[k].addr != a) continue;
     if (d->regs[k].wo) return 0;

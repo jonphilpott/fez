@@ -151,7 +151,7 @@ int main(int argc, char **argv) {
     add(15.0, S_CAPTION, 0, 0, "and the grains jump", 0);
     add(15.0, S_TAB, TAB_BUFFER, 0, NULL, 0);
     add(21.0, S_CAPTION, 0, 0, "ten seconds of echo smear it", 0);
-    add(21.0, S_TAB, TAB_DEVICES, 0, NULL, 0); add(21.0, S_DEVPAGE, DEV_DELAY, 0, NULL, 0);
+    add(21.0, S_TAB, TAB_DELAY, 0, NULL, 0);
     add(25.0, S_TAB, TAB_MATRIX, 0, NULL, 0);
   } else {
   add(0.0, S_TAB, TAB_CTRL, 0, NULL, 0);
@@ -162,11 +162,11 @@ int main(int argc, char **argv) {
   add(t + 0.2, S_PULSER, 0, 40, NULL, 0);                          /* a note about every 1.5 s ... */
   add(t + 0.9, S_PULSER, 2, 28, NULL, 0);                          /* ... and another about every 2.1 s */
   add(9.0, S_CAPTION, 0, 0, "a tape loop that remembers", 0);
-  add(9.0, S_TAB, TAB_DEVICES, 0, NULL, 0); add(9.0, S_DEVPAGE, DEV_DELAY, 0, NULL, 0);
+  add(9.0, S_TAB, TAB_DELAY, 0, NULL, 0);
   t = add_typed(9.3, 1, LOOP, 30);
   add(t + 0.05, S_RUN, 0, 0, NULL, 0);
   add(15.0, S_CAPTION, 0, 0, "chaos moves the filter", 0);
-  add(15.0, S_DEVPAGE, DEV_LORENZ, 0, NULL, 0);
+  add(15.0, S_TAB, TAB_DEVICES, 0, NULL, 0); add(15.0, S_DEVPAGE, DEV_LORENZ, 0, NULL, 0);
   t = add_typed(15.3, 2, CHAOS, 30);
   add(t + 0.05, S_RUN, 0, 0, NULL, 0);
   add(21.0, S_CAPTION, 0, 0, "the past comes back", 0);

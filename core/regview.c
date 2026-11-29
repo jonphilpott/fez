@@ -20,7 +20,7 @@ int regview_list(RegEntry *out, int max) {
   int n = 0;
   for (int i = 0; i < NAME_COUNT && n < max; i++) {
     int a = NAME_TABLE[i].addr;
-    if (a >= REG_P0 && a <= REG_P15) continue;                    /* private to each block: not one value to list */
+    if ((a >= REG_P0 && a <= REG_P15) || a == REG_CTR) continue; /* private to each block: not one value to list */
     RegEntry e;
     e.name = NAME_TABLE[i].name; e.addr = a;
     e.ro = a == REG_LFO || a == REG_ENV || a == REG_LEVEL || (a >= REG_MP0 && a <= REG_MP15) || (a >= REG_SLO0 && a <= REG_SLO3) || (a >= REG_CACOUNT && a <= REG_CADENS) || a == REG_CABIT || (a >= REG_LZX && a <= REG_LZZ) || a == REG_SQOUT || a == REG_BWPOS || a == REG_BWSTAT || a == REG_TMOUT || a == REG_KBNOTE || a == REG_KBGATE;

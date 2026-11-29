@@ -25,6 +25,10 @@ double onepole_run(OnePole *f, double a, double x) {
   return f->y;
 }
 
+/* The coefficient is worked out once: for a cutoff this far below the sample rate, 1 - e^(-w) is w to within 0.1 percent,
+   so the plain 2 pi f / sample rate does, and the compiler folds it to a constant (no exp() per sample). */
+double dc_block(OnePole *f, double x) { return x - onepole_run(f, 2.0 * PI_D * 10.0 / FEZ_SAMPLE_RATE, x); }
+
 /* ---------------------------------------------------------------- state-variable filter */
 
 /* Two integrators in a loop. g = tan(pi f / sr) "pre-warps" the cutoff so it lands exactly on f even near the

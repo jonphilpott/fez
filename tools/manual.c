@@ -208,7 +208,7 @@ static void register_reference(FILE *out) {
   int n = regview_list(regs, 512);
   fputs("<p>Every register, in address order under the same headings as the CTRL tab. A register's name is its address, so "
         "<code>CUTOFF @</code> reads it and <code>12000 CUTOFF !</code> writes it. Most hold 0 to 32767. "
-        "(The per-block registers P0 to P15 are private to each block and are not listed.)</p>\n", out);
+        "(The per-block registers P0 to P15 and CTR are private to each block and are not listed.)</p>\n", out);
   fputs("<table class=\"regs\"><tbody>\n", out);
   int g = 0;
   for (int i = 0; i < n; i++) {

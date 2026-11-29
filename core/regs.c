@@ -69,6 +69,7 @@ int fez_read(FezSynth *s, int a, int b, unsigned *fault) {
   if (in(a, REG_SQEN, REG_SQDRV) || in(a, REG_SQ0, REG_SQ7)) return s->mem[a];
   if (in(a, REG_CV0, REG_CV3) || in(a, REG_MP0, REG_MP15) || in(a, REG_SLT0, REG_SLT3) || in(a, REG_SLO0, REG_SLO3) || in(a, REG_S0, REG_S15)) return s->mem[a];
   if (in(a, REG_P0, REG_P15)) return s->priv[b][a - REG_P0];                /* P0..P15 belong to the running block */
+  if (a == REG_CTR) return s->vm.blocks[b].runs;                          /* the running block's own count (read only) */
   if (a == REG_LFO) return s->lfo_val;                                     /* the LFO and envelope as they stand, as the matrix reads them */
   if (a == REG_ENV) return fez_round(s->env.v * 32767);
   *fault |= FAULT_ADDR;
@@ -170,8 +171,10 @@ int fez_source_index(const char *name) {
 /* ---------------------------------------------------------------- public register access (UI, MIDI, tests) */
 
 int fez_reg_read(FezSynth *s, int addr) { unsigned ignore = 0; return fez_read(s, addr, 0, &ignore); }
+/* Pots are signed, -32767..32767: a stick rests at 0 and pushes either way, so a route from it swings a register around
+   where the patch set it and returns there when the stick springs back. A knob (MIDI) uses only 0..32767. */
 void fez_set_pot(FezSynth *s, int pot, int value) {
-  s->mem[REG_MP0 + fez_clamp(pot, 0, 15)] = (int16_t)fez_clamp(value, 0, 32767);
+  s->mem[REG_MP0 + fez_clamp(pot, 0, 15)] = (int16_t)fez_clamp(value, -32767, 32767);
 }
 
 void fez_reg_write(FezSynth *s, int addr, int value) { unsigned ignore = 0; fez_write(s, addr, value, 0, &ignore); }
