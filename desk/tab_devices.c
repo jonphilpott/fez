@@ -277,8 +277,8 @@ static void draw_delay(Desk *d, View *v, int pane_w, int prows) {
 }
 
 /* The keyboard: a scrolling trace of the notes you play, newest at the right edge, with a line at every C. Held notes are
-   drawn as short bars, one per frame, so a long hold is a long line and a gap is silence. Under the settings, the computer
-   keys drawn as a piano, with the ones held right now lit. */
+   drawn as short bars, one per frame, so a long hold is a long line and a gap is silence. Under the settings, in swell mode,
+   a bar shows how open the gate is (LPG); then the computer keys drawn as a piano, with the ones held right now lit. */
 static void draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy, int swidth) {
   FezSynth *s = d->synth;
   int x0 = v->x + d->scale, y0 = v->y + 2 * v->rh, w = pane_w - d->scale, h = prows * v->rh, sc = d->scale;
@@ -306,12 +306,18 @@ static void draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy, i
   view_text(v, 0, 2 + prows, "older", COL_DIM);
   view_text_right(v, 0, v->cols - 1, 2 + prows, "now", COL_DIM);
   draw_settings(d, v, DEV_KEYS, sx, sy, swidth);
+  int nset; settings_of(DEV_KEYS, &nset);
+  /* In swell mode the keys play no notes, so the trace shows only which pitch; how far the swell has opened the gate is this
+     bar, on the spare row under the settings (the same LPG bar as the STICKS tab's). */
+  if (fez_reg_read(s, REG_KBMODE) == 1) {
+    view_text(v, sx, sy + nset, "LPG", COL_DIM);
+    view_bar(v, sx + 8, sy + nset, swidth - 8 > 4 ? swidth - 8 : 4, fez_reg_read(s, REG_LPG) / 32767.0, COL_MAG, COL_SEL);
+  }
 
   /* the keys, as a little piano. Black keys sit between the white ones above them, so the rows line up like the real thing.
      The white keys are semitones 0 2 4 5 7 9 11 of an octave and the black ones 1 3 6 8 10 (the gaps are E-F and B-C). */
   static const int WHITE[7] = { 0, 2, 4, 5, 7, 9, 11 };
   static const int BLACK[5] = { 1, 3, 6, 8, 10 }, BLACK_COL[5] = { 1, 3, 7, 9, 11 };
-  int nset; settings_of(DEV_KEYS, &nset);
   int ly = sy + nset + 1, lx = 2;                                              /* under the settings, one line of space */
   for (int row = 1; row >= 0; row--) {                                         /* the upper octave first, as it sits above on the keyboard */
     const char *keys = row ? KB_KEYS_HIGH : KB_KEYS_LOW;
@@ -512,7 +518,7 @@ static void draw_stick(Desk *d, View *v, int pane_w, int prows, int sx, int sy, 
   draw_settings(d, v, DEV_STICK, sx, sy, swidth);
   int n; settings_of(DEV_STICK, &n);
   if (fez_reg_read(s, REG_STKMODE) == 1) {
-    view_text(v, sx, sy + n, "GATE", COL_DIM);
+    view_text(v, sx, sy + n, "LPG", COL_DIM);
     view_bar(v, sx + 8, sy + n, swidth - 8 > 4 ? swidth - 8 : 4, fez_reg_read(s, REG_LPG) / 32767.0, COL_MAG, COL_SEL);
   }
   /* The four face buttons fire the pulsers: one pad each, lit for 200 ms (40 ticks) after its pulser fires, by hand or by its clock. */
