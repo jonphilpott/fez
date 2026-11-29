@@ -106,7 +106,7 @@ int desk_contains_nocase(const char *hay, const char *needle) {
   return n == 0;
 }
 
-void desk_say(Desk *d, const char *msg) { snprintf(d->msg, sizeof d->msg, "%s", msg); d->msg_until = d->now_ms + 1600; }
+void desk_say(Desk *d, const char *msg) { snprintf(d->msg, sizeof d->msg, "%s", msg); d->msg_since = d->now_ms; d->msg_until = d->now_ms + 1600; }
 static void kb_swell_tick(Desk *d, double dt_ms);   /* below, with the keys */
 void desk_tick(Desk *d, double dt_ms) {
   d->now_ms += dt_ms; editor_watch_blocks(d); devices_watch(d);
@@ -323,8 +323,20 @@ static void draw_status(Desk *d) {
     hx += rw + GFX_CELL_W * s;
   }
 
-  gfx_clip(cv, hx, y, cv->w - hx - meter_w - flags_w - 4, sh);
-  gfx_text(cv, hx, y + 3, text, s, gfx_colour(d->msg_until > d->now_ms ? COL_AMB : COL_DIM));
+  /* A message wider than its space slides left, so none of it is cut off (a recording's file name on the handheld): 1 s
+     still, then a cell every 80 ms, then 1.5 s still at the end. The message is kept up until it has been seen in full. */
+  int room = cv->w - hx - meter_w - flags_w - 4, cell = GFX_CELL_W * s, shift = 0;
+  if (d->msg_until > d->now_ms) {
+    int extra = (int)strlen(text) + 1 - room / cell;             /* cells that do not fit (one spare so the end is not on the edge) */
+    if (extra > 0) {
+      double t = d->now_ms - d->msg_since - 1000;
+      shift = t < 0 ? 0 : (int)(t / 80) > extra ? extra : (int)(t / 80);
+      double need = d->msg_since + 1000 + extra * 80.0 + 1500;
+      if (d->msg_until < need) d->msg_until = need;
+    }
+  }
+  gfx_clip(cv, hx, y, room, sh);
+  gfx_text(cv, hx - shift * cell, y + 3, text, s, gfx_colour(d->msg_until > d->now_ms ? COL_AMB : COL_DIM));
   gfx_unclip(cv);
   /* The load bar: how much of real time the audio callback uses. Full bar = 100 percent = the point where the audio crackles.
      The bar is the recent average; a thin marker shows the worst reading of the last few seconds plus the time the UI

@@ -118,6 +118,7 @@ static int rec_drain(void) {
 }
 
 /* Start a take: ~/FEZ/recordings/2026-11-25_041230_<patch name>.wav (the seconds keep two quick takes apart). */
+static char rec_file[128];                                 /* the take's file name, without the folder, for the "saved" message */
 static void rec_start(void) {
   char dir[560], path[700], name[64];
   if (!home_fez[0]) { desk_say(&desk, "NO RECORDINGS FOLDER"); return; }
@@ -134,7 +135,10 @@ static void rec_start(void) {
   rec_on = 1;
   SDL_UnlockAudioDevice(dev);
   desk.recording = 1; desk.rec_secs = 0;
-  snprintf(desk.msg, sizeof desk.msg, "RECORDING to %s_%s.wav (Ctrl+T stops)", stamp, name); desk.msg_until = desk.now_ms + 3000;
+  snprintf(rec_file, sizeof rec_file, "%s_%s.wav", stamp, name);
+  char m[160];
+  snprintf(m, sizeof m, "RECORDING to %s (%s stops)", rec_file, desk.handheld ? "Menu" : "Ctrl+T");
+  desk_say(&desk, m); desk.msg_until = desk.now_ms + 3000;
 }
 
 static void rec_stop(void) {
@@ -144,9 +148,10 @@ static void rec_stop(void) {
   if (wavrec_stop(&wav) != 0) bad = -1;
   desk.recording = 0;
   int secs = (int)(frames / FEZ_SAMPLE_RATE);
-  if (bad) snprintf(desk.msg, sizeof desk.msg, "RECORDING FAILED: DISK FULL OR UNWRITABLE");
-  else snprintf(desk.msg, sizeof desk.msg, "SAVED %d:%02d in the FEZ/recordings folder%s", secs / 60, secs % 60, drops ? " (SOME SAMPLES LOST)" : "");
-  desk.msg_until = desk.now_ms + 8000;
+  char m[200];
+  if (bad) snprintf(m, sizeof m, "RECORDING FAILED: DISK FULL OR UNWRITABLE");
+  else snprintf(m, sizeof m, "SAVED %d:%02d to FEZ/recordings/%s%s", secs / 60, secs % 60, rec_file, drops ? " (SOME SAMPLES LOST)" : "");
+  desk_say(&desk, m); desk.msg_until = desk.now_ms + 8000;
 }
 
 /* ---------------------------------------------------------------- the audio device and the F2 setup page

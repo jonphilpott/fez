@@ -118,7 +118,7 @@ typedef struct Desk {
   int layout, focus;             /* current layout, and the focused tile within it */
   struct { int x, y, w, h; } rect[MAX_TILES];   /* the tiles in pixels, from the layout and the window size */
 
-  char msg[160]; double msg_until;
+  char msg[160]; double msg_until, msg_since;   /* msg_since: when it showed, so a long one can slide (draw_status) */
   double now_ms;
   float peak;                    /* recent output level 0..1, for the scope's header (set by the platform layer) */
   float cpu, cpu_peak;           /* audio load: share of real time the callback uses, smoothed; and the worst in 3 s, with the time the
