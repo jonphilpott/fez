@@ -43,11 +43,14 @@ typedef struct {
   Ladder md_ladder; LadderCoef md_c;
   double lpg_ln_ratio;                  /* ln(cutoff ceiling / 40 Hz); the gate's cutoff = 40 Hz * e^(y * this) */
   OnePole lpg_lp;
+  double lpg_y, lpg_ln, lpg_a;          /* the gate lowpass's coefficient lpg_a, kept with the opening y and lpg_ln_ratio it was
+                                           worked out for: it is worked out again only when either moves (two exp() saved) */
 
   /* ---- the vactrol: a photoresistor lit by an LED. y is how open the gate is, 0..1. ---- */
   double yf, ys;                        /* fast and slow parts of the photoresistor's response */
   int led_left;                         /* samples the LED stays on */
   double k_rise, rel;                   /* rise coefficient (per sample); release time of the last gate, seconds */
+  double k_slow;                        /* the slow part's fall coefficient (per sample): set with rel, as it depends on nothing else */
   double lpg;                           /* LPG after its own fixed vactrol, 0..1 (see LPG_RISE in audio.c) */
 
   /* ---- effects ---- */

@@ -51,7 +51,7 @@ void fez_default_registers(int16_t mem[NUM_REGS]) {
 }
 
 /* Everything a patch load resets, whatever patch comes next: registers to their defaults (the pots excepted), every block
-   and word empty, every moving part at rest, the queues empty, and the buffer and effects told to clear. The two loaders
+   empty, every moving part at rest, the queues empty, and the buffer and effects told to clear. The two loaders
    below start here and then add their own content. */
 static void reset_machine(FezSynth *s) {
   /* 1) registers. The pots are the controls themselves (knobs, sticks, MIDI), not part of a patch, so they stay put. */
@@ -63,7 +63,7 @@ static void reset_machine(FezSynth *s) {
   memcpy(s->mem + REG_MP0, pots, sizeof pots);
   memset(s->eff, 0, sizeof s->eff);
 
-  /* 2) code: every block and word empty */
+  /* 2) code: every block empty */
   for (int i = 0; i < NUM_BLOCKS; i++) { vm_set_block(&s->vm, i, ""); s->vm.blocks[i].runs = 0; s->vm.blocks[i].steps = 0; }
   s->vm.pending = 0;
   s->sw_run = 0;

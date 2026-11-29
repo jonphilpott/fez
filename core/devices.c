@@ -88,8 +88,6 @@ void fez_lz_write(FezSynth *s, int addr, int v, unsigned *fault) {
   }
 }
 
-static double clampd(double x, double lo, double hi) { return x < lo ? lo : x > hi ? hi : x; }
-
 void fez_lz_advance(FezSynth *s, double dt_ms) {
   double rho = lz_rho(s->lz.rho);
   double sim_t = (dt_ms / 1000.0) * lz_units_per_sec(s->eff[REG_LZRATE]);             /* simulated time this tick */
@@ -105,9 +103,9 @@ void fez_lz_advance(FezSynth *s, double dt_ms) {
     double k1x = LZ_SIGMA * (y - x), k1y = x * (rho - z) - y, k1z = x * y - LZ_BETA * z;
     double mx = x + 0.5 * h * k1x, my = y + 0.5 * h * k1y, mz = z + 0.5 * h * k1z;
     double k2x = LZ_SIGMA * (my - mx), k2y = mx * (rho - mz) - my, k2z = mx * my - LZ_BETA * mz;
-    s->lz.x = clampd(x + h * k2x, -100, 100);
-    s->lz.y = clampd(y + h * k2y, -100, 100);
-    s->lz.z = clampd(z + h * k2z, -100, 200);
+    s->lz.x = fez_clampd(x + h * k2x, -100, 100);
+    s->lz.y = fez_clampd(y + h * k2y, -100, 100);
+    s->lz.z = fez_clampd(z + h * k2z, -100, 200);
   }
   /* X crossing zero fires the chosen pulser */
   if (s->lz.trig < 4 && ((x0 < 0) != (s->lz.x < 0)) && x0 != 0) s->vm.pending |= 1u << s->lz.trig;
@@ -146,8 +144,6 @@ const char *fez_scale_name(int scale) {
   static const char *const NAMES[8] = { "chromatic", "major", "minor", "dorian", "pent major", "pent minor", "blues", "whole tone" };
   return NAMES[fez_clamp(scale, 0, 7)];
 }
-
-/* Floor division for negative numbers too (C's / truncates toward zero). */
 
 int fez_quantise(int p, int scale, int root) {
   int mask = QT_SCALES[fez_clamp(scale, 0, 7)];

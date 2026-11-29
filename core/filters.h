@@ -10,6 +10,9 @@
 #ifndef FEZ_FILTERS_H
 #define FEZ_FILTERS_H
 
+#define FEZ_PI 3.14159265358979323846                    /* the one pi of the core */
+double fez_clampd(double x, double lo, double hi);       /* x held to lo..hi (fez_clamp's twin for doubles) */
+
 /* ---- one-pole lowpass ---- */
 typedef struct { double y; } OnePole;
 double onepole_coef(double hz);                          /* a in y += a * (x - y) */

@@ -2,7 +2,7 @@
 #include "vm.h"
 #include "tables.h"
 #include "fez.h"
-#include "words.h"      /* the stack pictures, for "needs 2" in vm_fault_text */      /* fez_scale_mask: SCALE uses the quantiser's scale table */
+#include "words.h"      /* the stack pictures, for "needs 2" in vm_fault_text */
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -192,7 +192,7 @@ void vm_compile(Compiled *c, const char *src, int max_slots) {
     }
   }
   if (!err[0] && total > max_slots) { snprintf(err, sizeof err, "too long: %d of %d slots", total, max_slots); c->err_pos = over_pos; }
-  strcpy(c->err, err);
+  snprintf(c->err, sizeof c->err, "%s", err);        /* err is the bigger buffer: cut to fit, never overrun */
   c->ok = err[0] == '\0';
 }
 

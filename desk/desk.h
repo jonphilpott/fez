@@ -167,7 +167,7 @@ typedef struct Desk {
     double drawn_ms;                         /* when the tab was last drawn: a gap means it has just come to the front */
   } pat;
   RegEntry regs[MAX_LIST]; int nregs;
-  int pars[MAX_LIST];      int npars;
+  int pars[MAX_LIST];      int npars;              /* every parameter register except GATE, in address order */
   ValueList vl;                              /* CTRL: the selection and any number being typed */
   int crow[MAX_LIST + 32]; int ncrow;        /* CTRL's rows: a register index, or a group heading as -(n+1) */
   int ctl_raw;                               /* CTRL shows raw numbers (1) or friendly units (0) */

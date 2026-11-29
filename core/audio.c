@@ -20,7 +20,7 @@
 #include <math.h>
 #include <string.h>
 
-#define TWO_PI 6.28318530717958647692
+#define TWO_PI (2 * FEZ_PI)
 /* The spring is a stereo pair of tanks. Each is a short loop with a chain of allpass filters (see render_sample). They are tuned
    differently, which is what makes the two ears hear two different chirps instead of one: tank 0 (left) loops in 34 ms, tank 1
    (right) in 41 ms, and its allpass corners and lowpass sit a little higher. SPR_CROSS is how much of each tank's output is fed
@@ -46,8 +46,6 @@ static const double SPR_WOB_HZ[SPR_TANKS] = { 0.71, 0.93 };
 #define SPR_DIFF_G  0.6                 /* the diffusers' gain at full: above about 0.7 they ring themselves */
 
 /* ---------------------------------------------------------------- small helpers */
-
-static double clampd(double x, double lo, double hi) { return x < lo ? lo : x > hi ? hi : x; }
 
 /* Aim a ramp at a new value, reaching it by the end of the chunk. */
 static void ramp_to(Ramp *r, double target) { r->step = (target - r->cur) / CHUNK; }
@@ -101,6 +99,13 @@ static double advance_phase(double ph, double hz) {
 
 /* ---------------------------------------------------------------- setup */
 
+/* The release time of the vactrol, and the slow part's fall coefficient that goes with it (see the gate in render_sample).
+   That coefficient depends on the release time alone, so it is worked out here, once per gate, not once per sample. */
+static void set_rel(Audio *a, double rel) {
+  a->rel = rel;
+  a->k_slow = 1.0 - exp(-1.0 / (rel * 0.8 * FEZ_SAMPLE_RATE));
+}
+
 void audio_init(Audio *a) {
   memset(a, 0, sizeof *a);
   buf_init(&a->buf);
@@ -116,7 +121,8 @@ void audio_init(Audio *a) {
   a->comp_ka = 1.0 - exp(-1.0 / (0.003 * FEZ_SAMPLE_RATE));   /* compressor attack 3 ms */
   a->comp_kr = 1.0 - exp(-1.0 / (0.2 * FEZ_SAMPLE_RATE));     /* release 200 ms */
   a->dly_len = 0.3 * FEZ_SAMPLE_RATE;
-  a->rel = 0.2;                                               /* so the gate maths never divides by zero before the first note */
+  set_rel(a, 0.2);                                            /* so the gate maths never divides by zero before the first note */
+  a->lpg_y = -1;                                              /* no gate coefficient worked out yet (y is never below 0) */
 }
 
 /* ---------------------------------------------------------------- clearing the effects */
@@ -181,7 +187,7 @@ static void service_events(FezSynth *s) {
     double tau_r = g.atk / 3.0 < 0.0005 ? 0.0005 : g.atk / 3.0;
     a->k_rise = 1.0 - exp(-1.0 / (tau_r * FEZ_SAMPLE_RATE));
     a->led_left = (int)(5.0 * tau_r * FEZ_SAMPLE_RATE) + 1;
-    a->rel = g.rel;
+    set_rel(a, g.rel);
   }
 }
 
@@ -220,7 +226,7 @@ static void begin_chunk(FezSynth *s) {
   double mdb = P(s, REG_MDNZ) / FULL * HALF_PI;
   double md_cut = cut_hz(P(s, REG_MDCUT));
   /* White noise through a low cutoff carries little energy, so lift it as the cutoff falls to keep sweeps level. */
-  double lift = clampd(sqrt(8000.0 / md_cut), 1.0, 6.0);
+  double lift = fez_clampd(sqrt(8000.0 / md_cut), 1.0, 6.0);
   /* Each ramped gain and the value it heads for this chunk, side by side, so the two cannot get out of step.
      The constants 0.9 (noise), 1.7 (spring) and 1.8 (master) are loudness matches set by ear when the voice was built;
      change them by listening, not by calculation. */
@@ -254,7 +260,7 @@ static void begin_chunk(FezSynth *s) {
   a->lpg_ln_ratio = log(cut_hz(P(s, REG_CUTOFF)) / 40.0);
 
   /* 5) effects */
-  a->dly_len = clampd(dly_sec(P(s, REG_DLYTIME)) * FEZ_SAMPLE_RATE, 1.0, DLY_SAMPLES - 2.0);
+  a->dly_len = fez_clampd(dly_sec(P(s, REG_DLYTIME)) * FEZ_SAMPLE_RATE, 1.0, DLY_SAMPLES - 2.0);
   a->dly_fb_g = dly_fb(P(s, REG_DLYFB));
   a->dly_damp_a = onepole_coef(dly_lp_hz(P(s, REG_DLYLP)));           /* tape delay: where each echo loses its treble */
   { double w = P(s, REG_DLYWOB) / FULL, n = P(s, REG_DLYNZ) / FULL;
@@ -313,7 +319,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
        the vactrol's signature. A second, slower part adds the photoresistor's "memory". */
     double tau_f = (a->rel / 3.0) * (0.4 + 1.6 * (1.0 - a->yf));
     a->yf -= a->yf * (1.0 - exp(-1.0 / (tau_f * FEZ_SAMPLE_RATE)));
-    a->ys -= a->ys * (1.0 - exp(-1.0 / (a->rel * 0.8 * FEZ_SAMPLE_RATE)));
+    a->ys -= a->ys * a->k_slow;                                    /* 1 - e^(-1 / (0.8 REL x rate)): see set_rel */
     a->yf = flush_denormal(a->yf); a->ys = flush_denormal(a->ys);
   }
   double y = 0.7 * a->yf + 0.3 * a->ys;
@@ -325,11 +331,16 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   double lpg_target = P(s, REG_LPG) / 32767.0;
   a->lpg += (lpg_target - a->lpg) * (lpg_target > a->lpg ? LPG_K_RISE : LPG_K_FALL);
   a->lpg = flush_denormal(a->lpg);
-  y = clampd(y + a->lpg, 0.0, 1.0);
+  y = fez_clampd(y + a->lpg, 0.0, 1.0);
   /* one gate state drives both the level and the cutoff, as in a west-coast lowpass gate: closing the gate also dulls the sound */
-  double gate_hz = 40.0 * exp(y * a->lpg_ln_ratio);
+  /* The cutoff is 40 Hz * e^(y * ln(ceiling / 40)): 40 Hz shut, the CUTOFF ceiling wide open. It costs two exp() (here and in
+     onepole_coef), so it is worked out only when y or CUTOFF has moved; a held or closed gate, the usual case, reuses it. */
+  if (y != a->lpg_y || a->lpg_ln_ratio != a->lpg_ln) {
+    a->lpg_y = y; a->lpg_ln = a->lpg_ln_ratio;
+    a->lpg_a = onepole_coef(40.0 * exp(y * a->lpg_ln_ratio));
+  }
   double lpg_in = mix + a->buf_prev * ramp_next(&a->out_bp);
-  double vca = onepole_run(&a->lpg_lp, onepole_coef(gate_hz), lpg_in) * y;
+  double vca = onepole_run(&a->lpg_lp, a->lpg_a, lpg_in) * y;
 
   /* ---- mod voice: oscillator and noise through a Moog ladder, its own VCA ---- */
   double md_src = m * ramp_next(&a->md_osc_g) + zraw * ramp_next(&a->md_nz_g);
@@ -355,8 +366,9 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   a->ph_wow = advance_phase(a->ph_wow, 0.6);
   a->ph_flt = advance_phase(a->ph_flt, 6.3);
   a->drift += (white(a) - a->drift) * 1.05e-4;
-  double drift = clampd(a->drift * 200.0, -1.0, 1.0);
-  double wob = a->dly_wob * (240.0 * sin(TWO_PI * a->ph_wow) + 12.0 * sin(TWO_PI * a->ph_flt) + 100.0 * drift);   /* in samples */
+  double drift = fez_clampd(a->drift * 200.0, -1.0, 1.0);
+  double wob = a->dly_wob == 0 ? 0                                   /* DLYWOB off (the default): skip the two sin() */
+             : a->dly_wob * (240.0 * sin(TWO_PI * a->ph_wow) + 12.0 * sin(TWO_PI * a->ph_flt) + 100.0 * drift);   /* in samples */
 
   /* freeze glides (about 10 ms) so engaging it does not click */
   a->dly_frz += (a->dly_frz_target - a->dly_frz) * 0.002;
@@ -365,7 +377,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
 
   /* read between two samples (linear interpolation); the time itself also glides (DLYTIME is smoothed), so changing
      it bends the echoes like a tape machine whose speed you turn */
-  double len = clampd(a->dly_len + wob, 1.0, DLY_SAMPLES - 2.0);
+  double len = fez_clampd(a->dly_len + wob, 1.0, DLY_SAMPLES - 2.0);
   /* Reading between two samples averages them, which dulls the sound a little on every trip round the loop. That is
      right for an echo but would make a frozen loop slowly fade, so as freeze engages the read point slides onto a
      whole sample, where the read is an exact copy. */
@@ -404,7 +416,8 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
     /* read the loop SPR_LEN back, less what the diffusers add, plus the slow wobble (between two samples, so it glides) */
     a->ph_spr[t] = advance_phase(a->ph_spr[t], SPR_WOB_HZ[t]);
     double back = SPR_LEN[t] - SPR_DIFF_LEN[t][0] - SPR_DIFF_LEN[t][1] - SPR_DIFF_LEN[t][2]
-                + SPR_WOB * a->spr_tone * (1.0 + sin(TWO_PI * a->ph_spr[t]));          /* 0 to 2 x SPR_WOB: never reads ahead */
+                + (a->spr_tone == 0 ? 0                                                 /* SPRTONE 0: no wobble, so no sin() */
+                   : SPR_WOB * a->spr_tone * (1.0 + sin(TWO_PI * a->ph_spr[t])));      /* 0 to 2 x SPR_WOB: never reads ahead */
     double rp = a->spr_w - back;
     if (rp < 0) rp += SPR_SAMPLES;
     int i0 = (int)rp; double fr = rp - i0;
@@ -449,8 +462,8 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
 
   /* safety: never output NaN, never exceed full scale (a final hard limit protects speakers and ears) */
   if (!(l == l) || !(r == r)) { a->nan_count++; l = r = 0; }    /* counted, so tests and tools can still see that it happened */
-  *out_l = clampd(l, -1.0, 1.0);
-  *out_r = clampd(r, -1.0, 1.0);
+  *out_l = fez_clampd(l, -1.0, 1.0);
+  *out_r = fez_clampd(r, -1.0, 1.0);
 }
 
 /* Fill `out` with interleaved stereo: left, right, left, right ... (2 * frames floats). */

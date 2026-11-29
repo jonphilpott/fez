@@ -5,10 +5,10 @@
 #include <math.h>
 #include <string.h>
 
-#define PI_D 3.14159265358979323846
 
 static double wrap(const BufEngine *e, double p) {
   double n = e->len;
+  if (p >= 0 && p < n) return p;                     /* already inside: nearly always, and fmod is slow on small chips */
   p = fmod(p, n);                                    /* fmod keeps the sign of p, so a negative p comes out negative */
   if (p < 0) p += n;
   /* A tiny negative p (say -1e-14) plus n rounds to exactly n in floating point, which is one past the end. */
@@ -126,7 +126,7 @@ double buf_process(BufEngine *e, double x) {
       sum += read_at(e, p) * o->lvl_s;
     } else if (o->on) {                                        /* grain: windowed one-shot, optionally looping */
       double ph = 1 - o->rem / o->tot;
-      double hann = 0.5 - 0.5 * cos(2 * PI_D * ph);
+      double hann = 0.5 - 0.5 * cos(2 * FEZ_PI * ph);
       double edge = fmin(1, fmin(ph * o->tot / e->declick, (1 - ph) * o->tot / e->declick));
       double w = c->win * hann + (1 - c->win) * fmax(0, edge);  /* blend rectangular (with short edges) and Hann */
       o->env = w;

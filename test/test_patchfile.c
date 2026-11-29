@@ -108,6 +108,12 @@ void test_patchfile(void) {
   patchfile_read(&copy, "FEZ PATCH 3\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_DLYMIX] == 0 && copy.mem[REG_SPRMIX] == 0, "version 3: no DLYMIX or SPRMIX line is dry");
   CHECK(copy.mem[REG_SPRTONE] == 16384, "version 3: no SPRTONE line is the default, halfway");
+  /* FOLD: a file before version 4 that left it out had the old default, 12000; from version 4 the default is no fold */
+  CHECK(copy.mem[REG_FOLD] == 12000, "version 3: no FOLD line is the old default, 12000");
+  patchfile_read(&copy, "FEZ PATCH 3\nreg FOLD 500\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_FOLD] == 500, "version 3: a FOLD line still wins");
+  patchfile_read(&copy, "FEZ PATCH 4\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_FOLD] == 0, "version 4: no FOLD line is no fold");
   patchfile_read(&copy, "FEZ PATCH 2\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_SPRTONE] == 0, "version 2: the old, metallic spring");
   int bad = patchfile_read(&copy, "FEZ PATCH 1\nname X\nreg NOSUCH 5\nreg CUTOFF 123\nbogus line\n", &back, err, sizeof err);

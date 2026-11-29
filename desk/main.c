@@ -60,7 +60,6 @@ static void audio_cb(void *user, Uint8 *stream, int len) {
   Uint64 t0 = SDL_GetPerformanceCounter();                   /* for the load meter: see the end of this function */
   float *out = (float *)stream;
   int frames = len / (int)(2 * sizeof(float));               /* interleaved stereo: left, right, left, right ... */
-  if (frames > 8192) frames = 8192;
   fez_render_stereo(&synth, out, frames);
   /* Global mute (Shift+Esc). The synth keeps running underneath, so the delay tail and the loop carry on; only the output
      is faded. The gain moves one small step per sample towards its target, which is a 20 ms fade rather than a click.
@@ -81,13 +80,15 @@ static void audio_cb(void *user, Uint8 *stream, int len) {
   }
   scope_head = head + (unsigned)frames;
   if (rec_on) {                                              /* what goes to the speakers is what goes to the file (mute fade included) */
-    int h = SDL_AtomicGet(&rec_head), t = SDL_AtomicGet(&rec_tail);
+    /* The counters only grow, so after about 6 hours of one take they pass the top of an int. Signed overflow is undefined in
+       C, but unsigned numbers wrap round by rule, and h - t stays right across the wrap, so the sums are done unsigned. */
+    unsigned h = (unsigned)SDL_AtomicGet(&rec_head), t = (unsigned)SDL_AtomicGet(&rec_tail);
     for (int i = 0; i < frames; i++) {
       if (h - t >= REC_RING) { SDL_AtomicAdd(&rec_drops, 1); continue; }   /* the main thread fell behind: lose the frame, count it */
       rec_ring[h & (REC_RING - 1)] = out[2 * i]; rec_ring[(h + 1) & (REC_RING - 1)] = out[2 * i + 1];
       h += 2;
     }
-    SDL_AtomicSet(&rec_head, h);
+    SDL_AtomicSet(&rec_head, (int)h);
   }
   out_peak = pk;
   if (clip_left > 0) clip_left -= frames;
@@ -104,14 +105,15 @@ static void audio_cb(void *user, Uint8 *stream, int len) {
 
 /* Move whatever the audio thread has queued into the file. Called often from the main loop; returns 0 unless the disk failed. */
 static int rec_drain(void) {
-  int ok = 0, t = SDL_AtomicGet(&rec_tail), h = SDL_AtomicGet(&rec_head);
+  int ok = 0;
+  unsigned t = (unsigned)SDL_AtomicGet(&rec_tail), h = (unsigned)SDL_AtomicGet(&rec_head);   /* unsigned: see audio_cb */
   while (t != h) {
-    int n = h - t, start = t & (REC_RING - 1);
+    unsigned n = h - t, start = t & (REC_RING - 1);
     if (n > REC_RING - start) n = REC_RING - start;          /* stop at the end of the ring; the next pass takes the wrapped part */
-    if (wavrec_write(&wav, rec_ring + start, n / 2) != 0) ok = -1;                 /* n counts floats; a frame is two */
+    if (wavrec_write(&wav, rec_ring + start, (int)(n / 2)) != 0) ok = -1;          /* n counts floats; a frame is two */
     t += n;
   }
-  SDL_AtomicSet(&rec_tail, t);
+  SDL_AtomicSet(&rec_tail, (int)t);
   return ok;
 }
 

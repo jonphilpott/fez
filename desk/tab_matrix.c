@@ -36,24 +36,11 @@ static const char *dst_name(const Desk *d, int addr) {
 
 /* ---- pick lists. A list is the sources (1..34) or the parameters; each entry is a source number or a register address.
    Both are shown like the CTRL tab: under group headings, with a help line for the highlighted entry. The sources keep
-   SRC_TABLE's order and its groups; the parameters are put in address order, so they fall under the same headings as on
-   CTRL (REG_GROUPS). */
-
-static int sorted_pars(const Desk *d, int *out) {            /* the parameters in address order (a plain insertion sort) */
-  int n = d->npars;
-  for (int i = 0; i < n; i++) {
-    int a = d->pars[i], k = i;
-    while (k > 0 && out[k - 1] > a) { out[k] = out[k - 1]; k--; }
-    out[k] = a;
-  }
-  return n;
-}
+   SRC_TABLE's order and its groups; the parameters are in address order (desk_init sorts d->pars), so they fall under the
+   same headings as on CTRL (REG_GROUPS). */
 
 static int pick_item_count(const Desk *d) { return d->mtx.mode == MTX_PICK_SRC ? SRC_COUNT - 1 : d->npars; }
-static int pick_item(const Desk *d, int i) {
-  if (d->mtx.mode == MTX_PICK_SRC) return i + 1;
-  int pars[LIST_MAX]; sorted_pars(d, pars); return pars[i];
-}
+static int pick_item(const Desk *d, int i) { return d->mtx.mode == MTX_PICK_SRC ? i + 1 : d->pars[i]; }
 static const char *pick_item_name(const Desk *d, int i) { return d->mtx.mode == MTX_PICK_SRC ? SRC_TABLE[i + 1].name : dst_name(d, pick_item(d, i)); }
 
 /* The heading an entry sits under, and what it is for. */

@@ -3,7 +3,7 @@
 #include "rate.h"           /* FEZ_SAMPLE_RATE */
 #include <math.h>
 
-#define PI_D 3.14159265358979323846
+double fez_clampd(double x, double lo, double hi) { return x < lo ? lo : x > hi ? hi : x; }
 
 double flush_denormal(double x) { return fabs(x) < 1e-20 ? 0.0 : x; }
 
@@ -17,7 +17,7 @@ static double limit_hz(double hz) {
 
 /* A one-pole lowpass moves a fixed fraction `a` of the remaining distance to the input each sample.
    For cutoff f, a = 1 - e^(-2 pi f / sample rate). */
-double onepole_coef(double hz) { return 1.0 - exp(-2.0 * PI_D * limit_hz(hz) / FEZ_SAMPLE_RATE); }
+double onepole_coef(double hz) { return 1.0 - exp(-2.0 * FEZ_PI * limit_hz(hz) / FEZ_SAMPLE_RATE); }
 
 double onepole_run(OnePole *f, double a, double x) {
   f->y += a * (x - f->y);
@@ -27,7 +27,7 @@ double onepole_run(OnePole *f, double a, double x) {
 
 /* The coefficient is worked out once: for a cutoff this far below the sample rate, 1 - e^(-w) is w to within 0.1 percent,
    so the plain 2 pi f / sample rate does, and the compiler folds it to a constant (no exp() per sample). */
-double dc_block(OnePole *f, double x) { return x - onepole_run(f, 2.0 * PI_D * 10.0 / FEZ_SAMPLE_RATE, x); }
+double dc_block(OnePole *f, double x) { return x - onepole_run(f, 2.0 * FEZ_PI * 10.0 / FEZ_SAMPLE_RATE, x); }
 
 /* ---------------------------------------------------------------- state-variable filter */
 
@@ -35,7 +35,7 @@ double dc_block(OnePole *f, double x) { return x - onepole_run(f, 2.0 * PI_D * 1
    top of the spectrum; a1..a3 fold the loop's algebra into three constants so each sample needs only a few
    multiplies. q = 0.707 is the flattest lowpass (no peak, so its gain never exceeds 1). */
 void svf_coef(SvfCoef *c, double hz, double q) {
-  double g = tan(PI_D * limit_hz(hz) / FEZ_SAMPLE_RATE);
+  double g = tan(FEZ_PI * limit_hz(hz) / FEZ_SAMPLE_RATE);
   c->k = 1.0 / q;
   c->a1 = 1.0 / (1.0 + g * (g + c->k));
   c->a2 = g * c->a1;
@@ -66,7 +66,7 @@ double svf_allpass(Svf *f, const SvfCoef *c, double x) { double lp, bp; svf_step
    to the input right now is G^4; the rest comes from the stored states. That lets us solve the feedback loop
    exactly instead of guessing with a one-sample delay (which would detune the resonance). */
 void ladder_coef(LadderCoef *c, double hz, double resonance) {
-  double g = tan(PI_D * limit_hz(hz) / FEZ_SAMPLE_RATE);
+  double g = tan(FEZ_PI * limit_hz(hz) / FEZ_SAMPLE_RATE);
   c->G = g / (1.0 + g);
   c->g1 = 1.0 / (1.0 + g);
   c->k = 4.1 * (resonance < 0 ? 0 : resonance > 1 ? 1 : resonance);

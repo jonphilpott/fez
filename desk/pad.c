@@ -745,7 +745,7 @@ static void draw_help(Pad *p) {
 /* A question with two answers, in the middle of the screen: "Start a blank patch?" and the like. A is yes and B is no, as the hint line says. */
 static void draw_confirm(Pad *p) {
   Desk *d = p->d; Canvas *cv = &d->cv;
-  const char *title = "", *line1 = "", *line2 = "";
+  const char *title, *line1, *line2;                         /* set by the switch below, which returns for any other mode */
   char buf[PATCH_NAME_MAX + 8];
   switch (d->pat.mode) {
     case PAT_CONFIRM_NEW:       title = "START A BLANK PATCH?"; line1 = "This patch will be discarded."; line2 = "Unsaved changes are lost."; break;

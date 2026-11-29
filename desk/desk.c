@@ -74,6 +74,11 @@ void desk_init(Desk *d, FezSynth *synth) {
   init_layouts(d);
   d->nregs = regview_list(d->regs, MAX_LIST);
   d->npars = regview_params(d->pars, MAX_LIST);
+  for (int i = 1; i < d->npars; i++) {                       /* into address order (an insertion sort), so the MATRIX pick list */
+    int a = d->pars[i], k = i;                               /* falls under CTRL's group headings; PITCH (100) stays first */
+    while (k > 0 && d->pars[k - 1] > a) { d->pars[k] = d->pars[k - 1]; k--; }
+    d->pars[k] = a;
+  }
   ctrl_build_rows(d);
   desk_patches_loaded_blank(d);
   desk_reload_editor(d);
