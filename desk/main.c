@@ -312,6 +312,51 @@ static Button controller_to_button(Uint8 b) {
 typedef struct { int on, stick; SDL_FingerID id; float x0, y0; int pot_x, pot_y; } TouchDrag;
 static TouchDrag touch_drag[2];                   /* [0] the left half, [1] the right half; one finger each */
 
+/* Trails: where each finger has been in the last TRAIL_MS, drawn over the finished picture as dots, magenta for the left
+   half's finger and cyan for the right's, that shrink and fade with age, so a drag leaves a short comet tail and the tail fades out after the finger lifts.
+   Each half of the screen keeps a ring of its last TRAIL_N touch points, in 0..1 of the window like SDL's touch events.
+   ponytail: a fixed ring per half; a very fast drag that sends more than TRAIL_N points in TRAIL_MS loses the oldest early */
+#define TRAIL_MS 300
+#define TRAIL_N  64
+typedef struct { float x, y; Uint32 t; int start; } TrailPoint;     /* start: a finger's first point (no line from the one before) */
+static TrailPoint trail[2][TRAIL_N];
+static int trail_next[2];                                             /* where the next point goes in each ring */
+
+static void trail_add(int s, float x, float y, int start) {
+  trail[s][trail_next[s]] = (TrailPoint){ x, y, SDL_GetTicks() | 1, start };   /* | 1: t 0 means "empty slot" */
+  trail_next[s] = (trail_next[s] + 1) % TRAIL_N;
+}
+
+/* Draw the trails over the picture. w and h are the renderer's size in its own units (the window's, or the handheld's logical
+   picture), which the 0..1 touch positions are scaled to. Steps: walk each ring from oldest to newest; skip points older than
+   TRAIL_MS; join each point to the one before with dots every few units (touch events come in jumps, and a dotted line keeps
+   the trail whole); each dot's size and opacity fall with its age. */
+static void trail_draw(SDL_Renderer *ren, int w, int h, Uint32 now) {
+  SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);             /* so the alpha below fades the dots over the picture */
+  float big = h / 60.0f;                                              /* a fresh dot: about 13 points on an iPad's 768 */
+  for (int s = 0; s < 2; s++) {
+    uint32_t c = gfx_colour(s == 0 ? COL_MAG : COL_CYN);               /* left half magenta, right half cyan */
+    const TrailPoint *prev = NULL;
+    for (int k = 0; k < TRAIL_N; k++) {
+      const TrailPoint *p = &trail[s][(trail_next[s] + k) % TRAIL_N];  /* oldest first */
+      if (!p->t || now - p->t >= TRAIL_MS) { prev = NULL; continue; }
+      float life = 1.0f - (float)(now - p->t) / TRAIL_MS;              /* 1 just touched, 0 gone */
+      SDL_SetRenderDrawColor(ren, (c >> 16) & 255, (c >> 8) & 255, c & 255, (Uint8)(200 * life));
+      float x1 = p->x * w, y1 = p->y * h, x0 = x1, y0 = y1;
+      if (prev && !p->start) { x0 = prev->x * w; y0 = prev->y * h; }
+      float len = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
+      int steps = 1 + (int)(len / 3);                                   /* a dot every 3 units along the segment */
+      float size = 2 + big * life;
+      for (int i = 1; i <= steps; i++) {
+        float x = x0 + (x1 - x0) * i / steps, y = y0 + (y1 - y0) * i / steps;
+        SDL_Rect r = { (int)(x - size / 2), (int)(y - size / 2), (int)size, (int)size };
+        SDL_RenderFillRect(ren, &r);
+      }
+      prev = p;
+    }
+  }
+}
+
 static void touch_event(SDL_Window *win, const SDL_TouchFingerEvent *f, Uint32 type) {
   /* 1) only real touch screens: a Mac trackpad also sends finger events (as "indirect" touches), and those must not move pots */
   if (SDL_GetTouchDeviceType(f->touchId) != SDL_TOUCH_DEVICE_DIRECT) return;
@@ -330,6 +375,7 @@ static void touch_event(SDL_Window *win, const SDL_TouchFingerEvent *f, Uint32 t
     if (s < 0) { SDL_UnlockAudioDevice(dev); return; }
   }
   TouchDrag *t = &touch_drag[s];
+  trail_add(s, f->x, f->y, type == SDL_FINGERDOWN);             /* the picture's trail (drawn each frame by trail_draw) */
   /* 3) how far the finger has moved since it landed, in units of `reach`. SDL gives positions as 0..1 of the window's width
         and height, so both are turned into pixels first, which keeps the same distance worth the same both ways. */
   int w, h;
@@ -658,9 +704,12 @@ int main(int argc, char **argv) {
     }
     last_frame = now;
     SDL_UpdateTexture(tex, NULL, pixels, pw * (int)sizeof *pixels);
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);               /* the clear is black (the trails leave their own colour set) */
     SDL_RenderClear(ren);
     SDL_Rect dst = { INSET, INSET, pw, ph };                 /* (brick mode: INSET is 0 there, and the logical size does the placing) */
     SDL_RenderCopy(ren, tex, NULL, brick_mode ? NULL : &dst);
+    if (brick_mode) trail_draw(ren, pw, ph, now);            /* touch positions cover the whole screen: the logical picture there */
+    else { int ww, wh; SDL_GetWindowSize(win, &ww, &wh); trail_draw(ren, ww, wh, now); }   /* and the whole window here, inset included */
     SDL_RenderPresent(ren);
   }
 
