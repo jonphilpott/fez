@@ -277,10 +277,13 @@ static void advance(FezSynth *s, double dt_ms) {
     if (s->bw.rec >= s->mem[REG_BWLEN] / 32767.0) s->bw.state = 0;
   }
 
-  /* LFO: a sine, rate set by LFORATE */
-  s->lfo_phase += (2 * FEZ_PI * lfo_hz(s->eff[REG_LFORATE]) * dt_ms) / 1000.0;
-  if (s->lfo_phase > 1e6) s->lfo_phase = 0;                     /* keep the phase small so sin() stays accurate */
-  s->lfo_val = fez_round(sin(s->lfo_phase) * 32767);
+  /* LFO: rate set by LFORATE, shape by LFOWAVE (cut into four bands like MDWAVE). The phase counts cycles, 0..1,
+     and wraps, so every shape reads it the same way. The shapes come from the audio oscillator's wave(), with no
+     edge rounding (dt 0): a square jumps straight between full up and full down, which is what makes it useful
+     for gating the mod voice (route LFO to MDLVL) or for trills. */
+  s->lfo_phase += lfo_hz(s->eff[REG_LFORATE]) * dt_ms / 1000.0;
+  s->lfo_phase -= floor(s->lfo_phase);
+  s->lfo_val = fez_round(wave(md_shape(s->eff[REG_LFOWAVE]), s->lfo_phase, 0) * 32767);
 
   /* slew generators: one-pole smoothing of CV0..CV3, written to SLO0..SLO3. A one-pole filter moves a fixed
      fraction of the remaining distance each step: y += (target - y) * (1 - e^(-dt/tau)). */

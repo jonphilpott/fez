@@ -59,7 +59,7 @@ typedef struct FezSynth {
 
   /* ---- slow modulators ---- */
   double slew[NUM_SLEW];          /* CV0..CV3 smoothed by their slew time (the SLO registers hold the rounded value) */
-  double lfo_phase;               /* radians */
+  double lfo_phase;               /* cycles, 0..1 */
   int lfo_val;                    /* -32767..32767 */
   struct { double v; int phase; double atk, rel; } env;   /* control-rate envelope: a modulation source only */
 

@@ -81,8 +81,10 @@ static double poly_blep(double t, double dt) {
   return 0.0;
 }
 
-/* shape 0 sine, 1 triangle, 2 square, 3 saw. At phase 0, sine and triangle are at 0, square is at +1 and saw at -1. */
-static double wave(int shape, double ph, double dt) {
+/* shape 0 sine, 1 triangle, 2 square, 3 saw. At phase 0, sine and triangle are at 0, square is at +1 and saw at -1.
+   dt is the phase step per sample, used to round off the square's and saw's jumps (poly_blep). The LFO passes 0, which
+   turns that off: poly_blep(t, 0) is always 0, so the LFO gets the plain hard-edged shapes. */
+double wave(int shape, double ph, double dt) {
   switch (shape) {
     case 0: return sin(TWO_PI * ph);
     case 1: return ph < 0.25 ? 4 * ph : ph < 0.75 ? 2 - 4 * ph : 4 * ph - 4;   /* ponytail: naive triangle; harmonics fall as 1/n^2, so aliasing is mild */

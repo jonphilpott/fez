@@ -11,6 +11,7 @@ const ParamDef PARAM_TABLE[] = {
   { "ATK", REG_ATK, 1349, 0 },
   { "REL", REG_REL, 9000, 0 },
   { "LFORATE", REG_LFORATE, 25200, 0 },
+  { "LFOWAVE", REG_LFOWAVE, 0, 0 },                                        /* a switch of four shapes (0 is the sine): no smoothing */
   { "FMAMT", REG_FMAMT, 0, 0.01 },
   { "CXWAVE", REG_CXWAVE, 0, 0.01 },
   { "CXBLEND", REG_CXBLEND, 0, 0.01 },
@@ -70,6 +71,7 @@ const NameDef NAME_TABLE[] = {
   { "ATK", REG_ATK },
   { "REL", REG_REL },
   { "LFORATE", REG_LFORATE },
+  { "LFOWAVE", REG_LFOWAVE },
   { "FMAMT", REG_FMAMT },
   { "LEVEL", REG_LEVEL },
   { "GATE", REG_GATE },
@@ -299,9 +301,10 @@ const HelpDef HELP_TABLE[] = {
   { "ATK", "Envelope attack, 1 ms to 10 s" },
   { "REL", "Envelope release, 10 ms to 4 s" },
   { "LFORATE", "Slow modulator (LFO) rate" },
+  { "LFOWAVE", "LFO wave: sine, tri, square, saw" },
   { "FMAMT", "FM depth: mod oscillator into the voice" },
   { "LEVEL", "Master volume: set on CTRL, not by blocks" },
-  { "LFO", "The LFO now: a sine swinging at LFORATE" },
+  { "LFO", "The LFO now, swinging at LFORATE in LFOWAVE" },
   { "ENV", "The envelope now: up over ATK, down over REL" },
   { "GATE", "Write nonzero to fire the envelope" },
   { "SPRWID", "Spring width: 0 mono, full a tank per ear" },
@@ -416,7 +419,7 @@ const int HELP_COUNT = (int)(sizeof HELP_TABLE / sizeof HELP_TABLE[0]);
    (rows of a group stay together), and the help line says what the source gives. Patch files store the name. */
 const SrcDef SRC_TABLE[] = {
   { "", 0, "", "" },
-  { "LFO", REG_LFO, "LFO AND ENVELOPE", "The LFO: a sine wave swinging up and down at LFORATE." },
+  { "LFO", REG_LFO, "LFO AND ENVELOPE", "The LFO: swings up and down at LFORATE, in the shape LFOWAVE picks (sine, triangle, square or saw)." },
   { "ENV", REG_ENV, "LFO AND ENVELOPE", "The envelope: rises over ATK at each gate, falls over REL. 0 to full." },
   { "CV0", REG_CV0, "CV", "CV0 as a block last wrote it: any signed number, held." },
   { "CV1", REG_CV1, "CV", "CV1 as a block last wrote it: any signed number, held." },

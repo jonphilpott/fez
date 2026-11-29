@@ -78,7 +78,7 @@ void regview_fmt_param(char *o, size_t n, int a, int v) {
     case REG_FMAMT: snprintf(o, n, "%.0fHz", floor(fm_depth_hz(v) + 0.5)); break;
     case REG_NZTONE: fmt_hz(o, n, fmin(nz_hz(v), 20000)); break;
     case REG_CXWAVE: snprintf(o, n, "%s", CX[cx_shape(v)]); break;
-    case REG_MDWAVE: snprintf(o, n, "%s", MD[md_shape(v)]); break;
+    case REG_MDWAVE: case REG_LFOWAVE: snprintf(o, n, "%s", MD[md_shape(v)]); break;
     case REG_DLYTIME: fmt_sec(o, n, dly_sec(v)); break;
     case REG_DLYFB: snprintf(o, n, "%.0f%%", floor(dly_fb(v) * 100 + 0.5)); break;
     case REG_DLYLP: fmt_hz(o, n, dly_lp_hz(v)); break;
@@ -137,10 +137,10 @@ void regview_pset(FezSynth *s, int a, int v) {
   if (a == REG_LEVEL) s->master_level = v; else s->mem[a] = (int16_t)v;
 }
 
-/* A register that selects one of a few shapes (CXWAVE: 3, MDWAVE: 4; MDTRACK: off or on) is a switch, not a knob: the value is cut into equal bands
+/* A register that selects one of a few shapes (CXWAVE: 3, MDWAVE and LFOWAVE: 4; MDTRACK: off or on) is a switch, not a knob: the value is cut into equal bands
    (cx_shape and md_shape in scales.c do the cutting). One step moves to the next shape, so a press never lands inside the same band.
    Returns the number of choices, or 0 for an ordinary register. */
-static int switch_choices(int a) { return a == REG_CXWAVE ? 3 : a == REG_MDWAVE ? 4 : a == REG_MDTRACK ? 2 : 0; }
+static int switch_choices(int a) { return a == REG_CXWAVE ? 3 : a == REG_MDWAVE || a == REG_LFOWAVE ? 4 : a == REG_MDTRACK ? 2 : 0; }
 
 void regview_pstep(FezSynth *s, int a, int dir, int coarse) {
   int n = switch_choices(a);

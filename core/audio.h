@@ -74,6 +74,7 @@ typedef struct {
 } Audio;
 
 void audio_init(Audio *a);
+double wave(int shape, double ph, double dt);  /* one cycle of shape 0 sine, 1 tri, 2 square, 3 saw at phase 0..1; -1..1. Shared with the LFO */
 void audio_clear_fx(Audio *a);        /* empty the delay, spring and compressor (state only, not settings) */
 
 #endif
