@@ -385,7 +385,7 @@ const HelpDef HELP_TABLE[] = {
   { "QSCALE", "Quantiser scale, 0 to 7 (0 is chromatic)" },
   { "QROOT", "Quantiser root note, like PITCH (C4 is 15360)" },
   { "TMPUL", "Pulsers that step the Turing machine (mask)" },
-  { "TMCHANCE", "Turing: chance a bit flips, 16384 is random" },
+  { "TMCHANCE", "Turing: bit flip odds; 16384 random, ends lock" },
   { "TMLEN", "Turing: bits in the loop, 2 to 16" },
   { "TMSTEP", "Write nonzero to step the Turing machine" },
   { "TMBITS", "Turing: the 16 bits; writing sets them" },

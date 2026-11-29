@@ -67,11 +67,11 @@ LFO PITCH 3000 ROUTE         \ an octave each way, in key</pre>
 
 <h3 id="turing">Turing machine</h3>
 
-<p>This is a loop of bits that rewrites itself slowly. It holds up to 16 bits in a ring. At each <b>step</b> the oldest bit is taken, flipped with some chance, and put back in as the newest. If the chance is 0, nothing is ever flipped and the pattern repeats exactly. If it is high, the pattern is random. In between, a melody emerges that nearly repeats and changes a little each time round.</p>
+<p>This is a loop of bits that rewrites itself slowly. It holds up to 16 bits in a ring. At each <b>step</b> the oldest bit is taken, flipped with some chance, and put back in as the newest. If the chance is 0, nothing is ever flipped and the pattern repeats exactly. If it is a half, a coin toss, the pattern is random. In between, a melody emerges that nearly repeats and changes a little each time round. Above a half the machine locks up again: at full chance every bit flips, so the pattern comes back inverted each time round and repeats exactly over twice its length. The DEVICES page shows the chance as how random it is, not as the odds of a flip.</p>
 
 <ul>
   <li><code>TMLEN</code>: how many bits are in the loop, 2 to 16. The loop length is the length of the repeating phrase.</li>
-  <li><code>TMCHANCE</code>: the chance that a bit flips. 0 never; 16384 is a coin toss (fully random); the default 4096 is about one in eight.</li>
+  <li><code>TMCHANCE</code>: the chance that a bit flips. 0 never; 16384 is a coin toss (fully random); the default 4096 is about one in eight; 32767 always, which locks the pattern into a loop twice as long.</li>
   <li><code>TMSTEP</code>: write any non-zero number to take a step. <code>TMPUL</code> is a mask of the pulsers that step it.</li>
   <li><code>TMBITS</code>: the bits themselves. Writing sets them.</li>
   <li><code>TMOUT</code>: the newest eight bits (or all, if the loop is shorter) read as a number, 0 to 32767. It is a matrix source.</li>

@@ -131,7 +131,14 @@ static void draw_settings(Desk *d, View *v, int sub, int col, int row, int width
     else if (st[i].addr == REG_QON) snprintf(extra, sizeof extra, "%s", val ? "on" : "off");
     else if (st[i].addr == REG_QSCALE) snprintf(extra, sizeof extra, "%s", fez_scale_name(val));
     else if (st[i].addr == REG_QROOT) regview_fmt_note(extra, sizeof extra, val);
-    else if (st[i].addr == REG_TMCHANCE) snprintf(extra, sizeof extra, "flip %d%%", (int)(val * 100.0 / 32768 + 0.5));
+    else if (st[i].addr == REG_TMCHANCE) {
+      /* Show what the chance DOES, not the raw flip odds: 0 never flips (locked), 16384 is a coin toss (fully random),
+         and 32767 always flips, which locks again into a loop twice TMLEN long, inverted every other pass. So
+         "how random" peaks in the middle and falls to 0 at both ends. */
+      int rnd = (int)(100.0 - abs(val - 16384) * 100.0 / 16384 + 0.5);
+      if (rnd <= 0) snprintf(extra, sizeof extra, val < 16384 ? "locked" : "locked, 2x long");
+      else snprintf(extra, sizeof extra, val > 16384 ? "%d%% random, 2x" : "%d%% random", rnd);
+    }
     else if (st[i].addr >= REG_DLYTIME && st[i].addr <= REG_DLYIN) regview_fmt_param(extra, sizeof extra, st[i].addr, val);      /* the tape delay's registers */
     else if (st[i].addr == REG_KBOCT) snprintf(extra, sizeof extra, fez_reg_read(d->synth, REG_KBTYPE) ? "C%d to B%d (unused: ROOT)" : "C%d to B%d", val, val + 1);     /* the two rows of keys */
     else if (st[i].addr == REG_KBTYPE) snprintf(extra, sizeof extra, "%s", val ? "colour (white keys)" : "chromatic");
