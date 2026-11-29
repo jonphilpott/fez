@@ -250,8 +250,17 @@ static int translate_key(SDL_Keycode k) {
   }
 }
 
+/* On Apple machines (macOS, and an iPad's keyboard) Command does what Ctrl does, so Cmd+S saves as a Mac user expects;
+   Ctrl still works too. Elsewhere the Windows/Super key is left alone: window managers take it for themselves.
+   (Cmd+Tab, Cmd+Q, Cmd+H and Cmd+M never get here: macOS and SDL's own app menu take them first.) */
+#ifdef __APPLE__
+#define CTRL_KEYS (KMOD_CTRL | KMOD_GUI)
+#else
+#define CTRL_KEYS KMOD_CTRL
+#endif
+
 static int translate_mods(Uint16 m) {
-  return ((m & KMOD_SHIFT) ? MOD_SHIFT : 0) | ((m & KMOD_CTRL) ? MOD_CTRL : 0) | ((m & KMOD_ALT) ? MOD_ALT : 0);
+  return ((m & KMOD_SHIFT) ? MOD_SHIFT : 0) | ((m & CTRL_KEYS) ? MOD_CTRL : 0) | ((m & KMOD_ALT) ? MOD_ALT : 0);
 }
 
 /* The Brick's buttons on a computer keyboard, for working on the handheld UI at a desk. BTN_COUNT means "not a button".
@@ -530,7 +539,7 @@ int main(int argc, char **argv) {
       }
 #endif
       if (ev.type == SDL_QUIT) desk.quit = 1;
-      else if (brick_mode && ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & KMOD_CTRL) && ev.key.keysym.sym == SDLK_f) {
+      else if (brick_mode && ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_f) {
         if (!ev.key.repeat) toggle_fullscreen(win);             /* Ctrl+F, as on the desktop (F is not a button, so nothing else is lost) */
       } else if (brick_mode && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP)) {          /* the keyboard standing in for the buttons */
         Button b = key_to_button(ev.key.keysym.sym);

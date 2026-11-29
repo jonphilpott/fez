@@ -26,6 +26,9 @@ static const HelpLine LEFT[] = {
   { "Ctrl+Q",        "quit (asks first)" },
   { "F2",            "setup: audio output, MIDI, pots" },
   { "Alt",           "works like Ctrl, everywhere" },
+#ifdef __APPLE__
+  { "Cmd",           "works like Ctrl too (not Cmd+Tab)" },
+#endif
   { "", "" },
   { NULL, "MAKING SOUND" },
   { "Ctrl+G",        "play one note (fire the gate)" },
