@@ -17,7 +17,7 @@ void test_setup(void) {
   /* 1) the settings as text, and back */
   Setup a; setup_defaults(&a);
   snprintf(a.audio, SETUP_NAME, "MacBook Pro Speakers"); snprintf(a.midi, SETUP_NAME, "Arturia BeatStep");
-  a.chan = 3; a.pad_swap = 0; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
+  a.chan = 3; a.pad_swap = 0; a.mono = 2; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
   char text[2048]; setup_write(&a, text, sizeof text);
   Setup b; setup_read(&b, text);
   CHECK(!memcmp(&a, &b, sizeof a), "the setup survives a write and read back (names with spaces too)");

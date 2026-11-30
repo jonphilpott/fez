@@ -89,6 +89,7 @@ typedef struct {
   struct { int cc, mode; } pot[NUM_POTS];    /* cc -1 = no CC moves this pot */
   int pad_swap;                              /* the handheld UI: swap a gamepad's A with B and X with Y (1, the default: the Brick
                                                 needs it; 0 for an Xbox-style pad). A checkbox in the handheld's Menu. */
+  int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */
 } Setup;
 
 /* One setting on a device or buffer page: its label, register, range, and the step for a key press (coarse with Shift). */

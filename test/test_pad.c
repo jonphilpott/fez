@@ -174,6 +174,8 @@ void test_pad(void) {
   for (int i = 0; i < 4; i++) tap(BTN_DOWN);                                    /* past Go to, New, Record, Pulsers: the swap checkbox */
   tap(BTN_A); CHECK(d.setup.pad_swap == 0 && saves == 1 && pad.menu == 0, "the swap checkbox turns the swap off, asks for a save and keeps the menu open");
   tap(BTN_A); CHECK(d.setup.pad_swap == 1 && saves == 2, "and A again turns it back on");
+  tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.mono == 1 && saves == 3 && pad.menu == 0, "the Screen row steps to white, saves and keeps the menu open");
+  tap(BTN_A); tap(BTN_A); tap(BTN_A); CHECK(d.setup.mono == 0, "four presses go round to colour");
   d.setup_apply = NULL; pad.msel = 0;
   tap(BTN_LEFT);
   for (int i = 0; i < 9; i++) tap(BTN_DOWN);                                    /* past Run, Undo, Redo, Copy, Cut, Paste, New line, Clear, Reference: now on "Runs on P0" */

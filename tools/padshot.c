@@ -17,7 +17,7 @@ static uint32_t px[1024 * 768];
 
 static void dump(const char *prefix, const char *name) {
   desk_tick(&desk, 16); pad_tick(&pad);
-  desk_draw(&desk); pad_draw(&pad);
+  desk_draw(&desk); pad_draw(&pad); gfx_mono_pass(&desk.cv);
   char path[256]; snprintf(path, sizeof path, "%s_%s.ppm", prefix, name);
   FILE *f = fopen(path, "wb");
   if (!f) return;
@@ -29,6 +29,7 @@ static void dump(const char *prefix, const char *name) {
 static void tap(Button b) { pad_button(&pad, b, 1); pad_button(&pad, b, 0); desk.now_ms += 1000; }   /* the clock moves on so a repeat never fires */
 
 int main(int argc, char **argv) {
+  { const char *e = getenv("FEZ_MONO"); if (e) gfx_mono = e[0] == 'w' ? 1 : e[0] == 'a' ? 2 : e[0] == 'g' ? 3 : 0; }
   int patch = argc > 1 ? atoi(argv[1]) : 1;
   const char *prefix = argc > 2 ? argv[2] : "pad";
   if (argc > 4) { W = atoi(argv[3]); H = atoi(argv[4]); }                       /* another screen's picture, e.g. 360 240 */

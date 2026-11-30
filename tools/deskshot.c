@@ -22,6 +22,7 @@ static void dump(const char *prefix, const char *name, uint32_t *px, int w, int 
 int main(int argc, char **argv) {
   int patch = argc > 1 ? atoi(argv[1]) : 1, w = argc > 2 ? atoi(argv[2]) : 1024, h = argc > 3 ? atoi(argv[3]) : 600;
   const char *prefix = argc > 4 ? argv[4] : "desk";
+  { const char *e = getenv("FEZ_MONO"); if (e) gfx_mono = e[0] == 'w' ? 1 : e[0] == 'a' ? 2 : e[0] == 'g' ? 3 : 0; }
   fez_init(&synth, 1);
   fez_load_patch(&synth, patch - 1);
   desk_init(&desk, &synth);
@@ -45,6 +46,7 @@ int main(int argc, char **argv) {
   printf("scale %d, layout tiles: ", desk.scale);
   for (int l = 0; l < DESK_LAYOUTS; l++) {
     desk_draw(&desk);
+    gfx_mono_pass(&desk.cv);
     static const char *names[] = { "layout1", "layout2", "layout3", "layout4" };
     dump(prefix, names[l], px, w, h);
     desk_key(&desk, KEY_TAB, MOD_CTRL);                 /* next layout */

@@ -1,6 +1,8 @@
-/* The F2 setup page: where the sound goes, where MIDI comes from, and which MIDI controller moves each pot.
+/* The F2 setup page: how the screen looks, where the sound goes, where MIDI comes from, and which MIDI controller moves
+   each pot.
 
-   It is a full-window page like F1 help, on the desktop only. Three parts:
+   It is a full-window page like F1 help, on the desktop only. Its parts:
+     SCREEN         colour, or one ink: white, amber or green (see gfx_mono_pass)
      AUDIO OUTPUT   the output devices SDL found; Enter on one switches to it ("default" follows the system's choice)
      MIDI INPUT     the MIDI inputs found (see midi.c); Enter on one listens to it, "none" stops listening
      CHANNEL        which MIDI channel is heard: every channel, or 1 to 16
@@ -15,6 +17,7 @@
    chosen, saves the Setup as text (setup_write / setup_read here) and hands over the MIDI bytes as they arrive. */
 #include "desk.h"
 #include "regview.h"
+#include "gfx.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,7 +36,8 @@ void setup_defaults(Setup *s) {
 }
 
 int setup_write(const Setup *s, char *out, int cap) {
-  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\n", s->audio, s->midi, s->chan, s->pad_swap);
+  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nscreen %s\n",
+                   s->audio, s->midi, s->chan, s->pad_swap, GFX_MONO_NAMES[s->mono]);
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
     else n += snprintf(out + n, (size_t)(cap - n), "pot %d %d %s\n", i, s->pot[i].cc, MODE_NAMES[s->pot[i].mode]);
@@ -56,6 +60,7 @@ void setup_read(Setup *s, const char *text) {
     else if (!strncmp(line, "midi ", 5)) take_name(s->midi, line, 5);
     else if (sscanf(line, "channel %d", &ch) == 1) s->chan = fez_clamp(ch, 0, 16);
     else if (sscanf(line, "padswap %d", &ch) == 1) s->pad_swap = ch != 0;
+    else if (sscanf(line, "screen %15s", a) == 1) { for (int k = 0; k < GFX_MONO_MODES; k++) if (!strcmp(a, GFX_MONO_NAMES[k])) s->mono = k; }
     else if (sscanf(line, "pot %d %15s %15s", &i, a, m) == 3 && i >= 0 && i < NUM_POTS) {
       s->pot[i].cc = sscanf(a, "%d", &cc) == 1 ? fez_clamp(cc, 0, 127) : -1;     /* "off" (or anything not a number) is unmapped */
       for (int k = 0; k < CC_MODES; k++) if (!strcmp(m, MODE_NAMES[k])) s->pot[i].mode = k;
@@ -117,11 +122,13 @@ void desk_midi_bytes(Desk *d, const unsigned char *b, int n) {
 
 /* ---------------------------------------------------------------- the page
 
-   The rows, top to bottom (Up/Down walks them in this order): "default" and each audio device; "none" and each MIDI
-   input; the channel; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
-enum { R_AUDIO, R_MIDI, R_CHAN, R_POT };
-static int row_count(const Desk *d) { return 1 + d->n_audio + 1 + d->n_midi + 1 + NUM_POTS; }
+   The rows, top to bottom (Up/Down walks them in this order): the screen; "default" and each audio device; "none" and
+   each MIDI input; the channel; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
+enum { R_SCREEN, R_AUDIO, R_MIDI, R_CHAN, R_POT };
+static int row_count(const Desk *d) { return 1 + d->n_audio + 1 + d->n_midi + 2 + NUM_POTS; }
 static int row_kind(const Desk *d, int r, int *index) {                       /* index: -1 for default / none, else the device or pot */
+  if (r == 0) { *index = 0; return R_SCREEN; }
+  r -= 1;
   if (r < 1 + d->n_audio) { *index = r - 1; return R_AUDIO; }
   r -= 1 + d->n_audio;
   if (r < 1 + d->n_midi) { *index = r - 1; return R_MIDI; }
@@ -150,6 +157,7 @@ void desk_setup_key(Desk *d, int key, int mods) {
     case KEY_LEFT: case KEY_RIGHT: {
       int dir = key == KEY_RIGHT ? 1 : -1;
       if (kind == R_CHAN) { d->setup.chan = fez_clamp(d->setup.chan + dir, 0, 16); saved(d, SETUP_SAVE); }
+      else if (kind == R_SCREEN) { d->setup.mono = (d->setup.mono + dir + GFX_MONO_MODES) % GFX_MONO_MODES; saved(d, SETUP_SAVE); }
       else if (kind == R_POT) {                                                /* -1 is "off", below CC 0 */
         d->setup.pot[idx].cc = fez_clamp(d->setup.pot[idx].cc + dir * big, -1, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
@@ -203,6 +211,14 @@ void desk_setup_draw(Desk *d) {
   /* 1. the left column: devices, channel, the last message. (A narrow window stacks the pots underneath, and the page may
         run off the bottom. ponytail: no scrolling; widen the window or make the text smaller.) */
   int wide = v.cols >= 2 * COLW + 2, row = 2, r = 0;
+  char buf[64];
+  int sel = r == d->setup_row;                                                 /* the screen: Left/Right steps colour, white, amber, green */
+  view_text(&v, 0, row++, "SCREEN", COL_MAG);
+  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
+  snprintf(buf, sizeof buf, "< %s >", GFX_MONO_NAMES[d->setup.mono]);
+  view_text(&v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+  r++;
+  row++;
   view_text(&v, 0, row++, "AUDIO OUTPUT", COL_MAG);
   device_row(d, &v, 0, row++, r++, "default (the system's choice)", d->setup.audio[0] == '\0');
   int found = !d->setup.audio[0];
@@ -215,8 +231,7 @@ void desk_setup_draw(Desk *d) {
   for (int i = 0; i < d->n_midi; i++) { int on = !strcmp(d->midi_names[i], d->setup.midi); found |= on; device_row(d, &v, 0, row++, r++, d->midi_names[i], on); }
   if (!found) { char b[COLW + 24]; snprintf(b, sizeof b, "  saved %.*s: not found", COLW - 20, d->setup.midi); view_text(&v, 0, row++, b, COL_RED); }
   row++;
-  char buf[64];
-  int sel = r == d->setup_row;
+  sel = r == d->setup_row;
   if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
   if (d->setup.chan) snprintf(buf, sizeof buf, "CHANNEL  %d", d->setup.chan); else snprintf(buf, sizeof buf, "CHANNEL  every one");
   view_text(&v, 0, row++, buf, sel ? COL_AMB : COL_FG);

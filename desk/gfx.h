@@ -28,4 +28,13 @@ void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb);        /* 1
 void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb);
 void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb);
 
+/* Monochrome screens. 0 is the normal colours; 1 white, 2 amber, 3 green phosphor. The choice is Setup.mono (saved in
+   setup.txt; F2 page, the handheld Menu, Ctrl+M); main.c copies it here every frame. While it is on, text in an
+   errors (red) are underlined and each palette ink gets its own brightness, so the meaning the hues carried moves to
+   intensity; then gfx_mono_pass turns the finished picture into shades of the one ink. */
+extern int gfx_mono;
+#define GFX_MONO_MODES 4
+extern const char *const GFX_MONO_NAMES[GFX_MONO_MODES];   /* "colour", "white", "amber", "green" */
+void gfx_mono_pass(Canvas *c);
+
 #endif

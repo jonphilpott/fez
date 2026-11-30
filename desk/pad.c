@@ -134,7 +134,7 @@ static int goto_tab(const Pad *p, int row) { for (int t = 0; t < TAB_COUNT; t++)
 static int goto_row(const Pad *p, int tab) { int r = 0; for (int t = 0; t < tab; t++) r += desk_tab_shown(p->d, t); return r; }
 
 /* The MENU tab's rows. (The other tab, ACTIONS, lists what the current screen can do; see ACTIONS above.) */
-enum { MM_GOTO, MM_NEW, MM_RECORD, MM_PULSERS, MM_SWAP, MM_HELP, MM_QUIT, MM_CLOSE, MM_COUNT };
+enum { MM_GOTO, MM_NEW, MM_RECORD, MM_PULSERS, MM_SWAP, MM_SCREEN, MM_HELP, MM_QUIT, MM_CLOSE, MM_COUNT };
 static const char *main_label(const Pad *p, int row) {
   switch (row) {
     case MM_GOTO: return "Go to screen";
@@ -142,6 +142,7 @@ static const char *main_label(const Pad *p, int row) {
     case MM_RECORD: return p->d->recording ? "Stop recording" : "Record to WAV";
     case MM_PULSERS: return p->d->pulsers_on ? "Pulsers: switch off" : "Pulsers: switch on";
     case MM_SWAP: return p->d->setup.pad_swap ? "[x] Swap A/B and X/Y" : "[ ] Swap A/B and X/Y";
+    case MM_SCREEN: { static char b[32]; snprintf(b, sizeof b, "Screen: %s", GFX_MONO_NAMES[p->d->setup.mono]); return b; }
     case MM_HELP: return "Button help";
     case MM_QUIT: return "Quit";
     default: return "Close";
@@ -201,6 +202,10 @@ static void menu_key(Pad *p, Button b) {
       case MM_SWAP:                                                   /* a gamepad's button layout (see controller_to_button in main.c); the menu stays open */
         d->setup.pad_swap = !d->setup.pad_swap;
         if (d->setup_apply) d->setup_apply(d, SETUP_SAVE);            /* main.c writes setup.txt */
+        break;
+      case MM_SCREEN:                                                 /* colour, white, amber, green in turn; the menu stays open to see each */
+        d->setup.mono = (d->setup.mono + 1) % GFX_MONO_MODES;
+        if (d->setup_apply) d->setup_apply(d, SETUP_SAVE);
         break;
       case MM_HELP: p->menu = MENU_CLOSED; p->help = 1; p->help_top = 0; break;
       case MM_QUIT: d->quit = 1; break;

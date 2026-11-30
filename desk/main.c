@@ -507,7 +507,8 @@ int main(int argc, char **argv) {
   { const char *e = getenv("FEZ_PAD_SWAP"); if (e) desk.setup.pad_swap = e[0] != '0'; }
   if (patch_arg) desk_patches_load_path(&desk, patch_arg);   /* before the audio starts, so the first sound is the patch's */
   if (open_audio(desk.setup.audio) < 0) { fprintf(stderr, "audio: %s\n", SDL_GetError()); SDL_Quit(); return 1; }
-  if (desk.setup.midi[0] && midi_open(desk.setup.midi) != 0) desk_say(&desk, "THE SAVED MIDI INPUT IS NOT THERE (F2 TO CHOOSE)");
+  if (desk.setup.midi[0] && midi_open(desk.setup.midi) != 0)               /* (no F2 page in brick mode: the desktop app chooses) */
+    desk_say(&desk, brick_mode ? "THE SAVED MIDI INPUT IS NOT THERE" : "THE SAVED MIDI INPUT IS NOT THERE (F2 TO CHOOSE)");
 
   double lock_peak = 0, lock_left = 0;                       /* the longest the per-frame tick held the audio lock lately, and how long to keep it */
   uint32_t *pixels = NULL; SDL_Texture *tex = NULL; int pw = 0, ph = 0;
@@ -546,7 +547,9 @@ int main(int argc, char **argv) {
       }
 #endif
       if (ev.type == SDL_QUIT) desk.quit = 1;
-      else if (brick_mode && ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_f) {
+      else if (ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_m) {
+        if (!ev.key.repeat) { desk.setup.mono = (desk.setup.mono + 1) % GFX_MONO_MODES; setup_apply(&desk, SETUP_SAVE); }   /* Ctrl+M: colour, white, amber, green */
+      } else if (brick_mode && ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_f) {
         if (!ev.key.repeat) toggle_fullscreen(win);             /* Ctrl+F, as on the desktop (F is not a button, so nothing else is lost) */
       } else if (brick_mode && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP)) {          /* the keyboard standing in for the buttons */
         Button b = key_to_button(ev.key.keysym.sym);
@@ -703,9 +706,11 @@ int main(int argc, char **argv) {
        use are clamped where they are used. (Strictly, C calls an unlocked read during a write undefined; in practice, for
        ints, floats and doubles on the machines FEZ runs on, it is a stale or fresh value. The scope has always worked so.) */
     Uint64 draw_t0 = SDL_GetPerformanceCounter();
+    gfx_mono = desk.setup.mono;                              /* the saved screen choice drives the drawing */
     desk_draw(&desk);
     if (brick_mode) pad_draw(&pad);
     else pad_desk_draw(&pad);
+    gfx_mono_pass(&desk.cv);
     double draw_secs = (double)(SDL_GetPerformanceCounter() - draw_t0) / (double)SDL_GetPerformanceFrequency();
     {                                                        /* the lock just held, kept as the worst for CPU_PEAK_HOLD seconds */
       double held = (double)(draw_t0 - lock_t0) / (double)SDL_GetPerformanceFrequency();
