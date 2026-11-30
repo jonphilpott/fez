@@ -17,9 +17,9 @@ SDL_LIBS   := $(shell sdl2-config --libs 2>/dev/null)
 all: fez
 
 # The app: a tiled desktop window, or with --brick the handheld version (256x192, Brick-style buttons) of the same screens.
-# PLATFORM is the part that talks to the operating system (SDL, MIDI); the tests and picture tools build the rest without it.
+# PLATFORM is the part that talks to the operating system (SDL, MIDI, the OSC socket); the tests and picture tools build the rest without it.
 DESK := $(wildcard desk/*.c)
-PLATFORM := desk/main.c desk/midi.c
+PLATFORM := desk/main.c desk/midi.c desk/osc.c
 UI := $(filter-out $(PLATFORM),$(DESK))
 # MIDI on macOS is CoreMIDI, a system framework (Linux reads device files; Windows' winmm is linked in the win build)
 OS_LIBS := $(if $(filter Darwin,$(shell uname -s)),-framework CoreMIDI -framework CoreFoundation,)

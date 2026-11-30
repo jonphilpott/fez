@@ -11,6 +11,7 @@
                       REL64  an endless encoder, "binary offset": 64 means no change, 65 one step up, 63 one step down
                       REL2C  an endless encoder, "two's complement": 1 is one step up, 127 one step down
                     (controllers name these differently: check which one yours sends; the LAST MESSAGE line shows it)
+     OSC PORT       the UDP port other programs on this machine send OSC to (see desk_osc_packet); 0 is off
    Notes on any heard channel play the keyboard device (fez_note_on), as the computer keys and the handheld's stick do.
 
    This file has no system calls: the platform layer (main.c, midi.c) lists the devices into the Desk, opens what is
@@ -33,11 +34,12 @@ void setup_defaults(Setup *s) {
   memset(s, 0, sizeof *s);
   for (int i = 0; i < NUM_POTS; i++) s->pot[i].cc = -1;      /* nothing mapped until you choose */
   s->pad_swap = 1;
+  s->osc_port = OSC_PORT;
 }
 
 int setup_write(const Setup *s, char *out, int cap) {
-  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nscreen %s\n",
-                   s->audio, s->midi, s->chan, s->pad_swap, GFX_MONO_NAMES[s->mono]);
+  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nscreen %s\nosc %d\n",
+                   s->audio, s->midi, s->chan, s->pad_swap, GFX_MONO_NAMES[s->mono], s->osc_port);
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
     else n += snprintf(out + n, (size_t)(cap - n), "pot %d %d %s\n", i, s->pot[i].cc, MODE_NAMES[s->pot[i].mode]);
@@ -60,6 +62,7 @@ void setup_read(Setup *s, const char *text) {
     else if (!strncmp(line, "midi ", 5)) take_name(s->midi, line, 5);
     else if (sscanf(line, "channel %d", &ch) == 1) s->chan = fez_clamp(ch, 0, 16);
     else if (sscanf(line, "padswap %d", &ch) == 1) s->pad_swap = ch != 0;
+    else if (sscanf(line, "osc %d", &ch) == 1) s->osc_port = fez_clamp(ch, 0, 65535);
     else if (sscanf(line, "screen %15s", a) == 1) { for (int k = 0; k < GFX_MONO_MODES; k++) if (!strcmp(a, GFX_MONO_NAMES[k])) s->mono = k; }
     else if (sscanf(line, "pot %d %15s %15s", &i, a, m) == 3 && i >= 0 && i < NUM_POTS) {
       s->pot[i].cc = sscanf(a, "%d", &cc) == 1 ? fez_clamp(cc, 0, 127) : -1;     /* "off" (or anything not a number) is unmapped */
@@ -120,12 +123,79 @@ void desk_midi_bytes(Desk *d, const unsigned char *b, int n) {
   }
 }
 
+/* ---------------------------------------------------------------- OSC
+
+   OSC ("Open Sound Control") is a small binary format other programs send over UDP; osc.c hands over each packet. FEZ
+   understands two messages:
+     /fez/pot   N V    pot MPN (0..15) to V: a float -1..1 (the whole signed range), or an int -32767..32767
+     /fez/pulse N      fire pulser PN (0..3) on the next tick, as TRIG does. An optional second argument of 0 is ignored,
+                       so a button that sends 1 when pressed and 0 when let go fires once.
+   Each argument may be an int or a float (many OSC apps send only floats). Anything else is ignored.
+
+   A message's layout: the address ("/fez/pot"), then the type tags (",if" = an int then a float), then the arguments, 4
+   bytes each, big-endian. Each string ends with a zero byte and is padded with zeros to a multiple of 4 bytes. A "bundle"
+   is "#bundle", an 8-byte time (ignored: we act at once), then elements, each a 4-byte size and a message or bundle. */
+static unsigned be32(const unsigned char *b) { return (unsigned)b[0] << 24 | (unsigned)b[1] << 16 | (unsigned)b[2] << 8 | b[3]; }
+
+/* The end of the padded string starting at `at`, or -1 if it runs off the packet. */
+static int osc_skip_str(const unsigned char *b, int n, int at) {
+  int i = at;
+  while (i < n && b[i]) i++;
+  if (i >= n) return -1;
+  return (i + 4) & ~3;                     /* past the zero, rounded up to a multiple of 4 */
+}
+
+void desk_osc_packet(Desk *d, const unsigned char *b, int n) {
+  /* 1) a bundle: each element in turn (one may itself be a bundle) */
+  if (n >= 16 && !memcmp(b, "#bundle", 8)) {
+    for (int q = 16; q + 4 <= n; ) {
+      int size = (int)be32(b + q);
+      if (size <= 0 || size > n - q - 4) return;     /* a bad size: stop rather than read past the end */
+      desk_osc_packet(d, b + q + 4, size);
+      q += 4 + size;
+    }
+    return;
+  }
+  /* 2) a message: the address, then the type tags (they start with a comma) */
+  int tags = osc_skip_str(b, n, 0);
+  if (tags < 0 || tags >= n || b[tags] != ',') return;
+  int q = osc_skip_str(b, n, tags);
+  if (q < 0) return;
+  /* 3) up to two arguments, each an int or a float, kept as doubles (with which kind it was) */
+  double arg[2]; int is_float[2], na = 0;
+  for (int t = tags + 1; b[t] && na < 2; t++) {
+    if (q + 4 > n || (b[t] != 'i' && b[t] != 'f')) return;
+    unsigned u = be32(b + q); q += 4;
+    is_float[na] = b[t] == 'f';
+    if (is_float[na]) { float f; memcpy(&f, &u, 4); arg[na] = f; }   /* the same 32 bits read as a float (memcpy: the one portable way) */
+    else arg[na] = (double)(int)u;                                    /* the same 32 bits read as a signed int */
+    na++;
+  }
+  /* 4) shown on the setup page, whatever it is, so you can see what a program sends */
+  const char *addr = (const char *)b;
+  if (na == 0) snprintf(d->midi_last, sizeof d->midi_last, "OSC %.30s", addr);
+  else if (na == 1) snprintf(d->midi_last, sizeof d->midi_last, "OSC %.30s %g", addr, arg[0]);
+  else snprintf(d->midi_last, sizeof d->midi_last, "OSC %.24s %g %g", addr, arg[0], arg[1]);
+  /* 5) what it asks for */
+  if (na < 1 || !(arg[0] >= 0)) return;                               /* (!(x >= 0) also refuses NaN) */
+  int k = (int)arg[0];
+  if (!strcmp(addr, "/fez/pot") && na == 2 && k < NUM_POTS) {
+    double v = arg[1];
+    if (is_float[1]) {                                                /* -1..1 to the pot's range */
+      if (!(v > -1)) v = -1;                                          /* (NaN lands here too) */
+      if (v > 1) v = 1;
+      fez_set_pot(d->synth, k, fez_round(v * 32767));
+    } else fez_set_pot(d->synth, k, (int)v);                         /* fez_set_pot keeps it in range */
+  } else if (!strcmp(addr, "/fez/pulse") && k < NUM_PULSERS && !(na == 2 && arg[1] == 0))
+    d->synth->vm.pending |= 1u << k;                                  /* on the next tick, as TRIG does */
+}
+
 /* ---------------------------------------------------------------- the page
 
    The rows, top to bottom (Up/Down walks them in this order): the screen; "default" and each audio device; "none" and
    each MIDI input; the channel; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
-enum { R_SCREEN, R_AUDIO, R_MIDI, R_CHAN, R_POT };
-static int row_count(const Desk *d) { return 1 + d->n_audio + 1 + d->n_midi + 2 + NUM_POTS; }
+enum { R_SCREEN, R_AUDIO, R_MIDI, R_CHAN, R_OSC, R_POT };
+static int row_count(const Desk *d) { return 1 + d->n_audio + 1 + d->n_midi + 3 + NUM_POTS; }
 static int row_kind(const Desk *d, int r, int *index) {                       /* index: -1 for default / none, else the device or pot */
   if (r == 0) { *index = 0; return R_SCREEN; }
   r -= 1;
@@ -134,7 +204,8 @@ static int row_kind(const Desk *d, int r, int *index) {                       /*
   if (r < 1 + d->n_midi) { *index = r - 1; return R_MIDI; }
   r -= 1 + d->n_midi;
   if (r == 0) { *index = 0; return R_CHAN; }
-  *index = r - 1; return R_POT;
+  if (r == 1) { *index = 0; return R_OSC; }
+  *index = r - 2; return R_POT;
 }
 
 void desk_setup_open(Desk *d) {
@@ -157,6 +228,7 @@ void desk_setup_key(Desk *d, int key, int mods) {
     case KEY_LEFT: case KEY_RIGHT: {
       int dir = key == KEY_RIGHT ? 1 : -1;
       if (kind == R_CHAN) { d->setup.chan = fez_clamp(d->setup.chan + dir, 0, 16); saved(d, SETUP_SAVE); }
+      else if (kind == R_OSC) { d->setup.osc_port = fez_clamp(d->setup.osc_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
       else if (kind == R_SCREEN) { d->setup.mono = (d->setup.mono + dir + GFX_MONO_MODES) % GFX_MONO_MODES; saved(d, SETUP_SAVE); }
       else if (kind == R_POT) {                                                /* -1 is "off", below CC 0 */
         d->setup.pot[idx].cc = fez_clamp(d->setup.pot[idx].cc + dir * big, -1, 127);
@@ -170,6 +242,9 @@ void desk_setup_key(Desk *d, int key, int mods) {
       else if (kind == R_POT && d->setup_in.editing) {
         d->setup.pot[idx].cc = fez_clamp(atoi(d->setup_in.buf), 0, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
+      } else if (kind == R_OSC && d->setup_in.editing) {
+        d->setup.osc_port = fez_clamp(atoi(d->setup_in.buf), 0, 65535);
+        entry_clear(&d->setup_in); saved(d, SETUP_OSC);
       }
       break;
     default: break;
@@ -179,6 +254,7 @@ void desk_setup_key(Desk *d, int key, int mods) {
 void desk_setup_text(Desk *d, int ch) {
   int idx, kind = row_kind(d, d->setup_row, &idx);
   if (kind == R_POT && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 3);
+  else if (kind == R_OSC && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 5);
   else if (kind == R_POT && ch == ' ') { d->setup.pot[idx].mode = (d->setup.pot[idx].mode + 1) % CC_MODES; saved(d, SETUP_SAVE); }
   else if (ch == 'r' || ch == 'R') desk_setup_open(d);                        /* look for devices again (one was just plugged in) */
 }
@@ -236,11 +312,20 @@ void desk_setup_draw(Desk *d) {
   if (d->setup.chan) snprintf(buf, sizeof buf, "CHANNEL  %d", d->setup.chan); else snprintf(buf, sizeof buf, "CHANNEL  every one");
   view_text(&v, 0, row++, buf, sel ? COL_AMB : COL_FG);
   r++;
+  sel = r == d->setup_row;                                                     /* the OSC port, and whether it is open */
+  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
+  if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OSC PORT %s_", d->setup_in.buf);
+  else if (d->setup.osc_port) snprintf(buf, sizeof buf, "OSC PORT %d", d->setup.osc_port);
+  else snprintf(buf, sizeof buf, "OSC PORT off");
+  view_text(&v, 0, row, buf, sel ? COL_AMB : COL_FG);
+  if (d->setup.osc_port && d->osc_state) view_text(&v, 20, row, d->osc_state > 0 ? "listening" : "in use", d->osc_state > 0 ? COL_GRN : COL_RED);
+  row++; r++;
   row++;
   view_text(&v, 0, row++, "LAST MESSAGE", COL_MAG);
   view_text(&v, 0, row++, d->midi_last[0] ? d->midi_last : "(nothing yet)", d->midi_last[0] ? COL_MAG : COL_DIM);
   row++;
   view_text(&v, 0, row++, "Enter use a device   R look again", COL_DIM);
+  view_text(&v, 0, row++, "OSC port: Left/Right, or type, Enter", COL_DIM);
 
   /* 2. the pots: CC number, mode, and the pot's value now (so you can watch a knob move it) */
   int col = wide ? COLW + 2 : 0, prow = wide ? 2 : row + 1;

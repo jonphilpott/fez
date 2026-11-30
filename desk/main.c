@@ -21,6 +21,7 @@
 #include "userpatch.h"
 #include "wavrec.h"
 #include "midi.h"
+#include "osc.h"
 #include <sys/stat.h>
 #ifdef _WIN32
 #include <direct.h>
@@ -195,6 +196,15 @@ static void setup_load(void) {
   setup_read(&desk.setup, text);
 }
 
+/* Listen for OSC on the saved port (or stop, for port 0), and tell the F2 page how it went. */
+static void osc_start(void) {
+  osc_close();
+  desk.osc_state = 0;
+  if (!desk.setup.osc_port) return;
+  desk.osc_state = osc_open(desk.setup.osc_port) == 0 ? 1 : -1;
+  if (desk.osc_state < 0) fprintf(stderr, "osc: cannot listen on 127.0.0.1:%d\n", desk.setup.osc_port);
+}
+
 /* The F2 page asks for the device lists when it opens ... */
 static void setup_scan(Desk *d) {
   int n = SDL_GetNumAudioDevices(0);                                           /* 0: outputs (1 would be inputs) */
@@ -221,7 +231,7 @@ static void setup_do(void) {
   } else if (what == SETUP_MIDI) {
     if (!desk.setup.midi[0]) { midi_close(); desk_say(&desk, "MIDI OFF"); }
     else desk_say(&desk, midi_open(desk.setup.midi) == 0 ? "LISTENING TO MIDI" : "CANNOT OPEN THAT MIDI INPUT");
-  }
+  } else if (what == SETUP_OSC) osc_start();             /* (no message: the page shows "listening" or "in use" beside the port) */
   setup_save();
 }
 
@@ -510,6 +520,7 @@ int main(int argc, char **argv) {
   if (desk.setup.midi[0] && midi_open(desk.setup.midi) != 0)               /* (no F2 page in brick mode: the desktop app chooses) */
     desk_say(&desk, brick_mode ? "THE SAVED MIDI INPUT IS NOT THERE" : "THE SAVED MIDI INPUT IS NOT THERE (F2 TO CHOOSE)");
 
+  osc_start();                                               /* OSC from programs on this machine, on the saved port */
   double lock_peak = 0, lock_left = 0;                       /* the longest the per-frame tick held the audio lock lately, and how long to keep it */
   uint32_t *pixels = NULL; SDL_Texture *tex = NULL; int pw = 0, ph = 0;
   if (!brick_mode) SDL_StartTextInput();                     /* printable characters arrive as SDL_TEXTINPUT (the handheld has no typing) */
@@ -661,6 +672,10 @@ int main(int argc, char **argv) {
       unsigned char mb[512]; int n;
       while ((n = midi_read(mb, sizeof mb)) > 0) { SDL_LockAudioDevice(dev); desk_midi_bytes(&desk, mb, n); SDL_UnlockAudioDevice(dev); }
     }
+    {                                                          /* OSC packets, the same way: one at a time, each under the lock */
+      static unsigned char ob[1536]; int n;                    /* (bigger than any packet a local sender makes for two numbers) */
+      while ((n = osc_read(ob, sizeof ob)) > 0) { SDL_LockAudioDevice(dev); desk_osc_packet(&desk, ob, n); SDL_UnlockAudioDevice(dev); }
+    }
 
     if (desk.rec_toggle) { desk.rec_toggle = 0; if (desk.recording) rec_stop(); else rec_start(); }
     if (desk.recording) {
@@ -736,6 +751,7 @@ int main(int argc, char **argv) {
 
   if (desk.recording) rec_stop();                             /* close the file properly so its header is right */
   midi_close();
+  osc_close();
   SDL_CloseAudioDevice(dev);
   free(pixels); if (tex) SDL_DestroyTexture(tex);
   SDL_DestroyRenderer(ren); SDL_DestroyWindow(win);

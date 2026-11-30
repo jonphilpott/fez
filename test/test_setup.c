@@ -17,13 +17,14 @@ void test_setup(void) {
   /* 1) the settings as text, and back */
   Setup a; setup_defaults(&a);
   snprintf(a.audio, SETUP_NAME, "MacBook Pro Speakers"); snprintf(a.midi, SETUP_NAME, "Arturia BeatStep");
-  a.chan = 3; a.pad_swap = 0; a.mono = 2; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
+  a.chan = 3; a.pad_swap = 0; a.mono = 2; a.osc_port = 0; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
   char text[2048]; setup_write(&a, text, sizeof text);
   Setup b; setup_read(&b, text);
   CHECK(!memcmp(&a, &b, sizeof a), "the setup survives a write and read back (names with spaces too)");
   setup_read(&b, "FEZ SETUP 1\npot 99 5 abs\npot 2 off rel64\nchannel 40\nnonsense\n");
   CHECK(b.pot[2].cc == -1 && b.pot[2].mode == CC_REL64 && b.chan == 16, "bad lines are skipped and numbers kept in range");
   CHECK(b.pad_swap == 1, "a setup file with no padswap line swaps A/B and X/Y, as the Brick needs");
+  CHECK(b.osc_port == OSC_PORT, "a setup file with no osc line listens on the usual port");
 
   /* 2) notes, with running status (the second note has no status byte) and a clock tick in the middle of a message */
   unsigned char on[] = { 0x90, 60, 100, 64, 100 };
@@ -52,6 +53,21 @@ void test_setup(void) {
   send(rel + 7, 2); CHECK(fez_reg_read(&s, REG_MP2) == 16384 + 2 * 256, "REL2C: 127 is one click down");
   CHECK(!strcmp(d.midi_last, "CC 21 = 127  ch 1"), "the page shows the last message");
 
+  /* 4b) OSC: /fez/pot with a float and with an int, /fez/pulse pressed and let go, and the same inside a bundle.
+     Each packet is written out byte by byte: padded strings, then big-endian arguments (0x3F000000 is the float 0.5). */
+  static const unsigned char pot_f[] = { '/','f','e','z','/','p','o','t',0,0,0,0, ',','i','f',0, 0,0,0,3, 0x3F,0,0,0 };
+  desk_osc_packet(&d, pot_f, sizeof pot_f); CHECK(fez_reg_read(&s, REG_MP3) == 16384, "OSC: a float 0.5 is half way up");
+  static const unsigned char pot_i[] = { '/','f','e','z','/','p','o','t',0,0,0,0, ',','i','i',0, 0,0,0,3, 0xFF,0xFF,0xF0,0 };
+  desk_osc_packet(&d, pot_i, sizeof pot_i); CHECK(fez_reg_read(&s, REG_MP3) == -4096, "OSC: an int is taken as it is, sign and all");
+  static const unsigned char pul[] = { '/','f','e','z','/','p','u','l','s','e',0,0, ',','f','f',0, 0x40,0,0,0, 0,0,0,0 };
+  s.vm.pending = 0; desk_osc_packet(&d, pul, sizeof pul); CHECK(s.vm.pending == 0, "OSC: a button let go (second argument 0) fires nothing");
+  unsigned char bun[16 + 4 + sizeof pul] = { '#','b','u','n','d','l','e',0 };
+  bun[19] = sizeof pul; memcpy(bun + 20, pul, sizeof pul); bun[20 + 23] = 0; bun[20 + 20] = 0x3F; bun[20 + 21] = 0x80;   /* second argument 1.0 */
+  desk_osc_packet(&d, bun, sizeof bun); CHECK(s.vm.pending == 4, "OSC: /fez/pulse 2 in a bundle fires P2");
+  desk_osc_packet(&d, pot_f, 10); CHECK(fez_reg_read(&s, REG_MP3) == -4096, "OSC: a cut-off packet is ignored");
+  CHECK(!strcmp(d.midi_last, "OSC /fez/pulse 2 1"), "the page shows the last OSC message as well");
+  s.vm.pending = 0;
+
   /* 5) a gamepad on the desktop: STICKS shows only while one is plugged in; there its left stick plays and A B X Y fire pulsers */
   CHECK(!desk_tab_shown(&d, TAB_STICKS), "no gamepad: no STICKS tab on the desktop");
   d.gamepads = 1;
@@ -72,5 +88,8 @@ void test_setup(void) {
   desk_set_canvas(&d, px, 1024, 600);
   desk_key(&d, KEY_F2, 0); CHECK(d.setup_open, "F2 opens the setup page");
   desk_draw(&d);
+  d.setup_row = 4; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, default, none, channel, OSC */
+  desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.osc_port == 8999, "Left steps the OSC port down");
+  desk_text(&d, '7'); desk_text(&d, '0'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_port == 70, "a typed port is taken on Enter");
   desk_key(&d, KEY_ESC, 0); CHECK(!d.setup_open, "Esc closes it");
 }

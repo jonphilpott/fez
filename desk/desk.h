@@ -81,6 +81,7 @@ typedef struct { char buf[8]; int len, editing; } Entry;
 #define NUM_POTS    16                       /* MP0..MP15 */
 #define SETUP_DEVS  16                       /* devices listed */
 #define SETUP_NAME  96                       /* characters in a device name */
+#define OSC_PORT    9000                     /* the OSC port a new setup listens on (osc.c; the F2 page changes it) */
 enum { CC_ABS, CC_REL64, CC_REL2C, CC_MODES };   /* a pot's CC: 0..127 is the position; or an encoder's relative steps (see setup.c) */
 typedef struct {
   char audio[SETUP_NAME];                    /* the output device's name; "" = the system's default */
@@ -90,6 +91,7 @@ typedef struct {
   int pad_swap;                              /* the handheld UI: swap a gamepad's A with B and X with Y (1, the default: the Brick
                                                 needs it; 0 for an Xbox-style pad). A checkbox in the handheld's Menu. */
   int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */
+  int osc_port;                              /* the UDP port OSC arrives on, on 127.0.0.1 only; 0 = off */
 } Setup;
 
 /* One setting on a device or buffer page: its label, register, range, and the step for a key press (coarse with Shift). */
@@ -136,7 +138,8 @@ typedef struct Desk {
   char audio_names[SETUP_DEVS][SETUP_NAME]; int n_audio;   /* the devices found when the page opened (main.c fills them) */
   char midi_names[SETUP_DEVS][SETUP_NAME];  int n_midi;
   int midi_status, midi_n; unsigned char midi_data[2];     /* the MIDI byte reader: the message so far (see desk_midi_bytes) */
-  char midi_last[48];            /* the last message, shown on the setup page so you can see what a knob sends */
+  char midi_last[48];            /* the last MIDI or OSC message, shown on the setup page so you can see what a knob sends */
+  int osc_state;                 /* set by main.c: 1 listening, 0 off, -1 the port could not be opened (another program has it) */
   int rec_toggle;                /* Ctrl+T sets this; main.c starts or stops the recording (it owns the file) and clears it */
   int recording; double rec_secs;/* set by main.c while a take runs: the status bar shows REC and the time */
   volatile int muted;            /* global mute (Shift+Esc): the app fades the output to silence; the synth keeps running. Read by the audio thread, hence volatile. */
@@ -275,13 +278,14 @@ void tab_matrix_draw(Desk *d, View *v);   void tab_matrix_key(Desk *d, int key, 
 void tab_seq_draw(Desk *d, View *v);      void tab_seq_key(Desk *d, int key, int mods);      void tab_seq_text(Desk *d, int ch);
 void tab_ctrl_draw(Desk *d, View *v);     void tab_ctrl_key(Desk *d, int key, int mods);     void tab_ctrl_text(Desk *d, int ch);
 void desk_help_draw(Desk *d);   int desk_help_key(Desk *d, int key);    /* help.c: the F1 page */
-enum { SETUP_SAVE, SETUP_AUDIO, SETUP_MIDI };
+enum { SETUP_SAVE, SETUP_AUDIO, SETUP_MIDI, SETUP_OSC };
 void desk_setup_draw(Desk *d);  void desk_setup_key(Desk *d, int key, int mods);  void desk_setup_text(Desk *d, int ch);   /* setup.c: the F2 page */
 void desk_setup_open(Desk *d);
 void setup_defaults(Setup *s);
 int  setup_write(const Setup *s, char *out, int cap);  /* the setup as text; returns its length */
 void setup_read(Setup *s, const char *text);           /* and back (unknown or bad lines are skipped) */
 void desk_midi_bytes(Desk *d, const unsigned char *b, int n);   /* MIDI bytes as they arrived: notes play, CCs move pots. Call with the audio locked. */
+void desk_osc_packet(Desk *d, const unsigned char *b, int n);   /* one OSC packet: /fez/pot moves a pot, /fez/pulse fires a pulser. Call with the audio locked. */
 void ctrl_build_rows(Desk *d);            /* once, after d->regs is filled: the CTRL list with its headings */
 const char *ctrl_heading_name(int h);     /* the name of group heading h, where a heading row in d->crow is stored as -(h + 1) */
 void tab_scope_draw(Desk *d, View *v);    void tab_scope_key(Desk *d, int key, int mods);    void tab_scope_text(Desk *d, int ch);

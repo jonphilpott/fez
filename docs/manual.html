@@ -957,7 +957,7 @@ table.keys.words th { color: var(--cyn); }
 
 <p>Plug in a gamepad and the STICKS tab appears. Its two sticks are the modulation pots <code>MP0</code> to <code>MP3</code> on every tab (left stick left and right is <code>MP0</code>, up and down <code>MP1</code>; the right stick <code>MP2</code> and <code>MP3</code>), and on the STICKS tab the left stick, or the D-pad, plays notes instead while A, B, X and Y fire the pulsers. The buttons go by the labels of an Xbox pad: A, B, X and Y are pulsers 0, 1, 2 and 3. Use the keyboard for the tab's settings. Unplug the pad and the tab leaves the tab bar.</p>
 
-<h3 id="setup">Sound output and MIDI: F2</h3>
+<h3 id="setup">Sound output, MIDI and OSC: F2</h3>
 
 <p>Press <b>F2</b> for the setup page. It covers the window, like the help page, and <b>F2</b> or <b>Esc</b> closes it. <b>Up</b> and <b>Down</b> move through everything on it. Your choices are saved in <code>~/FEZ/setup.txt</code> as soon as you make them, and come back the next time FEZ starts. They are not part of any patch, because they describe your computer and your controllers, not a sound.</p>
 
@@ -965,7 +965,8 @@ table.keys.words th { color: var(--cyn); }
   <li><b>AUDIO OUTPUT</b>: the sound devices. <b>Enter</b> on one sends the sound there; <b>default</b> follows whatever the system uses. If the saved device is missing when FEZ starts, for example because it is unplugged, the sound goes to the default instead.</li>
   <li><b>MIDI INPUT</b>: the MIDI devices. <b>Enter</b> on one listens to it, and <b>none</b> stops listening. Notes play the <a href="#keyboard">keyboard device</a>, just as the KEYS tab does, so <code>KBNOTE</code>, <code>KBGATE</code> and the <code>KBPUL</code> pulsers follow them.</li>
   <li><b>CHANNEL</b>: <b>Left</b> and <b>Right</b> choose the MIDI channel FEZ hears, 1 to 16, or every one.</li>
-  <li><b>LAST MESSAGE</b>: the most recent thing the input sent, such as <code>CC 74 = 90  ch 1</code>. Turn a knob and read its controller number here.</li>
+  <li><b>OSC PORT</b>: the network port other programs on this computer send <a href="#osc">OSC</a> to, 9000 unless you change it. <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type a number and press <b>Enter</b>; 0 is <b>off</b>. Beside it, <b>listening</b> means FEZ has the port, and <b>in use</b> means another program had it first: choose another.</li>
+  <li><b>LAST MESSAGE</b>: the most recent thing the input sent, such as <code>CC 74 = 90  ch 1</code>, or an OSC message such as <code>OSC /fez/pot 3 0.5</code>. Turn a knob and read its controller number here.</li>
   <li><b>POTS</b>: the sixteen modulation pots, <code>MP0</code> to <code>MP15</code>, which the <a href="#matrix">matrix</a> can route anywhere. For each pot, choose which MIDI controller number (CC) moves it: <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type the number and press <b>Enter</b>. Below 0 is <b>off</b>. A bar shows where each pot is now.</li>
 </ul>
 
@@ -980,6 +981,39 @@ table.keys.words th { color: var(--cyn); }
 <p>If an encoder makes its pot jump to the top or bottom, it is not in abs mode. If it moves the pot the wrong way, or only one way, try the other relative mode. The LAST MESSAGE line shows what it sends as you turn it. With an encoder, 128 clicks take a pot from bottom to top.</p>
 
 <p>On macOS and Windows every MIDI input the system knows about is listed. On Linux FEZ lists ALSA's raw MIDI ports, which covers USB and hardware devices. A software port, such as a virtual keyboard, only appears there if it is connected to a virtual raw port; the <code>snd-virmidi</code> module provides those. If you plug a device in while the page is open, press <b>R</b> to look again.</p>
+
+<h3 id="osc">Other programs: OSC</h3>
+
+<p>Another program on the same computer can move the pots and fire the pulsers. It sends OSC (Open Sound Control), a small message format that most music software, and libraries for most programming languages, can send. The messages travel over UDP, a way of sending short packets between programs, to the port set on the F2 page (9000 unless you change it). FEZ listens only on 127.0.0.1, the address that reaches this computer from itself, so nothing else on the network can reach it.</p>
+
+<p>FEZ understands two messages. Each number may be sent as a whole number (an int) or a fraction (a float), since many programs send only floats.</p>
+
+<ul>
+  <li><code>/fez/pot N V</code> sets pot <code>MP</code><i>N</i> (0 to 15) to <i>V</i>. A float runs from -1 to 1 and covers the pot's whole range, with 0 in the middle; an int is taken as it is, -32767 to 32767. The pot stays where it is put, as it does when a MIDI knob moves it.</li>
+  <li><code>/fez/pulse N</code> fires pulser <code>P</code><i>N</i> (0 to 3) on the next tick, as <code>TRIG</code> does, so every block aimed at it runs. If a second number is sent and it is 0, the message is ignored. On-screen buttons in OSC apps often send 1 when pressed and 0 when let go, and this way each press fires once.</li>
+</ul>
+
+<p>Anything else is ignored. Messages sent together in an OSC bundle work too; FEZ acts on them at once and ignores the bundle's time. It reads them once a frame, so a message can take up to 16 ms to arrive, about the same as MIDI. To check that messages arrive, open the F2 page: the LAST MESSAGE line shows each one.</p>
+
+<p>Here is a short Python program that sweeps <code>MP0</code> up and fires pulser 0 at the top. It needs nothing beyond Python itself.</p>
+
+<pre>import socket, struct, time
+
+def osc(address, *numbers):
+    def padded(text):                      # a string ends with a zero byte, padded to a multiple of 4
+        b = text.encode() + b"\0"
+        return b + b"\0" * (-len(b) % 4)
+    tags = "," + "".join("f" if isinstance(n, float) else "i" for n in numbers)
+    args = b"".join(struct.pack(">f" if isinstance(n, float) else ">i", n) for n in numbers)
+    return padded(address) + padded(tags) + args
+
+out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+for step in range(101):
+    out.sendto(osc("/fez/pot", 0, step / 50 - 1.0), ("127.0.0.1", 9000))
+    time.sleep(0.02)
+out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
+
+<p>OSC works on macOS, Linux and the handheld, which reads the same <code>setup.txt</code> (its line is <code>osc 9000</code>; it has no F2 page, so edit the file to change the port). It does not work on Windows yet.</p>
 
 <h3 id="recording">Recording a take</h3>
 
