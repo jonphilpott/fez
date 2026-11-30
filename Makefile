@@ -76,13 +76,14 @@ docs/manual.html: $(CORE) tools/manual.c core/*.h docs/template.html docs/style.
 docs/quickstart.html: docs/manual.html docs/quickstart_template.html docs/quickstart_body.html
 	./tools/manual_gen docs/quickstart.html docs/quickstart_template.html
 
-# A zip of the Brick pak for a GitHub release: run brick/build.sh first (it needs Docker), then   make brick-zip VERSION=0.1.0
-# The zip holds one folder, FEZ.pak, which the user copies to Tools/tg5040/ on the card.
+# The zips of the Brick build for a GitHub release, one per launcher: run brick/build.sh first (it needs Docker), then   make brick-zip
+# The NextUI one (also MinUI) holds one folder, FEZ.pak, which the user copies to Tools/tg5040/ on the card. (It was called
+# FEZ-brick until 0.5.5; named for the launcher, like the other two, since the Brick runs all three.)
 brick-zip:
 	@test -d dist/FEZ.pak || { echo "dist/FEZ.pak is missing: run brick/build.sh first"; exit 1; }
-	rm -f dist/FEZ-brick-v$(VERSION).zip
-	cd dist && zip -qr FEZ-brick-v$(VERSION).zip FEZ.pak
-	@echo "made dist/FEZ-brick-v$(VERSION).zip"
+	rm -f dist/FEZ-nextui-v$(VERSION).zip
+	cd dist && zip -qr FEZ-nextui-v$(VERSION).zip FEZ.pak
+	@echo "made dist/FEZ-nextui-v$(VERSION).zip"
 	rm -f dist/FEZ-knulli-v$(VERSION).zip
 	cd dist/knulli && zip -qr ../FEZ-knulli-v$(VERSION).zip ports    # unzip at /userdata/roms: it fills ports/
 	@echo "made dist/FEZ-knulli-v$(VERSION).zip"
