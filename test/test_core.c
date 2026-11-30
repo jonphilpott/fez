@@ -31,7 +31,7 @@ void test_tables(void) {
   CHECK(REG_CXWAVE > REG_PITCH && REG_CXBLEND < REG_GATE && REG_GATE < REG_CV0, "CXWAVE and CXBLEND belong to the voice run");
   CHECK(REG_LPG == REG_GATE + 1 && REG_CV0 == REG_LPG + 1, "LPG sits in the voice run, between GATE and CV0");
   CHECK(REG_CV3 == REG_CV0 + 3 && REG_MP15 == REG_MP0 + 15, "numbered families are contiguous");
-  CHECK(!strcmp(SRC_TABLE[7].name, "MP0") && !strcmp(SRC_TABLE[22].name, "MP15") && !strcmp(SRC_TABLE[23].name, "CADENS") && !strcmp(SRC_TABLE[33].name, "KB"), "the sixteen pots are matrix sources 7..22, in one run");
+  CHECK(!strcmp(SRC_TABLE[8].name, "MP0") && !strcmp(SRC_TABLE[23].name, "MP15") && !strcmp(SRC_TABLE[24].name, "CADENS") && !strcmp(SRC_TABLE[34].name, "KB"), "the sixteen pots are matrix sources 8..23, in one run");
   CHECK(HZ_TAB[0] == 0 && HZ_TAB[256] == 65536, "hz table runs from log2(1) to log2(2) in Q16");
   /* the word table describes every operation, in the same order as the compiler's list, with every field filled in */
   /* the CTRL list's read-only and write-only marks agree with what the register file really does */

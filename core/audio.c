@@ -69,6 +69,12 @@ static double white(Audio *a) {
   return (a->nz_state / 4294967296.0) * 2.0 - 1.0;
 }
 
+/* The noise generator's latest sample as a whole number, -32768..32767: the NOISE register and matrix source. It is the raw
+   white noise, before NZTONE's lowpass: the matrix reads it once a tick (5 ms), so it is a fresh random value every tick,
+   held between (a sample and hold at 200 Hz). The lowpass would only make it quieter as NZTONE falls, not smoother.
+   The top 16 bits of the generator's state are the same number white() turned into -1..1. */
+int fez_noise_read(const FezSynth *s) { return (int)(s->audio.nz_state >> 16) - 32768; }
+
 /* ---------------------------------------------------------------- oscillators
    A naive sawtooth or square jumps instantly, which creates frequencies above half the sample rate that fold
    back down as harsh "aliasing". PolyBLEP smooths the two samples around each jump with a short polynomial,

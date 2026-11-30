@@ -8,6 +8,7 @@
 enum {
   REG_LFO = 1,
   REG_ENV = 2,
+  REG_NOISE = 3,
   REG_PITCH = 100,
   REG_FOLD = 101,
   REG_CUTOFF = 102,

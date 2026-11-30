@@ -79,6 +79,22 @@ void test_vm(void) {
     int shut = s.eff[REG_CUTOFF];
     s.mem[REG_LPG] = 32767; fez_tick(&s, 5);
     CHECK(f == 0 && fez_source_index("SWELL") > 0 && s.eff[REG_CUTOFF] - shut > 16000, "SWELL is a source: an open swell lifts what it is routed to");
+
+    /* NOISE: the white noise generator, sampled once a tick, so a route to CUTOFF lands somewhere new each tick */
+    s.nroutes = 0; f = 0;
+    fez_set_route(&s, REG_NOISE, REG_CUTOFF, 16384, &f);         /* half weight: 16384 +- 16384, never clamped */
+    s.mem[REG_CUTOFF] = 16384; s.mem[REG_LPG] = 0;
+    static float out[240];                                              /* 240 samples: exactly one 5 ms tick at 48 kHz */
+    int lo = 32767, hi = 0, same = 0, last = -1;
+    for (int i = 0; i < 50; i++) {
+      fez_render(&s, out, 240);
+      int c = s.eff[REG_CUTOFF];
+      if (c < lo) lo = c;
+      if (c > hi) hi = c;
+      if (c == last) same++;
+      last = c;
+    }
+    CHECK(f == 0 && lo < 10000 && hi > 22000 && same == 0, "NOISE is a source: a route throws CUTOFF about, a new value each tick");
   }
   CHECK(!strcmp(why_of("5 0 / DROP 1 !"), "! needs 2, stack had 1"), "a halt replaces an earlier fault that did not stop the block");
 
@@ -192,7 +208,7 @@ void test_vm(void) {
     fez_set_pot(&s, 0, 1000); fez_set_pot(&s, 15, 32767); fez_set_pot(&s, 7, 99999); fez_set_pot(&s, 3, -5);
     CHECK(fez_reg_read(&s, REG_MP0) == 1000 && fez_reg_read(&s, REG_MP15) == 32767, "the first and last pot read back");
     CHECK(fez_reg_read(&s, REG_MP7) == 32767 && fez_reg_read(&s, REG_MP3) == -5, "a pot is signed and clamped to -32767..32767");
-    CHECK(fez_matrix_source(&s, 7) == 1000 && fez_matrix_source(&s, 22) == 32767, "MP0 is source 7 and MP15 is source 22");
+    CHECK(fez_matrix_source(&s, 8) == 1000 && fez_matrix_source(&s, 23) == 32767, "MP0 is source 8 and MP15 is source 23");
     vm_set_block(&s.vm, 0, "MP15 @ S0 ! 5 MP12 !");
     fez_reg_write(&s, REG_RUN, 0); fez_tick(&s, 20);
     CHECK(fez_reg_read(&s, REG_S0) == 32767, "a block can read a pot");
