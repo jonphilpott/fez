@@ -177,7 +177,9 @@ void desk_osc_packet(Desk *d, const unsigned char *b, int n) {
   else if (na == 1) snprintf(d->midi_last, sizeof d->midi_last, "OSC %.30s %g", addr, arg[0]);
   else snprintf(d->midi_last, sizeof d->midi_last, "OSC %.24s %g %g", addr, arg[0], arg[1]);
   /* 5) what it asks for */
-  if (na < 1 || !(arg[0] >= 0)) return;                               /* (!(x >= 0) also refuses NaN) */
+  /* The range check comes BEFORE the conversion to int: converting a float too big for an int (1e30) is undefined in C,
+     and on x86 it gives a large negative number that would slip past "k < NUM_POTS". (!(x >= 0) also refuses NaN.) */
+  if (na < 1 || !(arg[0] >= 0) || arg[0] >= NUM_POTS) return;        /* NUM_POTS (16) is more than NUM_PULSERS, so it bounds both */
   int k = (int)arg[0];
   if (!strcmp(addr, "/fez/pot") && na == 2 && k < NUM_POTS) {
     double v = arg[1];

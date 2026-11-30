@@ -66,6 +66,9 @@ void test_setup(void) {
   desk_osc_packet(&d, bun, sizeof bun); CHECK(s.vm.pending == 4, "OSC: /fez/pulse 2 in a bundle fires P2");
   desk_osc_packet(&d, pot_f, 10); CHECK(fez_reg_read(&s, REG_MP3) == -4096, "OSC: a cut-off packet is ignored");
   CHECK(!strcmp(d.midi_last, "OSC /fez/pulse 2 1"), "the page shows the last OSC message as well");
+  static const unsigned char pot_big[] = { '/','f','e','z','/','p','o','t',0,0,0,0, ',','f','f',0, 0x71,0x49,0xF2,0xCA, 0x3F,0,0,0 };   /* pot 1e30 */
+  fez_set_pot(&s, 0, 0); desk_osc_packet(&d, pot_big, sizeof pot_big);
+  CHECK(fez_reg_read(&s, REG_MP0) == 0, "OSC: a pot number too big for an int is refused (it is checked before the conversion)");
   s.vm.pending = 0;
 
   /* 5) a gamepad on the desktop: STICKS shows only while one is plugged in; there its left stick plays and A B X Y fire pulsers */

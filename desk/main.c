@@ -673,8 +673,10 @@ int main(int argc, char **argv) {
       while ((n = midi_read(mb, sizeof mb)) > 0) { SDL_LockAudioDevice(dev); desk_midi_bytes(&desk, mb, n); SDL_UnlockAudioDevice(dev); }
     }
     {                                                          /* OSC packets, the same way: one at a time, each under the lock */
-      static unsigned char ob[1536]; int n;                    /* (bigger than any packet a local sender makes for two numbers) */
-      while ((n = osc_read(ob, sizeof ob)) > 0) { SDL_LockAudioDevice(dev); desk_osc_packet(&desk, ob, n); SDL_UnlockAudioDevice(dev); }
+      static unsigned char ob[1536]; int n, k = 0;             /* (bigger than any packet a local sender makes for two numbers; recv cuts a longer one short) */
+      while (k++ < 256 && (n = osc_read(ob, sizeof ob)) > 0) {   /* at most 256 a frame, so a program flooding the port cannot freeze the screen */
+        SDL_LockAudioDevice(dev); desk_osc_packet(&desk, ob, n); SDL_UnlockAudioDevice(dev);
+      }
     }
 
     if (desk.rec_toggle) { desk.rec_toggle = 0; if (desk.recording) rec_stop(); else rec_start(); }
