@@ -66,6 +66,7 @@ typedef struct {
   Svf spr_svf[SPR_TANKS]; SvfCoef spr_c[SPR_TANKS];
   float spr_dif[SPR_TANKS][SPR_DIFF][SPR_DIFF_MAX]; int spr_dif_w;   /* the diffusers' rings, one write index shared */
   double spr_tone, spr_dif_g;            /* per chunk: SPRTONE as 0..1, and the diffusers' gain */
+  double spr_coef_tone;                 /* the SPRTONE the allpass coefficients were last worked out for */
   double ph_spr[SPR_TANKS];              /* each tank's slow length wobble (SPRTONE) */
   double comp_env, comp_ka, comp_kr;    /* compressor level follower and its attack/release coefficients (one detector for both ears) */
 

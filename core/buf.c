@@ -26,6 +26,7 @@ void buf_init(BufEngine *e) {
   e->k_off = 1 - exp(-1.0 / (0.04 * FEZ_SAMPLE_RATE));
   e->k_lvl = 1 - exp(-1.0 / (0.01 * FEZ_SAMPLE_RATE));
   e->declick = fmax(8, floor(0.002 * FEZ_SAMPLE_RATE + 0.5));    /* grain edge fade: 2 ms */
+  e->inv_declick = 1 / e->declick;
   buf_set_cfg(e, &e->c);
 }
 
@@ -36,6 +37,9 @@ void buf_set_cfg(BufEngine *e, const BufCfg *c) {
   if (l > BUF_SAMPLES - 16) l = BUF_SAMPLES - 16;
   e->len = (int)l;
   if (e->wp >= e->len) e->wp = 0;
+  /* Keep every voice's position inside the buffer, which may just have become shorter: read_at relies on it, so it need
+     not check the position itself eight times a sample. */
+  for (int i = 0; i < BUF_VOICES; i++) e->vo[i].pos = wrap(e, e->vo[i].pos);
   if (c->mode != e->last_mode) { e->last_mode = c->mode; e->state = c->mode == 1 ? 1 : 0; }
   for (int i = 0; i < BUF_VOICES; i++) {
     const int *flags = &c->v[i].flags;
@@ -70,6 +74,7 @@ void buf_trig(BufEngine *e, int mask) {
     if (e->c.v[i].len > 0) {                                   /* a grain: length in ms */
       double t = floor(e->c.v[i].len * (double)FEZ_SAMPLE_RATE / 1000.0 + 0.5);
       o->tot = o->rem = t < 8 ? 8 : t;
+      o->inv_tot = 1 / o->tot;
       o->pos = start_pos(e, i);
       o->on = 1;
     } else { o->pos = start_pos(e, i); o->started = 1; }       /* a continuous voice: restart the loop */
@@ -88,12 +93,12 @@ void buf_stop(BufEngine *e, int mask) {
 }
 
 /* Read with 4-point Hermite interpolation on the circular buffer: a smooth curve through four neighbouring
-   samples, much cleaner than linear interpolation when a voice plays at a fractional speed. */
+   samples, much cleaner than linear interpolation when a voice plays at a fractional speed.
+   p must already be inside the buffer (0 <= p < len): every caller passes a voice's wrapped position. */
 static double read_at(const BufEngine *e, double p) {
   int n = e->len;
   const float *b = e->buf;
-  p = wrap(e, p);
-  int i1 = (int)floor(p);
+  int i1 = (int)p;                                   /* p is not negative, so this rounds down, as floor() would */
   double f = p - i1;
   int i0 = i1 == 0 ? n - 1 : i1 - 1, i2 = i1 + 1 >= n ? i1 + 1 - n : i1 + 1, i3 = i2 + 1 >= n ? i2 + 1 - n : i2 + 1;
   double y0 = b[i0], y1 = b[i1], y2 = b[i2], y3 = b[i3];
@@ -106,18 +111,19 @@ double buf_process(BufEngine *e, double x) {
   double sum = 0;
   for (int k = 0; k < BUF_VOICES; k++) {
     BufVoice *o = &e->vo[k];
-    double lt = c->v[k].lvl / 32767.0;
+    double lt = c->v[k].lvl * (1.0 / 32767.0);     /* a multiply, not a divide: this runs 8 times a sample */
     /* flush: decaying toward 0 it would otherwise end as a "denormal", a tiny number that is very slow on Intel chips */
     o->lvl_s = flush_denormal(o->lvl_s + (lt - o->lvl_s) * e->k_lvl);
     if (c->v[k].len == 0) {                                    /* continuous voice: a delay tap, or a free-running loop */
       if (lt == 0 && o->lvl_s < 1e-4) { o->started = 0; o->env = 0; continue; }
       double p;
       if (c->v[k].flags & 1) {                                 /* REL: a delay tap that sits POS behind the head */
-        double tgt = c->v[k].pos / 32767.0 * e->len;
+        double tgt = c->v[k].pos * (1.0 / 32767.0) * e->len;
         tgt = tgt < 2 ? 2 : tgt > e->len - 2 ? e->len - 2 : tgt;
         if (!o->started) { o->off_s = tgt; o->started = 1; }
         o->off_s += (tgt - o->off_s) * e->k_off;               /* glide to the new delay time */
-        p = e->wp - o->off_s; o->pos = wrap(e, p);
+        o->pos = wrap(e, e->wp - o->off_s);
+        p = o->pos;
       } else {                                                 /* free-running loop of the buffer */
         if (!o->started) { o->pos = start_pos(e, k); o->started = 1; }
         p = o->pos; o->pos = wrap(e, o->pos + e->ratio[k]);
@@ -125,9 +131,10 @@ double buf_process(BufEngine *e, double x) {
       o->env = 1;
       sum += read_at(e, p) * o->lvl_s;
     } else if (o->on) {                                        /* grain: windowed one-shot, optionally looping */
-      double ph = 1 - o->rem / o->tot;
-      double hann = 0.5 - 0.5 * cos(2 * FEZ_PI * ph);
-      double edge = fmin(1, fmin(ph * o->tot / e->declick, (1 - ph) * o->tot / e->declick));
+      double ph = 1 - o->rem * o->inv_tot;                     /* 0..1 through the grain */
+      double hann = 0.5 - 0.5 * fez_cos2pi(ph);
+      /* the short fade at each end: samples since the start (tot - rem) or still to go (rem), over the fade's length */
+      double edge = fmin(1, fmin(o->tot - o->rem, o->rem) * e->inv_declick);
       double w = c->win * hann + (1 - c->win) * fmax(0, edge);  /* blend rectangular (with short edges) and Hann */
       o->env = w;
       sum += read_at(e, o->pos) * w * o->lvl_s;
@@ -146,7 +153,7 @@ double buf_process(BufEngine *e, double x) {
        back to itself through the gate (MIXBP into the gate, and BWSRC taking the gate's output), so the clip must not
        depend on BWFB. Without it that loop grows to infinity, and then NaN, which sticks in the filters. */
     double a = fabs(w);
-    if (a > 0.8) w = (w < 0 ? -1 : 1) * (0.8 + 0.2 * tanh((a - 0.8) / 0.2));
+    if (a > 0.8) w = (w < 0 ? -1 : 1) * (0.8 + 0.2 * fez_tanh((a - 0.8) * 5.0));
     e->buf[e->wp] = (float)w;
     if (e->state == 2 && --e->rec_left <= 0) e->state = 0;
   }

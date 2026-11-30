@@ -60,6 +60,9 @@ static double ramp_next(Ramp *r) { r->cur += r->step; return r->cur; }
 #define LPG_K_RISE (1.0 / (LPG_RISE * FEZ_SAMPLE_RATE))
 #define LPG_K_FALL (1.0 / (LPG_FALL * FEZ_SAMPLE_RATE))
 
+/* x to the power 1.5, for x >= 0: the same as pow(x, 1.5), at a quarter of the cost. */
+static double pow15(double x) { return x * sqrt(x); }
+
 /* The synth's smoothed value of a parameter register (see begin_chunk). */
 static double P(const FezSynth *s, int addr) { return s->audio.sm[s->param_index[addr]]; }
 
@@ -90,7 +93,7 @@ static double poly_blep(double t, double dt) {
    turns that off: poly_blep(t, 0) is always 0, so the LFO gets the plain hard-edged shapes. */
 double wave(int shape, double ph, double dt) {
   switch (shape) {
-    case 0: return sin(TWO_PI * ph);
+    case 0: return fez_sin2pi(ph);
     case 1: return ph < 0.25 ? 4 * ph : ph < 0.75 ? 2 - 4 * ph : 4 * ph - 4;   /* ponytail: naive triangle; harmonics fall as 1/n^2, so aliasing is mild */
     case 2: { double sq = ph < 0.5 ? 1.0 : -1.0; double ph2 = ph + 0.5; if (ph2 >= 1) ph2 -= 1;
               return sq + poly_blep(ph, dt) - poly_blep(ph2, dt); }
@@ -99,7 +102,7 @@ double wave(int shape, double ph, double dt) {
 }
 
 static double advance_phase(double ph, double hz) {
-  ph += hz / FEZ_SAMPLE_RATE;
+  ph += hz * (1.0 / FEZ_SAMPLE_RATE);                       /* a multiply: the compiler works 1 / rate out once (a divide costs ~40 cycles) */
   return ph - floor(ph);                                    /* wrap into 0..1, also for negative frequencies */
 }
 
@@ -245,15 +248,15 @@ static void begin_chunk(FezSynth *s) {
     { &a->mix_nz,  P(s, REG_MIXNZ) / FULL },
     { &a->md_osc_g, cos(mdb) * md_scale[a->md_shape] },             /* mod voice: oscillator ... */
     { &a->md_nz_g, sin(mdb) * 0.9 * lift },                         /* ... and noise */
-    { &a->md_vca,  pow(P(s, REG_MDLVL) / FULL, 1.5) },              /* mod voice VCA */
-    { &a->master,  pow(P(s, REG_LEVEL) / FULL, 1.5) * 1.8 },        /* master level */
+    { &a->md_vca,  pow15(P(s, REG_MDLVL) / FULL) },                 /* mod voice VCA */
+    { &a->master,  pow15(P(s, REG_LEVEL) / FULL) * 1.8 },           /* master level */
     { &a->out_bf,  P(s, REG_MIXBF) / FULL },                        /* buffer out: to the bus ... */
     { &a->out_bp,  P(s, REG_MIXBP) / FULL },                        /* ... and to the gate */
     { &a->dly_dry, cos(P(s, REG_DLYMIX) / FULL * HALF_PI) },        /* delay mix, equal power: dry ... */
     { &a->dly_wet, sin(P(s, REG_DLYMIX) / FULL * HALF_PI) },        /* ... and wet, so the level holds across the knob */
     { &a->spr_wet, P(s, REG_SPRMIX) / FULL * 1.7 },                 /* spring wet */
     { &a->spr_wid, P(s, REG_SPRWID) / FULL },                       /* spring stereo width: 0 mono, 1 wide */
-    { &a->dly_in,  pow(P(s, REG_DLYIN) / FULL, 2.0) },              /* sound written into the delay loop: squared, so the quiet end has room */
+    { &a->dly_in,  (P(s, REG_DLYIN) / FULL) * (P(s, REG_DLYIN) / FULL) },              /* sound written into the delay loop: squared, so the quiet end has room */
   };
   for (size_t i = 0; i < sizeof gains / sizeof gains[0]; i++) {
     if (!a->primed) gains[i].ramp->cur = gains[i].next;             /* first chunk: start there, do not fade in */
@@ -276,8 +279,13 @@ static void begin_chunk(FezSynth *s) {
   a->spr_fb_g = spring_fb(P(s, REG_SPRDEC));
   a->spr_tone = P(s, REG_SPRTONE) / FULL;                          /* see SPR_DIFF_LEN: how far from the old metallic spring */
   a->spr_dif_g = SPR_DIFF_G * a->spr_tone;
-  for (int t = 0; t < SPR_TANKS; t++)                              /* 14 filters retuned once a chunk: cheap, and the Q glides with the knob */
-    for (int i = 0; i < SPR_ALLPASS; i++) svf_coef(&a->spr_ap_c[t][i], SPR_AP_HZ[t][i], SPR_Q_METAL + (SPR_Q_SOFT - SPR_Q_METAL) * a->spr_tone);
+  /* the 14 chirp allpasses' Q glides with SPRTONE. Retuned only when the knob has moved: 14 tan() a chunk was about a tenth
+     of the Daisy's time. audio_init tuned them for SPRTONE 0, the value spr_coef_tone starts at. */
+  if (a->spr_tone != a->spr_coef_tone) {
+    a->spr_coef_tone = a->spr_tone;
+    for (int t = 0; t < SPR_TANKS; t++)
+      for (int i = 0; i < SPR_ALLPASS; i++) svf_coef(&a->spr_ap_c[t][i], SPR_AP_HZ[t][i], SPR_Q_METAL + (SPR_Q_SOFT - SPR_Q_METAL) * a->spr_tone);
+  }
 
   a->primed = 1;
 }
@@ -289,7 +297,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   Audio *a = &s->audio;
 
   /* ---- sources ---- */
-  double dt_md = fabs(a->f_md) / FEZ_SAMPLE_RATE;
+  double dt_md = fabs(a->f_md) * (1.0 / FEZ_SAMPLE_RATE);
   /* The mod oscillator, as in west-coast synthesis: one oscillator that is both the FM source (it moves the complex oscillator's
      pitch, by FMAMT) and the mod voice's sound. MDPITCH tunes it like PITCH. */
   double m = wave(a->md_shape, a->ph_md, dt_md);
@@ -299,13 +307,13 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
 
   /* complex oscillator: a sine plus a shaped wave on the same phase, FM'd by the mod oscillator */
   double f = a->f_cx + m * a->fm_depth;
-  double dt_cx = fabs(f) / FEZ_SAMPLE_RATE;
-  double sine = sin(TWO_PI * a->ph_cx);
+  double dt_cx = fabs(f) * (1.0 / FEZ_SAMPLE_RATE);
+  double sine = fez_sin2pi(a->ph_cx);
   double shaped = wave(a->cx_shape + 1, a->ph_cx, dt_cx);           /* cx_shape counts from triangle, wave() from sine: hence + 1 */
   a->ph_cx = advance_phase(a->ph_cx, f);
   double cx = ramp_next(&a->g_sine) * sine + ramp_next(&a->g_shape) * shaped;
   /* wavefolder: sin(2 pi x) bends the wave back on itself when it gets loud, adding harmonics (the "fold") */
-  double folded = sin(TWO_PI * ramp_next(&a->pre) * cx);
+  double folded = fez_sin2pi(ramp_next(&a->pre) * cx);
 
   /* ---- mixer ---- */
   double mix_cx = folded * ramp_next(&a->mix_cx);
@@ -323,8 +331,12 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   } else {
     /* LED off: it closes, and the lower it gets the slower it goes (tau grows as y falls). That long tail is
        the vactrol's signature. A second, slower part adds the photoresistor's "memory". */
-    double tau_f = (a->rel / 3.0) * (0.4 + 1.6 * (1.0 - a->yf));
-    a->yf -= a->yf * (1.0 - exp(-1.0 / (tau_f * FEZ_SAMPLE_RATE)));
+    double tau_f = (a->rel * (1.0 / 3.0)) * (0.4 + 1.6 * (1.0 - a->yf));
+    /* The fall coefficient is 1 - e^(-u) with u = 1 / (tau_f x rate). u is small: REL is at least 10 ms, so tau_f is at
+       least 1.3 ms and u at most 0.016. For u that small, the series u - u^2/2 + u^3/6 is exact to 1e-10, and costs a
+       few multiplies where exp() costs about 140 cycles on the Daisy, every sample the gate is closing. */
+    double u = 1.0 / (tau_f * FEZ_SAMPLE_RATE);
+    a->yf -= a->yf * (u * (1.0 - u * (0.5 - u * (1.0 / 6.0))));
     a->ys -= a->ys * a->k_slow;                                    /* 1 - e^(-1 / (0.8 REL x rate)): see set_rel */
     a->yf = flush_denormal(a->yf); a->ys = flush_denormal(a->ys);
   }
@@ -334,7 +346,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   /* LPG passes through a second, fixed vactrol of its own before it is added: quick to open (LPG_RISE), slower to close
      (LPG_FALL). So a block can write LPG in jumps (sample and hold, random levels) and each jump comes out as a short swell
      up or a sag down, never a click. It is a one-pole lag (see filters.h) with a different speed each way. */
-  double lpg_target = P(s, REG_LPG) / 32767.0;
+  double lpg_target = P(s, REG_LPG) * (1.0 / 32767.0);
   a->lpg += (lpg_target - a->lpg) * (lpg_target > a->lpg ? LPG_K_RISE : LPG_K_FALL);
   a->lpg = flush_denormal(a->lpg);
   y = fez_clampd(y + a->lpg, 0.0, 1.0);
@@ -374,7 +386,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   a->drift += (white(a) - a->drift) * 1.05e-4;
   double drift = fez_clampd(a->drift * 200.0, -1.0, 1.0);
   double wob = a->dly_wob == 0 ? 0                                   /* DLYWOB off (the default): skip the two sin() */
-             : a->dly_wob * (240.0 * sin(TWO_PI * a->ph_wow) + 12.0 * sin(TWO_PI * a->ph_flt) + 100.0 * drift);   /* in samples */
+             : a->dly_wob * (240.0 * fez_sin2pi(a->ph_wow) + 12.0 * fez_sin2pi(a->ph_flt) + 100.0 * drift);   /* in samples */
 
   /* freeze glides (about 10 ms) so engaging it does not click */
   a->dly_frz += (a->dly_frz_target - a->dly_frz) * 0.002;
@@ -404,7 +416,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
      blended by frz rather than switched, so the change glides. */
   double damped = d_out + (lp - d_out) * (1.0 - frz);
   double g = a->dly_fb_g + (1.0 - a->dly_fb_g) * frz;
-  double loop = tanh(damped * g) * (1.0 - frz) + damped * g * frz;
+  double loop = fez_tanh(damped * g) * (1.0 - frz) + damped * g * frz;
   double hiss = white(a) * a->dly_nz_g * (1.0 - frz);
   a->dly[a->dly_w] = (float)flush_denormal(dry * ramp_next(&a->dly_in) * (1.0 - frz) + hiss + loop);   /* DLYIN scales only what is written into the loop */
   if (++a->dly_w >= DLY_SAMPLES) a->dly_w = 0;
@@ -423,7 +435,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
     a->ph_spr[t] = advance_phase(a->ph_spr[t], SPR_WOB_HZ[t]);
     double back = SPR_LEN[t] - SPR_DIFF_LEN[t][0] - SPR_DIFF_LEN[t][1] - SPR_DIFF_LEN[t][2]
                 + (a->spr_tone == 0 ? 0                                                 /* SPRTONE 0: no wobble, so no sin() */
-                   : SPR_WOB * a->spr_tone * (1.0 + sin(TWO_PI * a->ph_spr[t])));      /* 0 to 2 x SPR_WOB: never reads ahead */
+                   : SPR_WOB * a->spr_tone * (1.0 + fez_sin2pi(a->ph_spr[t])));      /* 0 to 2 x SPR_WOB: never reads ahead */
     double rp = a->spr_w - back;
     if (rp < 0) rp += SPR_SAMPLES;
     int i0 = (int)rp; double fr = rp - i0;
@@ -445,7 +457,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   }
   for (int t = 0; t < SPR_TANKS; t++) {                                       /* (b) the loop is the tank's own output mixed with the other's, soft clipped */
     double fed = (1.0 - SPR_CROSS) * tank[t] + SPR_CROSS * tank[1 - t];
-    a->spr[t][a->spr_w] = (float)flush_denormal(stage1 + tanh(fed * a->spr_fb_g));
+    a->spr[t][a->spr_w] = (float)flush_denormal(stage1 + fez_tanh(fed * a->spr_fb_g));
   }
   if (++a->spr_w >= SPR_SAMPLES) a->spr_w = 0;
   if (++a->spr_dif_w >= SPR_DIFF_MAX) a->spr_dif_w = 0;

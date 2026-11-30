@@ -24,7 +24,8 @@ typedef struct {
 
 typedef struct {
   int on, started;
-  double pos, rem, tot, lvl_s, off_s, env;
+  double pos, rem, tot, lvl_s, off_s, env;   /* pos is always inside the buffer, 0..len (see buf_set_cfg) */
+  double inv_tot;                             /* 1 / tot, worked out once per grain: a multiply each sample, not a divide */
 } BufVoice;
 
 typedef struct {
@@ -37,6 +38,7 @@ typedef struct {
   BufVoice vo[BUF_VOICES];
   double ratio[BUF_VOICES];      /* playback speed of each voice, from RATE (and PITCH if tracking); negative plays backwards */
   double k_off, k_lvl, declick;  /* smoothing coefficients; grain edge length in samples */
+  double inv_declick;            /* 1 / declick */
   OnePole dc;                    /* the DC blocker on what the head writes (see buf_process) */
 } BufEngine;
 
