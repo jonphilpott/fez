@@ -30,7 +30,12 @@ void fez_init(FezSynth *s, uint32_t seed) {
   for (int i = 0; i < PARAM_COUNT; i++) s->param_index[PARAM_TABLE[i].addr] = (int8_t)i;
   VmHost host = { s, host_read, host_write, host_route, host_rnd };
   vm_init(&s->vm, host);
-  audio_init(&s->audio);
+#ifdef FEZ_EXTERNAL_RINGS
+  FezRings *r = &fez_rings;
+#else
+  FezRings *r = &s->rings;
+#endif
+  audio_init(&s->audio, r->dly, r->buf);
   fez_load_patch(s, 0);
 }
 

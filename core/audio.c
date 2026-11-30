@@ -115,9 +115,11 @@ static void set_rel(Audio *a, double rel) {
   a->k_slow = 1.0 - exp(-1.0 / (rel * 0.8 * FEZ_SAMPLE_RATE));
 }
 
-void audio_init(Audio *a) {
+void audio_init(Audio *a, float *dly, float *buf) {
   memset(a, 0, sizeof *a);
-  buf_init(&a->buf);
+  a->dly = dly;
+  memset(a->dly, 0, DLY_SAMPLES * sizeof *a->dly);
+  buf_init(&a->buf, buf);
   a->nz_state = 2463534242u;
   for (int i = 0; i < PARAM_COUNT; i++) {
     double tau = PARAM_TABLE[i].tau;
@@ -140,7 +142,7 @@ void audio_init(Audio *a) {
    compressor's level follower, and the voice's own filters and gate (which also clears any NaN stuck in them). Only state is cleared. Settings (delay length, filter coefficients, freeze) are left alone, because
    the new patch's registers are about to set them. memset on the arrays is safe here: float and double zero is all-bits-zero. */
 void audio_clear_fx(Audio *a) {
-  memset(a->dly, 0, sizeof a->dly);
+  memset(a->dly, 0, DLY_SAMPLES * sizeof *a->dly);
   a->dly_damp.y = 0;
   a->dly_dc.y = 0;
   memset(a->spr, 0, sizeof a->spr);                          /* both tanks */
@@ -278,6 +280,23 @@ static void begin_chunk(FezSynth *s) {
   a->dly_frz_target = P(s, REG_DLYFRZ) >= 16384 ? 1.0 : 0.0;
   a->spr_fb_g = spring_fb(P(s, REG_SPRDEC));
   a->spr_tone = P(s, REG_SPRTONE) / FULL;                          /* see SPR_DIFF_LEN: how far from the old metallic spring */
+  /* The slow wobbles (tape wow 0.6 Hz and flutter 6.3 Hz, each spring tank's length below 1 Hz) are worked out here, once a
+     chunk, and ramped in a straight line across it, rather than with a sine every sample: four sines a sample were a tenth
+     of the Daisy's time. Over 16 samples (0.33 ms) a wave this slow is a straight line to far below anything heard.
+     Each phase moves on a whole chunk's worth (hz x CHUNK), so the ramp ends where the next chunk's value begins. */
+  a->ph_wow = advance_phase(a->ph_wow, 0.6 * CHUNK);
+  a->ph_flt = advance_phase(a->ph_flt, 6.3 * CHUNK);
+  double wow_flt = 240.0 * fez_sin2pi(a->ph_wow) + 12.0 * fez_sin2pi(a->ph_flt);   /* in samples, before DLYWOB's depth */
+  double spr_wob[SPR_TANKS];
+  for (int t = 0; t < SPR_TANKS; t++) {
+    a->ph_spr[t] = advance_phase(a->ph_spr[t], SPR_WOB_HZ[t] * CHUNK);
+    spr_wob[t] = SPR_WOB * a->spr_tone * (1.0 + fez_sin2pi(a->ph_spr[t]));       /* 0 to 2 x SPR_WOB: never reads ahead; 0 at SPRTONE 0 */
+  }
+  struct { Ramp *ramp; double next; } wobbles[] = { { &a->wow_flt, wow_flt }, { &a->spr_wob[0], spr_wob[0] }, { &a->spr_wob[1], spr_wob[1] } };
+  for (size_t i = 0; i < sizeof wobbles / sizeof wobbles[0]; i++) {
+    if (!a->primed) wobbles[i].ramp->cur = wobbles[i].next;
+    ramp_to(wobbles[i].ramp, wobbles[i].next);
+  }
   a->spr_dif_g = SPR_DIFF_G * a->spr_tone;
   /* the 14 chirp allpasses' Q glides with SPRTONE. Retuned only when the knob has moved: 14 tan() a chunk was about a tenth
      of the Daisy's time. audio_init tuned them for SPRTONE 0, the value spr_coef_tone starts at. */
@@ -381,12 +400,9 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   /* the tape's speed wanders: a slow wow (0.6 Hz), a faster flutter (6.3 Hz) and a random drift (about 1 Hz, which is
      white noise through a one-pole lowpass). Together they move the read point a few ms, which bends the pitch.
      ponytail: sines and one noise lowpass; a real tape's motion is messier, add more terms if it sounds too regular. */
-  a->ph_wow = advance_phase(a->ph_wow, 0.6);
-  a->ph_flt = advance_phase(a->ph_flt, 6.3);
   a->drift += (white(a) - a->drift) * 1.05e-4;
   double drift = fez_clampd(a->drift * 200.0, -1.0, 1.0);
-  double wob = a->dly_wob == 0 ? 0                                   /* DLYWOB off (the default): skip the two sin() */
-             : a->dly_wob * (240.0 * fez_sin2pi(a->ph_wow) + 12.0 * fez_sin2pi(a->ph_flt) + 100.0 * drift);   /* in samples */
+  double wob = a->dly_wob * (ramp_next(&a->wow_flt) + 100.0 * drift);   /* in samples; wow and flutter from begin_chunk */
 
   /* freeze glides (about 10 ms) so engaging it does not click */
   a->dly_frz += (a->dly_frz_target - a->dly_frz) * 0.002;
@@ -432,10 +448,8 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   double tank[SPR_TANKS];
   for (int t = 0; t < SPR_TANKS; t++) {                                       /* (a) */
     /* read the loop SPR_LEN back, less what the diffusers add, plus the slow wobble (between two samples, so it glides) */
-    a->ph_spr[t] = advance_phase(a->ph_spr[t], SPR_WOB_HZ[t]);
     double back = SPR_LEN[t] - SPR_DIFF_LEN[t][0] - SPR_DIFF_LEN[t][1] - SPR_DIFF_LEN[t][2]
-                + (a->spr_tone == 0 ? 0                                                 /* SPRTONE 0: no wobble, so no sin() */
-                   : SPR_WOB * a->spr_tone * (1.0 + fez_sin2pi(a->ph_spr[t])));      /* 0 to 2 x SPR_WOB: never reads ahead */
+                + ramp_next(&a->spr_wob[t]);                                         /* the wobble, from begin_chunk */
     double rp = a->spr_w - back;
     if (rp < 0) rp += SPR_SAMPLES;
     int i0 = (int)rp; double fr = rp - i0;

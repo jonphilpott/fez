@@ -64,8 +64,8 @@ void test_audio(void) {
 
   /* The buffer's feedback cannot latch onto a constant: a steady offset in, full feedback, a tap reading it back. Without
      the DC blocker the tape climbs until the soft clip pins it near 1. */
-  { static BufEngine e;
-    buf_init(&e);
+  { static BufEngine e; static float store[BUF_SAMPLES];
+    buf_init(&e, store);
     BufCfg c = e.c;
     c.ms = 100; c.fb = 1; c.v[0].flags = 1; c.v[0].pos = 16384; c.v[0].lvl = 32767; c.v[0].len = 0;
     buf_set_cfg(&e, &c);

@@ -29,7 +29,7 @@ typedef struct {
 } BufVoice;
 
 typedef struct {
-  float buf[BUF_SAMPLES];
+  float *buf;                    /* BUF_SAMPLES of sound memory, owned by the caller of buf_init (see FezRings in fez.h) */
   int len;                       /* samples in use (BUFMS worth) */
   int wp;                        /* write position, 0..len-1 */
   int state;                     /* 0 frozen, 1 running, 2 recording a one-shot */
@@ -42,7 +42,7 @@ typedef struct {
   OnePole dc;                    /* the DC blocker on what the head writes (see buf_process) */
 } BufEngine;
 
-void buf_init(BufEngine *e);
+void buf_init(BufEngine *e, float *store);   /* store: BUF_SAMPLES floats; emptied here */
 void buf_set_cfg(BufEngine *e, const BufCfg *c);
 void buf_record(BufEngine *e);
 void buf_trig(BufEngine *e, int mask);

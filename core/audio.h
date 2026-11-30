@@ -54,20 +54,22 @@ typedef struct {
   double lpg;                           /* LPG after its own fixed vactrol, 0..1 (see LPG_RISE in audio.c) */
 
   /* ---- effects ---- */
-  float dly[DLY_SAMPLES]; int dly_w; double dly_len;        /* delay line, write index, current delay in samples */
+  float *dly; int dly_w; double dly_len;                    /* delay line (DLY_SAMPLES, see FezRings in fez.h), write index, current delay in samples */
   OnePole dly_damp; double dly_damp_a;                      /* the tape delay's feedback lowpass and its coefficient */
   OnePole dly_dc;                                           /* the tape delay's DC blocker, in the loop with the lowpass */
   double dly_wob, dly_nz_g, dly_frz_target;                  /* per chunk: wobble depth (0..1), hiss gain, freeze (0 or 1) */
   double dly_frz;                                            /* freeze, glided to its target so engaging it does not click */
   double dly_rp;                                             /* where the tape was read last (in samples; wobble included), for the display */
   double ph_wow, ph_flt, drift;                              /* the tape's wobble: slow wow, fast flutter, random drift */
+  Ramp wow_flt;                                              /* wow plus flutter in samples, worked out once a chunk and ramped */
   float spr[SPR_TANKS][SPR_SAMPLES]; int spr_w;               /* the two spring tanks' rings, and the one write index they share */
   Svf spr_ap[SPR_TANKS][SPR_ALLPASS]; SvfCoef spr_ap_c[SPR_TANKS][SPR_ALLPASS];
   Svf spr_svf[SPR_TANKS]; SvfCoef spr_c[SPR_TANKS];
   float spr_dif[SPR_TANKS][SPR_DIFF][SPR_DIFF_MAX]; int spr_dif_w;   /* the diffusers' rings, one write index shared */
   double spr_tone, spr_dif_g;            /* per chunk: SPRTONE as 0..1, and the diffusers' gain */
   double spr_coef_tone;                 /* the SPRTONE the allpass coefficients were last worked out for */
-  double ph_spr[SPR_TANKS];              /* each tank's slow length wobble (SPRTONE) */
+  double ph_spr[SPR_TANKS];              /* each tank's slow length wobble (SPRTONE) ... */
+  Ramp spr_wob[SPR_TANKS];               /* ... in samples, worked out once a chunk and ramped */
   double comp_env, comp_ka, comp_kr;    /* compressor level follower and its attack/release coefficients (one detector for both ears) */
 
   /* ---- buffer device ---- */
@@ -77,7 +79,7 @@ typedef struct {
   unsigned long nan_count;              /* samples where the output was NaN and was replaced by silence (a bug if ever above 0) */
 } Audio;
 
-void audio_init(Audio *a);
+void audio_init(Audio *a, float *dly, float *buf);   /* the delay's and the buffer device's sound memory: DLY_SAMPLES and BUF_SAMPLES floats */
 double wave(int shape, double ph, double dt);  /* one cycle of shape 0 sine, 1 tri, 2 square, 3 saw at phase 0..1; -1..1. Shared with the LFO */
 void audio_clear_fx(Audio *a);        /* empty the delay, spring and compressor (state only, not settings) */
 

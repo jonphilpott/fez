@@ -15,8 +15,10 @@ static double wrap(const BufEngine *e, double p) {
   return p >= n ? 0 : p;
 }
 
-void buf_init(BufEngine *e) {
+void buf_init(BufEngine *e, float *store) {
   memset(e, 0, sizeof *e);
+  e->buf = store;
+  memset(e->buf, 0, BUF_SAMPLES * sizeof *e->buf);
   e->last_mode = 1; e->state = 1;
   e->c.mode = 1; e->c.bin = 1; e->c.ms = 2000; e->c.bwlen = 32767; e->c.win = 0.5; e->c.pitch = 15360;
   for (int i = 0; i < BUF_VOICES; i++) e->c.v[i].rate = 15360;
@@ -82,7 +84,7 @@ void buf_trig(BufEngine *e, int mask) {
 }
 
 void buf_clear(BufEngine *e) {                                 /* empty the buffer and silence every voice */
-  memset(e->buf, 0, sizeof e->buf);
+  memset(e->buf, 0, BUF_SAMPLES * sizeof *e->buf);
   e->wp = 0;
   e->dc.y = 0;
   for (int i = 0; i < BUF_VOICES; i++) { BufVoice *o = &e->vo[i]; o->on = 0; o->started = 0; o->env = 0; o->lvl_s = 0; }
@@ -112,6 +114,14 @@ double buf_process(BufEngine *e, double x) {
   for (int k = 0; k < BUF_VOICES; k++) {
     BufVoice *o = &e->vo[k];
     double lt = c->v[k].lvl * (1.0 / 32767.0);     /* a multiply, not a divide: this runs 8 times a sample */
+    /* A silent voice that is staying silent (level 0 and faded out, and not a grain in mid-play): nothing to do. This is
+       the common case, so it is decided first, before any arithmetic. The faded level is let go to exactly 0 rather than
+       decaying on for seconds far below anything heard. */
+    if (lt == 0 && o->lvl_s < 1e-4 && (c->v[k].len == 0 || !o->on)) {
+      o->lvl_s = 0; o->env = 0;
+      if (c->v[k].len == 0) o->started = 0;
+      continue;
+    }
     /* flush: decaying toward 0 it would otherwise end as a "denormal", a tiny number that is very slow on Intel chips */
     o->lvl_s = flush_denormal(o->lvl_s + (lt - o->lvl_s) * e->k_lvl);
     if (c->v[k].len == 0) {                                    /* continuous voice: a delay tap, or a free-running loop */

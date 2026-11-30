@@ -36,6 +36,16 @@ typedef struct { double atk, rel, v0; } GateEvent;               /* envelope fir
 
 enum { ENV_IDLE, ENV_ATT, ENV_REL };
 
+/* The two big rings of sound memory, 8 MB together: the tape delay's (12 s) and the buffer device's (30 s). They are kept
+   apart from the rest of the synth (about 90 KB) so that a small machine can put them in its big, slow memory and the rest
+   in its small, fast memory. The Daisy does (h7/Makefile sets FEZ_EXTERNAL_RINGS): its hot state in the chip's own RAM was
+   about 6 points of CPU faster than all of it in the external SDRAM.
+   Everywhere else the rings are simply the last field of FezSynth, so each synth has its own and nothing else changes. */
+typedef struct { float dly[DLY_SAMPLES]; float buf[BUF_SAMPLES]; } FezRings;
+#ifdef FEZ_EXTERNAL_RINGS
+extern FezRings fez_rings;        /* defined by the host program, in its big memory. One synth per program. */
+#endif
+
 typedef struct FezSynth {
   /* ---- registers ---- */
   int16_t mem[NUM_REGS];          /* every public register lives here, one cell per address */
@@ -80,6 +90,9 @@ typedef struct FezSynth {
 
   /* ---- audio side ---- */
   Audio audio;
+#ifndef FEZ_EXTERNAL_RINGS
+  FezRings rings;                 /* the delay's and the buffer's sound memory (see FezRings above) */
+#endif
 } FezSynth;
 
 /* ---- lifecycle ---- */
