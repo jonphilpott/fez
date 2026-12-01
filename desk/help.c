@@ -64,6 +64,7 @@ static const HelpLine RIGHT[] = {
   { "Ctrl+Enter",    "apply the code" },
   { "Ctrl+R",        "apply this block and run it once" },
   { "Tab",           "complete the word" },
+  { "Up Down Enter", "in the completion popup: pick a word" },
   { "F3",            "palette: find words, registers" },
   { "[  ]",          "previous / next block" },
   { "Ctrl+Z  Ctrl+Y", "undo / redo" },

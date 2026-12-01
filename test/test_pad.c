@@ -45,6 +45,17 @@ void test_pad(void) {
     CHECK(!strcmp(e->text[e->blk], "100 PITCH !") && e->cursor == 11, "Ctrl+/ again takes the comment off and the cursor stays put");
     e->text[e->blk][0] = '\0'; e->cursor = 0; }
 
+  /* the desktop completion popup: Down moves the highlight, Enter inserts that word (and no newline); Esc hides the popup,
+     so Enter then makes a newline. "DU" offers DUP first; Down picks the next word that starts with DU. */
+  { Editor *e = &d.ed; d.handheld = 0;
+    snprintf(e->text[e->blk], BLOCK_SRC_MAX, "PRATE"); e->cursor = 5; e->anchor = -1;
+    tab_editor_key(&d, KEY_DOWN, 0); tab_editor_key(&d, KEY_ENTER, 0);
+    CHECK(!strcmp(e->text[e->blk], "PRATE1 "), "popup: Down then Enter inserts the second word, and no newline");
+    snprintf(e->text[e->blk], BLOCK_SRC_MAX, "DU"); e->cursor = 2;
+    tab_editor_key(&d, KEY_ESC, 0); tab_editor_key(&d, KEY_ENTER, 0);
+    CHECK(!strcmp(e->text[e->blk], "DU\n"), "popup: after Esc, Enter is a newline");
+    e->text[e->blk][0] = '\0'; e->cursor = 0; d.handheld = 1; }
+
   /* L1 and R1 walk through every screen the handheld has (all but KEYS) and wrap round */
   int seen[TAB_COUNT] = { 0 };
   for (int i = 0; i < TAB_COUNT - 1; i++) { seen[tab()] = 1; tap(BTN_R1); }

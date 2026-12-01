@@ -64,7 +64,7 @@ typedef struct {
   EdSnap undo[ED_UNDO]; int nundo;
   EdSnap redo[ED_UNDO]; int nredo;
   int typing;                    /* the last edit was typing, so the next character joins the same undo step */
-  int cycle, cycle_idx, cycle_start, cycle_len; char cycle_prefix[16];   /* Tab is cycling through completions */
+  int cycle, cycle_idx, cycle_start, cycle_len; char cycle_prefix[16]; int pick, popup_off;   /* Tab is cycling through completions */
   double last_key_ms;            /* keeps the cursor solid while you type */
   int cur_y;                     /* where the cursor was last drawn: the pixel row of its top, -1 if out of sight (the F3 palette keeps clear of it) */
   int seen_runs[NUM_BLOCKS];     /* each block's run count at the last look, to notice when it runs */

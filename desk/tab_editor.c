@@ -11,6 +11,7 @@
      Ctrl+C X V        copy, cut, paste (system clipboard)   Ctrl+Z   undo      Ctrl+Y or Ctrl+Shift+Z   redo
      Ctrl+/            comment or uncomment the line (a backslash starts a comment)
      Tab               complete the word (press again for the next choice); else two spaces
+     Up, Down, Enter   while the completion popup shows: move the highlight, insert the highlighted word
      Ctrl+Enter        apply the block        Ctrl+R   apply it and run it once now
      [  ]  (plain)     previous / next block (also Ctrl+, and Ctrl+.)   Ctrl+1 to 4   toggle which pulsers run this block
      Note: [ and ] are not typed in the editor. They are the "previous / next page" keys of every tab, and no block needs them. */
@@ -175,15 +176,22 @@ static int current_word(Desk *d, char *prefix, int *start, int *cur_len) {
   return 1;
 }
 
-/* Tab: replace the word with the next candidate and follow it with a space, ready for the next word. Pressing Tab
-   again swaps the word (and its space) for the next candidate. */
-static void complete(Desk *d) {
+/* The candidates the popup is showing, or 0 if it is hidden. Desktop only: the handheld's word cursor always sits after
+   a word, so a popup there would show constantly. With one choice left after a Tab, accepting it has closed the popup. */
+static int popup_cands(Desk *d, char *prefix, int *start, int *cur_len, const char **cand) {
+  if (d->handheld || ed(d)->popup_off || !current_word(d, prefix, start, cur_len)) return 0;
+  int n = build_candidates(prefix, cand);
+  return ed(d)->cycle && n == 1 ? 0 : n;
+}
+
+/* Put candidate `idx` in place of the word (or of the candidate Tab put there last) and follow it with a space,
+   ready for the next word. It leaves the editor "cycling", so the next Tab, Up or Down swaps this word for another. */
+static void insert_candidate(Desk *d, int idx) {
   Editor *e = ed(d);
   char prefix[16]; int start, cur_len;
-  const char *cand[MAX_CAND]; int n = 0;
-  if (current_word(d, prefix, &start, &cur_len)) n = build_candidates(prefix, cand);
-  if (n == 0) { begin_edit(d, 0); insert_raw(d, "  ", 2); return; }       /* nothing to complete: Tab indents */
-  int idx = e->cycle ? (e->cycle_idx + 1) % n : 0;
+  const char *cand[MAX_CAND];
+  current_word(d, prefix, &start, &cur_len);
+  build_candidates(prefix, cand);
   begin_edit(d, 0);
   delete_range(d, start, start + cur_len);
   insert_raw(d, cand[idx], (int)strlen(cand[idx]));
@@ -191,6 +199,17 @@ static void complete(Desk *d) {
   if (txt(d)[e->cursor] != ' ') { insert_raw(d, " ", 1); added++; }    /* no second space if one follows already */
   snprintf(e->cycle_prefix, sizeof e->cycle_prefix, "%s", prefix);
   e->cycle = 1; e->cycle_idx = idx; e->cycle_start = start; e->cycle_len = added;
+}
+
+/* Tab: insert the highlighted candidate (the first, unless Up or Down moved the highlight). Pressing Tab again swaps
+   the word for the next one. With nothing to complete, Tab indents. */
+static void complete(Desk *d) {
+  Editor *e = ed(d);
+  char prefix[16]; int start, cur_len;
+  const char *cand[MAX_CAND];
+  int n = popup_cands(d, prefix, &start, &cur_len, cand);
+  if (n == 0) { begin_edit(d, 0); insert_raw(d, "  ", 2); return; }
+  insert_candidate(d, e->cycle ? (e->cycle_idx + 1) % n : e->pick % n);
 }
 
 /* ---------------------------------------------------------------- commands */
@@ -395,7 +414,27 @@ static void newline(Desk *d) {
 void tab_editor_key(Desk *d, int key, int mods) {
   Editor *e = ed(d);
   e->last_key_ms = d->now_ms;
-  if (!(key == KEY_TAB && !(mods & (MOD_CTRL | MOD_ALT)))) e->cycle = 0;
+  /* Up, Down and Enter belong to the completion popup while it shows (steps 1 and 2 below); any other key
+     except Tab ends a cycle and puts the highlight back on the first choice. */
+  char pfx[16]; int pstart, plen;
+  const char *pcand[MAX_CAND];
+  int popup = 0;
+  if (!(mods & (MOD_CTRL | MOD_ALT)) && (key == KEY_UP || key == KEY_DOWN || key == KEY_ENTER))
+    popup = popup_cands(d, pfx, &pstart, &plen, pcand);
+  if (key != KEY_ESC) e->popup_off = 0;                    /* Esc hides the popup until the next key */
+  if (!popup && !(key == KEY_TAB && !(mods & (MOD_CTRL | MOD_ALT)))) { e->cycle = 0; e->pick = 0; }
+  if (popup) {
+    if (key == KEY_ENTER) {                               /* 1) Enter takes the highlighted word; if Tab or Up/Down has put it there already, it just stays */
+      if (!e->cycle) insert_candidate(d, e->pick % popup);
+      e->cycle = 0; e->pick = 0;
+    } else {                                              /* 2) Up and Down move the highlight; once a word is in the text, they swap it */
+      int step = key == KEY_DOWN ? 1 : popup - 1;
+      if (e->cycle) insert_candidate(d, (e->cycle_idx + step) % popup);
+      else e->pick = (e->pick + step) % popup;
+    }
+    e->want_col = e->cursor - chunk_start(txt(d), e->cursor, imax(e->width, 8));
+    return;
+  }
 
   if (mods & (MOD_CTRL | MOD_ALT)) {                         /* chords */
     const char *t = txt(d);
@@ -447,7 +486,7 @@ void tab_editor_key(Desk *d, int key, int mods) {
       if (!delete_selection(d) && c < len) delete_range(d, c, c + 1);
       break;
     case KEY_TAB: complete(d); e->want_col = e->cursor - chunk_start(txt(d), e->cursor, imax(e->width, 8)); break;
-    case KEY_ESC: e->anchor = -1; break;
+    case KEY_ESC: e->anchor = -1; e->popup_off = 1; break;
     default: break;
   }
 }
@@ -455,7 +494,7 @@ void tab_editor_key(Desk *d, int key, int mods) {
 void tab_editor_text(Desk *d, int ch) {
   Editor *e = ed(d);
   if (ch == '[' || ch == ']') { switch_block(d, ch == ']' ? 1 : -1); return; }   /* the same keys that change a sub-page in every tab; so a bracket cannot be typed here */
-  e->last_key_ms = d->now_ms; e->cycle = 0;
+  e->last_key_ms = d->now_ms; e->cycle = 0; e->pick = 0; e->popup_off = 0;
   char c = (char)ch;
   begin_edit(d, 1);
   insert_raw(d, &c, 1);
@@ -633,10 +672,10 @@ void tab_editor_draw(Desk *d, View *v) {
   /* 5. the completion popup, under the word being typed (above it if there is no room below) */
   char prefix[16]; int wstart, wlen;
   const char *cand[MAX_CAND];
-  if (v->focused && !d->handheld && current_word(d, prefix, &wstart, &wlen)) {   /* not on the handheld: no Tab to accept one, and its word cursor always sits after a word */
-    int n = build_candidates(prefix, cand);
-    if (n > 0 && !(e->cycle && n == 1)) {         /* with one choice, accepting it closes the popup */
-      int shown = imin(n, POPUP_ROWS), next = e->cycle ? e->cycle_idx : 0;   /* highlight the word now in the editor (before the first Tab, the one Tab will insert) */
+  int n = v->focused ? popup_cands(d, prefix, &wstart, &wlen, cand) : 0;
+  {
+    if (n > 0) {
+      int shown = imin(n, POPUP_ROWS), next = e->cycle ? e->cycle_idx : e->pick % n;   /* highlight the word now in the editor, or the one Tab or Enter will insert */
       int first = next >= shown ? next - shown + 1 : 0, width = 0;
       for (int i = 0; i < n; i++) width = imax(width, (int)strlen(cand[i]));
       width += 2;
