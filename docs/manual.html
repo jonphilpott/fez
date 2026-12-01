@@ -967,6 +967,7 @@ table.keys.words th { color: var(--cyn); }
   <li><b>CHANNEL</b>: <b>Left</b> and <b>Right</b> choose the MIDI channel FEZ hears, 1 to 16, or every one.</li>
   <li><b>OSC PORT</b>: the network port other programs on this computer send <a href="#osc">OSC</a> to, 9000 unless you change it. <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type a number and press <b>Enter</b>; 0 is <b>off</b>. Beside it, <b>listening</b> means FEZ has the port, and <b>in use</b> means another program had it first: choose another.</li>
   <li><b>LAST MESSAGE</b>: the most recent thing the input sent, such as <code>CC 74 = 90  ch 1</code>, or an OSC message such as <code>OSC /fez/pot 3 0.5</code>. Turn a knob and read its controller number here.</li>
+  <li><b>PULSERS</b>: which MIDI controller number (CC) fires each of <code>P0</code> to <code>P3</code>, set the same way as a pot's. They start on CC 20 to 23, and <b>off</b> is below 0. Any value above 0 fires the pulser on the next tick; a value of 0 is ignored, so a button that sends 127 when pressed and 0 when released fires once.</li>
   <li><b>POTS</b>: the sixteen modulation pots, <code>MP0</code> to <code>MP15</code>, which the <a href="#matrix">matrix</a> can route anywhere. For each pot, choose which MIDI controller number (CC) moves it: <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type the number and press <b>Enter</b>. Below 0 is <b>off</b>. A bar shows where each pot is now.</li>
 </ul>
 

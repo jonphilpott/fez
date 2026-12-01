@@ -88,6 +88,7 @@ typedef struct {
   char midi[SETUP_NAME];                     /* the MIDI input's name; "" = none */
   int chan;                                  /* the MIDI channel listened to: 0 = every channel, or 1..16 */
   struct { int cc, mode; } pot[NUM_POTS];    /* cc -1 = no CC moves this pot */
+  int pulse_cc[NUM_PULSERS];                  /* the CC that fires each pulser (any value above 0); -1 = none. Defaults 20..23 */
   int pad_swap;                              /* the handheld UI: swap a gamepad's A with B and X with Y (1, the default: the Brick
                                                 needs it; 0 for an Xbox-style pad). A checkbox in the handheld's Menu. */
   int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */

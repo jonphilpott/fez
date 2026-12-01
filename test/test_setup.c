@@ -40,18 +40,29 @@ void test_setup(void) {
 
   /* 4) CCs move pots: absolute, and the two kinds of encoder */
   d.setup.pot[0].cc = 74; d.setup.pot[0].mode = CC_ABS;
-  d.setup.pot[1].cc = 20; d.setup.pot[1].mode = CC_REL64;
-  d.setup.pot[2].cc = 21; d.setup.pot[2].mode = CC_REL2C;
+  d.setup.pot[1].cc = 30; d.setup.pot[1].mode = CC_REL64;
+  d.setup.pot[2].cc = 31; d.setup.pot[2].mode = CC_REL2C;
   unsigned char cc[] = { 0xB0, 74, 127, 74, 0 };
   send(cc, 3);  CHECK(fez_reg_read(&s, REG_MP0) == 32767, "ABS: 127 is the top");
   send(cc + 3, 2); CHECK(fez_reg_read(&s, REG_MP0) == 0, "ABS: 0 is the bottom");
   fez_set_pot(&s, 1, 16384); fez_set_pot(&s, 2, 16384);
-  unsigned char rel[] = { 0xB0, 20, 66, 20, 63, 21, 3, 21, 127 };
+  unsigned char rel[] = { 0xB0, 30, 66, 30, 63, 31, 3, 31, 127 };
   send(rel, 3); CHECK(fez_reg_read(&s, REG_MP1) == 16384 + 2 * 256, "REL64: 66 is two clicks up");
   send(rel + 3, 2); CHECK(fez_reg_read(&s, REG_MP1) == 16384 + 256, "REL64: 63 is one click down");
   send(rel + 5, 2); CHECK(fez_reg_read(&s, REG_MP2) == 16384 + 3 * 256, "REL2C: 3 is three clicks up");
   send(rel + 7, 2); CHECK(fez_reg_read(&s, REG_MP2) == 16384 + 2 * 256, "REL2C: 127 is one click down");
-  CHECK(!strcmp(d.midi_last, "CC 21 = 127  ch 1"), "the page shows the last message");
+  CHECK(!strcmp(d.midi_last, "CC 31 = 127  ch 1"), "the page shows the last message");
+
+  /* 4a) CCs fire pulsers: 20..23 by default; a value above 0 fires, 0 (a release) does not; a changed number follows */
+  s.vm.pending = 0;
+  unsigned char ccp[] = { 0xB0, 21, 127, 21, 0 };
+  send(ccp, 3); CHECK(s.vm.pending == 2, "CC 21 fires pulser P1");
+  s.vm.pending = 0; send(ccp + 3, 2); CHECK(s.vm.pending == 0, "a value of 0 (the release) is ignored");
+  d.setup.pulse_cc[3] = 99; d.setup.pulse_cc[1] = -1;
+  unsigned char ccp2[] = { 0xB0, 99, 1, 21, 127 };
+  send(ccp2, 3); CHECK(s.vm.pending == 8, "P3 moved to CC 99");
+  s.vm.pending = 0; send(ccp2 + 3, 2); CHECK(s.vm.pending == 0, "a pulser set to off hears nothing");
+  s.vm.pending = 0;
 
   /* 4b) OSC: /fez/pot with a float and with an int, /fez/pulse pressed and let go, and the same inside a bundle.
      Each packet is written out byte by byte: padded strings, then big-endian arguments (0x3F000000 is the float 0.5). */

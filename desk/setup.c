@@ -23,6 +23,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#define PULSE_CC 20         /* the first default CC for the pulsers: P0..P3 start on CC 20..23 (undefined in the MIDI standard, so free for buttons) */
 #define REL_STEP 256        /* one encoder click moves a pot 256 of 32767: 128 clicks from bottom to top. ponytail: fixed; a per-pot speed if anyone asks */
 #define COLW 40             /* characters in one column of the page */
 
@@ -33,6 +34,7 @@ static const char *const MODE_NAMES[CC_MODES] = { "abs", "rel64", "rel2c" };
 void setup_defaults(Setup *s) {
   memset(s, 0, sizeof *s);
   for (int i = 0; i < NUM_POTS; i++) s->pot[i].cc = -1;      /* nothing mapped until you choose */
+  for (int i = 0; i < NUM_PULSERS; i++) s->pulse_cc[i] = PULSE_CC + i;
   s->pad_swap = 1;
   s->osc_port = OSC_PORT;
 }
@@ -43,6 +45,10 @@ int setup_write(const Setup *s, char *out, int cap) {
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
     else n += snprintf(out + n, (size_t)(cap - n), "pot %d %d %s\n", i, s->pot[i].cc, MODE_NAMES[s->pot[i].mode]);
+  }
+  for (int i = 0; i < NUM_PULSERS && n < cap; i++) {
+    if (s->pulse_cc[i] < 0) n += snprintf(out + n, (size_t)(cap - n), "pulse %d off\n", i);
+    else n += snprintf(out + n, (size_t)(cap - n), "pulse %d %d\n", i, s->pulse_cc[i]);
   }
   return n < cap ? n : cap - 1;
 }
@@ -64,6 +70,8 @@ void setup_read(Setup *s, const char *text) {
     else if (sscanf(line, "padswap %d", &ch) == 1) s->pad_swap = ch != 0;
     else if (sscanf(line, "osc %d", &ch) == 1) s->osc_port = fez_clamp(ch, 0, 65535);
     else if (sscanf(line, "screen %15s", a) == 1) { for (int k = 0; k < GFX_MONO_MODES; k++) if (!strcmp(a, GFX_MONO_NAMES[k])) s->mono = k; }
+    else if (sscanf(line, "pulse %d %15s", &i, a) == 2 && i >= 0 && i < NUM_PULSERS)
+      s->pulse_cc[i] = sscanf(a, "%d", &cc) == 1 ? fez_clamp(cc, 0, 127) : -1;
     else if (sscanf(line, "pot %d %15s %15s", &i, a, m) == 3 && i >= 0 && i < NUM_POTS) {
       s->pot[i].cc = sscanf(a, "%d", &cc) == 1 ? fez_clamp(cc, 0, 127) : -1;     /* "off" (or anything not a number) is unmapped */
       for (int k = 0; k < CC_MODES; k++) if (!strcmp(m, MODE_NAMES[k])) s->pot[i].mode = k;
@@ -96,7 +104,11 @@ static void handle(Desk *d, int status, int d1, int d2) {
   else if (type == 0x80 || type == 0x90) fez_note_off(s, d1);
   else if (type == 0xB0) {
     if (d1 == 120 || d1 == 123) fez_all_notes_off(s);                       /* "all sound off" and "all notes off" */
-    /* 3) every pot mapped to this CC (two pots may share one) */
+    /* 3) the pulsers set to this CC fire on the next tick, as OSC's /fez/pulse and TRIG do. A value of 0 is a button's
+          release and is ignored, so one press fires once. */
+    for (int i = 0; i < NUM_PULSERS; i++)
+      if (d->setup.pulse_cc[i] == d1 && d2 > 0) s->vm.pending |= 1u << i;
+    /* 4) every pot mapped to this CC (two pots may share one) */
     for (int i = 0; i < NUM_POTS; i++) {
       if (d->setup.pot[i].cc != d1) continue;
       int mode = d->setup.pot[i].mode, now = fez_reg_read(s, REG_MP0 + i);
@@ -195,9 +207,9 @@ void desk_osc_packet(Desk *d, const unsigned char *b, int n) {
 /* ---------------------------------------------------------------- the page
 
    The rows, top to bottom (Up/Down walks them in this order): the screen; "default" and each audio device; "none" and
-   each MIDI input; the channel; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
-enum { R_SCREEN, R_AUDIO, R_MIDI, R_CHAN, R_OSC, R_POT };
-static int row_count(const Desk *d) { return 1 + d->n_audio + 1 + d->n_midi + 3 + NUM_POTS; }
+   each MIDI input; the channel; the OSC port; the four pulsers; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
+enum { R_SCREEN, R_AUDIO, R_MIDI, R_CHAN, R_OSC, R_PULSE, R_POT };
+static int row_count(const Desk *d) { return 1 + d->n_audio + 1 + d->n_midi + 2 + NUM_PULSERS + NUM_POTS; }
 static int row_kind(const Desk *d, int r, int *index) {                       /* index: -1 for default / none, else the device or pot */
   if (r == 0) { *index = 0; return R_SCREEN; }
   r -= 1;
@@ -207,7 +219,9 @@ static int row_kind(const Desk *d, int r, int *index) {                       /*
   r -= 1 + d->n_midi;
   if (r == 0) { *index = 0; return R_CHAN; }
   if (r == 1) { *index = 0; return R_OSC; }
-  *index = r - 2; return R_POT;
+  r -= 2;
+  if (r < NUM_PULSERS) { *index = r; return R_PULSE; }
+  *index = r - NUM_PULSERS; return R_POT;
 }
 
 void desk_setup_open(Desk *d) {
@@ -232,7 +246,11 @@ void desk_setup_key(Desk *d, int key, int mods) {
       if (kind == R_CHAN) { d->setup.chan = fez_clamp(d->setup.chan + dir, 0, 16); saved(d, SETUP_SAVE); }
       else if (kind == R_OSC) { d->setup.osc_port = fez_clamp(d->setup.osc_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
       else if (kind == R_SCREEN) { d->setup.mono = (d->setup.mono + dir + GFX_MONO_MODES) % GFX_MONO_MODES; saved(d, SETUP_SAVE); }
-      else if (kind == R_POT) {                                                /* -1 is "off", below CC 0 */
+      else if (kind == R_PULSE) {                                              /* -1 is "off", below CC 0 */
+        d->setup.pulse_cc[idx] = fez_clamp(d->setup.pulse_cc[idx] + dir * big, -1, 127);
+        entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
+      }
+      else if (kind == R_POT) {
         d->setup.pot[idx].cc = fez_clamp(d->setup.pot[idx].cc + dir * big, -1, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
       }
@@ -241,7 +259,10 @@ void desk_setup_key(Desk *d, int key, int mods) {
     case KEY_ENTER:
       if (kind == R_AUDIO) { snprintf(d->setup.audio, SETUP_NAME, "%s", idx < 0 ? "" : d->audio_names[idx]); saved(d, SETUP_AUDIO); }
       else if (kind == R_MIDI) { snprintf(d->setup.midi, SETUP_NAME, "%s", idx < 0 ? "" : d->midi_names[idx]); saved(d, SETUP_MIDI); }
-      else if (kind == R_POT && d->setup_in.editing) {
+      else if (kind == R_PULSE && d->setup_in.editing) {
+        d->setup.pulse_cc[idx] = fez_clamp(atoi(d->setup_in.buf), 0, 127);
+        entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
+      } else if (kind == R_POT && d->setup_in.editing) {
         d->setup.pot[idx].cc = fez_clamp(atoi(d->setup_in.buf), 0, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
       } else if (kind == R_OSC && d->setup_in.editing) {
@@ -255,7 +276,7 @@ void desk_setup_key(Desk *d, int key, int mods) {
 
 void desk_setup_text(Desk *d, int ch) {
   int idx, kind = row_kind(d, d->setup_row, &idx);
-  if (kind == R_POT && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 3);
+  if ((kind == R_POT || kind == R_PULSE) && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 3);
   else if (kind == R_OSC && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 5);
   else if (kind == R_POT && ch == ' ') { d->setup.pot[idx].mode = (d->setup.pot[idx].mode + 1) % CC_MODES; saved(d, SETUP_SAVE); }
   else if (ch == 'r' || ch == 'R') desk_setup_open(d);                        /* look for devices again (one was just plugged in) */
@@ -329,8 +350,22 @@ void desk_setup_draw(Desk *d) {
   view_text(&v, 0, row++, "Enter use a device   R look again", COL_DIM);
   view_text(&v, 0, row++, "OSC port: Left/Right, or type, Enter", COL_DIM);
 
-  /* 2. the pots: CC number, mode, and the pot's value now (so you can watch a knob move it) */
+  /* 2. the pulsers: the CC that fires each one */
   int col = wide ? COLW + 2 : 0, prow = wide ? 2 : row + 1;
+  view_text(&v, col, prow++, "PULSERS", COL_MAG);
+  for (int i = 0; i < NUM_PULSERS; i++, r++, prow++) {
+    sel = r == d->setup_row;
+    if (sel) view_fill(&v, col, prow, COLW - 2, 1, COL_AMBD);
+    snprintf(buf, sizeof buf, "P%d", i);
+    view_text(&v, col, prow, buf, sel ? COL_AMB : COL_CYN);
+    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
+    else if (d->setup.pulse_cc[i] < 0) snprintf(buf, sizeof buf, "off");
+    else snprintf(buf, sizeof buf, "CC %d", d->setup.pulse_cc[i]);
+    view_text_right(&v, col + 5, 6, prow, buf, d->setup.pulse_cc[i] < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
+  }
+  prow++;
+
+  /* 3. the pots: CC number, mode, and the pot's value now (so you can watch a knob move it) */
   view_text(&v, col, prow++, "POTS", COL_MAG);
   view_text(&v, col, prow++, "pot    CC    mode   now", COL_DIM);
   for (int i = 0; i < NUM_POTS; i++, r++, prow++) {
