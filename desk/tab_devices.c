@@ -12,7 +12,7 @@
    QUANTISER a piano keyboard: the keys lit are the notes of the scale over the root. When ON, the pitch the voice hears
              snaps to the nearest lit key. The PITCH register itself is left alone.
 
-   DELAY     the output tape delay: every sound, including the buffer's return, goes through it (then the spring, then the
+   DELAY     (also holds the spring reverb's settings, SPRING MIX to SPRING WIDTH) the output tape delay: every sound, including the buffer's return, goes through it (then the spring, then the
              compressor). The picture is the train of echoes it makes: one bar per repeat, each as tall as the feedback
              leaves it. TIME and FEEDBACK are the echo; DAMPING is the lowpass each echo passes through (lower = duller);
              WOBBLE is the tape's wandering speed (it bends the pitch of the echoes); NOISE is tape hiss written into
@@ -52,7 +52,10 @@ static const Setting DLY_SETTINGS[] = {
   { "TIME", REG_DLYTIME, 0, 32767, 128, 2731 }, { "FEEDBACK", REG_DLYFB, 0, 32767, 512, 4096 }, { "DAMPING", REG_DLYLP, 0, 32767, 512, 4096 },
   { "WOBBLE", REG_DLYWOB, 0, 32767, 512, 4096 }, { "NOISE", REG_DLYNZ, 0, 32767, 512, 4096 },
   { "FREEZE", REG_DLYFRZ, 0, 32767, 32767, 32767 },                           /* on at or above half, so one step flips it */
-  { "MIX", REG_DLYMIX, 0, 32767, 512, 4096 }, { "INPUT", REG_DLYIN, 0, 32767, 512, 4096 } };
+  { "MIX", REG_DLYMIX, 0, 32767, 512, 4096 }, { "INPUT", REG_DLYIN, 0, 32767, 512, 4096 },
+  /* the spring reverb comes after the delay in the effects chain, so its rows follow the delay's */
+  { "SPRING MIX", REG_SPRMIX, 0, 32767, 512, 4096 }, { "SPRING DECAY", REG_SPRDEC, 0, 32767, 512, 4096 },
+  { "SPRING TONE", REG_SPRTONE, 0, 32767, 512, 4096 }, { "SPRING WIDTH", REG_SPRWID, 0, 32767, 512, 4096 } };
 static const char *const DEVICE_NAMES[DEV_COUNT] = { [DEV_DELAY] = "DELAY", [DEV_CELLULAR] = "CELLULAR", [DEV_LORENZ] = "LORENZ", [DEV_QUANTISER] = "QUANTISER", [DEV_TURING] = "TURING", [DEV_KEYS] = "KEYS", [DEV_STICK] = "LEFT STICK" };
 
 static const Setting KB_SETTINGS[] = {
@@ -117,13 +120,14 @@ static void trig_name(char *out, size_t n, int v) { if (v >= 0 && v < NUM_PULSER
 /* The settings list of the page at (col, row), `width` cells wide. */
 static void draw_settings(Desk *d, View *v, int sub, int col, int row, int width) {
   int n; const Setting *st = settings_of(sub, &n);
+  int nw = sub == DEV_DELAY ? 13 : 8;       /* the name column: the delay page has "SPRING DECAY", the others short names */
   for (int i = 0; i < n; i++) {
     int sel = i == d->dev.sel[sub], val = fez_reg_read(d->synth, st[i].addr);
     char buf[48], extra[32] = "";
     if (sel) view_fill(v, col, row + i, width, 1, COL_AMBD);
     view_text(v, col, row + i, st[i].name, sel ? COL_AMB : COL_FG);
     if (sel && d->dev.in.editing) snprintf(buf, sizeof buf, "%s_", d->dev.in.buf); else snprintf(buf, sizeof buf, "%d", val);
-    view_text_right(v, col + 8, 6, row + i, buf, sel && d->dev.in.editing ? COL_AMB : COL_FG);
+    view_text_right(v, col + nw, 6, row + i, buf, sel && d->dev.in.editing ? COL_AMB : COL_FG);
     if (st[i].addr == REG_CATRIG || st[i].addr == REG_LZTRIG) trig_name(extra, sizeof extra, val);
     else if (st[i].addr == REG_CARULE) for (int b = 7; b >= 0; b--) extra[7 - b] = (char)('0' + ((val >> b) & 1)), extra[8] = '\0';
     else if (st[i].addr == REG_LZRHO) snprintf(extra, sizeof extra, "rho %.1f", lz_rho(val));
@@ -139,7 +143,7 @@ static void draw_settings(Desk *d, View *v, int sub, int col, int row, int width
       if (rnd <= 0) snprintf(extra, sizeof extra, val < 16384 ? "locked" : "locked, 2x long");
       else snprintf(extra, sizeof extra, val > 16384 ? "%d%% random, 2x" : "%d%% random", rnd);
     }
-    else if (st[i].addr >= REG_DLYTIME && st[i].addr <= REG_DLYIN) regview_fmt_param(extra, sizeof extra, st[i].addr, val);      /* the tape delay's registers */
+    else if (st[i].addr >= REG_DLYTIME && st[i].addr <= REG_SPRTONE) regview_fmt_param(extra, sizeof extra, st[i].addr, val);      /* the tape delay's and the spring's registers (one run of addresses) */
     else if (st[i].addr == REG_KBOCT) snprintf(extra, sizeof extra, fez_reg_read(d->synth, REG_KBTYPE) ? "C%d to B%d (unused: ROOT)" : "C%d to B%d", val, val + 1);     /* the two rows of keys */
     else if (st[i].addr == REG_KBTYPE) snprintf(extra, sizeof extra, "%s", val ? "colour (white keys)" : "chromatic");
     else if (st[i].addr == REG_KBMODE) snprintf(extra, sizeof extra, "%s", val ? "swell (LPG)" : "play notes");
@@ -156,7 +160,7 @@ static void draw_settings(Desk *d, View *v, int sub, int col, int row, int width
       for (int p = 0; p < NUM_PULSERS; p++) if ((val >> p) & 1) l += (size_t)snprintf(extra + l, sizeof extra - l, "%sP%d", l ? " " : "", p);
       if (!l) snprintf(extra, sizeof extra, "none");
     }
-    view_text(v, col + 15, row + i, extra, COL_DIM);
+    view_text(v, col + nw + 7, row + i, extra, COL_DIM);
   }
 }
 
