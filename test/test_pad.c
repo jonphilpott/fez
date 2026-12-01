@@ -52,8 +52,8 @@ void test_pad(void) {
     tab_editor_key(&d, KEY_DOWN, 0); tab_editor_key(&d, KEY_ENTER, 0);
     CHECK(!strcmp(e->text[e->blk], "PRATE1 "), "popup: Down then Enter inserts the second word, and no newline");
     snprintf(e->text[e->blk], BLOCK_SRC_MAX, "DU"); e->cursor = 2;
-    tab_editor_key(&d, KEY_ESC, 0); tab_editor_key(&d, KEY_ENTER, 0);
-    CHECK(!strcmp(e->text[e->blk], "DU\n"), "popup: after Esc, Enter is a newline");
+    tab_editor_key(&d, KEY_ENTER, 0);
+    CHECK(!strcmp(e->text[e->blk], "DU\n"), "popup: Enter is a newline until a word has been picked");
     e->text[e->blk][0] = '\0'; e->cursor = 0; d.handheld = 1; }
 
   /* L1 and R1 walk through every screen the handheld has (all but KEYS) and wrap round */

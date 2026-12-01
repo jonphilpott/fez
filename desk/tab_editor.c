@@ -11,7 +11,7 @@
      Ctrl+C X V        copy, cut, paste (system clipboard)   Ctrl+Z   undo      Ctrl+Y or Ctrl+Shift+Z   redo
      Ctrl+/            comment or uncomment the line (a backslash starts a comment)
      Tab               complete the word (press again for the next choice); else two spaces
-     Up, Down, Enter   while the completion popup shows: move the highlight, insert the highlighted word
+     Up, Down, Enter   while the completion popup shows: Up/Down move the highlight, then Enter inserts it (Esc hides the popup)
      Ctrl+Enter        apply the block        Ctrl+R   apply it and run it once now
      [  ]  (plain)     previous / next block (also Ctrl+, and Ctrl+.)   Ctrl+1 to 4   toggle which pulsers run this block
      Note: [ and ] are not typed in the editor. They are the "previous / next page" keys of every tab, and no block needs them. */
@@ -421,16 +421,17 @@ void tab_editor_key(Desk *d, int key, int mods) {
   int popup = 0;
   if (!(mods & (MOD_CTRL | MOD_ALT)) && (key == KEY_UP || key == KEY_DOWN || key == KEY_ENTER))
     popup = popup_cands(d, pfx, &pstart, &plen, pcand);
+  if (popup && key == KEY_ENTER && !e->cycle && !e->picked) popup = 0;   /* Enter means a newline until you have chosen a word */
   if (key != KEY_ESC) e->popup_off = 0;                    /* Esc hides the popup until the next key */
-  if (!popup && !(key == KEY_TAB && !(mods & (MOD_CTRL | MOD_ALT)))) { e->cycle = 0; e->pick = 0; }
+  if (!popup && !(key == KEY_TAB && !(mods & (MOD_CTRL | MOD_ALT)))) { e->cycle = 0; e->pick = 0; e->picked = 0; }
   if (popup) {
     if (key == KEY_ENTER) {                               /* 1) Enter takes the highlighted word; if Tab or Up/Down has put it there already, it just stays */
       if (!e->cycle) insert_candidate(d, e->pick % popup);
-      e->cycle = 0; e->pick = 0;
+      e->cycle = 0; e->pick = 0; e->picked = 0;
     } else {                                              /* 2) Up and Down move the highlight; once a word is in the text, they swap it */
       int step = key == KEY_DOWN ? 1 : popup - 1;
       if (e->cycle) insert_candidate(d, (e->cycle_idx + step) % popup);
-      else e->pick = (e->pick + step) % popup;
+      else { e->pick = (e->pick + step) % popup; e->picked = 1; }
     }
     e->want_col = e->cursor - chunk_start(txt(d), e->cursor, imax(e->width, 8));
     return;
@@ -494,7 +495,7 @@ void tab_editor_key(Desk *d, int key, int mods) {
 void tab_editor_text(Desk *d, int ch) {
   Editor *e = ed(d);
   if (ch == '[' || ch == ']') { switch_block(d, ch == ']' ? 1 : -1); return; }   /* the same keys that change a sub-page in every tab; so a bracket cannot be typed here */
-  e->last_key_ms = d->now_ms; e->cycle = 0; e->pick = 0; e->popup_off = 0;
+  e->last_key_ms = d->now_ms; e->cycle = 0; e->pick = 0; e->picked = 0; e->popup_off = 0;
   char c = (char)ch;
   begin_edit(d, 1);
   insert_raw(d, &c, 1);
