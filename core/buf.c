@@ -49,7 +49,7 @@ void buf_set_cfg(BufEngine *e, const BufCfg *c) {
     double g = (c->v[i].rate - 15360) / 3072.0;               /* 8.8 semitones to octaves; C4 is unity speed */
     if (*flags & 4) g += (c->pitch - 15360) / 3072.0;         /* TRK: follow the voice's pitch */
     g = g < -4 ? -4 : g > 4 ? 4 : g;
-    double r = pow(2.0, g);
+    double r = exp2(g);                                       /* 2 to the power g: octaves to a speed */
     if (*flags & 2) r = -r;                                   /* REV: play backwards */
     e->ratio[i] = r;
   }
@@ -103,10 +103,12 @@ static double read_at(const BufEngine *e, double p) {
   int n = e->len;
   const float *b = e->buf;
   int i1 = (int)p;                                   /* p is not negative, so this rounds down, as floor() would */
-  double f = p - i1;
+  /* The curve is worked out in float, as the samples are stored: the fraction needs no more than float's seven digits, and
+     the Daisy's processor does float arithmetic in about half the time of double (eight voices do this every sample). */
+  float f = (float)(p - i1);
   int i0 = i1 == 0 ? n - 1 : i1 - 1, i2 = i1 + 1 >= n ? i1 + 1 - n : i1 + 1, i3 = i2 + 1 >= n ? i2 + 1 - n : i2 + 1;
-  double y0 = b[i0], y1 = b[i1], y2 = b[i2], y3 = b[i3];
-  double c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+  float y0 = b[i0], y1 = b[i1], y2 = b[i2], y3 = b[i3];
+  float c1 = 0.5f * (y2 - y0), c2 = y0 - 2.5f * y1 + 2 * y2 - 0.5f * y3, c3 = 0.5f * (y3 - y0) + 1.5f * (y1 - y2);
   return ((c3 * f + c2) * f + c1) * f + y1;
 }
 
