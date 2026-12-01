@@ -20,8 +20,10 @@
 
 #define FEZ_PI 3.14159265358979323846                    /* the one pi of the core */
 
-/* x held to lo..hi (fez_clamp's twin for doubles) */
-static inline double fez_clampd(double x, double lo, double hi) { return x < lo ? lo : x > hi ? hi : x; }
+/* x held to lo..hi (fez_clamp's twin for doubles).
+   fmax and fmin rather than comparisons: the Daisy's processor has an instruction for each, while a compare makes it wait
+   for the FPU to hand its result over before it can branch. One difference: a NaN comes out as lo, not as NaN. */
+static inline double fez_clampd(double x, double lo, double hi) { return fmin(fmax(x, lo), hi); }
 
 /* Replace tiny numbers with zero. Filters in feedback loops decay toward zero forever, and a desktop processor slows
    to a crawl on the "denormal" numbers near it.

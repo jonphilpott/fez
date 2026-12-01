@@ -484,11 +484,15 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
 
   /* ---- compressor, master ---- */
   /* compressor: follow the louder ear; above -10 dB (0.316) reduce it so every 8 dB in gives 1 dB out. One detector and one
-     gain for both ears, so the compressor never moves the stereo image. */
+     gain for both ears, so the compressor never moves the stereo image.
+     The gain is r to the power 1/8 - 1 (r: the level over the threshold), which is r^(1/8) / r, and r^(1/8) is three square
+     roots in a row (each one halves the power: 1/2, 1/4, 1/8). The same number as pow(r, -7/8), but square root is one
+     instruction on the Daisy, where pow() was about 380 cycles, every sample the compressor works. */
   double lvl = fmax(fabs(bus_l), fabs(bus_r));
   a->comp_env += (lvl - a->comp_env) * (lvl > a->comp_env ? a->comp_ka : a->comp_kr);
   const double thr = 0.3162;
-  double gain = a->comp_env > thr ? pow(a->comp_env / thr, 1.0 / 8.0 - 1.0) : 1.0;
+  double over = a->comp_env / thr;                                   /* r above */
+  double gain = over > 1.0 ? sqrt(sqrt(sqrt(over))) / over : 1.0;
   double out_gain = gain * ramp_next(&a->master);
   double l = bus_l * out_gain, r = bus_r * out_gain;
 

@@ -34,6 +34,7 @@ void buf_init(BufEngine *e, float *store) {
 
 void buf_set_cfg(BufEngine *e, const BufCfg *c) {
   e->c = *c;
+  for (int i = 0; i < BUF_VOICES; i++) if (c->v[i].lvl != 0) e->asleep &= ~(1u << i);   /* a level: wake the voice */
   double l = floor(c->ms * (double)FEZ_SAMPLE_RATE / 1000.0 + 0.5);
   if (l < 64) l = 64;
   if (l > BUF_SAMPLES - 16) l = BUF_SAMPLES - 16;
@@ -72,6 +73,7 @@ static double start_pos(const BufEngine *e, int k) {
 void buf_trig(BufEngine *e, int mask) {
   for (int i = 0; i < BUF_VOICES; i++) {
     if (!((mask >> i) & 1)) continue;
+    e->asleep &= ~(1u << i);                                   /* wake it (see BufEngine.asleep) */
     BufVoice *o = &e->vo[i];
     if (e->c.v[i].len > 0) {                                   /* a grain: length in ms */
       double t = floor(e->c.v[i].len * (double)FEZ_SAMPLE_RATE / 1000.0 + 0.5);
@@ -112,14 +114,16 @@ double buf_process(BufEngine *e, double x) {
   const BufCfg *c = &e->c;
   double sum = 0;
   for (int k = 0; k < BUF_VOICES; k++) {
+    if ((e->asleep >> k) & 1) continue;                        /* silent: see below. A test of one bit costs next to nothing */
     BufVoice *o = &e->vo[k];
     double lt = c->v[k].lvl * (1.0 / 32767.0);     /* a multiply, not a divide: this runs 8 times a sample */
-    /* A silent voice that is staying silent (level 0 and faded out, and not a grain in mid-play): nothing to do. This is
-       the common case, so it is decided first, before any arithmetic. The faded level is let go to exactly 0 rather than
-       decaying on for seconds far below anything heard. */
+    /* A silent voice that is staying silent (level 0 and faded out, and not a grain in mid-play) is put to sleep: skipped
+       until a level or a trigger wakes it. That is the common case: most patches leave most voices off. The faded level is
+       let go to exactly 0 rather than decaying on for seconds far below anything heard. */
     if (lt == 0 && o->lvl_s < 1e-4 && (c->v[k].len == 0 || !o->on)) {
       o->lvl_s = 0; o->env = 0;
       if (c->v[k].len == 0) o->started = 0;
+      e->asleep |= 1u << k;
       continue;
     }
     /* flush: decaying toward 0 it would otherwise end as a "denormal", a tiny number that is very slow on Intel chips */

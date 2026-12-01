@@ -40,6 +40,8 @@ typedef struct {
   double k_off, k_lvl, declick;  /* smoothing coefficients; grain edge length in samples */
   double inv_declick;            /* 1 / declick */
   OnePole dc;                    /* the DC blocker on what the head writes (see buf_process) */
+  unsigned asleep;               /* bit k set: voice k is silent and staying so, and buf_process skips it. buf_process sets
+                                    it; a level above 0 (buf_set_cfg) or a trigger (buf_trig) clears it */
 } BufEngine;
 
 void buf_init(BufEngine *e, float *store);   /* store: BUF_SAMPLES floats; emptied here */
