@@ -392,7 +392,7 @@ const HelpDef HELP_TABLE[] = {
   { "TMSTEP", "Write nonzero to step the Turing machine" },
   { "TMBITS", "Turing: the 16 bits; writing sets them" },
   { "TMOUT", "Turing output, 0 to 32767, matrix source" },
-  { "KBMODE", "Keys: 0 play notes, 1 swell LPG" },
+  { "KBMODE", "Keys: 0 play, 1 swell LPG, 2 pitch only" },
   { "KBSWELL", "Keys swell: ms to open fully, and to close" },
   { "KBTYPE", "Keys: 0 chromatic, 1 white keys play KBCOL" },
   { "KBCOL", "Keys: colour 0 to 15, for KBTYPE 1" },

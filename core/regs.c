@@ -111,7 +111,7 @@ void fez_write(FezSynth *s, int a, int v, int b, unsigned *fault) {
   if (in(a, REG_BP0, REG_BP15) || a == REG_SQPUL || a == REG_GRPUL || a == REG_TMPUL || a == REG_KBPUL) { s->mem[a] = (int16_t)fez_clamp(v, 0, 15); return; }   /* pulser masks: 4 bits, one per pulser */
   if (a == REG_KBNOTE || a == REG_KBGATE) { *fault |= FAULT_ADDR; return; }                         /* keyboard state: read only */
   if (a == REG_KBOCT) { s->mem[a] = (int16_t)fez_clamp(v, 0, 8); return; }                        /* KBOCT */
-  if (a == REG_KBMODE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 1); return; }                      /* play or swell */
+  if (a == REG_KBMODE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 2); return; }                      /* play, swell or pitch only */
   if (a == REG_KBSWELL) { s->mem[a] = (int16_t)fez_clamp(v, 50, 4000); return; }                 /* milliseconds */
   if (a == REG_KBTYPE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 1); return; }                      /* chromatic or colour */
   if (a == REG_KBCOL) { s->mem[a] = (int16_t)fez_clamp(v, 0, 15); return; }                      /* 16 colours */

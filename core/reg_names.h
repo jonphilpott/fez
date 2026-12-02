@@ -205,7 +205,7 @@ enum {
   REG_TMSTEP = 543,
   REG_TMBITS = 544,
   REG_TMOUT = 545,
-  REG_KBMODE = 546,          /* keyboard: 0 keys play notes, 1 keys swell LPG (the first of the KEYBOARD group) */
+  REG_KBMODE = 546,          /* keyboard: 0 keys play notes, 1 keys swell LPG, 2 keys set only the pitch (the first of the KEYBOARD group) */
   REG_KBSWELL = 547,         /* keyboard swell time, ms, 50 to 4000 */
   REG_KBTYPE = 548,          /* keyboard: 0 chromatic, 1 the white keys play a colour */
   REG_KBCOL = 549,           /* keyboard: which colour, 0 to 15 */

@@ -62,7 +62,7 @@ static const Setting KB_SETTINGS[] = {
   { "OCTAVE", REG_KBOCT, 0, 8, 1, 1 }, { "PULSERS", REG_KBPUL, 0, 15, 1, 1 },
   { "TYPE", REG_KBTYPE, 0, 1, 1, 1 }, { "COLOUR", REG_KBCOL, 0, 15, 1, 4 },            /* chromatic, or the white keys play a colour */
   { "ROOT", REG_KBROOT, 0, 32767, 256, 1792 },                                         /* the colour's first step: a semitone, or a fifth with Shift */
-  { "MODE", REG_KBMODE, 0, 1, 1, 1 }, { "SWELL", REG_KBSWELL, 50, 4000, 50, 500 } };   /* play notes, or swell LPG by time held */
+  { "MODE", REG_KBMODE, 0, 2, 1, 1 }, { "SWELL", REG_KBSWELL, 50, 4000, 50, 500 } };   /* play notes, or swell LPG by time held */
 static const Setting STK_SETTINGS[] = {
   { "TYPE", REG_STKTYPE, 0, 1, 1, 1 }, { "SCALE", REG_STKSCALE, 0, 15, 1, 4 },      /* SCALE: 0..7 for scales, 0..15 for colours (see setting_hi) */
   { "ROOT", REG_STKROOT, 0, 32767, 256, 1792 }, { "MODE", REG_STKMODE, 0, 1, 1, 1 },     /* ROOT: a semitone, or a fifth with Shift */
@@ -146,7 +146,7 @@ static void draw_settings(Desk *d, View *v, int sub, int col, int row, int width
     else if (st[i].addr >= REG_DLYTIME && st[i].addr <= REG_SPRTONE) regview_fmt_param(extra, sizeof extra, st[i].addr, val);      /* the tape delay's and the spring's registers (one run of addresses) */
     else if (st[i].addr == REG_KBOCT) snprintf(extra, sizeof extra, fez_reg_read(d->synth, REG_KBTYPE) ? "C%d to B%d (unused: ROOT)" : "C%d to B%d", val, val + 1);     /* the two rows of keys */
     else if (st[i].addr == REG_KBTYPE) snprintf(extra, sizeof extra, "%s", val ? "colour (white keys)" : "chromatic");
-    else if (st[i].addr == REG_KBMODE) snprintf(extra, sizeof extra, "%s", val ? "swell (LPG)" : "play notes");
+    else if (st[i].addr == REG_KBMODE) snprintf(extra, sizeof extra, "%s", val == 2 ? "pitch only" : val ? "swell (LPG)" : "play notes");
     else if (st[i].addr == REG_KBSWELL) snprintf(extra, sizeof extra, "%d ms", val);
     else if (st[i].addr == REG_KBCOL) snprintf(extra, sizeof extra, "%s", fez_reg_read(d->synth, REG_KBTYPE) ? "just intoned" : "(TYPE 0: unused)");
     else if (st[i].addr == REG_KBROOT) { regview_fmt_note(extra, sizeof extra, val); if (!fez_reg_read(d->synth, REG_KBTYPE)) strcat(extra, " (TYPE 0: unused)"); }

@@ -425,12 +425,15 @@ static int kb_semitones(int ch) {
   return -1;
 }
 
+/* What kb_key_note holds for a key down in pitch-only mode: positive (so not a swell key) but above any note + 1 (1..128). */
+enum { KB_PITCH_ONLY = 1000 };
+
 int desk_note_key(Desk *d, int ch, int down) {
   if (ch < 0 || ch >= 128) return 0;
   if (!down) {                                                  /* a key up is always honoured, even if the page was left meanwhile, or the note would hang */
     int k = d->kb_key_note[ch];
     if (!k) return 0;
-    if (k > 0) fez_note_off(d->synth, k - 1);                   /* a swell key (negative) only stops holding the swell open */
+    if (k > 0 && k != KB_PITCH_ONLY) fez_note_off(d->synth, k - 1);   /* a swell key (negative) only stops holding the swell open; a pitch-only key has no note to let go of */
     d->kb_key_note[ch] = 0;
     return 1;
   }
@@ -457,9 +460,17 @@ int desk_note_key(Desk *d, int ch, int down) {
 
   /* 2) swell mode: the key only moves PITCH, with no attack; kb_swell_tick opens LPG while any such key is held.
         The key is remembered as a negative number, so its key up knows there is no note to let go of. */
-  if (fez_reg_read(d->synth, REG_KBMODE)) {
+  int mode = fez_reg_read(d->synth, REG_KBMODE);
+  if (mode == 1) {
     fez_reg_write(d->synth, REG_PITCH, pitch);
     d->kb_key_note[ch] = -(note + 1);
+    return 1;
+  }
+  /* 2b) pitch-only mode: the same, but nothing else moves, so a pot or a block can shape the sound (a swell on a knob, say).
+         The key is marked KB_PITCH_ONLY: held (it lights on the piano) but with no note to let go of and no swell to hold open. */
+  if (mode == 2) {
+    fez_reg_write(d->synth, REG_PITCH, pitch);
+    d->kb_key_note[ch] = KB_PITCH_ONLY;
     return 1;
   }
 
