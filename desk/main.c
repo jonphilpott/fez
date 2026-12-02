@@ -235,6 +235,40 @@ static void setup_do(void) {
   setup_save();
 }
 
+/* The speed test (F2 page, handheld Menu). Renders a fixed workload, the heaviest example patch, on a second synth and
+   reports how many times faster than real time it ran: 1.0 means a patch of that weight only just plays, 20 means it uses
+   a twentieth of the machine. The score is for comparing machines, so it is the same work every time: the same patch, the
+   same seed. The audio is paused so the callback does not share the CPU with the test. Stops after BENCH_SECONDS of
+   audio or BENCH_WALL seconds of waiting, whichever comes first, so a very slow machine is not stuck here. */
+#define BENCH_PATCH   "Grainkrell"
+#define BENCH_SECONDS 4.0
+#define BENCH_WALL    6.0
+#define BENCH_CHUNK   (FEZ_SAMPLE_RATE / 4)         /* a quarter second per call */
+static FezSynth bench_synth;                        /* about 8 MB, but never touched (so never paged in) until the test runs */
+static void run_bench(void) {
+  static float out[BENCH_CHUNK];
+  int patch = 0;
+  for (int i = 0; i < PATCH_COUNT; i++) if (!strcmp(PATCH_TABLE[i].name, BENCH_PATCH)) patch = i;
+  desk.bench_req = 0;
+  SDL_PauseAudioDevice(dev, 1);
+  fez_init(&bench_synth, 12345);
+  fez_load_patch(&bench_synth, patch);
+  fez_render(&bench_synth, out, BENCH_CHUNK);       /* 1) a first block that is not timed: a patch load clears rings and is slow once */
+  double freq = (double)SDL_GetPerformanceFrequency();
+  Uint64 t0 = SDL_GetPerformanceCounter();
+  double audio = 0, wall = 0;
+  while (audio < BENCH_SECONDS && wall < BENCH_WALL) {   /* 2) time the rest, a chunk at a time */
+    fez_render(&bench_synth, out, BENCH_CHUNK);
+    audio += (double)BENCH_CHUNK / FEZ_SAMPLE_RATE;
+    wall = (double)(SDL_GetPerformanceCounter() - t0) / freq;
+  }
+  SDL_PauseAudioDevice(dev, 0);
+  desk.bench_score = wall > 0 ? audio / wall : 0;
+  char m[48]; snprintf(m, sizeof m, "SPEED TEST: %.1fX REAL TIME", desk.bench_score);
+  desk_say(&desk, m);
+  fprintf(stderr, "speed test (%s): %.2fx real time\n", BENCH_PATCH, desk.bench_score);
+}
+
 /* The system clipboard, for the editor's copy, cut and paste. */
 static void clip_set(const char *text) { SDL_SetClipboardText(text); }
 static int clip_get(char *buf, int max) {
@@ -669,6 +703,7 @@ int main(int argc, char **argv) {
       rep_at = SDL_GetTicks() + REP_EVERY;
     }
 #endif
+    if (desk.bench_req == 2) run_bench();                      /* the speed test, a frame after it was asked for */
     if (setup_pending >= 0) setup_do();                        /* a change on the F2 page: reopen a device, save (without the lock) */
     {                                                          /* MIDI that arrived since the last pass. ponytail: up to 16 ms late (the loop's pace); a MIDI thread if notes feel late */
       unsigned char mb[512]; int n;
@@ -751,6 +786,7 @@ int main(int argc, char **argv) {
     if (brick_mode) trail_draw(ren, pw, ph, now);            /* touch positions cover the whole screen: the logical picture there */
     else { int ww, wh; SDL_GetWindowSize(win, &ww, &wh); trail_draw(ren, ww, wh, now); }   /* and the whole window here, inset included */
     SDL_RenderPresent(ren);
+    if (desk.bench_req == 1) desk.bench_req = 2;             /* the message is on screen now: run the test on the next pass */
   }
 
   if (desk.recording) rec_stop();                             /* close the file properly so its header is right */

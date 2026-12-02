@@ -139,6 +139,8 @@ typedef struct Desk {
   char audio_names[SETUP_DEVS][SETUP_NAME]; int n_audio;   /* the devices found when the page opened (main.c fills them) */
   char midi_names[SETUP_DEVS][SETUP_NAME];  int n_midi;
   int midi_status, midi_n; unsigned char midi_data[2];     /* the MIDI byte reader: the message so far (see desk_midi_bytes) */
+  int bench_req;                 /* the speed test: 0 idle, 1 asked (the status bar says so for one frame), 2 run it now (main.c does, then clears it) */
+  double bench_score;            /* its last result: how many times faster than real time the synth rendered; 0 = not run yet */
   char midi_last[48];            /* the last MIDI or OSC message, shown on the setup page so you can see what a knob sends */
   int osc_state;                 /* set by main.c: 1 listening, 0 off, -1 the port could not be opened (another program has it) */
   int rec_toggle;                /* Ctrl+T sets this; main.c starts or stops the recording (it owns the file) and clears it */
@@ -237,6 +239,8 @@ void desk_text(Desk *d, int ch);                                  /* a typed pri
 void desk_tick(Desk *d, double dt_ms);
 void desk_draw(Desk *d);
 void desk_say(Desk *d, const char *msg);
+void desk_bench_ask(Desk *d);                           /* start the speed test (main.c runs it a frame later, so the message shows first) */
+const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (only once it has run) */
 void desk_fire_gate(Desk *d);
 void desk_toggle_pulsers(Desk *d);
 void desk_reload_editor(Desk *d);            /* after a patch load: take every block's source from the synth */

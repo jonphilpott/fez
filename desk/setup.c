@@ -206,13 +206,14 @@ void desk_osc_packet(Desk *d, const unsigned char *b, int n) {
 
 /* ---------------------------------------------------------------- the page
 
-   The rows, top to bottom (Up/Down walks them in this order): the screen; "default" and each audio device; "none" and
+   The rows, top to bottom (Up/Down walks them in this order): the screen; the speed test; "default" and each audio device; "none" and
    each MIDI input; the channel; the OSC port; the four pulsers; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
-enum { R_SCREEN, R_AUDIO, R_MIDI, R_CHAN, R_OSC, R_PULSE, R_POT };
-static int row_count(const Desk *d) { return 1 + d->n_audio + 1 + d->n_midi + 2 + NUM_PULSERS + NUM_POTS; }
+enum { R_SCREEN, R_BENCH, R_AUDIO, R_MIDI, R_CHAN, R_OSC, R_PULSE, R_POT };
+static int row_count(const Desk *d) { return 2 + d->n_audio + 1 + d->n_midi + 2 + NUM_PULSERS + NUM_POTS; }
 static int row_kind(const Desk *d, int r, int *index) {                       /* index: -1 for default / none, else the device or pot */
   if (r == 0) { *index = 0; return R_SCREEN; }
-  r -= 1;
+  if (r == 1) { *index = 0; return R_BENCH; }
+  r -= 2;
   if (r < 1 + d->n_audio) { *index = r - 1; return R_AUDIO; }
   r -= 1 + d->n_audio;
   if (r < 1 + d->n_midi) { *index = r - 1; return R_MIDI; }
@@ -222,6 +223,18 @@ static int row_kind(const Desk *d, int r, int *index) {                       /*
   r -= 2;
   if (r < NUM_PULSERS) { *index = r; return R_PULSE; }
   *index = r - NUM_PULSERS; return R_POT;
+}
+
+/* The speed test: how many times faster than real time this machine renders a fixed, heavy patch (main.c times it).
+   Asked for here and from the handheld's Menu; main.c runs it one frame later so the status bar can say it is coming. */
+void desk_bench_ask(Desk *d) {
+  d->bench_req = 1;
+  desk_say(d, "SPEED TEST: ABOUT 4 SECONDS, THE SOUND STOPS");
+}
+const char *desk_bench_text(const Desk *d) {
+  static char b[32];
+  snprintf(b, sizeof b, "%.1fx real time", d->bench_score);
+  return b;
 }
 
 void desk_setup_open(Desk *d) {
@@ -257,7 +270,8 @@ void desk_setup_key(Desk *d, int key, int mods) {
       break;
     }
     case KEY_ENTER:
-      if (kind == R_AUDIO) { snprintf(d->setup.audio, SETUP_NAME, "%s", idx < 0 ? "" : d->audio_names[idx]); saved(d, SETUP_AUDIO); }
+      if (kind == R_BENCH) desk_bench_ask(d);
+      else if (kind == R_AUDIO) { snprintf(d->setup.audio, SETUP_NAME, "%s", idx < 0 ? "" : d->audio_names[idx]); saved(d, SETUP_AUDIO); }
       else if (kind == R_MIDI) { snprintf(d->setup.midi, SETUP_NAME, "%s", idx < 0 ? "" : d->midi_names[idx]); saved(d, SETUP_MIDI); }
       else if (kind == R_PULSE && d->setup_in.editing) {
         d->setup.pulse_cc[idx] = fez_clamp(atoi(d->setup_in.buf), 0, 127);
@@ -317,6 +331,15 @@ void desk_setup_draw(Desk *d) {
   snprintf(buf, sizeof buf, "< %s >", GFX_MONO_NAMES[d->setup.mono]);
   view_text(&v, 0, row++, buf, sel ? COL_AMB : COL_FG);
   r++;
+  row++;
+  view_text(&v, 0, row++, "SPEED TEST", COL_MAG);                              /* Enter runs it; the score is x times real time */
+  sel = r == d->setup_row;
+  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
+  if (d->bench_score > 0) { view_text(&v, 0, row, "Run again", sel ? COL_AMB : COL_FG); view_text(&v, 14, row, desk_bench_text(d), COL_GRN); }
+  else view_text(&v, 0, row, "Run the speed test", sel ? COL_AMB : COL_FG);
+  row++;
+  r++;
+  if (sel) view_text(&v, 0, row++, "Enter: run (4 s, sound stops)", COL_DIM);
   row++;
   view_text(&v, 0, row++, "AUDIO OUTPUT", COL_MAG);
   device_row(d, &v, 0, row++, r++, "default (the system's choice)", d->setup.audio[0] == '\0');

@@ -102,7 +102,7 @@ void test_setup(void) {
   desk_set_canvas(&d, px, 1024, 600);
   desk_key(&d, KEY_F2, 0); CHECK(d.setup_open, "F2 opens the setup page");
   desk_draw(&d);
-  d.setup_row = 4; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, default, none, channel, OSC */
+  d.setup_row = 5; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, speed test, default, none, channel, OSC */
   desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.osc_port == 8999, "Left steps the OSC port down");
   desk_text(&d, '7'); desk_text(&d, '0'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_port == 70, "a typed port is taken on Enter");
   desk_key(&d, KEY_ESC, 0); CHECK(!d.setup_open, "Esc closes it");
