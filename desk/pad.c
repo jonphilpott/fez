@@ -802,7 +802,7 @@ int pad_desk_key(Pad *p, int key, int mods) {
   if (!p->pal) return 0;
   if (mods & (MOD_CTRL | MOD_ALT)) return 0;                     /* Ctrl+Enter applies, Ctrl+Z undoes ... as usual */
   if (key == KEY_ESC && (mods & MOD_SHIFT)) return 0;            /* Shift+Esc still mutes */
-  if (key == KEY_F1 || key == KEY_F2) return 0;
+  if (key == KEY_F1 || key == KEY_F2 || (key >= KEY_F5 && key <= KEY_F8)) return 0;
   size_t nf = strlen(p->find);
   switch (key) {
     case KEY_ESC:   p->pal = 0; break;

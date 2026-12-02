@@ -26,6 +26,7 @@ static const HelpLine LEFT[] = {
   { "Ctrl+M",        "screen: colour, white, amber, green (saved)" },
   { "Ctrl+Q",        "quit (asks first)" },
   { "F2",            "setup: audio output, MIDI, OSC, pots" },
+  { "F5 F6 F7 F8",   "go to editor / ctrl / devices / matrix" },
   { "Alt",           "works like Ctrl, everywhere" },
 #ifdef __APPLE__
   { "Cmd",           "works like Ctrl too (not Cmd+Tab)" },

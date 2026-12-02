@@ -262,7 +262,9 @@ static int translate_key(SDL_Keycode k) {
     case SDLK_ESCAPE: return KEY_ESC;    case SDLK_BACKSPACE: return KEY_BACKSPACE;
     case SDLK_TAB: return KEY_TAB;       case SDLK_DELETE: return KEY_DELETE;
     case SDLK_F1: return KEY_F1;         case SDLK_F2: return KEY_F2;
-    case SDLK_F3: return KEY_F3;
+    case SDLK_F3: return KEY_F3;         case SDLK_F4: return KEY_F4;
+    case SDLK_F5: return KEY_F5;         case SDLK_F6: return KEY_F6;
+    case SDLK_F7: return KEY_F7;         case SDLK_F8: return KEY_F8;
     default: return k > 32 && k < 127 ? (int)k : KEY_NONE;
   }
 }
