@@ -20,6 +20,20 @@ You write a line such as `C4 PITCH !`, press a key, and the note changes. Everyt
 
 Downloads are on the GitHub releases page.
 
+### Speed
+
+The speed test (F2 setup page on a computer, Menu on the handheld) renders four seconds of the Grainkrell example, the heaviest, and reports how many times faster than real time it ran. 1.0 means a patch that heavy only just plays; 8 means it uses an eighth of the machine. Higher is better. Run it a few times and take the best.
+
+| Machine | Score |
+|---|---|
+| MacBook Air 2025, Apple M4 (macOS) | 110.8x |
+| Intel N150 mini-PC (Ubuntu 26.04) | 42.4x |
+| Raspberry Pi 5 with cooler (Raspberry Pi OS Trixie, 64-bit) | 31.5x |
+| MacBook Air 2014 (Ubuntu 24.04 LTS) | 24.6x |
+| Raspberry Pi 5, no cooler (Raspberry Pi OS Trixie, 64-bit) | 13.2x |
+| TrimUI Brick (NextUI) | 8.2x |
+| Raspberry Pi 3B (Raspberry Pi OS Trixie, 64-bit) | 4.8x |
+
 ## What is in it
 
 - **A language of 46 words** with a stack, sixteen blocks of code, sixteen scratch registers and saturating 16-bit arithmetic (numbers stick at the ends instead of wrapping, which is what you want for sound).
