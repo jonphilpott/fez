@@ -273,9 +273,9 @@ static void draw_turing(Desk *d, View *v, int pane_w, int prows, int sx, int sy,
    read head waver, turning TIME slides it, and hiss shows as fuzz on the flat line. Frozen, the write head stops (grey),
    the frame goes amber and the picture holds still. Like the buffer page, it reads the audio side's memory directly
    (without the audio lock: see main.c). */
-static void draw_delay(Desk *d, View *v, int pane_w, int prows) {
+static void draw_delay(Desk *d, View *v, int pane_w, int prows, int top) {
   const Audio *a = &d->synth->audio;
-  int x0 = v->x + d->scale, y0 = v->y + 2 * v->rh, w = pane_w - d->scale, h = prows * v->rh, sc = d->scale, mid = y0 + h / 2;
+  int x0 = v->x + d->scale, y0 = v->y + top * v->rh, w = pane_w - d->scale, h = prows * v->rh, sc = d->scale, mid = y0 + h / 2;
   int frozen = d->synth->eff[REG_DLYFRZ] >= 16384;
   gfx_fill(&d->cv, x0, y0, w, h, gfx_colour(COL_PNL));
   /* 1) the loop span: from the read head forward to the write head, wrapping round the end of the ring */
@@ -297,9 +297,9 @@ static void draw_delay(Desk *d, View *v, int pane_w, int prows) {
   gfx_frame(&d->cv, x0, y0, w, h, gfx_colour(frozen ? COL_AMB : COL_LINE));
   /* 4) the ruler under the picture */
   char buf[48];
-  view_text(v, 0, 2 + prows, "0", COL_DIM);
-  snprintf(buf, sizeof buf, "%.1f s", (double)DLY_SAMPLES / FEZ_SAMPLE_RATE); view_text_right(v, 0, v->cols - 1, 2 + prows, buf, COL_DIM);
-  if (v->cols >= 48 || frozen) view_text(v, 6, 2 + prows, frozen ? "frozen" : "write head amber, read head magenta", frozen ? COL_AMB : COL_DIM);   /* the caption only if it fits */
+  view_text(v, 0, top + prows, "0", COL_DIM);
+  snprintf(buf, sizeof buf, "%.1f s", (double)DLY_SAMPLES / FEZ_SAMPLE_RATE); view_text_right(v, 0, v->cols - 1, top + prows, buf, COL_DIM);
+  if (v->cols >= 48 || frozen) view_text(v, 6, top + prows, frozen ? "frozen" : "write head amber, read head magenta", frozen ? COL_AMB : COL_DIM);   /* the caption only if it fits */
 }
 
 /* The keyboard: a scrolling trace of the notes you play, newest at the right edge, with a line at every C. Held notes are
@@ -581,6 +581,7 @@ static void draw_setting_help(Desk *d, View *v, int sub, int room, int compact, 
 
 static void page_draw(Desk *d, View *v, int sub) {
   if (sub < DEV_PAGES) view_pages(v, DEVICE_NAMES, DEV_PAGES, sub);
+  else if (d->handheld && sub == DEV_DELAY) { /* no title: see top below */ }
   else view_pages(v, &DEVICE_NAMES[sub], 1, 0);
 
   /* Wide tiles: the picture on the left, the settings beside it. Narrow tiles: the settings go under the picture. */
@@ -592,6 +593,9 @@ static void page_draw(Desk *d, View *v, int sub) {
     int fit = (v->w - 26 * v->cw) / 16;                                      /* the settings and the status text need 24 columns, plus gaps */
     if (fit >= 6) { cs = fit < v->rh ? fit : v->rh; compact = 1; pane_w = 16 * cs; }
   }
+  /* The handheld's delay page has one page and no sub-tabs, so it drops its title row and the blank row under it (the tab bar
+     names the screen) and gives the room to the picture and the help line. */
+  int top = (d->handheld && sub == DEV_DELAY) ? 0 : 2;                       /* the first row of the picture */
   int prows, sx, sy, swidth, room = 1;                                      /* room: the bottom row is free for the setting's help */
   if (compact) { prows = v->rows - 5; sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1; }   /* 5 = the two header rows and the blank and two status rows below */
   else if (wide) { prows = v->rows - 3; sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1; }   /* 3 = the two header rows and the help row */
@@ -601,16 +605,16 @@ static void page_draw(Desk *d, View *v, int sub) {
        values and hints, which reach sy + 8; the others reach sy + 7). */
     int n; settings_of(sub, &n);
     int below = 1 + n + (sub == DEV_DELAY ? 1 : sub == DEV_STICK ? 3 : sub == DEV_QUANTISER || sub == DEV_KEYS ? 6 : 5);   /* every page keeps the bottom row for the selected setting's help (the stick's pulser pads sit just above it) */
-    prows = v->rows - 2 - below;
+    prows = v->rows - top - below;
     if (sub == DEV_QUANTISER && prows > 7) prows = 7;                        /* the piano is never taller than 7 rows: keep the text right under it */
     if (prows < 3) { prows = 3; room = 0; }                                  /* squeezed to the smallest picture: the settings fill the screen */
-    sx = 0; sy = 2 + prows + 1; swidth = v->cols - 1;
+    sx = 0; sy = top + prows + 1; swidth = v->cols - 1;
   }
   if (prows < 3) return;
   if (sub == DEV_CELLULAR) draw_cellular(d, v, prows, cs, compact, sx, sy, swidth);
   else if (sub == DEV_LORENZ) draw_lorenz(d, v, wide ? pane_w : v->w - 2, prows, sx, sy, swidth);
   else if (sub == DEV_QUANTISER) draw_quantiser(d, v, wide ? pane_w : v->w - 2, prows, sx, sy, swidth);
-  else if (sub == DEV_DELAY) { draw_delay(d, v, v->w - 2, prows); draw_settings(d, v, DEV_DELAY, sx, sy, swidth); }
+  else if (sub == DEV_DELAY) { draw_delay(d, v, v->w - 2, prows, top); draw_settings(d, v, DEV_DELAY, sx, sy, swidth); }
   else if (sub == DEV_KEYS) draw_keys(d, v, v->w - 2, prows, sx, sy, swidth);
   else if (sub == DEV_STICK) draw_stick(d, v, v->w - 2, prows, sx, sy, swidth);
   else draw_turing(d, v, pane_w, prows, sx, sy, swidth);
