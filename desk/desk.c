@@ -514,11 +514,12 @@ void desk_key(Desk *d, int key, int mods) {
   if (d->setup_open) { desk_setup_key(d, key, mods); return; }                  /* ... which takes every key until F2 or Esc closes it */
   if (key == KEY_F1 && !d->help) { d->help = 1; d->help_top = 0; return; }       /* F1 opens the help page ... */
   if (d->help) { desk_help_key(d, key); return; }                               /* ... which takes every key until F1 or Esc closes it */
-  switch (key) {                                                                 /* F5 to F8 jump the focused tile straight to a tab */
+  switch (key) {                                                                 /* F5 to F9 jump the focused tile straight to a tab */
     case KEY_F5: *tab = TAB_EDITOR;  return;
     case KEY_F6: *tab = TAB_CTRL;    return;
     case KEY_F7: *tab = TAB_DEVICES; return;
     case KEY_F8: *tab = TAB_MATRIX;  return;
+    case KEY_F9: if (!d->handheld) *tab = TAB_KEYS; return;   /* KEYS is desktop only */
     default: break;
   }
   if (mods & (MOD_CTRL | MOD_ALT)) {
