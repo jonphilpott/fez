@@ -86,7 +86,7 @@ void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb) {
    colours, so the last answer is kept and most pixels cost one comparison. */
 /* COL_AMBD is only ever a selection background, so it sits well below DIM text (0.56) and FG (0.80) to keep them readable on it. */
 static const double MONO_LEVEL[COL_COUNT] = {
-  [COL_BG] = 0, [COL_PNL] = 0.06, [COL_SEL] = 0.32, [COL_LINE] = 0.42, [COL_AMBD] = 0.26, [COL_DIM] = 0.56,
+  [COL_BG] = 0, [COL_PNL] = 0.06, [COL_SEL] = 0.32, [COL_LINE] = 0.42, [COL_AMBD] = 0.16, [COL_DIM] = 0.56,
   [COL_FG] = 0.80, [COL_CYN] = 0.90, [COL_GRN] = 0.96, [COL_MAG] = 0.96, [COL_AMB] = 2.0, [COL_RED] = 2.0
 };
 
