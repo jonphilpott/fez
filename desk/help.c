@@ -35,6 +35,7 @@ static const HelpLine LEFT[] = {
   { NULL, "MAKING SOUND" },
   { "Ctrl+G",        "play one note (fire the gate)" },
   { "Ctrl+P",        "pulsers on / off" },
+  { "Ctrl+7 8 9 0",  "fire pulser P0 P1 P2 P3" },
   { "Shift+Esc",     "mute / unmute (a quick fade)" },
   { "CTRL tab",      "top row LEVEL: master volume" },
   { "KEYS tab",      "the keyboard plays notes" },

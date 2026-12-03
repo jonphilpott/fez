@@ -939,6 +939,7 @@ table.keys.words th { color: var(--cyn); }
 <ul>
   <li><b>Ctrl+G</b> fires the gate, once: one note.</li>
   <li><b>Ctrl+P</b> switches the four pulsers off and on together, remembering which were on.</li>
+  <li><b>Ctrl+7</b>, <b>Ctrl+8</b>, <b>Ctrl+9</b> and <b>Ctrl+0</b> fire pulsers P0 to P3 once each, from any screen. (They sit above Ctrl+1 to 4, which choose the pulsers that run the block in the editor.)</li>
   <li><b>Shift+Esc</b> mutes and unmutes, with a 20 millisecond fade. The synth keeps running underneath. Plain <b>Esc</b> only cancels something you are typing.</li>
   <li><b>Ctrl+T</b> starts and stops a recording of the final output. See below.</li>
 </ul>
@@ -1037,6 +1038,7 @@ out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
 <tr><td>Ctrl+Q</td><td>quit (asks first)</td></tr>
 <tr><td>Ctrl+G</td><td>fire the gate: play one note</td></tr>
 <tr><td>Ctrl+P</td><td>pulsers on and off</td></tr>
+<tr><td>Ctrl+7 8 9 0</td><td>fire pulser P0 to P3 once</td></tr>
 <tr><td>Shift+Esc</td><td>mute and unmute</td></tr>
 <tr><td>Ctrl+S</td><td>save the patch (asks for a name)</td></tr>
 <tr><td>Ctrl+D</td><td>delete the picked patch (asks first)</td></tr>

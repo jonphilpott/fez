@@ -106,4 +106,9 @@ void test_setup(void) {
   desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.osc_port == 8999, "Left steps the OSC port down");
   desk_text(&d, '7'); desk_text(&d, '0'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_port == 70, "a typed port is taken on Enter");
   desk_key(&d, KEY_ESC, 0); CHECK(!d.setup_open, "Esc closes it");
+
+  /* 7) Ctrl+7 8 9 0 fire pulsers P0..P3 from any tab */
+  s.vm.pending = 0; desk_key(&d, '7', MOD_CTRL); CHECK(s.vm.pending == 1, "Ctrl+7 fires P0");
+  s.vm.pending = 0; desk_key(&d, '0', MOD_CTRL); CHECK(s.vm.pending == 8, "Ctrl+0 fires P3");
+  s.vm.pending = 0; desk_key(&d, '8', MOD_CTRL); desk_key(&d, '9', MOD_CTRL); CHECK(s.vm.pending == 6, "Ctrl+8 and Ctrl+9 fire P1 and P2");
 }

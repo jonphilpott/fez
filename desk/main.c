@@ -661,6 +661,8 @@ int main(int argc, char **argv) {
           if (!pad_desk_text(&pad, c)) desk_text(&desk, c);
           SDL_UnlockAudioDevice(dev);
 #endif
+        } else if (ev.key.repeat && (mods & MOD_CTRL) && (key == '7' || key == '8' || key == '9' || key == '0')) {
+          /* a held Ctrl+7..0 fires its pulser once, not at the key repeat rate */
         } else if (ev.key.repeat && key == KEY_ESC && (mods & MOD_SHIFT)) {
           /* a held Shift+Esc must not flicker the mute on and off */
         } else if (key != KEY_NONE && (key >= 256 || (mods & (MOD_CTRL | MOD_ALT)))) {
