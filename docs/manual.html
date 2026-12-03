@@ -508,7 +508,7 @@ table.keys.words th { color: var(--cyn); }
 
 <p>Every register holds 0 to 32767, but the things it controls are not that. A cutoff is a frequency, an attack is a time. FEZ spreads the 32768 steps <b>exponentially</b>, which is how ears hear: each equal step multiplies the frequency or the time by the same factor, instead of adding the same amount. So the bottom half of a cutoff knob is spent between 40 Hz and about 750 Hz, and the top half between 750 Hz and 14 kHz. Here is where five settings land:</p>
 
-<table class="regs"><tr><th>register value</th><td>0</td><td>8192</td><td>16384</td><td>24576</td><td>32767</td></tr><tr><th>CUTOFF, MDCUT</th><td>40 Hz</td><td>173 Hz</td><td>748 Hz</td><td>3.2 kHz</td><td>14.0 kHz</td></tr><tr><th>ATK</th><td>1 ms</td><td>10 ms</td><td>100 ms</td><td>1.0 s</td><td>10 s</td></tr><tr><th>REL</th><td>10 ms</td><td>45 ms</td><td>200 ms</td><td>895 ms</td><td>4.0 s</td></tr><tr><th>LFORATE</th><td>0.05 Hz</td><td>0.22 Hz</td><td>1.00 Hz</td><td>4.47 Hz</td><td>20 Hz</td></tr><tr><th>NZTONE</th><td>100 Hz</td><td>376 Hz</td><td>1.4 kHz</td><td>5.3 kHz</td><td>20.0 kHz</td></tr><tr><th>FMAMT (depth)</th><td>0 Hz</td><td>125 Hz</td><td>500 Hz</td><td>1125 Hz</td><td>2000 Hz</td></tr></table>
+<table class="regs"><tr><th>register value</th><td>0</td><td>8192</td><td>16384</td><td>24576</td><td>32767</td></tr><tr><th>CUTOFF, MDCUT</th><td>40 Hz</td><td>173 Hz</td><td>748 Hz</td><td>3.2 kHz</td><td>14.0 kHz</td></tr><tr><th>ATK</th><td>1 ms</td><td>10 ms</td><td>100 ms</td><td>1.0 s</td><td>10 s</td></tr><tr><th>REL</th><td>10 ms</td><td>45 ms</td><td>200 ms</td><td>895 ms</td><td>4.0 s</td></tr><tr><th>LFORATE</th><td>0.01 Hz</td><td>0.067 Hz</td><td>0.45 Hz</td><td>3.0 Hz</td><td>20 Hz</td></tr><tr><th>NZTONE</th><td>100 Hz</td><td>376 Hz</td><td>1.4 kHz</td><td>5.3 kHz</td><td>20.0 kHz</td></tr><tr><th>FMAMT (depth)</th><td>0 Hz</td><td>125 Hz</td><td>500 Hz</td><td>1125 Hz</td><td>2000 Hz</td></tr></table>
 
 <p>The CTRL tab shows the real value next to the number, so you rarely need this table. It explains one thing, though: patches with slow notes need values above 25000. A release of 12000 lasts only about 0.1 seconds, and one of 28000 about 1.7 seconds.</p>
 
@@ -662,7 +662,7 @@ table.keys.words th { color: var(--cyn); }
 
 <table class="regs">
 <tr><th>Source</th><th>What it is</th><th>Range</th><th>Name in <code>ROUTE</code></th></tr>
-<tr><td>LFO</td><td>a slow sine wave, 0.05 Hz to 20 Hz (<code>LFORATE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
+<tr><td>LFO</td><td>a slow sine wave, 0.01 Hz to 20 Hz (<code>LFORATE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
 <tr><td>ENV</td><td>the envelope: rises when the gate fires, falls over REL</td><td>0 to 32767</td><td><code>ENV</code></td></tr>
 <tr><td>CV0 to CV3</td><td>numbers written by blocks</td><td>-32768 to 32767</td><td><code>CV0</code> to <code>CV3</code></td></tr>
 <tr><td>MP0 to MP15</td><td>sixteen read-only registers for knobs and controllers: the program cannot write them, only the outside world can (on the Brick, the two sticks are MP0 to MP3)</td><td>0 to 32767</td><td><code>MP0</code> to <code>MP15</code></td></tr>
@@ -1583,7 +1583,7 @@ block 0                     its code; lines start "> "
 <tr class="ref-row"><td class="name" id="r-CUTOFF">CUTOFF</td><td class="addr">102</td><td class="def">12000 = 342Hz</td><td class="def"></td><td>Lowpass gate cutoff, 40 Hz to 14 kHz</td></tr>
 <tr class="ref-row"><td class="name" id="r-ATK">ATK</td><td class="addr">103</td><td class="def">1349 = 1ms</td><td class="def"></td><td>Envelope attack, 1 ms to 10 s</td></tr>
 <tr class="ref-row"><td class="name" id="r-REL">REL</td><td class="addr">104</td><td class="def">9000 = 52ms</td><td class="def"></td><td>Envelope release, 10 ms to 4 s</td></tr>
-<tr class="ref-row"><td class="name" id="r-LFORATE">LFORATE</td><td class="addr">105</td><td class="def">25200 = 5.0Hz</td><td class="def"></td><td>Slow modulator (LFO) rate</td></tr>
+<tr class="ref-row"><td class="name" id="r-LFORATE">LFORATE</td><td class="addr">105</td><td class="def">26802 = 5.0Hz</td><td class="def"></td><td>Slow modulator (LFO) rate</td></tr>
 <tr class="ref-row"><td class="name" id="r-LFOWAVE">LFOWAVE</td><td class="addr">106</td><td class="def">0 = SIN</td><td class="def"></td><td>LFO wave: sine, tri, square, saw</td></tr>
 <tr class="ref-row"><td class="name" id="r-FMAMT">FMAMT</td><td class="addr">107</td><td class="def">0 = 0Hz</td><td class="def"></td><td>FM depth: mod oscillator into the voice</td></tr>
 <tr class="ref-row"><td class="name" id="r-CXWAVE">CXWAVE</td><td class="addr">108</td><td class="def">0 = TRI</td><td class="def"></td><td>Complex wave: triangle, square or saw</td></tr>

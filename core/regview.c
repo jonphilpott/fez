@@ -46,6 +46,7 @@ const char *regview_param_name(const FezSynth *s, int addr) { return PARAM_TABLE
 static void fmt_hz(char *o, size_t n, double f) {
   if (f >= 1000) snprintf(o, n, f >= 10000 ? "%.0fk" : "%.1fk", f / 1000);
   else if (f >= 100) snprintf(o, n, "%.0fHz", floor(f + 0.5));
+  else if (f < 0.1) snprintf(o, n, "%.2fHz", f);              /* the LFO goes down to 0.01 Hz: one decimal would read 0.0 */
   else snprintf(o, n, "%.1fHz", f);
 }
 static void fmt_sec(char *o, size_t n, double s) { if (s < 1) snprintf(o, n, "%.0fms", floor(s * 1000 + 0.5)); else snprintf(o, n, "%.1fs", s); }

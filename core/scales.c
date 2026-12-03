@@ -14,7 +14,7 @@ static inline double power(double base, double x) { return exp(log(base) * x); }
 double atk_sec(double v)   { return 0.001 * pow(10000.0, v / FULL); }
 double rel_sec(double v)   { return 0.01 * pow(400.0, v / FULL); }
 double slew_sec(double v)  { return 0.001 * pow(5000.0, v / FULL); }
-double lfo_hz(double v)    { return 0.05 * pow(400.0, v / FULL); }
+double lfo_hz(double v)    { return 0.01 * pow(2000.0, v / FULL); }   /* 0.01 Hz to 20 Hz (0.05 Hz until 2 Dec 2026; the examples were rescaled to keep their rates) */
 double pitch_hz(double p)  { return 440.0 * power(2.0, (p / 256.0 - 69.0) / 12.0); }
 double cut_hz(double v)    { return 40.0 * power(350.0, v / FULL); }
 double fm_hz(double v)     { return 0.5 * pow(4000.0, v / FULL); }

@@ -43,7 +43,7 @@ static const char *PIECE =
   "reg CUTOFF 12000\n"
   "reg ATK 21592\n"
   "reg REL 32000\n"
-  "reg LFORATE 4000\n"
+  "reg LFORATE 10091\n"
   "reg FMAMT 0\n"
   "reg CXBLEND 0\n"
   "reg MIXCX 14000\n"

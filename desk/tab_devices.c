@@ -210,8 +210,8 @@ static void draw_cellular(Desk *d, View *v, int prows, int cs, int compact, int 
   int row = compact ? 2 + prows + 1 : sy + 4, col = compact ? 0 : sx;
   snprintf(buf, sizeof buf, "alive %d of 16", alive); view_text(v, col, row, buf, COL_FG);
   snprintf(buf, sizeof buf, "watching cell %d: %s", s->ca.tap, watched ? "alive" : "dead"); view_text(v, col, row + 1, buf, COL_FG);
-  if (!d->handheld && sy + 7 < v->rows) view_text(v, sx, sy + 7, "Space: step once", COL_DIM);     /* (the handheld's button bar says it) */
-  if (!d->handheld && sy + 8 < v->rows) view_text(v, sx, sy + 8, "n: random row   c: one cell", COL_DIM);
+  if (!d->handheld && sy + 7 < v->rows - 1) view_text(v, sx, sy + 7, "Space: step once", COL_DIM);     /* (the handheld's button bar says it) */
+  if (!d->handheld && sy + 8 < v->rows - 1) view_text(v, sx, sy + 8, "n: random row   c: one cell", COL_DIM);
 }
 
 /* One octave of piano keys. A key is lit if its note is in the scale over the root. The key the voice is playing now
@@ -247,8 +247,8 @@ static void draw_quantiser(Desk *d, View *v, int pane_w, int prows, int sx, int 
   snprintf(buf, sizeof buf, "PITCH register  %s", name); view_text(v, sx, sy + 4, buf, COL_FG);
   if (s->mem[REG_QON]) { regview_fmt_note(name, sizeof name, s->eff[REG_PITCH]); snprintf(buf, sizeof buf, "voice hears     %s", name); view_text(v, sx, sy + 5, buf, COL_GRN); }
   else view_text(v, sx, sy + 5, "voice hears     the register as it is", COL_DIM);
-  if (!d->handheld && sy + 7 < v->rows) view_text(v, sx, sy + 7, "Space: on or off", COL_DIM);
-  if (sy + 8 < v->rows) view_text(v, sx, sy + 8, "amber frame: the root", COL_DIM);
+  if (!d->handheld && sy + 7 < v->rows - 1) view_text(v, sx, sy + 7, "Space: on or off", COL_DIM);
+  if (sy + 8 < v->rows - 1) view_text(v, sx, sy + 8, "amber frame: the root", COL_DIM);
 }
 
 static void draw_turing(Desk *d, View *v, int pane_w, int prows, int sx, int sy, int swidth) {
@@ -263,8 +263,8 @@ static void draw_turing(Desk *d, View *v, int pane_w, int prows, int sx, int sy,
   view_text(v, sx, sy + 5, "out", COL_DIM);
   view_bar(v, sx + 4, sy + 5, swidth - 12 > 4 ? swidth - 12 : 4, out / 32767.0, COL_CYN, COL_SEL);
   snprintf(buf, sizeof buf, "%d", out); view_text_right(v, sx + swidth - 7, 6, sy + 5, buf, COL_FG);
-  if (!d->handheld && sy + 7 < v->rows) view_text(v, sx, sy + 7, "Space: step once", COL_DIM);
-  if (!d->handheld && sy + 8 < v->rows) view_text(v, sx, sy + 8, "n: random bits", COL_DIM);
+  if (!d->handheld && sy + 7 < v->rows - 1) view_text(v, sx, sy + 7, "Space: step once", COL_DIM);
+  if (!d->handheld && sy + 8 < v->rows - 1) view_text(v, sx, sy + 8, "n: random bits", COL_DIM);
 }
 
 /* The tape loop, live. The delay line is a ring of 12 s of audio (DLY_SAMPLES); the picture is that ring, drawn left to right, so what
@@ -390,7 +390,7 @@ static void draw_lorenz(Desk *d, View *v, int pane_w, int prows, int sx, int sy,
     view_bar(v, sx + 2, sy + 4 + a, swidth - 10 > 4 ? swidth - 10 : 4, (val + 32768) / 65535.0, COL_CYN, COL_SEL);
     view_text_right(v, sx + swidth - 7, 6, sy + 4 + a, buf, COL_FG);
   }
-  if (!d->handheld && sy + 8 < v->rows) view_text(v, sx, sy + 8, "Space or r: restart", COL_DIM);
+  if (!d->handheld && sy + 8 < v->rows - 1) view_text(v, sx, sy + 8, "Space or r: restart", COL_DIM);
 }
 
 /* The DEVICES tab turns through its first four pages; DELAY, KEYS and STICK are tabs of their own (see the end of this file). */
@@ -561,6 +561,24 @@ static void draw_stick(Desk *d, View *v, int pane_w, int prows, int sx, int sy, 
 }
 
 /* One page, whichever tab shows it. Row 0 is the page names (DEVICES) or the tab's title (KEYS, STICKS); the picture starts at row 2. */
+/* The help of the selected setting, as the CTRL and BUFFER tabs show it. Normally one line on the bottom row, which every page
+   keeps free. The handheld's cellular page (compact) uses its bottom rows for its own status, so there the help is wrapped
+   into the empty space under the settings instead; and a page squeezed to its smallest picture has no free row, so it
+   shows none. */
+static void draw_setting_help(Desk *d, View *v, int sub, int room, int compact, int sx, int sy, int swidth) {
+  int n; const Setting *st = settings_of(sub, &n);
+  const Setting *sel = &st[d->dev.sel[sub]];
+  const char *help = NULL;
+  for (int i = 0; i < NAME_COUNT; i++)
+    if (NAME_TABLE[i].addr == sel->addr) { help = regview_help(NAME_TABLE[i].name); break; }
+  if (!help || !room) return;
+  if (compact) {
+    char lines[4][64];
+    int k = wrap_text(help, swidth, lines, 4);
+    for (int i = 0; i < k && sy + n + 1 + i < v->rows - 3; i++) view_text(v, sx, sy + n + 1 + i, lines[i], COL_DIM);
+  } else view_text(v, 0, v->rows - 1, help, COL_DIM);
+}
+
 static void page_draw(Desk *d, View *v, int sub) {
   if (sub < DEV_PAGES) view_pages(v, DEVICE_NAMES, DEV_PAGES, sub);
   else view_pages(v, &DEVICE_NAMES[sub], 1, 0);
@@ -574,7 +592,7 @@ static void page_draw(Desk *d, View *v, int sub) {
     int fit = (v->w - 26 * v->cw) / 16;                                      /* the settings and the status text need 24 columns, plus gaps */
     if (fit >= 6) { cs = fit < v->rh ? fit : v->rh; compact = 1; pane_w = 16 * cs; }
   }
-  int prows, sx, sy, swidth;
+  int prows, sx, sy, swidth, room = 1;                                      /* room: the bottom row is free for the setting's help */
   if (compact) { prows = v->rows - 5; sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1; }   /* 5 = the two header rows and the blank and two status rows below */
   else if (wide) { prows = v->rows - 2; sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1; }
   else {
@@ -582,10 +600,10 @@ static void page_draw(Desk *d, View *v, int sub) {
        the blank row, the n settings, and each page's own lines below them (delay none; quantiser and keys their live
        values and hints, which reach sy + 8; the others reach sy + 7). */
     int n; settings_of(sub, &n);
-    int below = 1 + n + (sub == DEV_DELAY ? 1 : sub == DEV_STICK ? 2 : sub == DEV_QUANTISER || sub == DEV_KEYS ? 6 : 5);
+    int below = 1 + n + (sub == DEV_DELAY ? 1 : sub == DEV_STICK ? 3 : sub == DEV_QUANTISER || sub == DEV_KEYS ? 6 : 5);   /* every page keeps the bottom row for the selected setting's help (the stick's pulser pads sit just above it) */
     prows = v->rows - 2 - below;
     if (sub == DEV_QUANTISER && prows > 7) prows = 7;                        /* the piano is never taller than 7 rows: keep the text right under it */
-    if (prows < 3) prows = 3;
+    if (prows < 3) { prows = 3; room = 0; }                                  /* squeezed to the smallest picture: the settings fill the screen */
     sx = 0; sy = 2 + prows + 1; swidth = v->cols - 1;
   }
   if (prows < 3) return;
@@ -596,6 +614,7 @@ static void page_draw(Desk *d, View *v, int sub) {
   else if (sub == DEV_KEYS) draw_keys(d, v, v->w - 2, prows, sx, sy, swidth);
   else if (sub == DEV_STICK) draw_stick(d, v, v->w - 2, prows, sx, sy, swidth);
   else draw_turing(d, v, pane_w, prows, sx, sy, swidth);
+  draw_setting_help(d, v, sub, room, compact, sx, sy, swidth);
 }
 
 void tab_devices_draw(Desk *d, View *v) { page_draw(d, v, d->dev.sub); }
