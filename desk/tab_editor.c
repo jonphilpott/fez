@@ -547,7 +547,8 @@ static int reg_value(Desk *d, int a, char *out, size_t n) {
     if (d->regs[k].addr != a) continue;
     if (d->regs[k].wo) return 0;
     int v = regview_read(d->synth, a);
-    if (d->synth->param_index[a] >= 0 && a != REG_GATE) regview_fmt_param(out, n, a, v); else snprintf(out, n, "%d", v);
+    if (d->synth->param_index[a] >= 0 && a != REG_GATE) regview_fmt_param(out, n, a, v);
+    else if (!regview_fmt_device(out, n, d->synth, a, v)) snprintf(out, n, "%d", v);
     return 1;
   }
   return 0;

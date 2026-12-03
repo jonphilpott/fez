@@ -71,7 +71,7 @@ static void fmt_tape(char *out, size_t n, const FezSynth *s, int addr, int v) {
 
 /* A voice cell as text, in the unit a person thinks in. Position is milliseconds on the tape. */
 static void fmt_cell(char *out, size_t n, const FezSynth *s, int c, int voice) {
-  regview_fmt_grain(out, n, s, voice_addr(COLS[c].base, voice), voice_value(s, c, voice));   /* the same text as CTRL */
+  regview_fmt_device(out, n, s, voice_addr(COLS[c].base, voice), voice_value(s, c, voice));   /* the same text as CTRL */
 }
 
 /* ---------------------------------------------------------------- the waveform */

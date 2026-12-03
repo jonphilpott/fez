@@ -124,7 +124,7 @@ static void draw_pick(Desk *d, View *v) {
     } else {                                                  /* the parameter's value now, as CTRL shows it */
       int a = pick_item(d, item), val = regview_read(s, a);
       if (a == REG_MDPITCH && s->mem[REG_MDTRACK] >= 16384) regview_fmt_interval(buf, sizeof buf, val);
-      else if (!regview_fmt_grain(buf, sizeof buf, s, a, val)) regview_fmt_param(buf, sizeof buf, a, val);
+      else if (!regview_fmt_device(buf, sizeof buf, s, a, val)) regview_fmt_param(buf, sizeof buf, a, val);
       view_text(v, VAL_COL, row, buf, sel ? COL_AMB : COL_DIM);
     }
   }
