@@ -292,8 +292,9 @@ static void draw_delay(Desk *d, View *v, int pane_w, int prows, int top) {
     gfx_fill(&d->cv, x0 + col, y_top, 1, y_bot - y_top + 1, gfx_colour(COL_CYN));
   }
   /* 3) the heads */
-  gfx_fill(&d->cv, x0 + rx, y0, sc, h, gfx_colour(COL_MAG));
-  gfx_fill(&d->cv, x0 + wx, y0, 2 * sc, h, gfx_colour(frozen ? COL_DIM : COL_AMB));
+  int rxc = rx > w - sc ? w - sc : rx, wxc = wx > w - 2 * sc ? w - 2 * sc : wx;      /* a head at the very end must not be drawn past the frame */
+  gfx_fill(&d->cv, x0 + rxc, y0, sc, h, gfx_colour(COL_MAG));
+  gfx_fill(&d->cv, x0 + wxc, y0, 2 * sc, h, gfx_colour(frozen ? COL_DIM : COL_AMB));
   gfx_frame(&d->cv, x0, y0, w, h, gfx_colour(frozen ? COL_AMB : COL_LINE));
   /* 4) the ruler under the picture */
   char buf[48];
@@ -326,7 +327,9 @@ static void draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy, i
     if (note >= lo + span) note = lo + span - 1;
     int x = x0 + w - 1 - (d->dev.kb_n - 1 - k) * (w - 1) / (KB_HIST - 1);
     int y = y0 + h - 1 - (note - lo) * (h - 1) / span;
-    gfx_fill(&d->cv, x - colw + 1, y - sc, colw, 2 * sc, gfx_colour(k == d->dev.kb_n - 1 ? COL_AMB : COL_MAG));
+    int bx = x - colw + 1, bw = colw;                                 /* the bar reaches left of x; the oldest ones would poke out past the frame, so cut them at its edge */
+    if (bx < x0) { bw -= x0 - bx; bx = x0; }
+    gfx_fill(&d->cv, bx, y - sc, bw, 2 * sc, gfx_colour(k == d->dev.kb_n - 1 ? COL_AMB : COL_MAG));
   }
   gfx_frame(&d->cv, x0, y0, w, h, gfx_colour(s->mem[REG_KBGATE] ? COL_AMB : COL_LINE));
   view_text(v, 0, 2 + prows, "older", COL_DIM);
@@ -378,7 +381,11 @@ static void draw_lorenz(Desk *d, View *v, int pane_w, int prows, int sx, int sy,
     if (k > 0) gfx_line(&d->cv, px, py, x, y, gfx_mix(gfx_colour(COL_SEL), gfx_colour(COL_CYN), (double)k / d->dev.lz_n));
     px = x; py = y;
   }
-  if (d->dev.lz_n) gfx_fill(&d->cv, px - sc, py - sc, 3 * sc, 3 * sc, gfx_colour(COL_AMB));    /* the present */
+  if (d->dev.lz_n) {                                                           /* the present: a dot, kept inside the box when the trace touches its edge */
+    int dx = px - sc < x0 ? x0 : px - sc > x0 + w - 3 * sc ? x0 + w - 3 * sc : px - sc;
+    int dy = py - sc < y0 ? y0 : py - sc > y0 + h - 3 * sc ? y0 + h - 3 * sc : py - sc;
+    gfx_fill(&d->cv, dx, dy, 3 * sc, 3 * sc, gfx_colour(COL_AMB));
+  }
   gfx_frame(&d->cv, x0, y0, w, h, gfx_colour(COL_LINE));
 
   draw_settings(d, v, DEV_LORENZ, sx, sy, swidth);
