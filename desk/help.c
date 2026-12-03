@@ -113,9 +113,19 @@ void desk_help_draw(Desk *d) {
 
   int top = 2, avail = v.rows - top;                                          /* rows under the title */
   int nl = COUNT(LEFT), nr = COUNT(RIGHT);
-  if (v.cols >= 2 * COL_WIDTH + 2) {                                          /* wide: two columns side by side */
-    for (int i = 0; i < nl && i < avail; i++) draw_line(&v, &LEFT[i], 0, top + i);
-    for (int i = 0; i < nr && i < avail; i++) draw_line(&v, &RIGHT[i], COL_WIDTH + 2, top + i);
+  if (v.cols >= 2 * COL_WIDTH + 2) {                                          /* wide: two columns side by side, scrolled together */
+    int longest = nl > nr ? nl : nr;
+    int max_top = longest > avail ? longest - avail : 0;                      /* 0 when both columns fit, as on a tall window */
+    if (d->help_top > max_top) d->help_top = max_top;
+    for (int r = 0; r < avail; r++) {
+      int i = d->help_top + r;
+      if (i < nl) draw_line(&v, &LEFT[i], 0, top + r);
+      if (i < nr) draw_line(&v, &RIGHT[i], COL_WIDTH + 2, top + r);
+    }
+    if (max_top > 0) {
+      view_text(&v, 32, 0, "Up / Down: scroll", COL_DIM);                    /* in the title row, so it covers no help line */
+      view_scrollbar(&v, d->help_top, avail, longest, top, avail);
+    }
   } else {                                                                    /* narrow: one long page, scrolled with Up/Down */
     int total = nl + 1 + nr;
     int max_top = total > avail ? total - avail : 0;
@@ -126,7 +136,10 @@ void desk_help_draw(Desk *d) {
       if (i < nl) draw_line(&v, &LEFT[i], 0, top + r);
       else if (i > nl) draw_line(&v, &RIGHT[i - nl - 1], 0, top + r);
     }
-    if (max_top > 0) view_text_right(&v, 0, v.cols, v.rows - 1, "Up / Down: scroll", COL_DIM);
+    if (max_top > 0) {
+      view_text(&v, 32, 0, "Up / Down: scroll", COL_DIM);
+      view_scrollbar(&v, d->help_top, avail, total, top, avail);
+    }
   }
   gfx_unclip(cv);
 }
