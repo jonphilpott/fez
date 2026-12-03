@@ -59,6 +59,20 @@ static double gate_peak_from(int level, int fire, int blocks, int from) {
   return peak;
 }
 
+/* The tape's wobble: how far the delay's read point moves (rms, in samples) over `seconds` of audio, with DLYWOB at full and the
+   delay `delay_sec` long. It is read from the ramp begin_chunk sets once a chunk, so each call to fez_render is one chunk. */
+static double wobble_rms(double delay_sec, double seconds) {
+  static float one[CHUNK];
+  fez_init(&s, 5); fez_load_blank(&s);
+  fez_reg_write(&s, REG_DLYWOB, 32767); fez_reg_write(&s, REG_DLYTIME, (int)(delay_sec / 12.0 * 32767 + 0.5)); fez_reg_write(&s, REG_DLYMIX, 16000);
+  double sum2 = 0; long n = 0;
+  for (long c = 0; c < (long)(seconds * FEZ_SAMPLE_RATE / CHUNK); c++) {
+    fez_render(&s, one, CHUNK);
+    if (c > 5 * FEZ_SAMPLE_RATE / CHUNK) { sum2 += s.audio.wow_flt.cur * s.audio.wow_flt.cur; n++; }   /* skip the first 5 s: the total is still building */
+  }
+  return sqrt(sum2 / n);
+}
+
 void test_audio(void) {
   double diff, peak; int bad;
 
@@ -184,4 +198,9 @@ void test_audio(void) {
   CHECK(half > 0.001 && more > half, "a higher LPG is louder (and brighter)");
   CHECK(gate_peak(0, 1, 12) < 0.001, "a fired envelope alone has faded to silence by the end of the test");
   CHECK(gate_peak_from(14000, 1, 12, 0) > gate_peak_from(14000, 0, 12, 0) * 1.3, "the envelope adds to LPG: a fired gate is louder than the level alone");
+
+  /* tape wobble: the read point moves by how far the tape strayed in one delay, so a short echo hardly wobbles and a long one does */
+  double w_short = wobble_rms(0.02, 40), w_long = wobble_rms(3.0, 40);
+  CHECK(w_short > 0, "the wobble moves the read point");
+  CHECK(w_long > 8 * w_short, "a 3 s delay wobbles much more than a 20 ms one (the tape has had time to stray)");
 }

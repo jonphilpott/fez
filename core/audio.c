@@ -40,6 +40,20 @@ static const double SPR_LP_HZ[SPR_TANKS] = { 3200, 3000 };
    The diffusers delay the sound too, so the main loop is shortened by their total: each tank's loop time stays the same. */
 static const int SPR_DIFF_LEN[SPR_TANKS][SPR_DIFF] = { { 113, 337, 509 }, { 127, 373, 563 } };
 static const double SPR_WOB_HZ[SPR_TANKS] = { 0.71, 0.93 };
+/* The tape's speed error at full DLYWOB, as a fraction of normal speed (0.01 is one percent: a pitch 17 cents off). Wow is the
+   slow part (a capstan or reel turning once or twice a second), flutter the quick part (5 to 15 Hz). Each is three sine
+   waves at frequencies with no simple ratio, so the sum does not repeat for minutes. Drift is a random part, filtered noise
+   with a corner near 1 Hz. DRIFT_K and WANDER_K are the one-pole coefficients that put those corners at 1 Hz and 0.1 Hz at
+   one update per chunk; DRIFT_GAIN and WANDER_GAIN turn the filtered noise (about 0.019 and 0.006 rms) into an error of
+   about 0.6 percent, and a change of the wow's depth between half and one and a half times. */
+static const double WOW_HZ[3] = { 0.43, 0.97, 1.61 }, WOW_AMP[3] = { 0.012, 0.007, 0.004 };
+static const double FLT_HZ[3] = { 5.3, 8.9, 13.7 },   FLT_AMP[3] = { 0.006, 0.0035, 0.002 };
+#define FLT_AMP_SUM  0.0115                /* the three flutter amplitudes added, to scale the sum to -1..1 */
+#define DRIFT_K      0.0021
+#define DRIFT_GAIN   0.32
+#define WANDER_K     0.00021
+#define WANDER_GAIN  170.0
+#define WOB_DIP      0.03                  /* the deepest dip in level at full DLYWOB: 3 percent */
 #define SPR_WOB 12.0                    /* samples (0.25 ms) at full SPRTONE: a slight drift, too little to hear as pitch */
 #define SPR_Q_METAL 2.5                 /* the chirp allpasses' Q at SPRTONE 0 ... */
 #define SPR_Q_SOFT  0.9                 /* ... and at full */
@@ -145,6 +159,8 @@ void audio_clear_fx(Audio *a) {
   memset(a->dly, 0, DLY_SAMPLES * sizeof *a->dly);
   a->dly_damp.y = 0;
   a->dly_dc.y = 0;
+  memset(a->wob_hist, 0, sizeof a->wob_hist);                /* the tape's stray so far: none, with the ring that held the sound */
+  a->wob_sum = 0;
   memset(a->spr, 0, sizeof a->spr);                          /* both tanks */
   memset(a->spr_ap, 0, sizeof a->spr_ap);
   memset(a->spr_svf, 0, sizeof a->spr_svf);
@@ -280,19 +296,41 @@ static void begin_chunk(FezSynth *s) {
   a->dly_frz_target = P(s, REG_DLYFRZ) >= 16384 ? 1.0 : 0.0;
   a->spr_fb_g = spring_fb(P(s, REG_SPRDEC));
   a->spr_tone = P(s, REG_SPRTONE) / FULL;                          /* see SPR_DIFF_LEN: how far from the old metallic spring */
-  /* The slow wobbles (tape wow 0.6 Hz and flutter 6.3 Hz, each spring tank's length below 1 Hz) are worked out here, once a
+  /* The slow wobbles (tape wow and flutter, each spring tank's length below 1 Hz) are worked out here, once a
      chunk, and ramped in a straight line across it, rather than with a sine every sample: four sines a sample were a tenth
      of the Daisy's time. Over 16 samples (0.33 ms) a wave this slow is a straight line to far below anything heard.
      Each phase moves on a whole chunk's worth (hz x CHUNK), so the ramp ends where the next chunk's value begins. */
-  a->ph_wow = advance_phase(a->ph_wow, 0.6 * CHUNK);
-  a->ph_flt = advance_phase(a->ph_flt, 6.3 * CHUNK);
-  double wow_flt = 240.0 * fez_sin2pi(a->ph_wow) + 12.0 * fez_sin2pi(a->ph_flt);   /* in samples, before DLYWOB's depth */
+  /* The tape's wobble, the way a tape does it. The tape's speed strays from true (wow, flutter, drift), and the delay is
+     the length of tape between the two heads, so the echo is late or early by how far the tape has strayed in the time
+     since the sound was written: the running total of the speed error now, minus the total one delay ago. So a short
+     echo hardly wobbles (the tape has not had time to stray) and a long loop wobbles a lot, and each repeat keeps the pitch
+     errors of the moment it was recorded. The running total is kept once a chunk in a ring as long as the longest delay. */
+  double wow = 0, flt = 0;
+  for (int i = 0; i < 3; i++) {
+    a->ph_wow[i] = advance_phase(a->ph_wow[i], WOW_HZ[i] * CHUNK);
+    a->ph_flt[i] = advance_phase(a->ph_flt[i], FLT_HZ[i] * CHUNK);
+    wow += WOW_AMP[i] * fez_sin2pi(a->ph_wow[i]);
+    flt += FLT_AMP[i] * fez_sin2pi(a->ph_flt[i]);
+  }
+  a->drift  += (white(a) - a->drift)  * DRIFT_K;                  /* noise through a one-pole lowpass, once a chunk, not a sample */
+  a->wander += (white(a) - a->wander) * WANDER_K;
+  wow *= 1.0 + 0.5 * fez_clampd(a->wander * WANDER_GAIN, -1.0, 1.0);   /* the wow's depth drifts between half and one and a half */
+  a->wob_sum += (wow + flt + a->drift * DRIFT_GAIN) * CHUNK;     /* speed error x chunk length: how many samples of tape it moved */
+  if (++a->wob_pos >= WOB_CHUNKS) a->wob_pos = 0;
+  a->wob_hist[a->wob_pos] = (float)a->wob_sum;
+  double back = a->dly_len / CHUNK;                              /* the delay, in chunks (at most WOB_CHUNKS - 4 of them) */
+  int k = (int)back, p0 = a->wob_pos - k, p1 = p0 - 1;           /* the entries k and k + 1 chunks ago; between them, by linear interpolation */
+  if (p0 < 0) p0 += WOB_CHUNKS;
+  if (p1 < 0) p1 += WOB_CHUNKS;
+  double then = a->wob_hist[p0] * (1.0 - (back - k)) + a->wob_hist[p1] * (back - k);
+  double wow_flt = a->dly_wob * (a->wob_sum - then);             /* the read point's move in samples, at DLYWOB's depth */
+  double dip = a->dly_wob * WOB_DIP * (0.5 - 0.5 * flt / FLT_AMP_SUM);   /* flutter also dips the level a little: 0 to WOB_DIP, never a boost */
   double spr_wob[SPR_TANKS];
   for (int t = 0; t < SPR_TANKS; t++) {
     a->ph_spr[t] = advance_phase(a->ph_spr[t], SPR_WOB_HZ[t] * CHUNK);
     spr_wob[t] = SPR_WOB * a->spr_tone * (1.0 + fez_sin2pi(a->ph_spr[t]));       /* 0 to 2 x SPR_WOB: never reads ahead; 0 at SPRTONE 0 */
   }
-  struct { Ramp *ramp; double next; } wobbles[] = { { &a->wow_flt, wow_flt }, { &a->spr_wob[0], spr_wob[0] }, { &a->spr_wob[1], spr_wob[1] } };
+  struct { Ramp *ramp; double next; } wobbles[] = { { &a->wow_flt, wow_flt }, { &a->wob_dip, dip }, { &a->spr_wob[0], spr_wob[0] }, { &a->spr_wob[1], spr_wob[1] } };
   for (size_t i = 0; i < sizeof wobbles / sizeof wobbles[0]; i++) {
     if (!a->primed) wobbles[i].ramp->cur = wobbles[i].next;
     ramp_to(wobbles[i].ramp, wobbles[i].next);
@@ -397,12 +435,9 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   /* 1) TAPE DELAY: a line with, in its feedback loop, a lowpass (each echo duller), a trace of hiss, a soft clip,
      and a wobbling read point. Everything in the loop has a gain of at most 1, so even 100 percent feedback holds. */
 
-  /* the tape's speed wanders: a slow wow (0.6 Hz), a faster flutter (6.3 Hz) and a random drift (about 1 Hz, which is
-     white noise through a one-pole lowpass). Together they move the read point a few ms, which bends the pitch.
-     ponytail: sines and one noise lowpass; a real tape's motion is messier, add more terms if it sounds too regular. */
-  a->drift += (white(a) - a->drift) * 1.05e-4;
-  double drift = fez_clampd(a->drift * 200.0, -1.0, 1.0);
-  double wob = a->dly_wob * (ramp_next(&a->wow_flt) + 100.0 * drift);   /* in samples; wow and flutter from begin_chunk */
+  /* the tape's wobble moves the read point a few ms, which bends the pitch of the echo; begin_chunk works out how far
+     (wow, flutter and drift, scaled by how much tape lies between the heads) and DLYWOB's depth, and we only follow its ramp */
+  double wob = ramp_next(&a->wow_flt);                  /* in samples */
 
   /* freeze glides (about 10 ms) so engaging it does not click */
   a->dly_frz += (a->dly_frz_target - a->dly_frz) * 0.002;
@@ -424,6 +459,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   int i1 = i0 + 1 >= DLY_SAMPLES ? 0 : i0 + 1;
   double fr = rp - i0;
   double d_out = a->dly[i0] * (1 - fr) + a->dly[i1] * fr;
+  d_out *= 1.0 - (1.0 - frz) * ramp_next(&a->wob_dip);   /* the level dips of flutter: only ever quieter, so the loop's gain stays at most 1; a frozen loop has none */
   /* the loop's two filters: the lowpass (each echo duller) and a 10 Hz DC blocker (so no offset can build up round the loop) */
   double lp = dc_block(&a->dly_dc, onepole_run(&a->dly_damp, a->dly_damp_a, d_out));
 

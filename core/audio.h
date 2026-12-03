@@ -11,6 +11,7 @@
 #define TICK_CHUNKS  15                 /* chunks per control tick: 15 x 16 = 240 samples = 5 ms */
 #define PARAM_MAX    80                 /* room for every parameter register (67 on 27 Nov 2026) */
 #define DLY_SAMPLES  (FEZ_SAMPLE_RATE * 12 + 8)      /* longest delay time is 12 s (2.3 MB as floats) */
+#define WOB_CHUNKS   (DLY_SAMPLES / CHUNK + 4)     /* the tape's speed-error history: one entry a chunk, as long as the longest delay */
 #define SPR_SAMPLES  2048               /* each spring tank's loop is 34 or 41 ms (1632 and 1968 samples) */
 #define SPR_ALLPASS  7
 #define SPR_TANKS    2                  /* the spring is a stereo pair: tank 0 feeds the left ear, tank 1 the right */
@@ -60,8 +61,14 @@ typedef struct {
   double dly_wob, dly_nz_g, dly_frz_target;                  /* per chunk: wobble depth (0..1), hiss gain, freeze (0 or 1) */
   double dly_frz;                                            /* freeze, glided to its target so engaging it does not click */
   double dly_rp;                                             /* where the tape was read last (in samples; wobble included), for the display */
-  double ph_wow, ph_flt, drift;                              /* the tape's wobble: slow wow, fast flutter, random drift */
-  Ramp wow_flt;                                              /* wow plus flutter in samples, worked out once a chunk and ramped */
+  /* the tape's wobble (see begin_chunk): a speed error made of wow, flutter and drift, and its running total, so the read point
+     can move by how far the tape has strayed since one delay ago */
+  double ph_wow[3], ph_flt[3];                               /* wow and flutter: three unrelated frequencies each, so the motion never repeats */
+  double drift, wander;                                      /* random speed error (about 1 Hz) and the slow random change of the wow's depth (about 0.1 Hz) */
+  double wob_sum;                                            /* the speed error added up, in samples of tape */
+  float wob_hist[WOB_CHUNKS]; int wob_pos;                   /* that total as it was each chunk, and the newest entry's index */
+  Ramp wow_flt;                                              /* the read point's move in samples, worked out once a chunk and ramped */
+  Ramp wob_dip;                                              /* the small dips in level that go with flutter (head contact), 0..1 */
   float spr[SPR_TANKS][SPR_SAMPLES]; int spr_w;               /* the two spring tanks' rings, and the one write index they share */
   Svf spr_ap[SPR_TANKS][SPR_ALLPASS]; SvfCoef spr_ap_c[SPR_TANKS][SPR_ALLPASS];
   Svf spr_svf[SPR_TANKS]; SvfCoef spr_c[SPR_TANKS];
