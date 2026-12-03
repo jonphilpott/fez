@@ -117,6 +117,44 @@ void devices_watch(Desk *d) {
 
 static void trig_name(char *out, size_t n, int v) { if (v >= 0 && v < NUM_PULSERS) snprintf(out, n, "P%d", v); else snprintf(out, n, "off"); }
 
+/* The words beside a setting's number: what the value means (a trigger's pulser, a note, a time in ms or Hz, "on" or "off").
+   Worked out from `val`, so the page can show it for the stored value and again for the value modulation has made of it. */
+static void setting_extra(const Desk *d, int addr, int val, char *extra, size_t n) {
+  extra[0] = '\0';
+    if (addr == REG_CATRIG || addr == REG_LZTRIG) trig_name(extra, n, val);
+    else if (addr == REG_CARULE) for (int b = 7; b >= 0; b--) extra[7 - b] = (char)('0' + ((val >> b) & 1)), extra[8] = '\0';
+    else if (addr == REG_LZRHO) snprintf(extra, n, "rho %.1f", lz_rho(val));
+    else if (addr == REG_LZRATE) snprintf(extra, n, "%.1f/s", lz_units_per_sec(val));
+    else if (addr == REG_QON) snprintf(extra, n, "%s", val ? "on" : "off");
+    else if (addr == REG_QSCALE) snprintf(extra, n, "%s", fez_scale_name(val));
+    else if (addr == REG_QROOT) regview_fmt_note(extra, n, val);
+    else if (addr == REG_TMCHANCE) {
+      /* Show what the chance DOES, not the raw flip odds: 0 never flips (locked), 16384 is a coin toss (fully random),
+         and 32767 always flips, which locks again into a loop twice TMLEN long, inverted every other pass. So
+         "how random" peaks in the middle and falls to 0 at both ends. */
+      int rnd = (int)(100.0 - abs(val - 16384) * 100.0 / 16384 + 0.5);
+      if (rnd <= 0) snprintf(extra, n, val < 16384 ? "locked" : "locked, 2x long");
+      else snprintf(extra, n, val > 16384 ? "%d%% random, 2x" : "%d%% random", rnd);
+    }
+    else if (addr >= REG_DLYTIME && addr <= REG_SPRTONE) regview_fmt_param(extra, n, addr, val);      /* the tape delay's and the spring's registers (one run of addresses) */
+    else if (addr == REG_KBOCT) snprintf(extra, n, fez_reg_read(d->synth, REG_KBTYPE) ? "C%d to B%d (unused: ROOT)" : "C%d to B%d", val, val + 1);     /* the two rows of keys */
+    else if (addr == REG_KBTYPE) snprintf(extra, n, "%s", val ? "colour (white keys)" : "chromatic");
+    else if (addr == REG_KBMODE) snprintf(extra, n, "%s", val == 2 ? "pitch only" : val ? "swell (LPG)" : "play notes");
+    else if (addr == REG_KBSWELL) snprintf(extra, n, "%d ms", val);
+    else if (addr == REG_KBCOL) snprintf(extra, n, "%s", fez_reg_read(d->synth, REG_KBTYPE) ? "just intoned" : "(TYPE 0: unused)");
+    else if (addr == REG_KBROOT) { regview_fmt_note(extra, n, val); if (!fez_reg_read(d->synth, REG_KBTYPE)) strcat(extra, " (TYPE 0: unused)"); }
+    else if (addr == REG_STKTYPE) snprintf(extra, n, "%s", val ? "colours (just)" : "scales");
+    else if (addr == REG_STKSCALE) snprintf(extra, n, "%s", fez_reg_read(d->synth, REG_STKTYPE) ? "colour" : fez_scale_name(val));
+    else if (addr == REG_STKROOT) regview_fmt_note(extra, n, val);
+    else if (addr == REG_STKMODE) snprintf(extra, n, "%s", val ? "swell (LPG)" : "play notes");
+    else if (addr == REG_STKSWELL) snprintf(extra, n, "%d ms (D-pad)", val);
+    else if (addr == REG_TMPUL || addr == REG_KBPUL) {
+      size_t l = 0; extra[0] = '\0';
+      for (int p = 0; p < NUM_PULSERS; p++) if ((val >> p) & 1) l += (size_t)snprintf(extra + l, n - l, "%sP%d", l ? " " : "", p);
+      if (!l) snprintf(extra, n, "none");
+    }
+}
+
 /* The settings list of the page at (col, row), `width` cells wide. */
 static void draw_settings(Desk *d, View *v, int sub, int col, int row, int width) {
   int n; const Setting *st = settings_of(sub, &n);
@@ -128,39 +166,16 @@ static void draw_settings(Desk *d, View *v, int sub, int col, int row, int width
     view_text(v, col, row + i, st[i].name, sel ? COL_AMB : COL_FG);
     if (sel && d->dev.in.editing) snprintf(buf, sizeof buf, "%s_", d->dev.in.buf); else snprintf(buf, sizeof buf, "%d", val);
     view_text_right(v, col + nw, 6, row + i, buf, sel && d->dev.in.editing ? COL_AMB : COL_FG);
-    if (st[i].addr == REG_CATRIG || st[i].addr == REG_LZTRIG) trig_name(extra, sizeof extra, val);
-    else if (st[i].addr == REG_CARULE) for (int b = 7; b >= 0; b--) extra[7 - b] = (char)('0' + ((val >> b) & 1)), extra[8] = '\0';
-    else if (st[i].addr == REG_LZRHO) snprintf(extra, sizeof extra, "rho %.1f", lz_rho(val));
-    else if (st[i].addr == REG_LZRATE) snprintf(extra, sizeof extra, "%.1f/s", lz_units_per_sec(val));
-    else if (st[i].addr == REG_QON) snprintf(extra, sizeof extra, "%s", val ? "on" : "off");
-    else if (st[i].addr == REG_QSCALE) snprintf(extra, sizeof extra, "%s", fez_scale_name(val));
-    else if (st[i].addr == REG_QROOT) regview_fmt_note(extra, sizeof extra, val);
-    else if (st[i].addr == REG_TMCHANCE) {
-      /* Show what the chance DOES, not the raw flip odds: 0 never flips (locked), 16384 is a coin toss (fully random),
-         and 32767 always flips, which locks again into a loop twice TMLEN long, inverted every other pass. So
-         "how random" peaks in the middle and falls to 0 at both ends. */
-      int rnd = (int)(100.0 - abs(val - 16384) * 100.0 / 16384 + 0.5);
-      if (rnd <= 0) snprintf(extra, sizeof extra, val < 16384 ? "locked" : "locked, 2x long");
-      else snprintf(extra, sizeof extra, val > 16384 ? "%d%% random, 2x" : "%d%% random", rnd);
-    }
-    else if (st[i].addr >= REG_DLYTIME && st[i].addr <= REG_SPRTONE) regview_fmt_param(extra, sizeof extra, st[i].addr, val);      /* the tape delay's and the spring's registers (one run of addresses) */
-    else if (st[i].addr == REG_KBOCT) snprintf(extra, sizeof extra, fez_reg_read(d->synth, REG_KBTYPE) ? "C%d to B%d (unused: ROOT)" : "C%d to B%d", val, val + 1);     /* the two rows of keys */
-    else if (st[i].addr == REG_KBTYPE) snprintf(extra, sizeof extra, "%s", val ? "colour (white keys)" : "chromatic");
-    else if (st[i].addr == REG_KBMODE) snprintf(extra, sizeof extra, "%s", val == 2 ? "pitch only" : val ? "swell (LPG)" : "play notes");
-    else if (st[i].addr == REG_KBSWELL) snprintf(extra, sizeof extra, "%d ms", val);
-    else if (st[i].addr == REG_KBCOL) snprintf(extra, sizeof extra, "%s", fez_reg_read(d->synth, REG_KBTYPE) ? "just intoned" : "(TYPE 0: unused)");
-    else if (st[i].addr == REG_KBROOT) { regview_fmt_note(extra, sizeof extra, val); if (!fez_reg_read(d->synth, REG_KBTYPE)) strcat(extra, " (TYPE 0: unused)"); }
-    else if (st[i].addr == REG_STKTYPE) snprintf(extra, sizeof extra, "%s", val ? "colours (just)" : "scales");
-    else if (st[i].addr == REG_STKSCALE) snprintf(extra, sizeof extra, "%s", fez_reg_read(d->synth, REG_STKTYPE) ? "colour" : fez_scale_name(val));
-    else if (st[i].addr == REG_STKROOT) regview_fmt_note(extra, sizeof extra, val);
-    else if (st[i].addr == REG_STKMODE) snprintf(extra, sizeof extra, "%s", val ? "swell (LPG)" : "play notes");
-    else if (st[i].addr == REG_STKSWELL) snprintf(extra, sizeof extra, "%d ms (D-pad)", val);
-    else if (st[i].addr == REG_TMPUL || st[i].addr == REG_KBPUL) {
-      size_t l = 0; extra[0] = '\0';
-      for (int p = 0; p < NUM_PULSERS; p++) if ((val >> p) & 1) l += (size_t)snprintf(extra + l, sizeof extra - l, "%sP%d", l ? " " : "", p);
-      if (!l) snprintf(extra, sizeof extra, "none");
-    }
+    setting_extra(d, st[i].addr, val, extra, sizeof extra);
     view_text(v, col + nw + 7, row + i, extra, COL_DIM);
+    /* a register the matrix modulates also shows where modulation has put it now, in magenta at the right edge, as CTRL does */
+    int a = st[i].addr;
+    if (d->synth->param_index[a] >= 0 && a != REG_GATE && d->synth->eff[a] != val) {
+      char now[32];
+      setting_extra(d, a, d->synth->eff[a], now, sizeof now);
+      if (!now[0]) snprintf(now, sizeof now, "%d", d->synth->eff[a]);
+      view_text_right(v, col + width - 9, 8, row + i, now, COL_MAG);
+    }
   }
 }
 
