@@ -28,10 +28,9 @@ The speed test (F2 setup page on a computer, Menu on the handheld) renders four 
 |---|---|
 | MacBook Air 2025, Apple M4 (macOS) | 110.8x |
 | Intel N150 mini-PC (Ubuntu 26.04) | 42.4x |
-| Raspberry Pi 5, no cooler, a second board (Raspberry Pi OS Trixie, 64-bit; 28x to 32x over several runs) | 32x |
+| Raspberry Pi 5, no cooler (Raspberry Pi OS Trixie, 64-bit; 28x to 32x over several runs) | 32x |
 | Raspberry Pi 5 with cooler (Raspberry Pi OS Trixie, 64-bit) | 31.5x |
 | MacBook Air 2014 (Ubuntu 24.04 LTS) | 24.6x |
-| Raspberry Pi 5, no cooler, first board (Raspberry Pi OS Trixie, 64-bit) | 13.2x |
 | TrimUI Brick (NextUI) | 8.2x |
 | Raspberry Pi 3B (Raspberry Pi OS Trixie, 64-bit) | 4.8x |
 | Raspberry Pi Zero W 2 (Raspberry Pi OS Trixie, 64-bit) | 4x |
