@@ -33,6 +33,7 @@ The speed test (F2 setup page on a computer, Menu on the handheld) renders four 
 | Raspberry Pi 5, no cooler (Raspberry Pi OS Trixie, 64-bit) | 13.2x |
 | TrimUI Brick (NextUI) | 8.2x |
 | Raspberry Pi 3B (Raspberry Pi OS Trixie, 64-bit) | 4.8x |
+| Raspberry Pi Zero W 2 (Raspberry Pi OS Trixie, 64-bit) | 4x |
 
 ## What is in it
 
