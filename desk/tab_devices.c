@@ -523,24 +523,26 @@ void desk_gamepad_button(Desk *d, int button) {
 
 /* The stick's picture: the eight directions as a ring of note names (degree numbers for colours) round the centre, the one held lit, and a dot where
    the stick is now. In swell mode a bar along the bottom shows LPG. */
-static void draw_stick(Desk *d, View *v, int pane_w, int prows, int sx, int sy, int swidth) {
+static void draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int sy, int swidth) {
   FezSynth *s = d->synth;
-  int x0 = v->x, y0 = v->y + 2 * v->rh, w = pane_w, h = prows * v->rh, sc = d->scale;
-  int cx = x0 + w / 2, cy = y0 + h / 2, ry = h / 2 - v->rh, rx = ry * 2;     /* an oval, wider than tall, so the names have room */
-  if (rx > w / 2 - 3 * v->cw) rx = w / 2 - 3 * v->cw;
-  gfx_fill(&d->cv, x0, y0, w, h, gfx_colour(COL_PNL));
+  int sc = d->scale, R = side / 2, cx = x0 + R, cy = y0 + R;       /* a circle: its box is square, side pixels each way */
+  int tr = R - v->rh;                                               /* the note names sit on a ring just inside the edge */
+  uint32_t edge = gfx_colour(d->dev.stk_dir >= 0 ? COL_AMB : COL_LINE);
+  for (int k = 0; k < 64; k++) {                                    /* the outline: 64 short straight lines make a smooth circle */
+    double a0 = k * 2 * PI_ / 64, a1 = (k + 1) * 2 * PI_ / 64;
+    gfx_line(&d->cv, cx + (int)(sin(a0) * (R - 1)), cy - (int)(cos(a0) * (R - 1)), cx + (int)(sin(a1) * (R - 1)), cy - (int)(cos(a1) * (R - 1)), edge);
+  }
   for (int dir = 0; dir < 8; dir++) {
     double a = dir * 45.0 * PI_ / 180.0;
     char name[8];
     if (fez_reg_read(s, REG_STKTYPE)) snprintf(name, sizeof name, "%d", dir);   /* colours are just-intoned: a note name would need an offset, so show the degree */
     else regview_fmt_note(name, sizeof name, stick_pitch(d, dir));
-    int tx = cx + (int)(sin(a) * rx) - (int)strlen(name) * v->cw / 2, ty = cy - (int)(cos(a) * ry) - v->rh / 2;
+    int tx = cx + (int)(sin(a) * tr) - (int)strlen(name) * v->cw / 2, ty = cy - (int)(cos(a) * tr) - v->rh / 2;
     gfx_text(&d->cv, tx, ty, name, sc, gfx_colour(dir == d->dev.stk_dir ? COL_MAG : dir == 0 ? COL_GRN : COL_FG));   /* the root in green */
   }
-  int dx = cx + d->dev.stk_x * rx / 2 / 32767, dy = cy - d->dev.stk_y * ry / 2 / 32767;   /* the stick, at half the ring's size */
+  int dx = cx + d->dev.stk_x * tr / 2 / 32767, dy = cy - d->dev.stk_y * tr / 2 / 32767;   /* the stick, at half the ring's size */
   gfx_line(&d->cv, cx, cy, dx, dy, gfx_colour(COL_SEL));
   gfx_fill(&d->cv, dx - sc, dy - sc, 3 * sc, 3 * sc, gfx_colour(d->dev.stk_dir >= 0 ? COL_MAG : COL_DIM));
-  gfx_frame(&d->cv, x0, y0, w, h, gfx_colour(d->dev.stk_dir >= 0 ? COL_AMB : COL_LINE));
   draw_settings(d, v, DEV_STICK, sx, sy, swidth);
   int n; settings_of(DEV_STICK, &n);
   if (fez_reg_read(s, REG_STKMODE) == 1) {
@@ -581,6 +583,7 @@ static void draw_setting_help(Desk *d, View *v, int sub, int room, int compact, 
 
 static void page_draw(Desk *d, View *v, int sub) {
   if (sub < DEV_PAGES) view_pages(v, DEVICE_NAMES, DEV_PAGES, sub);
+  else if (sub == DEV_STICK) { /* one page: the tab bar names it, so no title row */ }
   else if (d->handheld && sub == DEV_DELAY) { /* no title: see top below */ }
   else view_pages(v, &DEVICE_NAMES[sub], 1, 0);
 
@@ -610,13 +613,30 @@ static void page_draw(Desk *d, View *v, int sub) {
     if (prows < 3) { prows = 3; room = 0; }                                  /* squeezed to the smallest picture: the settings fill the screen */
     sx = 0; sy = top + prows + 1; swidth = v->cols - 1;
   }
+  if (sub == DEV_STICK) {
+    /* The picture is a circle in a square box. Beside the settings when the tile is wide enough for both (the box is as tall as
+       the tile, and the settings need 30 columns); otherwise the circle goes on top and the settings run full width under it. */
+    int n; settings_of(sub, &n);
+    int side = v->rows * v->rh - v->rh, beside_w = v->w - 30 * v->cw;      /* minus the help row */
+    if (side <= beside_w) {
+      sx = (side + v->cw - 1) / v->cw + 1; sy = 0; swidth = v->cols - sx - 1;
+      draw_stick(d, v, v->x, v->y, side, sx, sy, swidth);
+    } else {
+      int below = n + 4;                                                   /* settings, LPG bar, pads, a blank row and the help row */
+      side = (v->rows - below) * v->rh;
+      if (side > v->w - 2) side = v->w - 2;
+      sx = 0; sy = v->rows - below + 1; swidth = v->cols - 1;
+      draw_stick(d, v, v->x + (v->w - side) / 2, v->y, side, sx, sy, swidth);
+    }
+    draw_setting_help(d, v, sub, 1, 0, sx, sy, swidth);
+    return;
+  }
   if (prows < 3) return;
   if (sub == DEV_CELLULAR) draw_cellular(d, v, prows, cs, compact, sx, sy, swidth);
   else if (sub == DEV_LORENZ) draw_lorenz(d, v, wide ? pane_w : v->w - 2, prows, sx, sy, swidth);
   else if (sub == DEV_QUANTISER) draw_quantiser(d, v, wide ? pane_w : v->w - 2, prows, sx, sy, swidth);
   else if (sub == DEV_DELAY) { draw_delay(d, v, v->w - 2, prows, top); draw_settings(d, v, DEV_DELAY, sx, sy, swidth); }
   else if (sub == DEV_KEYS) draw_keys(d, v, v->w - 2, prows, sx, sy, swidth);
-  else if (sub == DEV_STICK) draw_stick(d, v, v->w - 2, prows, sx, sy, swidth);
   else draw_turing(d, v, pane_w, prows, sx, sy, swidth);
   draw_setting_help(d, v, sub, room, compact, sx, sy, swidth);
 }

@@ -96,6 +96,9 @@ static void draw_wave(Desk *d, int x0, int y0, int w, int h) {
 }
 
 /* Is voice i making sound right now? A grain while its envelope is up, a continuous voice while its level is up. */
+/* A sounding voice's ink. In colour it is magenta (movement). In a mono mode magenta is only a hair brighter than green,
+   cyan and white text, so it is drawn in red instead: mono turns red into the hottest shade, underlined, which stands out. */
+#define ACTIVE_INK (gfx_mono ? COL_RED : COL_MAG)
 static int voice_active(const FezSynth *s, int i) { return s->audio.buf.vo[i].env > 0.001; }
 
 static void draw_tape_page(Desk *d, View *v) {
@@ -118,7 +121,7 @@ static void draw_tape_page(Desk *d, View *v) {
       if (pos < 0) pos += len;
     }
     int x = x0 + (int)(pos / len * (w - 1));
-    int colour = active ? COL_MAG : COL_DIM;
+    int colour = active ? ACTIVE_INK : COL_DIM;
     gfx_fill(&d->cv, x, y0, 1, h, gfx_colour(colour));
     snprintf(buf, sizeof buf, "%d", i);
     gfx_text(&d->cv, x - GFX_CELL_W * sc / 2, y0 - v->rh + sc, buf, sc, gfx_colour(i == d->bf.voice ? COL_AMB : colour));
@@ -174,7 +177,7 @@ static void draw_voices_page(Desk *d, View *v) {
     if (row >= v->rows - bottom) break;
     if (sel) view_fill(v, 0, row, v->cols - 1, 1, COL_PNL);
     snprintf(buf, sizeof buf, "%d", i);
-    view_text(v, 1, row, buf, voice_active(s, i) ? COL_MAG : sel ? COL_AMB : COL_FG);
+    view_text(v, 1, row, buf, voice_active(s, i) ? ACTIVE_INK : sel ? COL_AMB : COL_FG);
     for (int c = 0; c < 4; c++) {
       int cur = sel && d->bf.cell == c, adjusting = cur && d->bf.mode == BFM_ADJUST, typing = cur && d->bf.mode == BFM_TYPE;
       if (cur) view_fill(v, COLS[c].col, row, COLS[c].width, 1, adjusting ? COL_GRN : COL_AMBD);
