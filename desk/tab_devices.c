@@ -594,7 +594,7 @@ static void page_draw(Desk *d, View *v, int sub) {
   }
   int prows, sx, sy, swidth, room = 1;                                      /* room: the bottom row is free for the setting's help */
   if (compact) { prows = v->rows - 5; sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1; }   /* 5 = the two header rows and the blank and two status rows below */
-  else if (wide) { prows = v->rows - 2; sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1; }
+  else if (wide) { prows = v->rows - 3; sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1; }   /* 3 = the two header rows and the help row */
   else {
     /* Narrow (or top_only): the picture on top, then a blank row, then the text. Rows the text needs under the picture:
        the blank row, the n settings, and each page's own lines below them (delay none; quantiser and keys their live
