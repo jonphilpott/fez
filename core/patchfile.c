@@ -123,6 +123,7 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
   if (version < 3) { fez_reg_write(s, REG_DLYMIX, 9000); fez_reg_write(s, REG_SPRMIX, 8000); }
   if (version < 3) fez_reg_write(s, REG_SPRTONE, 0);              /* SPRTONE came in version 3: 0 is the spring they were made with */
   if (version < 4) fez_reg_write(s, REG_FOLD, 12000);             /* FOLD's default was 12000 until version 4, so such a file left it out */
+  if (version < 5) { fez_reg_write(s, REG_DLYFB, 14000); fez_reg_write(s, REG_DLYLP, 24000); }   /* the delay's feedback and damping defaults until version 5 */
   info->name[0] = info->desc[0] = info->listen[0] = '\0';
 
   /* 2) one line at a time */

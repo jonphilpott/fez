@@ -114,6 +114,13 @@ void test_patchfile(void) {
   CHECK(copy.mem[REG_FOLD] == 500, "version 3: a FOLD line still wins");
   patchfile_read(&copy, "FEZ PATCH 4\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_FOLD] == 0, "version 4: no FOLD line is no fold");
+  /* DLYFB and DLYLP: a file before version 5 that left them out had 14000 and 24000; from version 5 the defaults are no feedback and 8 kHz */
+  patchfile_read(&copy, "FEZ PATCH 4\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_DLYFB] == 14000 && copy.mem[REG_DLYLP] == 24000, "version 4: no delay lines are the old feedback and damping");
+  patchfile_read(&copy, "FEZ PATCH 4\nreg DLYFB 500\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_DLYFB] == 500 && copy.mem[REG_DLYLP] == 24000, "version 4: a DLYFB line still wins");
+  patchfile_read(&copy, "FEZ PATCH 5\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_DLYFB] == 0 && copy.mem[REG_DLYLP] == 29165, "version 5: no delay lines are no feedback and 8 kHz damping");
   patchfile_read(&copy, "FEZ PATCH 2\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_SPRTONE] == 0, "version 2: the old, metallic spring");
   int bad = patchfile_read(&copy, "FEZ PATCH 1\nname X\nreg NOSUCH 5\nreg CUTOFF 123\nbogus line\n", &back, err, sizeof err);

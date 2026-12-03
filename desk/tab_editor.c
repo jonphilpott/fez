@@ -629,7 +629,6 @@ void tab_editor_draw(Desk *d, View *v) {
   /* the handheld lights the word just before the cursor (see the word cursor): [lit_s, lit_e) */
   int lit_e = d->handheld && e->cursor > 0 && !blank_ch(t[e->cursor - 1]) ? e->cursor : -1, lit_s = lit_e;
   while (lit_s > 0 && !blank_ch(t[lit_s - 1])) lit_s--;
-  int row = 0, ls = 0;
   /* while Tab or Up/Down is cycling through the popup, the word it put in the text is still a choice, not settled text:
      draw it the way the popup draws its highlighted row (dark amber, amber letters) until Enter or another key settles it */
   int pick_s = -1, pick_e = -1;
@@ -640,6 +639,7 @@ void tab_editor_draw(Desk *d, View *v) {
       if (pick_e > pick_s && t[pick_e - 1] == ' ') pick_e--;       /* the space Tab added after the word is not part of it */
     }
   }
+  int row = 0, ls = 0;
   for (;;) {
     int le = line_end(t, ls);
     unsigned char colours[BLOCK_SRC_MAX];
@@ -655,9 +655,9 @@ void tab_editor_draw(Desk *d, View *v) {
           if (bad) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_RED);
           int lit = ci >= lit_s && ci < lit_e && v->focused;
           if (lit) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_AMB);
-          char ch[2] = { t[ci], '\0' };
           int picking = ci >= pick_s && ci < pick_e;           /* the word Tab just put in, still open to change */
           if (picking) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_AMBD);
+          char ch[2] = { t[ci], '\0' };
           view_text(v, x, HEADER_ROWS + sr, ch, bad || lit ? COL_BG : picking ? COL_AMB : colours[ci - ls]);
         }
       if (cs + vis_cols > le) { row++; break; }               /* that was the line's last chunk */
