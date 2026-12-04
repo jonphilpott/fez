@@ -85,6 +85,7 @@ int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t 
     int value = a == REG_TMBITS ? (int16_t)s->tm.bits : s->mem[a], dflt = a == REG_TMBITS ? 0x5ac3 : def[a];
     if (list[i].ro || list[i].wo || value == dflt) continue;
     if (a >= REG_PRATE0 && a <= REG_PRATE3) continue;           /* the pulser lines above already hold the rates */
+    if (a >= REG_OSC0 && a <= REG_OSC15) continue;              /* OSC outputs are messages sent, not settings of the patch */
     if (a == REG_LZRATE) continue;                              /* and the lz line below holds the Lorenz speed */
     put(&o, "reg %s %d\n", list[i].name, value);
   }

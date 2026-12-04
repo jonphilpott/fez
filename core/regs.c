@@ -67,7 +67,7 @@ int fez_read(FezSynth *s, int a, int b, unsigned *fault) {
   if (a == REG_SQSTEP) return fez_clamp(s->sq_cur, 0, 7);
   if (a == REG_SQOUT) return s->mem[REG_SQ0 + fez_clamp(s->sq_cur, 0, 7)];  /* SQOUT: the current step's value */
   if (in(a, REG_SQEN, REG_SQDRV) || in(a, REG_SQ0, REG_SQ7)) return s->mem[a];
-  if (in(a, REG_CV0, REG_CV3) || in(a, REG_MP0, REG_MP15) || in(a, REG_SLT0, REG_SLT3) || in(a, REG_SLO0, REG_SLO3) || in(a, REG_S0, REG_S15)) return s->mem[a];
+  if (in(a, REG_CV0, REG_CV3) || in(a, REG_MP0, REG_MP15) || in(a, REG_SLT0, REG_SLT3) || in(a, REG_SLO0, REG_SLO3) || in(a, REG_S0, REG_S15) || in(a, REG_OSC0, REG_OSC15)) return s->mem[a];
   if (in(a, REG_P0, REG_P15)) return s->priv[b][a - REG_P0];                /* P0..P15 belong to the running block */
   if (a == REG_CTR) return s->vm.blocks[b].runs;                          /* the running block's own count (read only) */
   if (a == REG_LFO) return s->lfo_val;                                     /* the LFO and envelope as they stand, as the matrix reads them */
@@ -140,6 +140,15 @@ void fez_write(FezSynth *s, int a, int v, int b, unsigned *fault) {
     return;
   }
   if (in(a, REG_CV0, REG_CV3) || in(a, REG_S0, REG_S15)) { s->mem[a] = (int16_t)v; return; }           /* CV0..CV3 and scratch hold signed values */
+  if (in(a, REG_OSC0, REG_OSC15)) {                                 /* OSC output: keep the value and queue it to be sent */
+    s->mem[a] = (int16_t)v;
+    /* ponytail: a full queue drops the new message. The host empties it every frame (16 ms); a bigger OSC_QUEUE if that is not enough */
+    if (s->osc_out.count < OSC_QUEUE) {
+      int at = (s->osc_out.head + s->osc_out.count++) % OSC_QUEUE;   /* the first free place after the newest, wrapping round */
+      s->osc_out.q[at].n = (uint8_t)(a - REG_OSC0); s->osc_out.q[at].value = (int16_t)v;
+    }
+    return;
+  }
   if (in(a, REG_SLT0, REG_SLT3)) { s->mem[a] = (int16_t)fez_clamp(v, 0, 32767); return; }         /* SLT0..SLT3 */
   if (in(a, REG_P0, REG_P15)) { s->priv[b][a - REG_P0] = (int16_t)v; return; }
   *fault |= FAULT_ADDR;                                           /* read-only registers and unmapped addresses */
@@ -176,6 +185,13 @@ int fez_reg_read(FezSynth *s, int addr) { unsigned ignore = 0; return fez_read(s
    where the patch set it and returns there when the stick springs back. A knob (MIDI) uses only 0..32767. */
 void fez_set_pot(FezSynth *s, int pot, int value) {
   s->mem[REG_MP0 + fez_clamp(pot, 0, 15)] = (int16_t)fez_clamp(value, -32767, 32767);
+}
+
+int fez_osc_pop(FezSynth *s, int *n, int *value) {
+  if (!s->osc_out.count) return 0;
+  *n = s->osc_out.q[s->osc_out.head].n; *value = s->osc_out.q[s->osc_out.head].value;
+  s->osc_out.head = (s->osc_out.head + 1) % OSC_QUEUE; s->osc_out.count--;
+  return 1;
 }
 
 void fez_reg_write(FezSynth *s, int addr, int value) { unsigned ignore = 0; fez_write(s, addr, value, 0, &ignore); }

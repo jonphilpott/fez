@@ -967,7 +967,13 @@ table.keys.words th { color: var(--cyn); }
   <li><b>AUDIO OUTPUT</b>: the sound devices. <b>Enter</b> on one sends the sound there; <b>default</b> follows whatever the system uses. If the saved device is missing when FEZ starts, for example because it is unplugged, the sound goes to the default instead.</li>
   <li><b>MIDI INPUT</b>: the MIDI devices. <b>Enter</b> on one listens to it, and <b>none</b> stops listening. Notes play the <a href="#keyboard">keyboard device</a>, just as the KEYS tab does, so <code>KBNOTE</code>, <code>KBGATE</code> and the <code>KBPUL</code> pulsers follow them.</li>
   <li><b>CHANNEL</b>: <b>Left</b> and <b>Right</b> choose the MIDI channel FEZ hears, 1 to 16, or every one.</li>
-  <li><b>OSC PORT</b>: the network port other programs on this computer send <a href="#osc">OSC</a> to, 9000 unless you change it. <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type a number and press <b>Enter</b>; 0 is <b>off</b>. Beside it, <b>listening</b> means FEZ has the port, and <b>in use</b> means another program had it first: choose another.</li>
+  <li><b>OSC</b> has a block of its own, with three rows:
+    <ul>
+      <li><b>IN PORT</b>: the network port other programs on this computer send <a href="#osc">OSC</a> to, 9000 unless you change it. <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type a number and press <b>Enter</b>; 0 is <b>off</b>. Beside it, <b>listening</b> means FEZ has the port, and <b>in use</b> means another program had it first: choose another.</li>
+      <li><b>OUT HOST</b>: the machine FEZ <a href="#osc-out">sends OSC</a> to. Type its numeric address, such as <code>192.168.1.20</code>, and press <b>Enter</b>; <b>bad</b> beside it means FEZ cannot use it. A new setup sends to this computer (<code>127.0.0.1</code>).</li>
+      <li><b>OUT PORT</b>: the port there, 9001 unless you change it. It is set in the same way as IN PORT.</li>
+    </ul>
+  </li>
   <li><b>LAST MESSAGE</b>: the most recent thing the input sent, such as <code>CC 74 = 90  ch 1</code>, or an OSC message such as <code>OSC /fez/pot 3 0.5</code>. Turn a knob and read its controller number here.</li>
   <li><b>PULSERS</b>: which MIDI controller number (CC) fires each of <code>P0</code> to <code>P3</code>, set the same way as a pot's. They start on CC 20 to 23, and <b>off</b> is below 0. Any value above 0 fires the pulser on the next tick; a value of 0 is ignored, so a button that sends 127 when pressed and 0 when released fires once.</li>
   <li><b>POTS</b>: the sixteen modulation pots, <code>MP0</code> to <code>MP15</code>, which the <a href="#matrix">matrix</a> can route anywhere. For each pot, choose which MIDI controller number (CC) moves it: <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type the number and press <b>Enter</b>. Below 0 is <b>off</b>. A bar shows where each pot is now.</li>
@@ -1017,6 +1023,35 @@ for step in range(101):
 out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
 
 <p>OSC works on macOS, Linux and the handheld, which reads the same <code>setup.txt</code> (its line is <code>osc 9000</code>; it has no F2 page, so edit the file to change the port). It does not work on Windows yet.</p>
+
+<h3 id="osc-out">Sending OSC</h3>
+
+<p>FEZ can also send OSC, to a program on this computer or another machine on the network. Sixteen registers, <code>OSC0</code> to <code>OSC15</code>, do the sending. Writing a number to <code>OSC3</code> sends the message <code>/fez/out/3</code> with that number as a whole number (an int). Every write sends, even if the number has not changed. The numbers run from -32768 to 32767.</p>
+
+<p>How can another program follow the LFO? This line, in a block on a running pulser, sends its value each time the pulser fires:</p>
+
+<pre class="fez"><code><span class="reg">LFO</span> <span class="op">@</span> <span class="reg">OSC0</span> <span class="op">!</span></code></pre>
+
+<ol>
+  <li><code>LFO @</code> reads the LFO as it stands. <span class="stack">Stack: the LFO's value.</span></li>
+  <li><code>OSC0 !</code> writes it to the first output, which sends <code>/fez/out/0</code>. <span class="stack">Stack: empty.</span></li>
+</ol>
+
+<p>Messages leave once a frame, so one can be up to 16 ms late. At most 256 can wait; any more in the same frame are lost. OSC travels over UDP, which does not check that a message arrives, and anyone on the network between the two machines can read it. Patches do not save the OSC registers, so loading a patch sends nothing.</p>
+
+<p>This short Python program prints what FEZ sends to port 9001:</p>
+
+<pre>import socket, struct
+
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+sock.bind(("0.0.0.0", 9001))          # 0.0.0.0: accept from this machine or another
+while True:
+    packet = sock.recv(64)
+    address = packet[:12].rstrip(b"\0").decode()
+    value = struct.unpack(">i", packet[16:20])[0]
+    print(address, value)</pre>
+
+<p>The handheld has no F2 page. To change where it sends, edit the line <code>oscout 127.0.0.1 9001</code> in <code>setup.txt</code>; a port of 0 turns sending off. Like OSC input, sending does not work on Windows yet.</p>
 
 <h3 id="recording">Recording a take</h3>
 
@@ -1858,6 +1893,23 @@ block 0                     its code; lines start "> "
 <tr class="ref-row"><td class="name" id="r-MP13">MP13</td><td class="addr">573</td><td class="def"></td><td class="def">read only</td><td>Modulation pot, read only, matrix source</td></tr>
 <tr class="ref-row"><td class="name" id="r-MP14">MP14</td><td class="addr">574</td><td class="def"></td><td class="def">read only</td><td>Modulation pot, read only, matrix source</td></tr>
 <tr class="ref-row"><td class="name" id="r-MP15">MP15</td><td class="addr">575</td><td class="def"></td><td class="def">read only</td><td>Modulation pot, read only, matrix source</td></tr>
+<tr class="grp"><th colspan="5">OSC OUT</th></tr>
+<tr class="ref-row"><td class="name" id="r-OSC0">OSC0</td><td class="addr">576</td><td class="def"></td><td class="def">signed</td><td>OSC output 0: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC1">OSC1</td><td class="addr">577</td><td class="def"></td><td class="def">signed</td><td>OSC output 1: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC2">OSC2</td><td class="addr">578</td><td class="def"></td><td class="def">signed</td><td>OSC output 2: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC3">OSC3</td><td class="addr">579</td><td class="def"></td><td class="def">signed</td><td>OSC output 3: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC4">OSC4</td><td class="addr">580</td><td class="def"></td><td class="def">signed</td><td>OSC output 4: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC5">OSC5</td><td class="addr">581</td><td class="def"></td><td class="def">signed</td><td>OSC output 5: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC6">OSC6</td><td class="addr">582</td><td class="def"></td><td class="def">signed</td><td>OSC output 6: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC7">OSC7</td><td class="addr">583</td><td class="def"></td><td class="def">signed</td><td>OSC output 7: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC8">OSC8</td><td class="addr">584</td><td class="def"></td><td class="def">signed</td><td>OSC output 8: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC9">OSC9</td><td class="addr">585</td><td class="def"></td><td class="def">signed</td><td>OSC output 9: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC10">OSC10</td><td class="addr">586</td><td class="def"></td><td class="def">signed</td><td>OSC output 10: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC11">OSC11</td><td class="addr">587</td><td class="def"></td><td class="def">signed</td><td>OSC output 11: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC12">OSC12</td><td class="addr">588</td><td class="def"></td><td class="def">signed</td><td>OSC output 12: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC13">OSC13</td><td class="addr">589</td><td class="def"></td><td class="def">signed</td><td>OSC output 13: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC14">OSC14</td><td class="addr">590</td><td class="def"></td><td class="def">signed</td><td>OSC output 14: each write sends the value out</td></tr>
+<tr class="ref-row"><td class="name" id="r-OSC15">OSC15</td><td class="addr">591</td><td class="def"></td><td class="def">signed</td><td>OSC output 15: each write sends the value out</td></tr>
 </tbody></table>
 </section>
 

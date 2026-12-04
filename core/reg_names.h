@@ -235,5 +235,21 @@ enum {
   REG_MP13 = 573,
   REG_MP14 = 574,
   REG_MP15 = 575,
+  REG_OSC0 = 576,             /* OSC outputs: a write is sent to another program (signed); the first of the OSC OUT group */
+  REG_OSC1 = 577,
+  REG_OSC2 = 578,
+  REG_OSC3 = 579,
+  REG_OSC4 = 580,
+  REG_OSC5 = 581,
+  REG_OSC6 = 582,
+  REG_OSC7 = 583,
+  REG_OSC8 = 584,
+  REG_OSC9 = 585,
+  REG_OSC10 = 586,
+  REG_OSC11 = 587,
+  REG_OSC12 = 588,
+  REG_OSC13 = 589,
+  REG_OSC14 = 590,
+  REG_OSC15 = 591,
 };
 #endif

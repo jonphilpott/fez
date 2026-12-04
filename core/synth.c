@@ -91,6 +91,7 @@ static void reset_machine(FezSynth *s) {
 
   /* 5) queues: a new patch starts with an empty buffer, so the last patch's audio cannot play back */
   s->buf_q_head = s->buf_q_count = 0; s->gate_q_head = s->gate_q_count = 0;
+  s->osc_out.head = s->osc_out.count = 0;
   fez_push_buf_event(s, EV_CLEAR, 0);
   s->fx_clear = 1;                            /* and the effects start cold too: no tail from the last patch */
 }

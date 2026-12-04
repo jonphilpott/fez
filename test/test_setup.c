@@ -1,6 +1,7 @@
 /* The F2 setup page's two jobs that need no hardware: the settings survive a write and read back, and MIDI bytes do the
    right thing (notes play the keyboard device, CCs move the pots in each of the three modes). The device code itself
    (midi.c) talks to the operating system and is not built into the tests. */
+#include "patchfile.h"
 #include <stdio.h>
 #include <string.h>
 #include "desk.h"
@@ -17,7 +18,7 @@ void test_setup(void) {
   /* 1) the settings as text, and back */
   Setup a; setup_defaults(&a);
   snprintf(a.audio, SETUP_NAME, "MacBook Pro Speakers"); snprintf(a.midi, SETUP_NAME, "Arturia BeatStep");
-  a.chan = 3; a.pad_swap = 0; a.switch_p3 = 1; a.mono = 2; a.osc_port = 0; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
+  a.chan = 3; a.pad_swap = 0; a.switch_p3 = 1; a.mono = 2; a.osc_port = 0; snprintf(a.osc_out_host, sizeof a.osc_out_host, "10.0.0.7"); a.osc_out_port = 1234; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
   char text[2048]; setup_write(&a, text, sizeof text);
   Setup b; setup_read(&b, text);
   CHECK(!memcmp(&a, &b, sizeof a), "the setup survives a write and read back (names with spaces too)");
@@ -26,6 +27,7 @@ void test_setup(void) {
   CHECK(b.switch_p3 == 0, "a setup file with no switchp3 line leaves the slide switch alone");
   CHECK(b.pad_swap == 1, "a setup file with no padswap line swaps A/B and X/Y, as the Brick needs");
   CHECK(b.osc_port == OSC_PORT, "a setup file with no osc line listens on the usual port");
+  CHECK(!strcmp(b.osc_out_host, "127.0.0.1") && b.osc_out_port == OSC_OUT_PORT, "with no oscout line it sends to this computer");
 
   /* 2) notes, with running status (the second note has no status byte) and a clock tick in the middle of a message */
   unsigned char on[] = { 0x90, 60, 100, 64, 100 };
@@ -106,7 +108,34 @@ void test_setup(void) {
   d.setup_row = 5; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, speed test, default, none, channel, OSC */
   desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.osc_port == 8999, "Left steps the OSC port down");
   desk_text(&d, '7'); desk_text(&d, '0'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_port == 70, "a typed port is taken on Enter");
+  d.setup_open = 1; d.setup_row = 6;                          /* the next two rows: where OSC output goes */
+  for (const char *c = "192.168.100.200"; *c; c++) desk_text(&d, *c);
+  desk_key(&d, KEY_ENTER, 0); CHECK(!strcmp(d.setup.osc_out_host, "192.168.100.200"), "a typed host is taken on Enter, all 15 characters");
+  desk_key(&d, KEY_DOWN, 0); desk_text(&d, '5'); desk_text(&d, '7'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_out_port == 57, "and a typed output port");
+  desk_draw(&d);
   desk_key(&d, KEY_ESC, 0); CHECK(!d.setup_open, "Esc closes it");
+
+  /* OSC output: writes to OSC0..OSC15 queue in order, and become "/fez/out/N value" */
+  { int n = -1, v = 0; unsigned f = 0;
+    fez_load_blank(&s);
+    CHECK(!fez_osc_pop(&s, &n, &v), "a blank patch has nothing to send");
+    fez_write(&s, REG_OSC3, -5, 0, &f); fez_write(&s, REG_OSC3, -5, 0, &f); fez_write(&s, REG_OSC15, 32767, 0, &f);
+    CHECK(!f && fez_reg_read(&s, REG_OSC3) == -5, "OSC registers hold signed values and read back");
+    CHECK(fez_osc_pop(&s, &n, &v) && n == 3 && v == -5, "the first write comes out first");
+    CHECK(fez_osc_pop(&s, &n, &v) && n == 3 && v == -5, "a repeated value is sent again");
+    CHECK(fez_osc_pop(&s, &n, &v) && n == 15 && v == 32767 && !fez_osc_pop(&s, &n, &v), "then the last, then none");
+    for (int i = 0; i < OSC_QUEUE + 10; i++) fez_write(&s, REG_OSC0, i, 0, &f);
+    int count = 0, last = -1; while (fez_osc_pop(&s, &n, &v)) { count++; last = v; }
+    CHECK(count == OSC_QUEUE && last == OSC_QUEUE - 1, "a full queue keeps the oldest and drops the rest");
+    static char text[65536]; PatchInfo info = { 0 };
+    fez_write(&s, REG_OSC2, 9, 0, &f);
+    CHECK(patchfile_write(&s, &info, text, sizeof text) > 0 && !strstr(text, "OSC2"), "patches do not save OSC outputs");
+    fez_load_blank(&s); CHECK(!fez_osc_pop(&s, &n, &v) && fez_reg_read(&s, REG_OSC2) == 0, "a load drops what was waiting");
+    unsigned char b[OSC_MSG];
+    static const unsigned char want[OSC_MSG] = { '/','f','e','z','/','o','u','t','/','3',0,0, ',','i',0,0, 0xff,0xff,0xff,0xfb };
+    CHECK(desk_osc_encode(b, 3, -5) == OSC_MSG && !memcmp(b, want, OSC_MSG), "the bytes of /fez/out/3 -5");
+    desk_osc_encode(b, 15, 258); CHECK(!strcmp((char *)b, "/fez/out/15") && b[18] == 1 && b[19] == 2, "and of /fez/out/15 258");
+  }
 
   /* 7) Ctrl+7 8 9 0 fire pulsers P0..P3 from any tab */
   s.vm.pending = 0; desk_key(&d, '7', MOD_CTRL); CHECK(s.vm.pending == 1, "Ctrl+7 fires P0");

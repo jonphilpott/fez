@@ -196,8 +196,15 @@ static void setup_load(void) {
   setup_read(&desk.setup, text);
 }
 
-/* Listen for OSC on the saved port (or stop, for port 0), and tell the F2 page how it went. */
+/* Listen for OSC on the saved port and send to the saved host and port (port 0 stops either), and tell the F2 page how it
+   went. */
 static void osc_start(void) {
+  osc_out_close();
+  desk.osc_out_state = 0;
+  if (desk.setup.osc_out_port) {
+    desk.osc_out_state = osc_out_open(desk.setup.osc_out_host, desk.setup.osc_out_port) == 0 ? 1 : -1;
+    if (desk.osc_out_state < 0) fprintf(stderr, "osc: cannot send to %s:%d\n", desk.setup.osc_out_host, desk.setup.osc_out_port);
+  }
   osc_close();
   desk.osc_state = 0;
   if (!desk.setup.osc_port) return;
@@ -792,7 +799,15 @@ int main(int argc, char **argv) {
     desk.peak = out_peak; desk.cpu = cpu_avg; desk.cpu_peak = cpu_peak + lock_peak / buffer_secs; desk.clip = clip_left > 0;
     desk_tick(&desk, (double)(now - last_frame));
     if (brick_mode) pad_tick(&pad);
+    /* OSC output: copy out what blocks wrote to OSC0..OSC15 since the last frame. It shares this lock rather than taking
+       one of its own, which could mean waiting for the audio callback a second time every frame. */
+    static struct { int n, value; } osc_msg[OSC_QUEUE];
+    int osc_count = 0;
+    while (osc_count < OSC_QUEUE && fez_osc_pop(desk.synth, &osc_msg[osc_count].n, &osc_msg[osc_count].value)) osc_count++;
+    Uint64 lock_t1 = SDL_GetPerformanceCounter();            /* the lock's time ends here: the sending below is not part of it */
     SDL_UnlockAudioDevice(dev);
+    /* ... and send it without the lock. ponytail: up to 16 ms late, as MIDI in; a sending thread if timing matters */
+    for (int i = 0; i < osc_count; i++) { unsigned char b[OSC_MSG]; osc_out_send(b, desk_osc_encode(b, osc_msg[i].n, osc_msg[i].value)); }
     /* 2) Without the lock: the drawing. It takes a millisecond or two here and much longer on a small ARM board, and with the
        lock held the sound had to wait for it. The screens only READ the synth (nothing in desk_draw or pad_draw writes to
        it), so the worst a race can do is show a value the audio thread is halfway through changing: one frame of the
@@ -807,7 +822,7 @@ int main(int argc, char **argv) {
     gfx_mono_pass(&desk.cv);
     double draw_secs = (double)(SDL_GetPerformanceCounter() - draw_t0) / (double)SDL_GetPerformanceFrequency();
     {                                                        /* the lock just held, kept as the worst for CPU_PEAK_HOLD seconds */
-      double held = (double)(draw_t0 - lock_t0) / (double)SDL_GetPerformanceFrequency();
+      double held = (double)(lock_t1 - lock_t0) / (double)SDL_GetPerformanceFrequency();
       lock_left -= (now - last_frame) / 1000.0;
       if (held >= lock_peak || lock_left <= 0) { lock_peak = held; lock_left = CPU_PEAK_HOLD; }
       static Uint32 last_log;                                 /* FEZ_LOAD_LOG=1: once a second, the two parts of the white marker */

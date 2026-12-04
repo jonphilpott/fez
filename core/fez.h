@@ -17,6 +17,7 @@
 #include "audio.h"
 
 #define FEZ_PI       3.14159265358979323846   /* M_PI is not in strict C99 */
+#define OSC_QUEUE    256       /* OSC output messages that can wait to be sent */
 #define NUM_REGS     640       /* the register file: addresses 0..639 */
 #define NUM_PULSERS  4
 #define FEZ_RING 16                  /* recent rows each device keeps for its picture (see ca.hist, tm.hist) */
@@ -63,6 +64,11 @@ typedef struct FezSynth {
   unsigned sw_run;                /* blocks asked to run on the next tick by writing RUN */
   unsigned long tick_count;
 
+  /* ---- OSC output ---- */
+  /* Writes to OSC0..OSC15 waiting to be sent. The core makes no OS calls (and blocks run on the audio thread), so a write
+     only joins this queue; the host takes messages out with fez_osc_pop. A ring: `head` is the oldest, `count` how many. */
+  struct { struct { uint8_t n; int16_t value; } q[OSC_QUEUE]; int head, count; } osc_out;
+
   /* ---- modulation matrix ---- */
   RouteDef routes[MAX_ROUTES];
   int nroutes;
@@ -108,6 +114,9 @@ void fez_reg_write(FezSynth *s, int addr, int value);
 /* Set modulation pot n (0..15) to value (0..32767). The pots are read only to code, so this is how a knob or a MIDI controller
    moves one: the host calls it, the matrix reads it (sources MP0..MP15). Out-of-range arguments are clamped. */
 void fez_set_pot(FezSynth *s, int pot, int value);
+/* Take the oldest waiting OSC output message: which register (0..15 for OSC0..OSC15) and the value written. Returns 0 if
+   none waits. */
+int fez_osc_pop(FezSynth *s, int *n, int *value);
 
 /* ---- time ---- */
 void fez_tick(FezSynth *s, double dt_ms);               /* advance the control side by dt_ms milliseconds */

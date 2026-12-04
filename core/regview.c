@@ -12,7 +12,8 @@ const RegGroup REG_GROUPS[] = {
   { "MOD VOICE", REG_MDPITCH }, { "DELAY", REG_DLYTIME },  { "SLEW", REG_SLT0 },        { "SCRATCH", REG_S0 },
   { "CELLULAR", REG_CARULE },  { "LORENZ", REG_LZRATE },  { "SEQUENCER", REG_SQSTEP }, { "BUFFER", REG_BWMODE },
   { "GRAINS", REG_GPOS0 },     { "PULSERS", REG_PRATE0 },    { "QUANTISER", REG_QON },    { "TURING", REG_TMPUL },
-  { "KEYBOARD", REG_KBMODE }, { "STICK", REG_STKTYPE }, { "POTS", REG_MP0 } };
+  { "KEYBOARD", REG_KBMODE }, { "STICK", REG_STKTYPE }, { "POTS", REG_MP0 },
+  { "OSC OUT", REG_OSC0 } };
 const int REG_GROUP_COUNT = (int)(sizeof REG_GROUPS / sizeof REG_GROUPS[0]);
 
 int regview_list(RegEntry *out, int max) {
@@ -24,7 +25,7 @@ int regview_list(RegEntry *out, int max) {
     RegEntry e;
     e.name = NAME_TABLE[i].name; e.addr = a;
     e.ro = a == REG_LFO || a == REG_ENV || a == REG_NOISE || a == REG_LEVEL || (a >= REG_MP0 && a <= REG_MP15) || (a >= REG_SLO0 && a <= REG_SLO3) || (a >= REG_CACOUNT && a <= REG_CADENS) || a == REG_CABIT || (a >= REG_LZX && a <= REG_LZZ) || a == REG_SQOUT || a == REG_BWPOS || a == REG_BWSTAT || a == REG_TMOUT || a == REG_KBNOTE || a == REG_KBGATE;
-    e.is_signed = a == REG_LFO || a == REG_NOISE || (a >= REG_CV0 && a <= REG_CV3) || (a >= REG_S0 && a <= REG_S15);
+    e.is_signed = a == REG_LFO || a == REG_NOISE || (a >= REG_CV0 && a <= REG_CV3) || (a >= REG_S0 && a <= REG_S15) || (a >= REG_OSC0 && a <= REG_OSC15);
     e.wo = a == REG_CASTEP || a == REG_LZSEED || a == REG_GATE || a == REG_SQCLK || a == REG_BWTRIG || a == REG_GTRIG || a == REG_GSTOP || a == REG_TMSTEP || a == REG_RUN;
     int k = n++;
     while (k > 0 && out[k - 1].addr > a) { out[k] = out[k - 1]; k--; }

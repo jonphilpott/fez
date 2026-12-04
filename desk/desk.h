@@ -74,13 +74,15 @@ typedef struct {
 
 /* A number (or a note name) being typed into a cell, shared by every tab that takes typed values. `editing` is 1 from the
    first character until Enter, Esc or a move ends it. See entry_add and friends in desk.c. */
-typedef struct { char buf[8]; int len, editing; } Entry;
+typedef struct { char buf[16]; int len, editing; } Entry;   /* 16: room for an IP address on the setup page */
 
 /* The F2 setup page (setup.c): the audio output, the MIDI input, and which MIDI controller (CC) moves each pot. Saved by
    main.c in ~/FEZ/setup.txt, not in patches: it belongs to the machine and its controllers, not to the sound. */
 #define NUM_POTS    16                       /* MP0..MP15 */
 #define SETUP_DEVS  16                       /* devices listed */
 #define SETUP_NAME  96                       /* characters in a device name */
+#define OSC_OUT_PORT 9001                    /* the port a new setup sends OSC to (OSC0..OSC15), on this computer */
+#define OSC_MSG     20                       /* bytes in one outgoing OSC message (desk_osc_encode) */
 #define OSC_PORT    9000                     /* the OSC port a new setup listens on (osc.c; the F2 page changes it) */
 enum { CC_ABS, CC_REL64, CC_REL2C, CC_MODES };   /* a pot's CC: 0..127 is the position; or an encoder's relative steps (see setup.c) */
 typedef struct {
@@ -95,6 +97,8 @@ typedef struct {
                                                 does nothing in FEZ. A checkbox in the handheld's Menu. */
   int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */
   int osc_port;                              /* the UDP port OSC arrives on, on 127.0.0.1 only; 0 = off */
+  char osc_out_host[16];                     /* where OSC0..OSC15 are sent: an IPv4 address such as 192.168.1.20 */
+  int osc_out_port;                          /* ... and the UDP port there; 0 = off */
 } Setup;
 
 /* One setting on a device or buffer page: its label, register, range, and the step for a key press (coarse with Shift). */
@@ -145,6 +149,7 @@ typedef struct Desk {
   double bench_score;            /* its last result: how many times faster than real time the synth rendered; 0 = not run yet */
   char midi_last[48];            /* the last MIDI or OSC message, shown on the setup page so you can see what a knob sends */
   int osc_state;                 /* set by main.c: 1 listening, 0 off, -1 the port could not be opened (another program has it) */
+  int osc_out_state;             /* set by main.c: 1 sending, 0 off, -1 the address is not an IPv4 address (or no sockets here) */
   int rec_toggle;                /* Ctrl+T sets this; main.c starts or stops the recording (it owns the file) and clears it */
   int recording; double rec_secs;/* set by main.c while a take runs: the status bar shows REC and the time */
   volatile int muted;            /* global mute (Shift+Esc): the app fades the output to silence; the synth keeps running. Read by the audio thread, hence volatile. */
@@ -293,6 +298,7 @@ int  setup_write(const Setup *s, char *out, int cap);  /* the setup as text; ret
 void setup_read(Setup *s, const char *text);           /* and back (unknown or bad lines are skipped) */
 void desk_midi_bytes(Desk *d, const unsigned char *b, int n);   /* MIDI bytes as they arrived: notes play, CCs move pots. Call with the audio locked. */
 void desk_osc_packet(Desk *d, const unsigned char *b, int n);   /* one OSC packet: /fez/pot moves a pot, /fez/pulse fires a pulser. Call with the audio locked. */
+int desk_osc_encode(unsigned char out[OSC_MSG], int n, int value);   /* the message "/fez/out/N value" as bytes; returns its length */
 void ctrl_build_rows(Desk *d);            /* once, after d->regs is filled: the CTRL list with its headings */
 const char *ctrl_heading_name(int h);     /* the name of group heading h, where a heading row in d->crow is stored as -(h + 1) */
 void tab_scope_draw(Desk *d, View *v);    void tab_scope_key(Desk *d, int key, int mods);    void tab_scope_text(Desk *d, int ch);

@@ -37,11 +37,13 @@ void setup_defaults(Setup *s) {
   for (int i = 0; i < NUM_PULSERS; i++) s->pulse_cc[i] = PULSE_CC + i;
   s->pad_swap = 1;
   s->osc_port = OSC_PORT;
+  snprintf(s->osc_out_host, sizeof s->osc_out_host, "127.0.0.1");
+  s->osc_out_port = OSC_OUT_PORT;
 }
 
 int setup_write(const Setup *s, char *out, int cap) {
-  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nscreen %s\nosc %d\n",
-                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, GFX_MONO_NAMES[s->mono], s->osc_port);
+  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nscreen %s\nosc %d\noscout %s %d\n",
+                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, GFX_MONO_NAMES[s->mono], s->osc_port, s->osc_out_host, s->osc_out_port);
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
     else n += snprintf(out + n, (size_t)(cap - n), "pot %d %d %s\n", i, s->pot[i].cc, MODE_NAMES[s->pot[i].mode]);
@@ -69,6 +71,7 @@ void setup_read(Setup *s, const char *text) {
     else if (sscanf(line, "channel %d", &ch) == 1) s->chan = fez_clamp(ch, 0, 16);
     else if (sscanf(line, "padswap %d", &ch) == 1) s->pad_swap = ch != 0;
     else if (sscanf(line, "switchp3 %d", &ch) == 1) s->switch_p3 = ch != 0;
+    else if (sscanf(line, "oscout %15s %d", a, &ch) == 2) { snprintf(s->osc_out_host, sizeof s->osc_out_host, "%s", a); s->osc_out_port = fez_clamp(ch, 0, 65535); }
     else if (sscanf(line, "osc %d", &ch) == 1) s->osc_port = fez_clamp(ch, 0, 65535);
     else if (sscanf(line, "screen %15s", a) == 1) { for (int k = 0; k < GFX_MONO_MODES; k++) if (!strcmp(a, GFX_MONO_NAMES[k])) s->mono = k; }
     else if (sscanf(line, "pulse %d %15s", &i, a) == 2 && i >= 0 && i < NUM_PULSERS)
@@ -205,12 +208,24 @@ void desk_osc_packet(Desk *d, const unsigned char *b, int n) {
     d->synth->vm.pending |= 1u << k;                                  /* on the next tick, as TRIG does */
 }
 
+/* The message FEZ sends when OSCn is written: the address "/fez/out/n", the type tags ",i" (one int), then the value in 4
+   bytes, big-endian. As above, each string ends with a zero and is padded to a multiple of 4: both addresses ("/fez/out/3"
+   and "/fez/out/15") pad to 12 bytes, so every message is OSC_MSG (20) bytes long. */
+int desk_osc_encode(unsigned char out[OSC_MSG], int n, int value) {
+  memset(out, 0, OSC_MSG);                                             /* the padding zeros */
+  snprintf((char *)out, 12, "/fez/out/%d", fez_clamp(n, 0, 15));
+  memcpy(out + 12, ",i", 2);
+  unsigned u = (unsigned)value;                                        /* a negative value becomes its two's complement bits, as OSC wants */
+  for (int i = 0; i < 4; i++) out[16 + i] = (unsigned char)(u >> (24 - 8 * i));   /* highest byte first */
+  return OSC_MSG;
+}
+
 /* ---------------------------------------------------------------- the page
 
    The rows, top to bottom (Up/Down walks them in this order): the screen; the speed test; "default" and each audio device; "none" and
-   each MIDI input; the channel; the OSC port; the four pulsers; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
-enum { R_SCREEN, R_BENCH, R_AUDIO, R_MIDI, R_CHAN, R_OSC, R_PULSE, R_POT };
-static int row_count(const Desk *d) { return 2 + d->n_audio + 1 + d->n_midi + 2 + NUM_PULSERS + NUM_POTS; }
+   each MIDI input; the channel; the OSC port; the OSC output's host and port; the four pulsers; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
+enum { R_SCREEN, R_BENCH, R_AUDIO, R_MIDI, R_CHAN, R_OSC, R_OUTHOST, R_OUTPORT, R_PULSE, R_POT };
+static int row_count(const Desk *d) { return 2 + d->n_audio + 1 + d->n_midi + 4 + NUM_PULSERS + NUM_POTS; }
 static int row_kind(const Desk *d, int r, int *index) {                       /* index: -1 for default / none, else the device or pot */
   if (r == 0) { *index = 0; return R_SCREEN; }
   if (r == 1) { *index = 0; return R_BENCH; }
@@ -221,7 +236,9 @@ static int row_kind(const Desk *d, int r, int *index) {                       /*
   r -= 1 + d->n_midi;
   if (r == 0) { *index = 0; return R_CHAN; }
   if (r == 1) { *index = 0; return R_OSC; }
-  r -= 2;
+  if (r == 2) { *index = 0; return R_OUTHOST; }
+  if (r == 3) { *index = 0; return R_OUTPORT; }
+  r -= 4;
   if (r < NUM_PULSERS) { *index = r; return R_PULSE; }
   *index = r - NUM_PULSERS; return R_POT;
 }
@@ -259,6 +276,7 @@ void desk_setup_key(Desk *d, int key, int mods) {
       int dir = key == KEY_RIGHT ? 1 : -1;
       if (kind == R_CHAN) { d->setup.chan = fez_clamp(d->setup.chan + dir, 0, 16); saved(d, SETUP_SAVE); }
       else if (kind == R_OSC) { d->setup.osc_port = fez_clamp(d->setup.osc_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
+      else if (kind == R_OUTPORT) { d->setup.osc_out_port = fez_clamp(d->setup.osc_out_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
       else if (kind == R_SCREEN) { d->setup.mono = (d->setup.mono + dir + GFX_MONO_MODES) % GFX_MONO_MODES; saved(d, SETUP_SAVE); }
       else if (kind == R_PULSE) {                                              /* -1 is "off", below CC 0 */
         d->setup.pulse_cc[idx] = fez_clamp(d->setup.pulse_cc[idx] + dir * big, -1, 127);
@@ -280,6 +298,12 @@ void desk_setup_key(Desk *d, int key, int mods) {
       } else if (kind == R_POT && d->setup_in.editing) {
         d->setup.pot[idx].cc = fez_clamp(atoi(d->setup_in.buf), 0, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
+      } else if (kind == R_OUTHOST && d->setup_in.editing) {
+        snprintf(d->setup.osc_out_host, sizeof d->setup.osc_out_host, "%s", d->setup_in.buf);
+        entry_clear(&d->setup_in); saved(d, SETUP_OSC);
+      } else if (kind == R_OUTPORT && d->setup_in.editing) {
+        d->setup.osc_out_port = fez_clamp(atoi(d->setup_in.buf), 0, 65535);
+        entry_clear(&d->setup_in); saved(d, SETUP_OSC);
       } else if (kind == R_OSC && d->setup_in.editing) {
         d->setup.osc_port = fez_clamp(atoi(d->setup_in.buf), 0, 65535);
         entry_clear(&d->setup_in); saved(d, SETUP_OSC);
@@ -292,7 +316,8 @@ void desk_setup_key(Desk *d, int key, int mods) {
 void desk_setup_text(Desk *d, int ch) {
   int idx, kind = row_kind(d, d->setup_row, &idx);
   if ((kind == R_POT || kind == R_PULSE) && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 3);
-  else if (kind == R_OSC && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 5);
+  else if ((kind == R_OSC || kind == R_OUTPORT) && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 5);
+  else if (kind == R_OUTHOST && ((ch >= '0' && ch <= '9') || ch == '.')) entry_add(&d->setup_in, ch, 15);
   else if (kind == R_POT && ch == ' ') { d->setup.pot[idx].mode = (d->setup.pot[idx].mode + 1) % CC_MODES; saved(d, SETUP_SAVE); }
   else if (ch == 'r' || ch == 'R') desk_setup_open(d);                        /* look for devices again (one was just plugged in) */
 }
@@ -340,7 +365,7 @@ void desk_setup_draw(Desk *d) {
   else view_text(&v, 0, row, "Run the speed test", sel ? COL_AMB : COL_FG);
   row++;
   r++;
-  if (sel) view_text(&v, 0, row++, "Enter: run (4 s, sound stops)", COL_DIM);
+  view_text(&v, 0, row++, "Enter: run (4 s, sound stops)", COL_DIM);      /* always there, so the rows below never move */
   row++;
   view_text(&v, 0, row++, "AUDIO OUTPUT", COL_MAG);
   device_row(d, &v, 0, row++, r++, "default (the system's choice)", d->setup.audio[0] == '\0');
@@ -359,20 +384,36 @@ void desk_setup_draw(Desk *d) {
   if (d->setup.chan) snprintf(buf, sizeof buf, "CHANNEL  %d", d->setup.chan); else snprintf(buf, sizeof buf, "CHANNEL  every one");
   view_text(&v, 0, row++, buf, sel ? COL_AMB : COL_FG);
   r++;
-  sel = r == d->setup_row;                                                     /* the OSC port, and whether it is open */
+  row++;
+  view_text(&v, 0, row++, "OSC", COL_MAG);                                      /* its own block, apart from MIDI */
+  sel = r == d->setup_row;                                                     /* the port listened on, and whether it is open */
   if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
-  if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OSC PORT %s_", d->setup_in.buf);
-  else if (d->setup.osc_port) snprintf(buf, sizeof buf, "OSC PORT %d", d->setup.osc_port);
-  else snprintf(buf, sizeof buf, "OSC PORT off");
+  if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "IN PORT  %s_", d->setup_in.buf);
+  else if (d->setup.osc_port) snprintf(buf, sizeof buf, "IN PORT  %d", d->setup.osc_port);
+  else snprintf(buf, sizeof buf, "IN PORT  off");
   view_text(&v, 0, row, buf, sel ? COL_AMB : COL_FG);
   if (d->setup.osc_port && d->osc_state) view_text(&v, 20, row, d->osc_state > 0 ? "listening" : "in use", d->osc_state > 0 ? COL_GRN : COL_RED);
+  row++; r++;
+  sel = r == d->setup_row;                                                     /* where OSC0..OSC15 are sent */
+  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
+  if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OUT HOST %s_", d->setup_in.buf);
+  else snprintf(buf, sizeof buf, "OUT HOST %s", d->setup.osc_out_host);
+  view_text(&v, 0, row, buf, sel ? COL_AMB : COL_FG);
+  if (d->osc_out_state < 0) view_text(&v, 26, row, "bad", COL_RED);
+  row++; r++;
+  sel = r == d->setup_row;
+  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
+  if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OUT PORT %s_", d->setup_in.buf);
+  else if (d->setup.osc_out_port) snprintf(buf, sizeof buf, "OUT PORT %d", d->setup.osc_out_port);
+  else snprintf(buf, sizeof buf, "OUT PORT off");
+  view_text(&v, 0, row, buf, sel ? COL_AMB : COL_FG);
   row++; r++;
   row++;
   view_text(&v, 0, row++, "LAST MESSAGE", COL_MAG);
   view_text(&v, 0, row++, d->midi_last[0] ? d->midi_last : "(nothing yet)", d->midi_last[0] ? COL_MAG : COL_DIM);
   row++;
   view_text(&v, 0, row++, "Enter use a device   R look again", COL_DIM);
-  view_text(&v, 0, row++, "OSC port: Left/Right, or type, Enter", COL_DIM);
+  view_text(&v, 0, row++, "OSC: type a port or host, Enter", COL_DIM);
 
   /* 2. the pulsers: the CC that fires each one */
   int col = wide ? COLW + 2 : 0, prow = wide ? 2 : row + 1;
