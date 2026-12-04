@@ -143,6 +143,7 @@ typedef struct Desk {
   double bench_score;            /* its last result: how many times faster than real time the synth rendered; 0 = not run yet */
   char midi_last[48];            /* the last MIDI or OSC message, shown on the setup page so you can see what a knob sends */
   int osc_state;                 /* set by main.c: 1 listening, 0 off, -1 the port could not be opened (another program has it) */
+  int sw;                        /* the slide switch as last read: 1 engaged, 0 not, -1 not read yet (desk_switch) */
   int rec_toggle;                /* Ctrl+T sets this; main.c starts or stops the recording (it owns the file) and clears it */
   int recording; double rec_secs;/* set by main.c while a take runs: the status bar shows REC and the time */
   volatile int muted;            /* global mute (Shift+Esc): the app fades the output to silence; the synth keeps running. Read by the audio thread, hence volatile. */
@@ -243,6 +244,7 @@ void desk_bench_ask(Desk *d);                           /* start the speed test 
 const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (only once it has run) */
 void desk_fire_gate(Desk *d);
 void desk_toggle_pulsers(Desk *d);
+void desk_switch(Desk *d, int on);           /* the handheld's slide switch was read (1 engaged): sets SW, and on a change does what SWMODE says */
 void desk_reload_editor(Desk *d);            /* after a patch load: take every block's source from the synth */
 void desk_patches_refresh(Desk *d);          /* re-read the user patch folder */
 void desk_patches_load_path(Desk *d, const char *path);   /* load a patch file from anywhere (the command line) */

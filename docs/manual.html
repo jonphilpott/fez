@@ -1115,6 +1115,27 @@ out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
 
 <p>Loading a patch leaves the pots where they are, because they belong to your hands and not to the patch. The CTRL screen shows all sixteen under the POTS heading. <code>MP4</code> to <code>MP15</code> are not connected to anything yet.</p>
 
+<h3 id="switch">The slide switch</h3>
+
+<p>The Brick has a slide switch on its right side. Unlike a button, it stays where you leave it, so FEZ treats it as a latch: something is on while the switch is engaged and off while it is not. Its position is the read-only register <code>SW</code>, which holds 1 while the switch is engaged and 0 while it is not. A block reads it like any other register. This line plays C4, or an octave lower while the switch is engaged:</p>
+
+<pre class="fez"><code><span class="note">C4</span> <span class="note">C3</span> <span class="reg">SW</span> <span class="op">@</span> <span class="op">?</span> <span class="reg">PITCH</span> <span class="op">!</span>       <span class="cmt">\ C4, or C3 while the switch is engaged</span></code></pre>
+
+<p>The register <code>SWMODE</code> gives the switch a job of its own, so you can use it without writing code. It is saved with the patch, so each patch can give the switch a different job. Set it on the CTRL screen, under the SWITCH heading, where each choice shows by name:</p>
+
+<ul>
+  <li><b>0, none</b> (the default): the switch does nothing by itself; only blocks that read <code>SW</code> notice it.</li>
+  <li><b>1, mute</b>: engaged mutes the sound, as Select does.</li>
+  <li><b>2, pulsers off</b>: engaged stops every pulser, as the menu's Pulsers row does; released starts them again.</li>
+  <li><b>3, freeze</b>: engaged freezes the tape delay (<code>DLYFRZ</code> full); released lets the loop go.</li>
+  <li><b>4, hold LPG</b>: engaged holds the lowpass gate open (<code>LPG</code> full), for a drone; released closes it.</li>
+  <li><b>5, record</b>: engaged starts a recording into <code>FEZ/recordings/</code>; released stops it.</li>
+</ul>
+
+<p>Only a flip of the switch acts. Starting FEZ or loading a patch with the switch already engaged changes nothing until you move it. FEZ reads the switch five times a second, so a flip takes effect within a fifth of a second.</p>
+
+<p>The firmware watches the switch too, and keeps doing so while FEZ runs. KNULLI and NextUI mute the Brick's speaker while the switch is engaged, which silences FEZ as well. On KNULLI, the setting <code>system.toggleswitch.mode</code> picks what the switch does: <code>mute</code> by default, or <code>custom</code>, which runs <code>/userdata/system/switch-custom.sh</code> instead (an empty script leaves the switch to FEZ). On NextUI, change the switch's setting in its Settings app. FEZ finds the switch through the file <code>/sys/class/gpio/gpio243/value</code>, which the launch script passes on in <code>FEZ_SWITCH</code>; on a handheld without that file, <code>SW</code> stays 0.</p>
+
 <h3 id="stick-page">Playing tunes: the STICKS screen</h3>
 
 <p>The <b>STICKS</b> screen turns the handheld into an instrument: the left stick or the <b>D-pad</b> plays notes, and <b>A</b>, <b>B</b>, <b>X</b> and <b>Y</b> fire pulsers 0 to 3, so the right hand can set off blocks, the sequencer or grains while the left plays. A pad for each button lights up when its pulser fires. The right stick stays a pair of pots.</p>
@@ -1821,6 +1842,9 @@ block 0                     its code; lines start "> "
 <tr class="ref-row"><td class="name" id="r-MP13">MP13</td><td class="addr">573</td><td class="def"></td><td class="def">read only</td><td>Modulation pot, read only, matrix source</td></tr>
 <tr class="ref-row"><td class="name" id="r-MP14">MP14</td><td class="addr">574</td><td class="def"></td><td class="def">read only</td><td>Modulation pot, read only, matrix source</td></tr>
 <tr class="ref-row"><td class="name" id="r-MP15">MP15</td><td class="addr">575</td><td class="def"></td><td class="def">read only</td><td>Modulation pot, read only, matrix source</td></tr>
+<tr class="grp"><th colspan="5">SWITCH</th></tr>
+<tr class="ref-row"><td class="name" id="r-SW">SW</td><td class="addr">576</td><td class="def"></td><td class="def">read only</td><td>Slide switch: 1 engaged, 0 not; read only</td></tr>
+<tr class="ref-row"><td class="name" id="r-SWMODE">SWMODE</td><td class="addr">577</td><td class="def"></td><td class="def"></td><td>Switch: 0 none 1 mute 2 pulse 3 frz 4 hold 5 rec</td></tr>
 </tbody></table>
 </section>
 

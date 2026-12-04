@@ -317,6 +317,18 @@ static int translate_mods(Uint16 m) {
   return ((m & KMOD_SHIFT) ? MOD_SHIFT : 0) | ((m & CTRL_KEYS) ? MOD_CTRL : 0) | ((m & KMOD_ALT) ? MOD_ALT : 0);
 }
 
+/* The TrimUI Brick's slide switch is not a button SDL can see: it is a GPIO pin the kernel shows as a file holding "1"
+   (engaged) or "0". The launch scripts name that file in FEZ_SWITCH (on the Brick, /sys/class/gpio/gpio243/value);
+   with no FEZ_SWITCH there is no switch and nothing is read. Returns 1 or 0, or -1 if the file cannot be read. */
+static const char *switch_path;
+static int read_switch(const char *path) {
+  FILE *f = fopen(path, "r");
+  if (!f) return -1;
+  int c = fgetc(f);
+  fclose(f);
+  return c == '1' ? 1 : c == '0' ? 0 : -1;
+}
+
 /* The Brick's buttons on a computer keyboard, for working on the handheld UI at a desk. BTN_COUNT means "not a button".
    Layout: arrows = D-pad; X Z = A B (X is the right-hand one, as on the device); S A = X Y; Q W E R = L1 L2 R2 R1 (the order of a controller's shoulders);
    Return = Start; Shift = Select; Esc = Menu; - and = volume. */
@@ -552,6 +564,7 @@ int main(int argc, char **argv) {
   desk.setup_apply = setup_apply; setup_load();
   if (!brick_mode) desk.setup_scan = setup_scan;
   { const char *e = getenv("FEZ_PAD_SWAP"); if (e) desk.setup.pad_swap = e[0] != '0'; }
+  { const char *e = getenv("FEZ_SWITCH"); if (e && *e) switch_path = e; }   /* the slide switch's file (read_switch) */
   if (patch_arg) desk_patches_load_path(&desk, patch_arg);   /* before the audio starts, so the first sound is the patch's */
   if (open_audio(desk.setup.audio) < 0) { fprintf(stderr, "audio: %s\n", SDL_GetError()); SDL_Quit(); return 1; }
   if (desk.setup.midi[0] && midi_open(desk.setup.midi) != 0)               /* (no F2 page in brick mode: the desktop app chooses) */
@@ -719,6 +732,14 @@ int main(int argc, char **argv) {
       }
     }
 
+    {                                                          /* the handheld's slide switch, 5 times a second (see read_switch) */
+      static Uint32 sw_next = 0;
+      if (switch_path && SDL_TICKS_PASSED(SDL_GetTicks(), sw_next)) {
+        sw_next = SDL_GetTicks() + 200;
+        int on = read_switch(switch_path);
+        if (on >= 0) { SDL_LockAudioDevice(dev); desk_switch(&desk, on); SDL_UnlockAudioDevice(dev); }
+      }
+    }
     if (desk.rec_toggle) { desk.rec_toggle = 0; if (desk.recording) rec_stop(); else rec_start(); }
     if (desk.recording) {
       if (rec_drain() != 0) rec_stop();                       /* the disk failed: stop rather than keep losing audio */

@@ -12,7 +12,7 @@ const RegGroup REG_GROUPS[] = {
   { "MOD VOICE", REG_MDPITCH }, { "DELAY", REG_DLYTIME },  { "SLEW", REG_SLT0 },        { "SCRATCH", REG_S0 },
   { "CELLULAR", REG_CARULE },  { "LORENZ", REG_LZRATE },  { "SEQUENCER", REG_SQSTEP }, { "BUFFER", REG_BWMODE },
   { "GRAINS", REG_GPOS0 },     { "PULSERS", REG_PRATE0 },    { "QUANTISER", REG_QON },    { "TURING", REG_TMPUL },
-  { "KEYBOARD", REG_KBMODE }, { "STICK", REG_STKTYPE }, { "POTS", REG_MP0 } };
+  { "KEYBOARD", REG_KBMODE }, { "STICK", REG_STKTYPE }, { "POTS", REG_MP0 }, { "SWITCH", REG_SW } };
 const int REG_GROUP_COUNT = (int)(sizeof REG_GROUPS / sizeof REG_GROUPS[0]);
 
 int regview_list(RegEntry *out, int max) {
@@ -23,7 +23,7 @@ int regview_list(RegEntry *out, int max) {
     if ((a >= REG_P0 && a <= REG_P15) || a == REG_CTR) continue; /* private to each block: not one value to list */
     RegEntry e;
     e.name = NAME_TABLE[i].name; e.addr = a;
-    e.ro = a == REG_LFO || a == REG_ENV || a == REG_NOISE || a == REG_LEVEL || (a >= REG_MP0 && a <= REG_MP15) || (a >= REG_SLO0 && a <= REG_SLO3) || (a >= REG_CACOUNT && a <= REG_CADENS) || a == REG_CABIT || (a >= REG_LZX && a <= REG_LZZ) || a == REG_SQOUT || a == REG_BWPOS || a == REG_BWSTAT || a == REG_TMOUT || a == REG_KBNOTE || a == REG_KBGATE;
+    e.ro = a == REG_LFO || a == REG_ENV || a == REG_NOISE || a == REG_LEVEL || (a >= REG_MP0 && a <= REG_MP15) || (a >= REG_SLO0 && a <= REG_SLO3) || (a >= REG_CACOUNT && a <= REG_CADENS) || a == REG_CABIT || (a >= REG_LZX && a <= REG_LZZ) || a == REG_SQOUT || a == REG_BWPOS || a == REG_BWSTAT || a == REG_TMOUT || a == REG_KBNOTE || a == REG_KBGATE || a == REG_SW;
     e.is_signed = a == REG_LFO || a == REG_NOISE || (a >= REG_CV0 && a <= REG_CV3) || (a >= REG_S0 && a <= REG_S15);
     e.wo = a == REG_CASTEP || a == REG_LZSEED || a == REG_GATE || a == REG_SQCLK || a == REG_BWTRIG || a == REG_GTRIG || a == REG_GSTOP || a == REG_TMSTEP || a == REG_RUN;
     int k = n++;
@@ -42,6 +42,9 @@ int regview_params(int *out, int max) {
 const char *regview_param_name(const FezSynth *s, int addr) { return PARAM_TABLE[s->param_index[addr]].name; }
 
 /* ---------------------------------------------------------------- formatting */
+
+/* SWMODE's choices by name, in the order of the SWMODE_ values in fez.h. */
+static const char *const SWMODE_NAMES[SWMODE_MAX + 1] = { "none", "mute", "pulsers off", "freeze", "hold LPG", "record" };
 
 static void fmt_hz(char *o, size_t n, double f) {
   if (f >= 1000) snprintf(o, n, f >= 10000 ? "%.0fk" : "%.1fk", f / 1000);
@@ -100,6 +103,8 @@ int regview_fmt_device(char *o, size_t n, const FezSynth *s, int a, int v) {
   else if (a >= REG_GLEN0 && a <= REG_GLEN7)   { if (v == 0) snprintf(o, n, "cont"); else snprintf(o, n, "%dms", v); }
   else if (a >= REG_GLVL0 && a <= REG_GLVL7)   regview_fmt_pct(o, n, v);
   else if (a >= REG_SLT0 && a <= REG_SLT3)     { if (v == 0) snprintf(o, n, "off"); else fmt_sec(o, n, slew_sec(v)); }
+  else if (a == REG_SW)                         snprintf(o, n, "%s", v ? "on" : "off");
+  else if (a == REG_SWMODE)                     snprintf(o, n, "%s", SWMODE_NAMES[fez_clamp(v, 0, SWMODE_MAX)]);
   else return 0;
   return 1;
 }

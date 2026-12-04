@@ -8,4 +8,8 @@ export HOME=/userdata
 # A and B: FEZ swaps them by default, because the Brick's stock firmware reports them swapped. If A and B feel backwards
 # under KNULLI, change the 1 to 0. (The FEZ Probe port shows which number each button sends.)
 export FEZ_PAD_SWAP=1
+# The Brick's slide switch is GPIO pin 243 (1 engaged). If the system has it, FEZ reads it as the register SW, and SWMODE
+# picks what flipping it does. Other devices have no such file, and FEZ then has no switch.
+SW=/sys/class/gpio/gpio243/value
+[ -r "$SW" ] && export FEZ_SWITCH="$SW"
 ./fez --brick > fez.log 2>&1

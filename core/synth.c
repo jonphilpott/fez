@@ -59,13 +59,15 @@ void fez_default_registers(int16_t mem[NUM_REGS]) {
    empty, every moving part at rest, the queues empty, and the buffer and effects told to clear. The two loaders
    below start here and then add their own content. */
 static void reset_machine(FezSynth *s) {
-  /* 1) registers. The pots are the controls themselves (knobs, sticks, MIDI), not part of a patch, so they stay put. */
-  int16_t pots[16];
+  /* 1) registers. The pots and the slide switch (SW) are the controls themselves (knobs, sticks, MIDI), not part of a
+     patch, so they stay put. */
+  int16_t pots[16], sw = s->mem[REG_SW];
   memcpy(pots, s->mem + REG_MP0, sizeof pots);
   memset(s->mem, 0, sizeof s->mem);
   memset(s->priv, 0, sizeof s->priv);
   fez_default_registers(s->mem);
   memcpy(s->mem + REG_MP0, pots, sizeof pots);
+  s->mem[REG_SW] = sw;
   memset(s->eff, 0, sizeof s->eff);
 
   /* 2) code: every block empty */
