@@ -14,20 +14,29 @@ SW=/sys/class/gpio/gpio243/value
 [ -r "$SW" ] && export FEZ_SWITCH="$SW"
 
 # KNULLI also acts on the switch (system.toggleswitch.mode: mute by default, which would silence FEZ). While FEZ runs the
-# switch belongs to FEZ: the mode is set to custom (with no /userdata/system/switch-custom.sh that does nothing), and put
-# back when FEZ quits. The old mode is kept in switch-mode.saved until then, so if the Brick loses power while FEZ runs,
-# the next start of FEZ still restores the right one. toggle-switch re-reads the mode on every flip.
+# switch belongs to FEZ: the mode is changed to one that leaves the sound alone, and put back when FEZ quits.
+# toggle-switch re-reads the mode on every flip. The mode used is custom where KNULLI has it (it runs
+# /userdata/system/switch-custom.sh, and does nothing without one). KNULLI releases up to 20260511 have no custom: there
+# an unknown mode turns back into mute, so rgboff (the switch turns the LEDs off) is used instead.
+# The old mode is kept in switch-mode.saved until FEZ quits, so if the Brick loses power while FEZ runs, the next start
+# still restores the right one. What happened is written to launch.log.
 SAVED=switch-mode.saved
 if [ -n "${FEZ_SWITCH:-}" ] && command -v knulli-settings-get > /dev/null && command -v toggle-switch > /dev/null; then
   [ -f "$SAVED" ] || knulli-settings-get system.toggleswitch.mode > "$SAVED"
+  FEZ_MODE=rgboff
+  grep -q custom "$(command -v toggle-switch)" && FEZ_MODE=custom
   [ "$(cat "$SW")" = 1 ] && toggle-switch disable      # engaged at start: undo KNULLI's action (unmute) before FEZ plays
-  knulli-settings-set system.toggleswitch.mode custom
+  knulli-settings-set system.toggleswitch.mode "$FEZ_MODE"
+  echo "switch: KNULLI mode $(cat "$SAVED") set to $FEZ_MODE while FEZ runs; switch now $(cat "$SW")" > launch.log
+else
+  echo "switch: not taken over (FEZ_SWITCH='${FEZ_SWITCH:-}')" > launch.log
 fi
 
 ./fez --brick > fez.log 2>&1
 
 if [ -f "$SAVED" ]; then                                # give the switch back to KNULLI as it was
+  [ "$(cat "$SW")" = 1 ] && toggle-switch disable      # still engaged: undo FEZ's mode first (rgboff: LEDs back on)
   knulli-settings-set system.toggleswitch.mode "$(cat "$SAVED")"
-  [ "$(cat "$SW")" = 1 ] && toggle-switch enable       # still engaged: KNULLI's action again (mute)
+  [ "$(cat "$SW")" = 1 ] && toggle-switch enable       # and do KNULLI's own action again (mute)
   rm -f "$SAVED"
 fi
