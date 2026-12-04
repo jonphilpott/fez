@@ -64,6 +64,7 @@ int main(void) {
   test_audio();
   test_pad();
   test_setup();
+  test_play();
   if (test_fails) { printf("%d test(s) failed\n", test_fails); return 1; }
   printf("all tests ok\n");
   return 0;
