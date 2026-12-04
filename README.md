@@ -59,6 +59,8 @@ You need a C compiler and SDL2.
     make && ./fez       # the desktop app
     make manual         # builds docs/manual.html
 
+With Nix, `nix develop` gives a shell with the compiler, make and SDL2 for the commands above, and `nix run` builds and starts the app (`nix build` leaves it in `./result/bin/fez`). The Makefile stays the build; the flake only supplies the tools.
+
 Patches and recordings live in `~/FEZ/` (`patches/` and `recordings/`).
 
 ## The TrimUI Brick
