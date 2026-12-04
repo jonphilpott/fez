@@ -111,7 +111,7 @@ void fez_set_pot(FezSynth *s, int pot, int value);
 /* Set the handheld's slide switch (register SW): 1 engaged, 0 not. Read only to code, like the pots; a patch load keeps it. */
 void fez_set_switch(FezSynth *s, int on);
 /* What flipping the slide switch does, the values of register SWMODE (saved with the patch). The host (desk.c) acts on it. */
-enum { SWMODE_NONE, SWMODE_MUTE, SWMODE_PULSERS, SWMODE_FREEZE, SWMODE_HOLD, SWMODE_RECORD, SWMODE_MAX = SWMODE_RECORD };
+enum { SWMODE_NONE, SWMODE_PULSERS, SWMODE_FREEZE, SWMODE_HOLD, SWMODE_RECORD, SWMODE_MAX = SWMODE_RECORD };
 
 /* ---- time ---- */
 void fez_tick(FezSynth *s, double dt_ms);               /* advance the control side by dt_ms milliseconds */

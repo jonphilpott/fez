@@ -322,7 +322,7 @@ const HelpDef HELP_TABLE[] = {
   { "CXBLEND", "Complex oscillator blend: sine to chosen wave" },
   { "MP#", "Modulation pot, read only, matrix source" },
   { "SW", "Slide switch: 1 engaged, 0 not; read only" },
-  { "SWMODE", "Switch: 0 none 1 mute 2 pulse 3 frz 4 hold 5 rec" },
+  { "SWMODE", "Switch: 0 none 1 pulsers 2 freeze 3 hold 4 rec" },
   { "MDPITCH", "Mod oscillator pitch: the mod voice and FM" },
   { "MDWAVE", "Mod oscillator wave: sine, tri, square, saw" },
   { "MDCUT", "Mod voice lowpass cutoff" },

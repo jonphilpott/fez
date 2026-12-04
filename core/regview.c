@@ -44,7 +44,7 @@ const char *regview_param_name(const FezSynth *s, int addr) { return PARAM_TABLE
 /* ---------------------------------------------------------------- formatting */
 
 /* SWMODE's choices by name, in the order of the SWMODE_ values in fez.h. */
-static const char *const SWMODE_NAMES[SWMODE_MAX + 1] = { "none", "mute", "pulsers off", "freeze", "hold LPG", "record" };
+static const char *const SWMODE_NAMES[SWMODE_MAX + 1] = { "none", "pulsers off", "freeze", "hold LPG", "record" };
 
 static void fmt_hz(char *o, size_t n, double f) {
   if (f >= 1000) snprintf(o, n, f >= 10000 ? "%.0fk" : "%.1fk", f / 1000);

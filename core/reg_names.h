@@ -236,6 +236,6 @@ enum {
   REG_MP14 = 574,
   REG_MP15 = 575,
   REG_SW = 576,              /* the handheld's slide switch: 1 engaged, 0 not; read only, set by the host (the first of the SWITCH group) */
-  REG_SWMODE = 577,          /* what flipping the switch does: 0 nothing (code reads SW), 1 mute, 2 pulsers off, 3 delay freeze, 4 hold LPG open, 5 record */
+  REG_SWMODE = 577,          /* what flipping the switch does: 0 nothing (code reads SW), 1 pulsers off, 2 delay freeze, 3 hold LPG open, 4 record */
 };
 #endif

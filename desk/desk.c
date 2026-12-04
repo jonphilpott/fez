@@ -133,7 +133,7 @@ void desk_toggle_pulsers(Desk *d) {
    1) The position always goes into the register SW, so a block can read it (`SW @`) whatever SWMODE says.
    2) Only a flip acts, never the first reading: starting FEZ, or loading a patch, with the switch engaged changes nothing.
    3) The switch is a latch, so each action follows its position: engaged turns the thing on, released turns it off.
-      Pulsers is the one reversed: engaged stops them, the way a mute switch stops sound. */
+      Pulsers is the one reversed: engaged stops them. (No mute: Select is FEZ's mute, and the system has its own.) */
 void desk_switch(Desk *d, int on) {
   on = on ? 1 : 0;
   fez_set_switch(d->synth, on);                                   /* 1) */
@@ -141,7 +141,6 @@ void desk_switch(Desk *d, int on) {
   d->sw = on;
   if (!flipped) return;
   switch (fez_reg_read(d->synth, REG_SWMODE)) {                   /* 3) */
-    case SWMODE_MUTE:    d->muted = on; break;
     case SWMODE_PULSERS: if (d->pulsers_on == on) desk_toggle_pulsers(d); break;
     case SWMODE_FREEZE:  fez_reg_write(d->synth, REG_DLYFRZ, on ? 32767 : 0); break;
     case SWMODE_HOLD:    fez_reg_write(d->synth, REG_LPG, on ? 32767 : 0); break;

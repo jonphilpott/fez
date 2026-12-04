@@ -12,4 +12,22 @@ export FEZ_PAD_SWAP=1
 # picks what flipping it does. Other devices have no such file, and FEZ then has no switch.
 SW=/sys/class/gpio/gpio243/value
 [ -r "$SW" ] && export FEZ_SWITCH="$SW"
+
+# KNULLI also acts on the switch (system.toggleswitch.mode: mute by default, which would silence FEZ). While FEZ runs the
+# switch belongs to FEZ: the mode is set to custom (with no /userdata/system/switch-custom.sh that does nothing), and put
+# back when FEZ quits. The old mode is kept in switch-mode.saved until then, so if the Brick loses power while FEZ runs,
+# the next start of FEZ still restores the right one. toggle-switch re-reads the mode on every flip.
+SAVED=switch-mode.saved
+if [ -n "${FEZ_SWITCH:-}" ] && command -v knulli-settings-get > /dev/null && command -v toggle-switch > /dev/null; then
+  [ -f "$SAVED" ] || knulli-settings-get system.toggleswitch.mode > "$SAVED"
+  [ "$(cat "$SW")" = 1 ] && toggle-switch disable      # engaged at start: undo KNULLI's action (unmute) before FEZ plays
+  knulli-settings-set system.toggleswitch.mode custom
+fi
+
 ./fez --brick > fez.log 2>&1
+
+if [ -f "$SAVED" ]; then                                # give the switch back to KNULLI as it was
+  knulli-settings-set system.toggleswitch.mode "$(cat "$SAVED")"
+  [ "$(cat "$SW")" = 1 ] && toggle-switch enable       # still engaged: KNULLI's action again (mute)
+  rm -f "$SAVED"
+fi
