@@ -169,7 +169,7 @@ static int open_audio(const char *name) {
   dev = name && name[0] ? SDL_OpenAudioDevice(name, 0, &want, &have, 0) : 0;   /* 0 for "allowed changes": SDL converts if the hardware differs from our request */
   int ok = dev != 0 || !(name && name[0]);
   if (!dev) dev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0);                /* not there (unplugged?): the system's default */
-  if (!dev) return -1;
+  if (!dev) { buffer_secs = (double)want.samples / want.freq; return -1; }      /* (the load meter divides by it, so keep it sane) */
   buffer_secs = (double)have.samples / have.freq;
   SDL_PauseAudioDevice(dev, 0);                                                /* start playing */
   return ok ? 0 : 1;                                                           /* 1: playing, but on the default instead */
@@ -233,7 +233,7 @@ static void setup_do(void) {
   setup_pending = -1;
   if (what == SETUP_AUDIO) {
     int r = open_audio(desk.setup.audio);
-    if (r < 0) { fprintf(stderr, "audio: %s\n", SDL_GetError()); desk.quit = 1; return; }
+    if (r < 0) { fprintf(stderr, "audio: %s\n", SDL_GetError()); desk_say(&desk, "CANNOT OPEN THAT OUTPUT"); setup_save(); return; }
     desk_say(&desk, r ? "THAT OUTPUT IS NOT THERE: USING THE DEFAULT" : "OUTPUT CHANGED");
   } else if (what == SETUP_MIDI) {
     if (!desk.setup.midi[0]) { midi_close(); desk_say(&desk, "MIDI OFF"); }
@@ -573,7 +573,12 @@ int main(int argc, char **argv) {
   if (!brick_mode) desk.setup_scan = setup_scan;
   { const char *e = getenv("FEZ_PAD_SWAP"); if (e) desk.setup.pad_swap = e[0] != '0'; }
   if (patch_arg) desk_patches_load_path(&desk, patch_arg);   /* before the audio starts, so the first sound is the patch's */
-  if (open_audio(desk.setup.audio) < 0) { fprintf(stderr, "audio: %s\n", SDL_GetError()); SDL_Quit(); return 1; }
+  /* No usable output (e.g. a Pi with two HDMI ports where the default will not open) is not fatal: start silent, so the
+     user can pick a device on the F2 page. SDL calls on device 0 do nothing, so the rest of the app runs unchanged. */
+  if (open_audio(desk.setup.audio) < 0) {
+    fprintf(stderr, "audio: %s\n", SDL_GetError());
+    desk_say(&desk, brick_mode ? "NO AUDIO OUTPUT" : "NO AUDIO OUTPUT (F2 TO CHOOSE ONE)"); desk.msg_until = desk.now_ms + 8000;
+  }
   if (desk.setup.midi[0] && midi_open(desk.setup.midi) != 0)               /* (no F2 page in brick mode: the desktop app chooses) */
     desk_say(&desk, brick_mode ? "THE SAVED MIDI INPUT IS NOT THERE" : "THE SAVED MIDI INPUT IS NOT THERE (F2 TO CHOOSE)");
 
