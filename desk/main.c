@@ -756,7 +756,7 @@ int main(int argc, char **argv) {
                The first reading, or ticking the option, sets the pot without firing. */
             SDL_LockAudioDevice(dev);
             fez_set_pot(desk.synth, SWITCH_POT, on ? 32767 : 0);
-            if (flipped) desk.synth->vm.pending |= 1u << 3;
+            if (flipped) fez_pulse(desk.synth, 3);
             SDL_UnlockAudioDevice(dev);
             told = 1;
           }

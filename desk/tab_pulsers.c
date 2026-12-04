@@ -164,5 +164,5 @@ void tab_pulsers_text(Desk *d, int ch) {
     toggle_field(d);
   } else if (ch == '+' || ch == '=') step_rate(d, 1, 0);
   else if (ch == '-' || ch == '_') step_rate(d, -1, 0);
-  else if (ch == 'f' || ch == 'F') d->synth->vm.pending |= 1u << p;           /* fire on the next tick, as TRIG does */
+  else if (ch == 'f' || ch == 'F') fez_pulse(d->synth, p);
 }

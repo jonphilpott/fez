@@ -113,7 +113,7 @@ static void handle(Desk *d, int status, int d1, int d2) {
     /* 3) the pulsers set to this CC fire on the next tick, as OSC's /fez/pulse and TRIG do. A value of 0 is a button's
           release and is ignored, so one press fires once. */
     for (int i = 0; i < NUM_PULSERS; i++)
-      if (d->setup.pulse_cc[i] == d1 && d2 > 0) s->vm.pending |= 1u << i;
+      if (d->setup.pulse_cc[i] == d1 && d2 > 0) fez_pulse(s, i);
     /* 4) every pot mapped to this CC (two pots may share one) */
     for (int i = 0; i < NUM_POTS; i++) {
       if (d->setup.pot[i].cc != d1) continue;
@@ -207,7 +207,7 @@ void desk_osc_packet(Desk *d, const unsigned char *b, int n) {
       fez_set_pot(d->synth, k, fez_round(v * 32767));
     } else fez_set_pot(d->synth, k, (int)v);                         /* fez_set_pot keeps it in range */
   } else if (!strcmp(addr, "/fez/pulse") && k < NUM_PULSERS && !(na == 2 && arg[1] == 0))
-    d->synth->vm.pending |= 1u << k;                                  /* on the next tick, as TRIG does */
+    fez_pulse(d->synth, k);
 }
 
 /* The message FEZ sends when OSCn is written: the address "/fez/out/n", the type tags ",i" (one int), then the value in 4

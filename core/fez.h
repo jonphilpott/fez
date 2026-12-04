@@ -117,6 +117,9 @@ void fez_set_pot(FezSynth *s, int pot, int value);
 /* Take the oldest waiting OSC output message: which register (0..15 for OSC0..OSC15) and the value written. Returns 0 if
    none waits. */
 int fez_osc_pop(FezSynth *s, int *n, int *value);
+/* Fire pulser n (0..3) on the next tick, as the word TRIG does: whatever blocks run on it run then. A button, a MIDI CC or an
+   OSC message uses this. Any other n is ignored. */
+void fez_pulse(FezSynth *s, int n);
 
 /* ---- time ---- */
 void fez_tick(FezSynth *s, double dt_ms);               /* advance the control side by dt_ms milliseconds */

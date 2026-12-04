@@ -428,7 +428,7 @@ static void screen_key(Pad *p, Button b) {
       else if (b == BTN_X) desk_key(d, KEY_BACKSPACE, 0);
       break;
     case TAB_STICKS:
-      if (b >= BTN_A && b <= BTN_Y) d->synth->vm.pending |= 1u << (b - BTN_A);  /* A B X Y: pulsers 0 to 3, on the next tick, as TRIG does */
+      if (b >= BTN_A && b <= BTN_Y) fez_pulse(d->synth, b - BTN_A);  /* A B X Y: pulsers 0 to 3 */
       break;
     case TAB_SCOPE: break;
     default:                                                                     /* devices, buffer, pulsers, sequencer */

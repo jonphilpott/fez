@@ -542,7 +542,7 @@ void desk_key(Desk *d, int key, int mods) {
       case 'g': desk_fire_gate(d); return;
       case 'p': desk_toggle_pulsers(d); return;
       case '7': case '8': case '9': case '0':                    /* fire pulser P0..P3 from any tab, on the next tick (as TRIG does); 7 8 9 0 sit above the 1 2 3 4 that pick which pulsers run a block */
-        d->synth->vm.pending |= 1u << (key == '0' ? 3 : key - '7');
+        fez_pulse(d->synth, key == '0' ? 3 : key - '7');
         return;
       case 'n': *tab = TAB_PATCHES; desk_patches_begin_new(d); return;       /* new blank patch: asks first, in the Patches tab */
       case 's': *tab = TAB_PATCHES; desk_patches_begin_save(d); return;     /* save: shows the name prompt in the Patches tab */

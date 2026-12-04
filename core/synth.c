@@ -179,7 +179,7 @@ void fez_note_on(FezSynth *s, int note) {
   kb_set_note(s, note);
   s->mem[REG_KBGATE] = 1; s->gate_hold = 1;
   fez_fire_gate(s);
-  for (int p = 0; p < NUM_PULSERS; p++) if ((s->mem[REG_KBPUL] >> p) & 1) s->vm.pending |= 1u << p;
+  for (int p = 0; p < NUM_PULSERS; p++) if ((s->mem[REG_KBPUL] >> p) & 1) fez_pulse(s, p);
 }
 
 void fez_note_off(FezSynth *s, int note) {
@@ -315,6 +315,10 @@ static void advance(FezSynth *s, double dt_ms) {
     s->env.v *= exp(-sec / (s->env.rel / 3));
     if (s->env.v < 0.0005) { s->env.v = 0; s->env.phase = ENV_IDLE; }
   }
+}
+
+void fez_pulse(FezSynth *s, int n) {
+  if (n >= 0 && n < NUM_PULSERS) s->vm.pending |= 1u << n;     /* fez_tick reads and clears these bits */
 }
 
 void fez_tick(FezSynth *s, double dt_ms) {

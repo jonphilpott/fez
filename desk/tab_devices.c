@@ -525,7 +525,7 @@ void desk_gamepad_axis(Desk *d, int axis, int raw) {
 
 /* A gamepad's A B X Y (by SDL's names, 0 to 3) on the desktop: on the STICKS tab they fire pulsers P0 to P3. */
 void desk_gamepad_button(Desk *d, int button) {
-  if (button >= 0 && button < NUM_PULSERS && d->layouts[d->layout].tab[d->focus] == TAB_STICKS) d->synth->vm.pending |= 1u << button;   /* on the next tick, as TRIG does */
+  if (d->layouts[d->layout].tab[d->focus] == TAB_STICKS) fez_pulse(d->synth, button);
 }
 
 /* The stick's picture: the eight directions as a ring of note names (degree numbers for colours) round the centre, the one held lit, and a dot where
