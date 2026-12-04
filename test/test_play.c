@@ -25,7 +25,7 @@ static void keys_ticks(int n, double ms) { for (int i = 0; i < n; i++) play_keys
 static void stick_ticks(int n, double ms) { for (int i = 0; i < n; i++) play_stick_tick(&stick, &s, ms); }
 /* the stick pushed `amount` (of 32767) at `deg` degrees clockwise from straight up */
 static void push(double deg, double amount) {
-  double a = deg * 3.14159265358979323846 / 180;
+  double a = deg * FEZ_PI / 180;
   play_stick(&stick, &s, (int)lround(amount * sin(a)), (int)lround(amount * cos(a)));
 }
 
@@ -155,6 +155,53 @@ static void test_stick(void) {
   CHECK(play_stick_pitch(&s, 3) == reg(REG_STKROOT) + fez_colour_degree(reg(REG_STKSCALE), 3), "STKTYPE 1: the colour's degrees");
 }
 
+static void test_glide(void) {
+  PlayGlide g;
+  fresh();
+  play_glide_init(&g);
+  int root = reg(REG_STKROOT);
+  /* 1) with no snap, any pitch exactly, and the level is the gate */
+  play_glide(&g, &s, 3.5, 0.5, 0);
+  CHECK(reg(REG_PITCH) == root + 3 * 256 + 128 && abs(reg(REG_LPG) - 16384) <= 1 && s.kb_n == 0, "glide: any pitch, LPG from the level, no note");
+  play_glide(&g, &s, -2, 2, 0);
+  CHECK(reg(REG_PITCH) == root - 512 && reg(REG_LPG) == 32767, "below the root too, and the level stops at full");
+  /* 2) snap pulls toward the scale's degrees (a blank patch: major, so degrees 0 2 4 5 7 9 11 12 ...) */
+  CHECK(fez_scale_degree(reg(REG_STKSCALE), 1) == 512, "the test assumes the second degree is two semitones up");
+  play_glide(&g, &s, 0.4, 1, 1);
+  CHECK(abs(reg(REG_PITCH) - root) < 8, "full snap: near a degree the pitch sits on it");
+  play_glide(&g, &s, 1.0, 1, 1);
+  CHECK(reg(REG_PITCH) == root + 256, "half way between two degrees it is half way, at any snap");
+  play_glide(&g, &s, 0.4, 1, 0.5);
+  int half = reg(REG_PITCH);
+  CHECK(half > root && half < root + (int)lround(0.4 * 256), "some snap: part of the way to the degree");
+  /* 3) a slide never jumps: sweep two octaves in small steps at full snap */
+  int last = -1, biggest = 0;
+  for (int i = 0; i <= 2400; i++) {
+    play_glide(&g, &s, i / 100.0, 1, 1);
+    if (last >= 0 && abs(reg(REG_PITCH) - last) > biggest) biggest = abs(reg(REG_PITCH) - last);
+    last = reg(REG_PITCH);
+  }
+  CHECK(biggest < 64, "full snap still slides: no step of a hundredth of a semitone moves it a quarter semitone");
+  CHECK(last == root + 24 * 256, "and two octaves up lands on the octave");
+  /* 4) far outside any sensible range: still a real pitch (clamped), never garbage */
+  {                                                              /* (each snap makes a different curve: 0.5 an even power, 0.3 a fractional one) */
+    static const double SNAPS[] = { 0, 0.3, 0.5, 1 };
+    int ok = 1;
+    for (int i = 0; i < 4; i++) {
+      play_glide(&g, &s, 1000, 1, SNAPS[i]);  if (reg(REG_PITCH) != 32767) ok = 0;
+      play_glide(&g, &s, 300, 1, SNAPS[i]);   if (reg(REG_PITCH) != 32767) ok = 0;
+      play_glide(&g, &s, -1000, 1, SNAPS[i]); if (reg(REG_PITCH) != 0) ok = 0;
+    }
+    CHECK(ok, "a glide far outside the range is clamped to the top or the bottom, at any pull");
+  }
+  /* 5) release shuts the gate it opened, and only that */
+  play_glide_release(&g, &s);
+  CHECK(reg(REG_LPG) == 0 && !g.on, "release shuts the gate");
+  fez_reg_write(&s, REG_LPG, 7000);
+  play_glide_release(&g, &s);
+  CHECK(reg(REG_LPG) == 7000, "a second release leaves LPG alone");
+}
+
 /* A long run of random gestures and mode changes on both players. After each, LPG must be in range and the keyboard device
    tidy (KBGATE set exactly while a key is down). Every so often everything is let go: each key up, and the stick either
    back to the centre first or released where it is (as leaving the STICKS tab does). Then nothing may hang: no key down, KBGATE 0, and once any swell
@@ -196,5 +243,6 @@ static void test_play_random(void) {
 void test_play(void) {
   test_keys();
   test_stick();
+  test_glide();
   test_play_random();
 }

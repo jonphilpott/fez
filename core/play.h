@@ -1,5 +1,5 @@
-/* Playing the synth by hand: what a gesture plays. Two players live here, the keyboard device's computer keys and a
-   gamepad's stick (with its D-pad), each as a small struct the caller owns, and functions that turn a key going down or
+/* Playing the synth by hand: what a gesture plays. Three players live here: the keyboard device's computer keys, a
+   gamepad's stick (with its D-pad) and a glide for a hand moving freely (a theremin), each as a small struct the caller owns, and functions that turn a key going down or
    a stick moving into notes, PITCH and LPG.
 
    There are no screens and no platform code here. A UI decides WHEN a gesture counts (which tab is in front, whether
@@ -8,9 +8,10 @@
 
    Call these with the audio callback locked out, like any other write to the synth.
 
-   Known overlap: the keys' swell and the stick's swell both write LPG, so if both are open at once the last writer wins.
-   Reaching it takes a held key and a pushed gamepad stick in the same second on different tiles, and the keys rewrite
-   LPG every frame, so it was left alone. */
+   Known overlap: the keys' swell, the stick's swell and the glide all write LPG, so if two are open at once the last
+   writer wins. Reaching it takes two of them played in the same moment (a held key and a pushed gamepad stick on
+   different tiles, or a key held while a VR hand plays the glide), and each rewrites LPG every frame, so it was left
+   alone. */
 #ifndef FEZ_PLAY_H
 #define FEZ_PLAY_H
 
@@ -66,5 +67,23 @@ void play_stick_tick(PlayStick *p, FezSynth *s, double dt_ms);   /* every frame 
 void play_stick_release(PlayStick *p, FezSynth *s);         /* let go of the stick's note and LPG, and forget the D-pad */
 int  play_stick_active(const PlayStick *p);                 /* 1 if anything is held or ours (a release would do something) */
 int  play_stick_pitch(FezSynth *s, int dir);                /* the pitch (8.8) of direction dir: STKROOT plus that degree */
+
+/* ---- a glide: any pitch, any loudness ----
+   For a hand that moves continuously, like a theremin's: each call sets PITCH to any pitch (not only whole notes) and LPG to
+   any opening, with no attack, so the sound follows the hand. It shares the stick's settings: the pitch is in semitones
+   above STKROOT, and the scale it is pulled toward is the stick's (STKTYPE, STKSCALE), so changing those changes both.
+     above   semitones over STKROOT, fractions welcome, below it too. Not range-checked: the pitch is clamped to PITCH's
+             range, and a pitch farther than 200 degrees from the root is played as asked, with no pull.
+     level   how far the gate opens, 0..1 (clamped).
+     snap    the pull toward the nearest degree, 0..1 (above 1 counts as 1): 0 plays exactly what is asked, 1 all but steps
+             from degree to degree, and anything between still slides without jumping. */
+typedef struct {
+  int on;                 /* 1 while LPG is ours: release puts it back to 0 */
+  int pitch;              /* the pitch last played (8.8) */
+} PlayGlide;
+
+void play_glide_init(PlayGlide *g);
+void play_glide(PlayGlide *g, FezSynth *s, double above, double level, double snap);   /* above: semitones over STKROOT; level 0..1 */
+void play_glide_release(PlayGlide *g, FezSynth *s);         /* shut the gate it opened */
 
 #endif
