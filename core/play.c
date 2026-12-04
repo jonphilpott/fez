@@ -77,3 +77,95 @@ void play_keys_off(PlayKeys *k, FezSynth *s) {
   fez_all_notes_off(s);
   memset(k->key_note, 0, sizeof k->key_note);
 }
+
+/* ---------------------------------------------------------------- a stick that plays a scale (see play.h) */
+
+#define PI_ 3.14159265358979323846     /* C99 has no M_PI */
+#define STK_ON  12000                  /* pushed this far (of 32767) the stick picks a direction */
+#define STK_OFF 8000                   /* and lets go only back inside this: the gap stops a note chattering at the edge */
+#define STK_DEAD 4096                  /* LPG is 0 inside this (a stick at rest is never exactly at the centre) */
+#define STK_HOLD 30.0                  /* degrees: the direction changes only this far past the middle of its slice (22.5 + 7.5) */
+
+void play_stick_init(PlayStick *p) { memset(p, 0, sizeof *p); p->dir = p->note = -1; }
+
+int play_stick_active(const PlayStick *p) { return p->dir >= 0 || p->note >= 0 || p->swell || p->dpad; }
+
+int play_stick_pitch(FezSynth *s, int dir) {
+  int k = fez_reg_read(s, REG_STKSCALE);
+  int above = fez_reg_read(s, REG_STKTYPE) ? fez_colour_degree(k, dir) : fez_scale_degree(k > 7 ? 7 : k, dir);
+  return fez_clamp(fez_reg_read(s, REG_STKROOT) + above, 0, 32767);
+}
+
+void play_stick_release(PlayStick *p, FezSynth *s) {
+  if (p->note >= 0) fez_note_off(s, p->note);
+  if (p->swell) fez_reg_write(s, REG_LPG, 0);
+  p->note = p->dir = -1; p->swell = 0;
+  p->dpad = 0; p->dpad_level = 0;
+}
+
+void play_stick(PlayStick *p, FezSynth *s, int x, int y) {
+  int swell = fez_reg_read(s, REG_STKMODE) == 1;
+  p->x = x; p->y = y;
+  /* 1) a change of mode lets go of what the other mode held */
+  if (swell && p->note >= 0) { fez_note_off(s, p->note); p->note = -1; }
+  if (!swell && p->swell) { fez_reg_write(s, REG_LPG, 0); p->swell = 0; }
+  /* 2) how far and which way. atan2(x, y) measures the angle from straight up, clockwise, in -180..180 degrees. */
+  double mag = sqrt((double)x * x + (double)y * y), ang = atan2((double)x, (double)y) * 180.0 / PI_;
+  if (ang < 0) ang += 360;
+  int out = mag > STK_ON || (p->dir >= 0 && mag > STK_OFF);
+  if (!out) p->dir = -1;
+  else {
+    int dir = (int)floor((ang + 22.5) / 45.0) % 8;                       /* the 45 degree slice it points into */
+    if (p->dir >= 0 && dir != p->dir) {                                  /* near a border: keep the old slice until clearly past it */
+      double off = fabs(ang - p->dir * 45.0);
+      if (off > 180) off = 360 - off;
+      if (off < STK_HOLD) dir = p->dir;
+    }
+    p->dir = dir;
+  }
+  /* 3) play: a new direction is a new note. The keyboard device takes whole notes, so the stick presses the nearest key
+     (the attack, KBNOTE, KBPUL) and then sets PITCH exactly, for a colour's just notes that fall between keys. The new key
+     goes down before the old one comes up, so the voice never sees no key held between them. */
+  if (!swell) {
+    int pitch = p->dir >= 0 ? play_stick_pitch(s, p->dir) : -1;
+    if (pitch != (p->note >= 0 ? p->pitch : -1)) {
+      int note = pitch >= 0 ? (pitch + 128) / 256 : -1, old = p->note;
+      if (note >= 0) { fez_note_on(s, note); fez_reg_write(s, REG_PITCH, pitch); }
+      if (old >= 0 && old != note) fez_note_off(s, old);                  /* the same key again was simply pressed again */
+      p->note = note; p->pitch = pitch;
+    }
+    return;
+  }
+  /* 4) swell: the direction moves PITCH (no attack); the distance past the dead zone opens the gate, 0 to full */
+  if (p->dir >= 0) fez_reg_write(s, REG_PITCH, play_stick_pitch(s, p->dir));
+  double open = (mag > 32767 ? 32767 : mag) - STK_DEAD;
+  fez_reg_write(s, REG_LPG, open > 0 ? (int)(open * 32767 / (32767 - STK_DEAD)) : 0);
+  p->swell = 1;
+}
+
+/* The D-pad. To play notes a press goes through play_stick as a full push that way; for a swell, play_stick_tick opens
+   LPG over STKSWELL ms while a direction is held and closes it over the same time once none is; changing direction
+   meanwhile only changes the note. */
+static const signed char DPAD_DIR[16] = {      /* the bits held (1 up, 2 right, 4 down, 8 left) to a direction, -1 for none or nonsense */
+  -1, 0, 2, 1, 4, -1, 3, -1, 6, 7, -1, -1, 5, -1, -1, -1 };
+
+void play_dpad_bit(PlayStick *p, int bit, int down) { if (down) p->dpad |= bit; else p->dpad &= ~bit; }
+
+void play_dpad(PlayStick *p, FezSynth *s) {
+  int dir = DPAD_DIR[p->dpad & 15];
+  int x = dir >= 0 ? (int)lround(32767 * sin(dir * 45.0 * PI_ / 180)) : 0, y = dir >= 0 ? (int)lround(32767 * cos(dir * 45.0 * PI_ / 180)) : 0;
+  if (fez_reg_read(s, REG_STKMODE) != 1) { play_stick(p, s, x, y); return; }   /* play: a full push that way */
+  p->x = x; p->y = y;                                              /* swell: the note now (no attack), the gate in the tick */
+  p->dir = dir;
+  if (dir >= 0) { fez_reg_write(s, REG_PITCH, play_stick_pitch(s, dir)); p->swell = 1; }
+}
+
+/* Each frame while the stick plays: a D-pad swell opens or closes by the time that passed. */
+void play_stick_tick(PlayStick *p, FezSynth *s, double dt_ms) {
+  if (fez_reg_read(s, REG_STKMODE) != 1 || (!p->dpad && p->dpad_level <= 0)) return;   /* nothing of the D-pad's to move */
+  double step = dt_ms / fez_reg_read(s, REG_STKSWELL);
+  p->dpad_level += DPAD_DIR[p->dpad & 15] >= 0 ? step : -step;
+  p->dpad_level = p->dpad_level < 0 ? 0 : p->dpad_level > 1 ? 1 : p->dpad_level;
+  fez_reg_write(s, REG_LPG, (int)lround(p->dpad_level * 32767));
+  p->swell = 1;                                                    /* LPG is ours: letting go puts it back to 0 */
+}

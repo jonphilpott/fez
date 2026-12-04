@@ -69,7 +69,7 @@ void desk_init(Desk *d, FezSynth *synth) {
   memset(d, 0, sizeof *d);
   d->synth = synth;
   d->scale = 1; d->pulsers_on = 1;
-  d->dev.stk_dir = d->dev.stk_note = -1;                  /* the stick: nothing held */
+  play_stick_init(&d->stick);                             /* the stick: nothing held */
   setup_defaults(&d->setup);
   init_layouts(d);
   d->nregs = regview_list(d->regs, MAX_LIST);
@@ -111,8 +111,8 @@ void desk_tick(Desk *d, double dt_ms) {
   d->now_ms += dt_ms; editor_watch_blocks(d); devices_watch(d);
   play_keys_tick(&d->keys, d->synth, dt_ms);                   /* a KEYS swell opens and closes whichever tab is in front */
   if (d->layouts[d->layout].tab[d->focus] != TAB_STICKS) {
-    if (d->dev.stk_dir >= 0 || d->dev.stk_note >= 0 || d->dev.stk_swell || d->dev.dpad) tab_devices_stick_release(d);   /* STICKS left the front while playing: let go */
-  } else tab_devices_dpad_tick(d, dt_ms);
+    if (play_stick_active(&d->stick)) tab_devices_stick_release(d);   /* STICKS left the front while playing: let go */
+  } else play_stick_tick(&d->stick, d->synth, dt_ms);
 }
 /* The tab's name as the tab bar shows it ("EDITOR", "SEQ", ...). */
 const char *desk_tab_name(int tab) { return TABS[tab].name; }

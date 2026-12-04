@@ -506,7 +506,7 @@ static int repeatable(const Pad *p, Button b) {
 }
 
 void pad_button(Pad *p, Button b, int down) {
-  if (dpad_plays(p, b) || (!down && cur_tab(p) == TAB_STICKS && (p->d->dev.dpad & (b == BTN_UP ? DPAD_UP : b == BTN_RIGHT ? DPAD_RIGHT : b == BTN_DOWN ? DPAD_DOWN : b == BTN_LEFT ? DPAD_LEFT : 0)))) {
+  if (dpad_plays(p, b) || (!down && cur_tab(p) == TAB_STICKS && (p->d->stick.dpad & (b == BTN_UP ? DPAD_UP : b == BTN_RIGHT ? DPAD_RIGHT : b == BTN_DOWN ? DPAD_DOWN : b == BTN_LEFT ? DPAD_LEFT : 0)))) {
     int bit = b == BTN_UP ? DPAD_UP : b == BTN_RIGHT ? DPAD_RIGHT : b == BTN_DOWN ? DPAD_DOWN : DPAD_LEFT;
     if (down) p->held |= 1u << b; else p->held &= ~(1u << b);
     desk_gamepad_dpad(p->d, bit, down);                      /* (a release always reaches it, even with R2 held by then, or the note would hang) */

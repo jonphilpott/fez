@@ -407,100 +407,16 @@ static void turn_page(Desk *d, int step) {                                      
 
 /* ---------------------------------------------------------------- the stick (handheld)
 
-   The left stick (on the STICKS tab) picks a degree of the scale by its direction: up is the root, and each 45 degrees clockwise is the next
-   degree, so the eight directions are degrees 0 to 7 (a seven-note scale reaches the octave at up-left). Two modes:
-     play   pushing out plays the note (through fez_note_on, like a key: the envelope fires and holds; KBPUL pulsers fire);
-            moving round to another direction plays the next, and letting the stick go back to the centre lets go.
-     swell  the direction sets PITCH without a new attack, and how far the stick is pushed sets LPG (the gate held
-            open by hand), so a note swells in and fades as the stick returns. */
-#define PI_ 3.14159265358979323846     /* C99 has no M_PI */
-#define STK_ON  12000                  /* pushed this far (of 32767) the stick picks a direction */
-#define STK_OFF 8000                   /* and lets go only back inside this: the gap stops a note chattering at the edge */
-#define STK_DEAD 4096                  /* LPG is 0 inside this (a stick at rest is never exactly at the centre) */
-#define STK_HOLD 30.0                  /* degrees: the direction changes only this far past the middle of its slice (22.5 + 7.5) */
+   On the STICKS tab the left stick and the D-pad play a scale (play_stick and play_dpad in core/play.c). Here is only
+   when they do: the tab must be in front. */
 
-static int stick_pitch(const Desk *d, int dir) {        /* the pitch (8.8) of direction dir: the root plus degree dir of the scale or colour */
-  FezSynth *s = d->synth;
-  int k = fez_reg_read(s, REG_STKSCALE);
-  int above = fez_reg_read(s, REG_STKTYPE) ? fez_colour_degree(k, dir) : fez_scale_degree(k > 7 ? 7 : k, dir);
-  return fez_clamp(fez_reg_read(s, REG_STKROOT) + above, 0, 32767);
-}
-
-void tab_devices_stick_release(Desk *d) {
-  if (d->dev.stk_note >= 0) fez_note_off(d->synth, d->dev.stk_note);
-  if (d->dev.stk_swell) fez_reg_write(d->synth, REG_LPG, 0);
-  d->dev.stk_note = d->dev.stk_dir = -1; d->dev.stk_swell = 0;
-  d->dev.dpad = 0; d->dev.dpad_level = 0;
-}
-
-void tab_devices_stick(Desk *d, int x, int y) {
-  FezSynth *s = d->synth;
-  int swell = fez_reg_read(s, REG_STKMODE) == 1;
-  d->dev.stk_x = x; d->dev.stk_y = y;
-  /* 1) a change of mode lets go of what the other mode held */
-  if (swell && d->dev.stk_note >= 0) { fez_note_off(s, d->dev.stk_note); d->dev.stk_note = -1; }
-  if (!swell && d->dev.stk_swell) { fez_reg_write(s, REG_LPG, 0); d->dev.stk_swell = 0; }
-  /* 2) how far and which way. atan2(x, y) measures the angle from straight up, clockwise, in -180..180 degrees. */
-  double mag = sqrt((double)x * x + (double)y * y), ang = atan2((double)x, (double)y) * 180.0 / PI_;
-  if (ang < 0) ang += 360;
-  int out = mag > STK_ON || (d->dev.stk_dir >= 0 && mag > STK_OFF);
-  if (!out) d->dev.stk_dir = -1;
-  else {
-    int dir = (int)floor((ang + 22.5) / 45.0) % 8;                       /* the 45 degree slice it points into */
-    if (d->dev.stk_dir >= 0 && dir != d->dev.stk_dir) {                  /* near a border: keep the old slice until clearly past it */
-      double off = fabs(ang - d->dev.stk_dir * 45.0);
-      if (off > 180) off = 360 - off;
-      if (off < STK_HOLD) dir = d->dev.stk_dir;
-    }
-    d->dev.stk_dir = dir;
-  }
-  /* 3) play: a new direction is a new note. The keyboard device takes whole notes, so the stick presses the nearest key
-     (the attack, KBNOTE, KBPUL) and then sets PITCH exactly, for a colour's just notes that fall between keys. The new key
-     goes down before the old one comes up, so the voice never sees no key held between them. */
-  if (!swell) {
-    int pitch = d->dev.stk_dir >= 0 ? stick_pitch(d, d->dev.stk_dir) : -1;
-    if (pitch != (d->dev.stk_note >= 0 ? d->dev.stk_pitch : -1)) {
-      int note = pitch >= 0 ? (pitch + 128) / 256 : -1, old = d->dev.stk_note;
-      if (note >= 0) { fez_note_on(s, note); fez_reg_write(s, REG_PITCH, pitch); }
-      if (old >= 0 && old != note) fez_note_off(s, old);                  /* the same key again was simply pressed again */
-      d->dev.stk_note = note; d->dev.stk_pitch = pitch;
-    }
-    return;
-  }
-  /* 4) swell: the direction moves PITCH (no attack); the distance past the dead zone opens the gate, 0 to full */
-  if (d->dev.stk_dir >= 0) fez_reg_write(s, REG_PITCH, stick_pitch(d, d->dev.stk_dir));
-  double open = (mag > 32767 ? 32767 : mag) - STK_DEAD;
-  fez_reg_write(s, REG_LPG, open > 0 ? (int)(open * 32767 / (32767 - STK_DEAD)) : 0);
-  d->dev.stk_swell = 1;
-}
-
-/* The D-pad on the STICKS tab, for a device with no sticks (or as well as them). Its eight directions, diagonals included, are
-   the stick's eight 45 degree slices, so a press is the stick pushed all the way that way. To play notes it goes through
-   tab_devices_stick as such a push. A D-pad cannot say how far it is pushed, so for a swell the time held stands in for
-   the distance: tab_devices_dpad_tick opens LPG over STKSWELL ms while a direction is held and closes it over the
-   same time once none is; changing direction meanwhile only changes the note. */
-static const signed char DPAD_DIR[16] = {      /* the bits held (1 up, 2 right, 4 down, 8 left) to a direction, -1 for none or nonsense */
-  -1, 0, 2, 1, 4, -1, 3, -1, 6, 7, -1, -1, 5, -1, -1, -1 };
+void tab_devices_stick(Desk *d, int x, int y) { play_stick(&d->stick, d->synth, x, y); }
+void tab_devices_stick_release(Desk *d) { play_stick_release(&d->stick, d->synth); }
 
 void desk_gamepad_dpad(Desk *d, int bit, int down) {
-  if (down) d->dev.dpad |= bit; else d->dev.dpad &= ~bit;
+  play_dpad_bit(&d->stick, bit, down);
   if (d->layouts[d->layout].tab[d->focus] != TAB_STICKS) return;   /* elsewhere it is only remembered (desk_tick lets go) */
-  int dir = DPAD_DIR[d->dev.dpad & 15];
-  int x = dir >= 0 ? (int)lround(32767 * sin(dir * 45.0 * PI_ / 180)) : 0, y = dir >= 0 ? (int)lround(32767 * cos(dir * 45.0 * PI_ / 180)) : 0;
-  if (fez_reg_read(d->synth, REG_STKMODE) != 1) { tab_devices_stick(d, x, y); return; }   /* play: a full push that way */
-  d->dev.stk_x = x; d->dev.stk_y = y;                              /* swell: the note now (no attack), the gate in the tick */
-  d->dev.stk_dir = dir;
-  if (dir >= 0) { fez_reg_write(d->synth, REG_PITCH, stick_pitch(d, dir)); d->dev.stk_swell = 1; }
-}
-
-/* Each frame while STICKS is in front: a D-pad swell opens or closes by the time that passed. */
-void tab_devices_dpad_tick(Desk *d, double dt_ms) {
-  if (fez_reg_read(d->synth, REG_STKMODE) != 1 || (!d->dev.dpad && d->dev.dpad_level <= 0)) return;   /* nothing of the D-pad's to move */
-  double step = dt_ms / fez_reg_read(d->synth, REG_STKSWELL);
-  d->dev.dpad_level += DPAD_DIR[d->dev.dpad & 15] >= 0 ? step : -step;
-  d->dev.dpad_level = d->dev.dpad_level < 0 ? 0 : d->dev.dpad_level > 1 ? 1 : d->dev.dpad_level;
-  fez_reg_write(d->synth, REG_LPG, (int)lround(d->dev.dpad_level * 32767));
-  d->dev.stk_swell = 1;                                            /* LPG is ours: leaving the tab puts it back to 0 */
+  play_dpad(&d->stick, d->synth);
 }
 
 /* A gamepad's sticks, the handheld's or one plugged into a computer (SDL numbers the axes 0 left X, 1 left Y, 2 right X,
@@ -512,7 +428,7 @@ void desk_gamepad_axis(Desk *d, int axis, int raw) {
   int v = raw < -32767 ? -32767 : raw;               /* keep -v in range */
   if (axis & 1) v = -v;                              /* SDL's Y is negative upwards; the pot should rise when you push up */
   if (axis < 2 && d->layouts[d->layout].tab[d->focus] == TAB_STICKS) {   /* the STICKS tab in front: the left stick plays, and MP0/MP1 stay put */
-    tab_devices_stick(d, axis == 0 ? v : d->dev.stk_x, axis == 1 ? v : d->dev.stk_y);
+    tab_devices_stick(d, axis == 0 ? v : d->stick.x, axis == 1 ? v : d->stick.y);
     return;
   }
   /* 1) take off the dead zone and stretch what is left to the full range, so the pot leaves its centre smoothly */
@@ -528,13 +444,15 @@ void desk_gamepad_button(Desk *d, int button) {
   if (d->layouts[d->layout].tab[d->focus] == TAB_STICKS) fez_pulse(d->synth, button);
 }
 
+#define PI_ 3.14159265358979323846     /* C99 has no M_PI */
+
 /* The stick's picture: the eight directions as a ring of note names (degree numbers for colours) round the centre, the one held lit, and a dot where
    the stick is now. In swell mode a bar along the bottom shows LPG. */
 static void draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int sy, int swidth) {
   FezSynth *s = d->synth;
   int sc = d->scale, R = side / 2, cx = x0 + R, cy = y0 + R;       /* a circle: its box is square, side pixels each way */
   int tr = R - v->rh;                                               /* the note names sit on a ring just inside the edge */
-  uint32_t edge = gfx_colour(d->dev.stk_dir >= 0 ? COL_AMB : COL_LINE);
+  uint32_t edge = gfx_colour(d->stick.dir >= 0 ? COL_AMB : COL_LINE);
   for (int k = 0; k < 64; k++) {                                    /* the outline: 64 short straight lines make a smooth circle */
     double a0 = k * 2 * PI_ / 64, a1 = (k + 1) * 2 * PI_ / 64;
     gfx_line(&d->cv, cx + (int)(sin(a0) * (R - 1)), cy - (int)(cos(a0) * (R - 1)), cx + (int)(sin(a1) * (R - 1)), cy - (int)(cos(a1) * (R - 1)), edge);
@@ -543,13 +461,13 @@ static void draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int s
     double a = dir * 45.0 * PI_ / 180.0;
     char name[8];
     if (fez_reg_read(s, REG_STKTYPE)) snprintf(name, sizeof name, "%d", dir);   /* colours are just-intoned: a note name would need an offset, so show the degree */
-    else regview_fmt_note(name, sizeof name, stick_pitch(d, dir));
+    else regview_fmt_note(name, sizeof name, play_stick_pitch(s, dir));
     int tx = cx + (int)(sin(a) * tr) - (int)strlen(name) * v->cw / 2, ty = cy - (int)(cos(a) * tr) - v->rh / 2;
-    gfx_text(&d->cv, tx, ty, name, sc, gfx_colour(dir == d->dev.stk_dir ? COL_MAG : dir == 0 ? COL_GRN : COL_FG));   /* the root in green */
+    gfx_text(&d->cv, tx, ty, name, sc, gfx_colour(dir == d->stick.dir ? COL_MAG : dir == 0 ? COL_GRN : COL_FG));   /* the root in green */
   }
-  int dx = cx + d->dev.stk_x * tr / 2 / 32767, dy = cy - d->dev.stk_y * tr / 2 / 32767;   /* the stick, at half the ring's size */
+  int dx = cx + d->stick.x * tr / 2 / 32767, dy = cy - d->stick.y * tr / 2 / 32767;   /* the stick, at half the ring's size */
   gfx_line(&d->cv, cx, cy, dx, dy, gfx_colour(COL_SEL));
-  gfx_fill(&d->cv, dx - sc, dy - sc, 3 * sc, 3 * sc, gfx_colour(d->dev.stk_dir >= 0 ? COL_MAG : COL_DIM));
+  gfx_fill(&d->cv, dx - sc, dy - sc, 3 * sc, 3 * sc, gfx_colour(d->stick.dir >= 0 ? COL_MAG : COL_DIM));
   draw_settings(d, v, DEV_STICK, sx, sy, swidth);
   int n; settings_of(DEV_STICK, &n);
   if (fez_reg_read(s, REG_STKMODE) == 1) {

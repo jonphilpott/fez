@@ -163,6 +163,7 @@ typedef struct Desk {
   unsigned char pul_was[NUM_PULSERS];   /* each pulser's own on/off, kept while "all off" is in force */
   char loaded_name[PATCH_NAME_MAX]; int loaded_user;   /* the patch last loaded or saved, and whether it is a user patch (not an example) */
   PlayKeys keys;                  /* the keyboard device's computer keys (core/play.h), named by their lower-case ASCII code */
+  PlayStick stick;                /* the STICKS tab's left stick and D-pad (core/play.h) */
   int quit;                      /* set when the user asks to quit */
   int quit_ask;                  /* 1 while the "quit?" dialog is open (Ctrl+Q asks first); Enter or Ctrl+Q again quits, anything else cancels */
   int has_switch;                /* 1 when the launch script found the Brick's slide switch (FEZ_SWITCH; KNULLI only): only then does the Menu show its checkbox */
@@ -209,11 +210,6 @@ typedef struct Desk {
     unsigned ca_gen, tm_gen;                 /* the core's step counts at the last look: a change means a step ran, even one that gave the same row */
     int lz_x[LZ_HIST], lz_z[LZ_HIST]; int lz_n, lz_head;   /* the Lorenz trace: a ring of (X, Z) register values */
     int8_t kb_hist[KB_HIST]; int kb_n;       /* the keyboard's note trace, oldest first: the note held that frame, or -1 */
-    int stk_x, stk_y;                        /* STICK: the right stick, -32767..32767 each, up and right positive */
-    int stk_dir, stk_note, stk_swell;        /* the direction held (0 up, clockwise to 7) or -1; the key (MIDI note) held down or -1; LPG is ours */
-    int stk_pitch;                           /* the exact pitch sounding (8.8; a colour's just notes fall between keys) */
-    int dpad;                                /* STICKS: the D-pad directions held, bits 1 up, 2 right, 4 down, 8 left */
-    double dpad_level;                       /* STICKS: how far a D-pad swell has opened LPG, 0..1 */
   } dev;
   struct {                                   /* MATRIX */
     int row, cell, mode;                     /* the route under the cursor; its cell (0 source, 1 destination, 2 weight); what the keys do now */
@@ -317,7 +313,5 @@ int  desk_tab_shown(const Desk *d, int tab);   /* this machine has the tab: KEYS
 void desk_gamepad_axis(Desk *d, int axis, int raw);   /* a stick moved (SDL axis 0..3, raw -32768..32767): pots MP0..MP3, or the STICKS tab's melody */
 void desk_gamepad_button(Desk *d, int button);        /* a gamepad's A B X Y (0..3) on the desktop: pulsers P0..P3 on the STICKS tab */
 void desk_gamepad_dpad(Desk *d, int bit, int down);   /* a D-pad direction (1 up, 2 right, 4 down, 8 left) on the STICKS tab: plays like the stick */
-void tab_devices_dpad_tick(Desk *d, double dt_ms);    /* STICKS in front: move a D-pad swell on by dt_ms */
-enum { DPAD_UP = 1, DPAD_RIGHT = 2, DPAD_DOWN = 4, DPAD_LEFT = 8 };
 
 #endif
