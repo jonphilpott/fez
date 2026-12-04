@@ -3,6 +3,26 @@
 #include <math.h>
 #include <string.h>
 
+/* ---------------------------------------------------------------- shared by the players */
+
+/* Play an exact pitch (8.8) as a note. The keyboard device takes whole notes, so this presses the nearest key (the attack,
+   KBNOTE, KBPUL) and then sets PITCH exactly: a colour's just-intoned notes fall between the keys. Returns the key pressed. */
+static int pitch_on(FezSynth *s, int pitch) {
+  int note = (pitch + 128) / 256;
+  fez_note_on(s, note);
+  fez_reg_write(s, REG_PITCH, pitch);
+  return note;
+}
+
+/* A swell: the lowpass gate opened by time held instead of by an envelope. *level (0..1) moves toward open while held and
+   toward shut otherwise, taking the ms in register time_reg (KBSWELL, STKSWELL) to cross, and LPG follows it. */
+static void swell_move(double *level, FezSynth *s, int held, int time_reg, double dt_ms) {
+  double step = dt_ms / fez_reg_read(s, time_reg);
+  *level += held ? step : -step;
+  *level = *level < 0 ? 0 : *level > 1 ? 1 : *level;
+  fez_reg_write(s, REG_LPG, (int)lround(*level * 32767));
+}
+
 /* ---------------------------------------------------------------- the keyboard device's keys */
 
 void play_keys_init(PlayKeys *k) { memset(k, 0, sizeof *k); }
@@ -54,9 +74,7 @@ int play_key(PlayKeys *k, FezSynth *s, int key, int semitone, int down) {
   }
 
   /* 3) play mode: a note through the keyboard device (the attack, KBNOTE, KBPUL), then the exact pitch */
-  fez_note_on(s, note);
-  fez_reg_write(s, REG_PITCH, pitch);
-  k->key_note[key] = note + 1;                                  /* remembered, so the key up lets go of this note even if KBOCT changes meanwhile */
+  k->key_note[key] = pitch_on(s, pitch) + 1;                                  /* remembered, so the key up lets go of this note even if KBOCT changes meanwhile */
   return 1;
 }
 
@@ -67,10 +85,7 @@ void play_keys_tick(PlayKeys *k, FezSynth *s, double dt_ms) {
   int held = 0;
   for (int i = 0; i < 128 && !held; i++) held = k->key_note[i] < 0;
   if (!held && k->swell <= 0) return;                           /* closed and nothing held: leave LPG alone */
-  double step = dt_ms / fez_reg_read(s, REG_KBSWELL);
-  k->swell += held ? step : -step;
-  k->swell = k->swell < 0 ? 0 : k->swell > 1 ? 1 : k->swell;
-  fez_reg_write(s, REG_LPG, (int)lround(k->swell * 32767));
+  swell_move(&k->swell, s, held, REG_KBSWELL, dt_ms);
 }
 
 void play_keys_off(PlayKeys *k, FezSynth *s) {
@@ -123,14 +138,12 @@ void play_stick(PlayStick *p, FezSynth *s, int x, int y) {
     }
     p->dir = dir;
   }
-  /* 3) play: a new direction is a new note. The keyboard device takes whole notes, so the stick presses the nearest key
-     (the attack, KBNOTE, KBPUL) and then sets PITCH exactly, for a colour's just notes that fall between keys. The new key
-     goes down before the old one comes up, so the voice never sees no key held between them. */
+  /* 3) play: a new direction is a new note (pitch_on: the nearest key, then the exact pitch). The new key goes down before
+     the old one comes up, so the voice never sees no key held between them. */
   if (!swell) {
     int pitch = p->dir >= 0 ? play_stick_pitch(s, p->dir) : -1;
     if (pitch != (p->note >= 0 ? p->pitch : -1)) {
-      int note = pitch >= 0 ? (pitch + 128) / 256 : -1, old = p->note;
-      if (note >= 0) { fez_note_on(s, note); fez_reg_write(s, REG_PITCH, pitch); }
+      int old = p->note, note = pitch >= 0 ? pitch_on(s, pitch) : -1;
       if (old >= 0 && old != note) fez_note_off(s, old);                  /* the same key again was simply pressed again */
       p->note = note; p->pitch = pitch;
     }
@@ -163,9 +176,6 @@ void play_dpad(PlayStick *p, FezSynth *s) {
 /* Each frame while the stick plays: a D-pad swell opens or closes by the time that passed. */
 void play_stick_tick(PlayStick *p, FezSynth *s, double dt_ms) {
   if (fez_reg_read(s, REG_STKMODE) != 1 || (!p->dpad && p->dpad_level <= 0)) return;   /* nothing of the D-pad's to move */
-  double step = dt_ms / fez_reg_read(s, REG_STKSWELL);
-  p->dpad_level += DPAD_DIR[p->dpad & 15] >= 0 ? step : -step;
-  p->dpad_level = p->dpad_level < 0 ? 0 : p->dpad_level > 1 ? 1 : p->dpad_level;
-  fez_reg_write(s, REG_LPG, (int)lround(p->dpad_level * 32767));
+  swell_move(&p->dpad_level, s, DPAD_DIR[p->dpad & 15] >= 0, REG_STKSWELL, dt_ms);
   p->swell = 1;                                                    /* LPG is ours: letting go puts it back to 0 */
 }
