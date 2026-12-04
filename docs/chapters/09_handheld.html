@@ -4,17 +4,30 @@
 
 <h3 id="install">Putting FEZ on the Brick</h3>
 
-<p>FEZ needs a launcher on the Brick that can start programs from the card; it was developed on NextUI, a replacement firmware, and the same folder layout works on MinUI. A program is a folder called a <b>pak</b>, with a script named <code>launch.sh</code> in it.</p>
+<p>Each of the Brick's firmwares starts programs in its own way, so each has its own download on the <a href="https://github.com/jonphilpott/fez/releases">releases page</a>. Unzip the one for your firmware on a computer and copy its contents to the card as the table shows. The KNULLI download also works on Anbernic handhelds that run KNULLI.</p>
+
+<table class="regs">
+  <tr><th>Firmware</th><th>Download</th><th>Copy onto the card</th><th>FEZ appears under</th></tr>
+  <tr><td>NextUI or MinUI</td><td><code>FEZ-nextui-v*.zip</code></td><td>the folder <code>FEZ.pak</code> into <code>Tools/tg5040/</code></td><td>Tools</td></tr>
+  <tr><td>KNULLI</td><td><code>FEZ-knulli-v*.zip</code></td><td>everything inside its <code>ports/</code> folder into <code>roms/ports/</code> on the SHARE partition</td><td>Ports</td></tr>
+  <tr><td>TrimUI's own (stock)</td><td><code>FEZ-trimui-v*.zip</code></td><td>the folder <code>FEZ</code> from its <code>Apps/</code> into <code>Apps/</code></td><td>Apps</td></tr>
+</table>
+
+<p>The KNULLI download takes a few more steps. It holds two launch scripts, <code>FEZ.sh</code> and <code>FEZ Probe.sh</code>, and a hidden folder, <code>.data/FEZ/</code>, with the programs in it. The steps below install all three.</p>
 
 <ol>
-  <li>Build the pak. On the computer, <code>brick/build.sh</code> cross-compiles FEZ for the Brick's ARM processor inside a container (it needs Docker, or Colima on a Mac) and leaves <code>dist/FEZ.pak</code>.</li>
-  <li>Copy the folder <code>FEZ.pak</code> onto the card, into <code>Tools/tg5040/</code>.</li>
-  <li>Put the card in the Brick. FEZ appears in the Tools menu. Start it.</li>
+  <li>Show hidden files on the computer, so you can see <code>.data</code>. In the macOS Finder, press Cmd+Shift+. (full stop).</li>
+  <li>Copy <code>FEZ.sh</code>, <code>FEZ Probe.sh</code> and <code>.data</code> straight into <code>roms/ports/</code>, not into a subfolder: <code>FEZ.sh</code> looks for <code>.data/FEZ/</code> beside itself. If <code>roms/ports/.data/</code> already exists, merge the two folders. Replacing it could delete other ports' files.</li>
+  <li>On the handheld, update the game lists (or restart), then open Ports and start <b>FEZ</b>.</li>
 </ol>
 
-<p>On the Brick's own firmware, the one it comes with, programs are <b>apps</b> instead: a folder in <code>Apps/</code> on the card. The build also leaves <code>dist/trimui/Apps/FEZ</code> (the same program, with its icon); copy that folder into <code>Apps/</code> and FEZ appears among the apps.</p>
+<p>The second entry under Ports, <b>FEZ Probe</b>, is a button tester. It shows the number each button sends, which helps if A and B seem the wrong way round. FEZ does not need it, so you may delete <code>FEZ Probe.sh</code> and <code>.data/FEZ/probe</code>.</p>
 
-<p>FEZ keeps its files on the card in a folder called <code>FEZ</code>: patches in <code>FEZ/patches/</code> and recordings in <code>FEZ/recordings/</code>. They are plain files, so you can copy them to a computer, or from one. If FEZ does not start, look at <code>fez.log</code> in the pak folder: it holds whatever the program printed.</p>
+<p>To build FEZ yourself, run <code>brick/build.sh</code> on a computer with Docker (or Colima on a Mac). It compiles FEZ for the Brick's ARM processor and produces the same three layouts: <code>dist/FEZ.pak</code>, <code>dist/knulli/ports/</code> and <code>dist/trimui/Apps/FEZ</code>.</p>
+
+<p>FEZ keeps its files in a folder called <code>FEZ</code>: patches in <code>FEZ/patches/</code> and recordings in <code>FEZ/recordings/</code>. On NextUI, MinUI and the stock firmware that folder is at the top of the card; on KNULLI it is at the top of the SHARE partition (<code>/userdata/FEZ/</code>). They are plain files, which you can copy to and from a computer.</p>
+
+<p>If FEZ does not start, read <code>fez.log</code>, which holds whatever the program printed. On NextUI and MinUI it is in the pak folder, on the stock firmware in <code>Apps/FEZ/</code>, and on KNULLI in <code>roms/ports/.data/FEZ/</code>.</p>
 
 <figure class="shot pad"><img src="shots/pad-help.png" alt="The button help page, opened from the menu."><figcaption>The button help page, opened from the menu.</figcaption></figure>
 
@@ -45,6 +58,25 @@
 <pre class="fez">MP0 CUTOFF 8000 ROUTE      \ left-right moves the cutoff around its own setting</pre>
 
 <p>Loading a patch leaves the pots where they are, because they belong to your hands and not to the patch. The CTRL screen shows all sixteen under the POTS heading. <code>MP4</code> to <code>MP15</code> are not connected to anything yet.</p>
+
+<h3 id="switch">The slide switch</h3>
+
+<p>The Brick has a slide switch on its right side. Each time you flip it, in either direction, FEZ fires pulser <code>P3</code>. The patch decides what happens next: tick <b>Runs on P3</b> in a block's editor menu, and the block runs once for every flip.</p>
+
+<p>How can one switch freeze the tape delay and then let it go again? A block on <code>P3</code> counts the flips and freezes on every odd one:</p>
+
+<pre class="fez">P0 INC  P0 @ 2 MOD  32767 *  DLYFRZ !</pre>
+
+<ol>
+  <li><code>P0 INC</code> adds one to the block's own count of flips. <span class="stack">Stack: empty.</span></li>
+  <li><code>P0 @ 2 MOD</code> asks whether that count is odd. <span class="stack">Stack: 1 if odd, 0 if even.</span></li>
+  <li><code>32767 *</code> turns the answer into full or nothing. <span class="stack">Stack: 32767 or 0.</span></li>
+  <li><code>DLYFRZ !</code> writes it to the freeze register. <span class="stack">Stack: empty.</span></li>
+</ol>
+
+<p>The block counts flips but cannot tell which way the switch points. If you start FEZ or load a patch with the switch already down, the first flip, upwards, is the one that freezes. <code>P3</code> also still works as an ordinary pulser: if its clock is on, or something else fires it, the same blocks run.</p>
+
+<p>KNULLI and NextUI use the switch to mute the Brick's speaker. On KNULLI, FEZ takes the switch over while it runs and gives it back when you quit. On KNULLI releases up to 20260511, a flip also turns the Brick's lights off or on. If the Brick loses power while FEZ is running, start and quit FEZ once to restore your switch setting. The launch script records what it did in <code>launch.log</code>, beside <code>fez.log</code>. On NextUI the switch still mutes the speaker; you can change that in NextUI's settings.</p>
 
 <h3 id="stick-page">Playing tunes: the STICKS screen</h3>
 

@@ -317,6 +317,17 @@ static int translate_mods(Uint16 m) {
   return ((m & KMOD_SHIFT) ? MOD_SHIFT : 0) | ((m & CTRL_KEYS) ? MOD_CTRL : 0) | ((m & KMOD_ALT) ? MOD_ALT : 0);
 }
 
+/* The TrimUI Brick's slide switch is not a button SDL can see: it is a GPIO pin the kernel shows as a file holding "1"
+   (slid down) or "0". The launch scripts name that file in FEZ_SWITCH; with no FEZ_SWITCH there is no switch.
+   Returns 1 or 0, or -1 if the file cannot be read. */
+static int read_switch(const char *path) {
+  FILE *f = fopen(path, "r");
+  if (!f) return -1;
+  int c = fgetc(f);
+  fclose(f);
+  return c == '1' ? 1 : c == '0' ? 0 : -1;
+}
+
 /* The Brick's buttons on a computer keyboard, for working on the handheld UI at a desk. BTN_COUNT means "not a button".
    Layout: arrows = D-pad; X Z = A B (X is the right-hand one, as on the device); S A = X Y; Q W E R = L1 L2 R2 R1 (the order of a controller's shoulders);
    Return = Start; Shift = Select; Esc = Menu; - and = volume. */
@@ -719,6 +730,21 @@ int main(int argc, char **argv) {
       }
     }
 
+    {                                                          /* the slide switch: each flip fires pulser P3 */
+      static Uint32 next = 0;
+      static int was = -1;                                     /* -1: not read yet, so the first reading is not a flip */
+      const char *path = getenv("FEZ_SWITCH");
+      if (path && SDL_TICKS_PASSED(SDL_GetTicks(), next)) {
+        next = SDL_GetTicks() + 200;                           /* five reads a second is quick enough for a hand */
+        int on = read_switch(path);
+        if (on >= 0) {
+          if (was >= 0 && on != was) {                         /* fires on the next tick, as the word TRIG does */
+            SDL_LockAudioDevice(dev); desk.synth->vm.pending |= 1u << 3; SDL_UnlockAudioDevice(dev);
+          }
+          was = on;
+        }
+      }
+    }
     if (desk.rec_toggle) { desk.rec_toggle = 0; if (desk.recording) rec_stop(); else rec_start(); }
     if (desk.recording) {
       if (rec_drain() != 0) rec_stop();                       /* the disk failed: stop rather than keep losing audio */

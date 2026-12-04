@@ -60,9 +60,21 @@ Patches and recordings live in `~/FEZ/` (`patches/` and `recordings/`).
 
 ## The TrimUI Brick
 
-    brick/build.sh      # needs Docker (Colima is fine); leaves dist/FEZ.pak
+Download the zip for your Brick's firmware from the releases page. Each has a different folder layout. The KNULLI one also works on Anbernic handhelds that run KNULLI.
 
-Copy the `FEZ.pak` folder to the card as `Tools/tg5040/FEZ.pak`, put the card in the Brick, and start FEZ from the Tools menu. It works with NextUI and MinUI. On the Brick's own (stock) firmware, copy `dist/trimui/Apps/FEZ` into `Apps/` on the card instead; FEZ then appears under Apps. The handheld chapter of the manual has the button layout.
+| Firmware | Download | Copy onto the card | FEZ appears under |
+|---|---|---|---|
+| NextUI or MinUI | `FEZ-nextui-v*.zip` | the `FEZ.pak` folder into `Tools/tg5040/` | Tools |
+| KNULLI | `FEZ-knulli-v*.zip` | everything inside its `ports/` folder (`FEZ.sh`, `FEZ Probe.sh` and the hidden `.data/` folder) straight into `roms/ports/` on the SHARE partition (`/userdata/roms/ports/`), not into a subfolder; then update the game lists | Ports |
+| TrimUI's own (stock) | `FEZ-trimui-v*.zip` | the `FEZ` folder from its `Apps/` into `Apps/` | Apps |
+
+The KNULLI zip's `.data/` folder is hidden; in the macOS Finder, press Cmd+Shift+. to see it. Copy it too, since `FEZ.sh` runs the program from `.data/FEZ/`. If `roms/ports/.data/` already exists, merge the two folders. FEZ Probe is a button tester that FEZ does not need; you may delete `FEZ Probe.sh` and `.data/FEZ/probe`.
+
+To build FEZ yourself:
+
+    brick/build.sh      # needs Docker (Colima is fine); leaves dist/FEZ.pak, dist/knulli/ports/ and dist/trimui/Apps/
+
+The handheld chapter of the manual has the button layout.
 
 ## The Mac app
 
