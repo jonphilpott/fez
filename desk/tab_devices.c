@@ -109,7 +109,7 @@ void devices_watch(Desk *d) {
   if (d->dev.lz_n < LZ_HIST) d->dev.lz_n++;
   /* the keyboard's trace: the note held this frame, or -1. Shifting 480 bytes a frame is nothing. */
   if (d->dev.kb_n == KB_HIST) { memmove(d->dev.kb_hist, d->dev.kb_hist + 1, KB_HIST - 1); d->dev.kb_n--; }
-  int swelling = d->kb_swell > 0;                                  /* swell mode plays no notes (KBGATE stays 0): trace PITCH while it sounds */
+  int swelling = d->keys.swell > 0;                                  /* swell mode plays no notes (KBGATE stays 0): trace PITCH while it sounds */
   d->dev.kb_hist[d->dev.kb_n++] = (int8_t)(s->mem[REG_KBGATE] ? s->mem[REG_KBNOTE] / 256 : swelling ? (s->mem[REG_PITCH] + 128) / 256 : -1);
 }
 
@@ -353,12 +353,12 @@ static void draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy, i
     int top = ly + (1 - row) * 2;                                              /* each octave is two lines: black keys, then white */
     for (int i = 0; i < 7; i++) {
       char ch = keys[WHITE[i]], t[2] = { (char)(ch >= 'a' && ch <= 'z' ? ch - 32 : ch), 0 };
-      view_text(v, lx + 2 * i, top + 1, t, d->kb_key_note[(int)ch] ? COL_MAG : COL_FG);
+      view_text(v, lx + 2 * i, top + 1, t, play_key_held(&d->keys, ch) ? COL_MAG : COL_FG);
     }
     for (int i = 0; i < 5; i++) {
       char ch = keys[BLACK[i]], t[2] = { (char)(ch >= 'a' && ch <= 'z' ? ch - 32 : ch), 0 };
       if (fez_reg_read(s, REG_KBTYPE)) t[0] = '.';                           /* colour mode: the black keys are silent */
-      view_text(v, lx + BLACK_COL[i], top, t, d->kb_key_note[(int)ch] ? COL_MAG : COL_DIM);
+      view_text(v, lx + BLACK_COL[i], top, t, play_key_held(&d->keys, ch) ? COL_MAG : COL_DIM);
     }
     char name[24]; int oct = fez_reg_read(s, REG_KBOCT) + row;
     if (fez_reg_read(s, REG_KBTYPE)) snprintf(name, sizeof name, "degrees %d to %d", 7 * row, 7 * row + 6);   /* colour mode: steps, not octaves */

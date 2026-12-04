@@ -20,6 +20,7 @@
 #include "palette.h"
 #include "gfx.h"
 #include "patchfile.h"
+#include "play.h"
 
 /* Keys the platform layer reports. Printable characters arrive separately, through desk_text(). Letters and symbols
    that are part of a Ctrl/Alt chord arrive in desk_key() as their lower-case ASCII code. */
@@ -161,8 +162,7 @@ typedef struct Desk {
   volatile int muted;            /* global mute (Shift+Esc): the app fades the output to silence; the synth keeps running. Read by the audio thread, hence volatile. */
   unsigned char pul_was[NUM_PULSERS];   /* each pulser's own on/off, kept while "all off" is in force */
   char loaded_name[PATCH_NAME_MAX]; int loaded_user;   /* the patch last loaded or saved, and whether it is a user patch (not an example) */
-  int kb_key_note[128];           /* the keyboard device: the note each computer key started, plus one (0: the key is up; negative: held in swell mode) */
-  double kb_swell;                /* KEYS swell mode: how far LPG is open, 0..1 */
+  PlayKeys keys;                  /* the keyboard device's computer keys (core/play.h), named by their lower-case ASCII code */
   int quit;                      /* set when the user asks to quit */
   int quit_ask;                  /* 1 while the "quit?" dialog is open (Ctrl+Q asks first); Enter or Ctrl+Q again quits, anything else cancels */
   int has_switch;                /* 1 when the launch script found the Brick's slide switch (FEZ_SWITCH; KNULLI only): only then does the Menu show its checkbox */
