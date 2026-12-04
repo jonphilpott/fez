@@ -711,14 +711,22 @@ void tab_editor_draw(Desk *d, View *v) {
 
   /* 6. status: size and state on one line, the problem (or a reminder) on the next */
   char line[128], hname[128], hval[128];
-  snprintf(line, sizeof line, "B%X  %d/%d slots  %s", e->blk, tmp.ok ? tmp.count : blk->c.count, BLOCK_SLOTS, dirty ? "CHANGED" : "applied");
+  snprintf(line, sizeof line, "B%X  %d/%d", e->blk, tmp.ok ? tmp.count : blk->c.count, BLOCK_SLOTS);   /* the block's tab above carries the changed marker; the colour here repeats it */
   gfx_fill(&d->cv, v->x, v->y + (v->rows - 2) * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
   view_text(v, 0, v->rows - 2, line, dirty ? COL_AMB : COL_DIM);
-  /* the pulsers that run this block: four boxes at the right, lit magenta for each pulser that fires it (Ctrl+1 to 4 toggle) */
-  for (int p = 0; p < NUM_PULSERS; p++) {
-    int runs = (d->synth->mem[REG_BP0 + e->blk] >> p) & 1;
-    char lab[3] = { 'P', (char)('0' + p), '\0' };
-    view_cell(v, v->cols - 4 * NUM_PULSERS - 1 + 4 * p, v->rows - 2, 3, lab, runs ? COL_BG : COL_DIM, runs ? COL_MAG : COL_PNL, 0);
+  /* the pulsers that run this block: one box at the right split into four sections numbered 0 to 3, each lit magenta when that
+     pulser fires the block (Ctrl+1 to 4 toggle). Each section is a text cell plus 2 pixels (at scale 1) of air either side of the
+     digit, and the box is the whole text row high, so the digits do not touch the border or the dividers. */
+  {
+    int s = d->scale, sw = v->cw + 4 * s, bx = v->x + (v->cols * v->cw) - NUM_PULSERS * sw, by = v->y + (v->rows - 2) * v->rh, bh = v->rh;
+    for (int p = 0; p < NUM_PULSERS; p++) {
+      int runs = (d->synth->mem[REG_BP0 + e->blk] >> p) & 1, sx = bx + p * sw;
+      char lab[2] = { (char)('0' + p), '\0' };
+      gfx_fill(&d->cv, sx, by, sw, bh, gfx_colour(runs ? COL_MAG : COL_PNL));
+      gfx_text(&d->cv, sx + (sw - GFX_CELL_W * s + s) / 2, by + (bh - 7 * s) / 2, lab, s, gfx_colour(runs ? COL_BG : COL_DIM));   /* centred; the digits are 7 pixels tall */
+      if (p > 0) gfx_fill(&d->cv, sx, by, 1, bh, gfx_colour(COL_LINE));                                                          /* the dividers */
+    }
+    gfx_frame(&d->cv, bx, by, NUM_PULSERS * sw, bh, gfx_colour(COL_LINE));
   }
   /* the second line, most important first: a halt, a compile error, a fault that did not stop the block, then help */
   char why[80];
