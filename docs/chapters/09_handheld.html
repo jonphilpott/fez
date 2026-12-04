@@ -4,17 +4,28 @@
 
 <h3 id="install">Putting FEZ on the Brick</h3>
 
-<p>FEZ needs a launcher on the Brick that can start programs from the card; it was developed on NextUI, a replacement firmware, and the same folder layout works on MinUI. A program is a folder called a <b>pak</b>, with a script named <code>launch.sh</code> in it.</p>
+<p>Each firmware for the Brick starts programs from the card in its own way, so each has its own download on the <a href="https://github.com/jonphilpott/fez/releases">releases page</a>. Find the one for your firmware, unzip it on a computer, and copy its folder onto the card as the table says.</p>
+
+<table class="regs">
+  <tr><th>Firmware</th><th>Download</th><th>Copy onto the card</th><th>FEZ appears under</th></tr>
+  <tr><td>NextUI or MinUI</td><td><code>FEZ-nextui-v*.zip</code></td><td>the folder <code>FEZ.pak</code> into <code>Tools/tg5040/</code></td><td>Tools</td></tr>
+  <tr><td>KNULLI</td><td><code>FEZ-knulli-v*.zip</code></td><td>everything inside its <code>ports/</code> folder into <code>roms/ports/</code> on the SHARE partition</td><td>Ports</td></tr>
+  <tr><td>TrimUI's own (stock)</td><td><code>FEZ-trimui-v*.zip</code></td><td>the folder <code>FEZ</code> from its <code>Apps/</code> into <code>Apps/</code></td><td>Apps</td></tr>
+</table>
+
+<p>KNULLI needs the most care. Its download holds two launch scripts, <code>FEZ.sh</code> and <code>FEZ Probe.sh</code>, and a hidden folder, <code>.data/FEZ/</code>, that holds the programs themselves. Here is how to put them on the Brick:</p>
 
 <ol>
-  <li>Build the pak. On the computer, <code>brick/build.sh</code> cross-compiles FEZ for the Brick's ARM processor inside a container (it needs Docker, or Colima on a Mac) and leaves <code>dist/FEZ.pak</code>.</li>
-  <li>Copy the folder <code>FEZ.pak</code> onto the card, into <code>Tools/tg5040/</code>.</li>
-  <li>Put the card in the Brick. FEZ appears in the Tools menu. Start it.</li>
+  <li>Show hidden files on the computer, so you can see <code>.data</code>. In the macOS Finder, press Cmd+Shift+. (full stop).</li>
+  <li>Copy <code>FEZ.sh</code>, <code>FEZ Probe.sh</code> and <code>.data</code> straight into <code>roms/ports/</code>, not into a subfolder of it: <code>FEZ.sh</code> looks for <code>.data/FEZ/</code> beside itself. If <code>roms/ports/.data/</code> is already there, merge into it rather than replacing it, since other ports may keep files there. FEZ sits beside other ports without getting in their way.</li>
+  <li>On the Brick, update the game lists (or restart), then open Ports and start <b>FEZ</b>.</li>
 </ol>
 
-<p>On the Brick's own firmware, the one it comes with, programs are <b>apps</b> instead: a folder in <code>Apps/</code> on the card. The build also leaves <code>dist/trimui/Apps/FEZ</code> (the same program, with its icon); copy that folder into <code>Apps/</code> and FEZ appears among the apps.</p>
+<p><b>FEZ Probe</b>, the second entry under Ports, is a button tester: it shows the number each button sends, which helps if A and B feel the wrong way round. FEZ does not need it, so you can delete <code>FEZ Probe.sh</code> and <code>.data/FEZ/probe</code>.</p>
 
-<p>FEZ keeps its files on the card in a folder called <code>FEZ</code>: patches in <code>FEZ/patches/</code> and recordings in <code>FEZ/recordings/</code>. They are plain files, so you can copy them to a computer, or from one. If FEZ does not start, look at <code>fez.log</code> in the pak folder: it holds whatever the program printed.</p>
+<p>To build the downloads yourself, run <code>brick/build.sh</code> on a computer. It cross-compiles FEZ for the Brick's ARM processor inside a container (it needs Docker, or Colima on a Mac) and leaves the same three layouts: <code>dist/FEZ.pak</code>, <code>dist/knulli/ports/</code> and <code>dist/trimui/Apps/FEZ</code>.</p>
+
+<p>FEZ keeps its files in a folder called <code>FEZ</code>: patches in <code>FEZ/patches/</code> and recordings in <code>FEZ/recordings/</code>. On NextUI, MinUI and the stock firmware that folder is at the top of the card; on KNULLI it is at the top of the SHARE partition (<code>/userdata/FEZ/</code>). They are plain files, so you can copy them to a computer, or from one. If FEZ does not start, look at <code>fez.log</code>: it is in the pak folder, in <code>Apps/FEZ/</code> on the stock firmware, and in <code>roms/ports/.data/FEZ/</code> on KNULLI. It holds whatever the program printed.</p>
 
 <figure class="shot pad"><img src="shots/pad-help.png" alt="The button help page, opened from the menu."><figcaption>The button help page, opened from the menu.</figcaption></figure>
 
