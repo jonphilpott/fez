@@ -533,6 +533,7 @@ int main(int argc, char **argv) {
 
   fez_init(&synth, (uint32_t)SDL_GetTicks() | 1);            /* seed the random generator from the clock */
   desk_init(&desk, &synth);
+  desk.has_switch = getenv("FEZ_SWITCH") != NULL;              /* set by the KNULLI launch script only (see read_switch) */
   if (brick_mode) { desk_set_handheld(&desk); pad_init(&pad, &desk); }
   else pad_palette_init(&pad, &desk);                        /* the desktop uses only the pad's palette of words (F3 in the editor) */
   desk.scope = scope_ring; desk.scope_head = &scope_head;

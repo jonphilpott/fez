@@ -181,7 +181,7 @@ void test_pad(void) {
   tap(BTN_R1); tap(BTN_LEFT); CHECK(pad.menu == 2, "R1 and Left switch tabs too");
   tap(BTN_RIGHT); tap(BTN_A); CHECK(pad.menu == 1, "Go to screen opens its list");
   tap(BTN_B); CHECK(pad.menu == 0, "B in the list goes back to the MENU tab");
-  d.setup_apply = count_save; d.setup.pad_swap = 1;
+  d.setup_apply = count_save; d.setup.pad_swap = 1; d.has_switch = 1;      /* as on KNULLI: the Menu then has the switch row */
   for (int i = 0; i < 4; i++) tap(BTN_DOWN);                                    /* past Go to, New, Record, Pulsers: the swap checkbox */
   tap(BTN_A); CHECK(d.setup.pad_swap == 0 && saves == 1 && pad.menu == 0, "the swap checkbox turns the swap off, asks for a save and keeps the menu open");
   tap(BTN_A); CHECK(d.setup.pad_swap == 1 && saves == 2, "and A again turns it back on");

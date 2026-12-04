@@ -159,6 +159,7 @@ typedef struct Desk {
   double kb_swell;                /* KEYS swell mode: how far LPG is open, 0..1 */
   int quit;                      /* set when the user asks to quit */
   int quit_ask;                  /* 1 while the "quit?" dialog is open (Ctrl+Q asks first); Enter or Ctrl+Q again quits, anything else cancels */
+  int has_switch;                /* 1 when the launch script found the Brick's slide switch (FEZ_SWITCH; KNULLI only): only then does the Menu show its checkbox */
   int handheld;                  /* 1 on the small screen (256x192): one tile, a shorter status bar, hints supplied by pad.c */
   const char *hint_override;     /* if set, the status bar shows this instead of the tab's own key hint (the handheld's button hints) */
 

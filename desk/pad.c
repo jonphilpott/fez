@@ -151,11 +151,15 @@ static const char *main_label(const Pad *p, int row) {
   }
 }
 
+/* The MENU tab's "Switch fires P3" row exists only where the launch script found the slide switch (KNULLI). Elsewhere the row is
+   left out: the rows after it shift up by one, so main_row turns a row on screen into its MM_ number. */
+static int main_row(const Pad *p, int row) { return (!p->d->has_switch && row >= MM_SWITCH) ? row + 1 : row; }
+
 /* The rows in the open menu level, as a count. */
 static int menu_rows(const Pad *p) {
   if (p->menu == MENU_GOTO) return goto_count(p);
   if (p->menu == MENU_ACTIONS) return ACTIONS[cur_tab(p)].n ? ACTIONS[cur_tab(p)].n : 1;     /* one row saying there is nothing, so the list is never empty */
-  return MM_COUNT;
+  return MM_COUNT - !p->d->has_switch;
 }
 static const char *menu_label(const Pad *p, int row) {
   if (p->menu == MENU_GOTO) return TAB_NAMES[goto_tab(p, row)];
@@ -168,7 +172,7 @@ static const char *menu_label(const Pad *p, int row) {
     snprintf(box, sizeof box, "[%c] %s", on ? 'x' : ' ', a->label);
     return box;
   }
-  return main_label(p, row);
+  return main_label(p, main_row(p, row));
 }
 
 static void run_action(Pad *p, const Action *a) {
@@ -196,7 +200,7 @@ static void menu_key(Pad *p, Button b) {
       if (!a->check) p->menu = MENU_CLOSED;                                /* a checkbox changes in place; everything else closes the menu */
       run_action(p, a);
     }
-    else switch (row) {
+    else switch (main_row(p, row)) {
       case MM_GOTO: p->menu = MENU_GOTO; p->msel = goto_row(p, cur_tab(p)); break;
       case MM_NEW: d->layouts[d->layout].tab[d->focus] = TAB_PATCHES; desk_patches_begin_new(d); p->pal = 0; p->menu = MENU_CLOSED; break;   /* shows the question on the Patches screen */
       case MM_RECORD: d->rec_toggle = 1; p->menu = MENU_CLOSED; break;

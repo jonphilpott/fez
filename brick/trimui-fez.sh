@@ -5,8 +5,6 @@
 cd "$(dirname "$0")" || exit 1
 export HOME=/mnt/SDCARD
 export LD_LIBRARY_PATH="/usr/trimui/lib:${LD_LIBRARY_PATH:-}"   # where the stock firmware keeps its SDL2
-# The Brick's slide switch is GPIO pin 243 (1 engaged). If the system has it, each flip of it fires
-# pulser P3. Other devices have no such file, and FEZ then has no switch.
-SW=/sys/class/gpio/gpio243/value
-[ -r "$SW" ] && export FEZ_SWITCH="$SW"
+# FEZ does not read the Brick's slide switch here (no FEZ_SWITCH): the stock firmware and NextUI use it to mute the speaker, and
+# that happens whatever FEZ does. Only the KNULLI launcher takes the switch over (brick/knulli-fez.sh).
 ./fez --brick > fez.log 2>&1
