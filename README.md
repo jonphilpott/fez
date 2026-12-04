@@ -16,6 +16,8 @@ You write a line such as `C4 PITCH !`, press a key, and the note changes. Everyt
 - **Windows** (64-bit): one `FEZ.exe`.
 - **Linux**: build from source (needs SDL2); aimed at a Raspberry Pi with a small screen.
 - **TrimUI Brick**: a handheld version with its own button-driven screens.
+- **Old PCs (bootable USB stick)**: a live image that starts straight into FEZ, built in its own repository, [fez-usb](https://github.com/jonphilpott/fez-usb).
+- **Raspberry Pi (bootable SD card)**: a disk image for the Pi 3, 4 and 5, built in its own repository, [fez-pi](https://github.com/jonphilpott/fez-pi).
 - **iPad**: in progress, in a separate wrapper project.
 
 Downloads are on the GitHub releases page.
@@ -93,7 +95,7 @@ Cross-built on the Mac as one `FEZ.exe` with SDL2 inside. Patches and recordings
 
 ## Releases
 
-`tools/release.sh X.Y.Z` makes a release: it bumps `VERSION`, runs the tests, builds the Mac, Windows, Brick (with Knulli and TrimUI) and USB downloads, asks once, then commits, tags, pushes and publishes the GitHub release with the files attached. `--dry-run` only checks; `--skip usb` (and mac, win, brick) leaves a download out; the header of the script lists the rest.
+`tools/release.sh X.Y.Z` makes a release: it bumps `VERSION`, runs the tests, builds the Mac, Windows, Brick (with Knulli and TrimUI) downloads, asks once, then commits, tags, pushes and publishes the GitHub release with the files attached. `--dry-run` only checks; `--skip mac` (and win, brick) leaves a download out; the header of the script lists the rest.
 
 ## Documentation
 

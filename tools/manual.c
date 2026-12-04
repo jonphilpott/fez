@@ -39,9 +39,8 @@ static const Chapter CHAPTERS[] = {
   { "space",       "Space and time",               "docs/chapters/07_space.html" },
   { "playing",     "Playing it",                   "docs/chapters/08_playing.html" },
   { "handheld",    "The handheld",                 "docs/chapters/09_handheld.html" },
-  { "usb",         "The USB stick",                "docs/chapters/10_usb.html" },
-  { "patches",     "Patches",                      "docs/chapters/11_patches.html" },
-  { "examples",    "The example patches",          "docs/chapters/12_examples.html" },
+  { "patches",     "Patches",                      "docs/chapters/10_patches.html" },
+  { "examples",    "The example patches",          "docs/chapters/11_examples.html" },
   { "words",       "Word reference",               NULL },
   { "registers",   "Register reference",           NULL },
 };
