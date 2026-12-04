@@ -1117,7 +1117,7 @@ out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
 
 <h3 id="switch">The slide switch</h3>
 
-<p>The Brick has a slide switch on its right side. Unlike a button, it stays where you leave it, so FEZ treats it as a latch: something is on while the switch is engaged and off while it is not. Its position is the read-only register <code>SW</code>, which holds 1 while the switch is engaged and 0 while it is not. A block reads it like any other register. This line plays C4, or an octave lower while the switch is engaged:</p>
+<p>The Brick has a slide switch on its right side. Unlike a button, it stays where you leave it, so FEZ treats it as a latch: something is on while the switch is engaged and off while it is not. Its position is the read-only register <code>SW</code>, which holds 1 while the switch is engaged (slid down, the position the firmware uses for mute) and 0 while it is up. A block reads it like any other register. This line plays C4, or an octave lower while the switch is engaged:</p>
 
 <pre class="fez"><code><span class="note">C4</span> <span class="note">C3</span> <span class="reg">SW</span> <span class="op">@</span> <span class="op">?</span> <span class="reg">PITCH</span> <span class="op">!</span>       <span class="cmt">\ C4, or C3 while the switch is engaged</span></code></pre>
 
