@@ -14,3 +14,5 @@
 /demo
 /fez_mac
 .DS_Store
+# nix build
+/result
