@@ -40,8 +40,8 @@ void setup_defaults(Setup *s) {
 }
 
 int setup_write(const Setup *s, char *out, int cap) {
-  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nscreen %s\nosc %d\n",
-                   s->audio, s->midi, s->chan, s->pad_swap, GFX_MONO_NAMES[s->mono], s->osc_port);
+  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nscreen %s\nosc %d\n",
+                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, GFX_MONO_NAMES[s->mono], s->osc_port);
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
     else n += snprintf(out + n, (size_t)(cap - n), "pot %d %d %s\n", i, s->pot[i].cc, MODE_NAMES[s->pot[i].mode]);
@@ -68,6 +68,7 @@ void setup_read(Setup *s, const char *text) {
     else if (!strncmp(line, "midi ", 5)) take_name(s->midi, line, 5);
     else if (sscanf(line, "channel %d", &ch) == 1) s->chan = fez_clamp(ch, 0, 16);
     else if (sscanf(line, "padswap %d", &ch) == 1) s->pad_swap = ch != 0;
+    else if (sscanf(line, "switchp3 %d", &ch) == 1) s->switch_p3 = ch != 0;
     else if (sscanf(line, "osc %d", &ch) == 1) s->osc_port = fez_clamp(ch, 0, 65535);
     else if (sscanf(line, "screen %15s", a) == 1) { for (int k = 0; k < GFX_MONO_MODES; k++) if (!strcmp(a, GFX_MONO_NAMES[k])) s->mono = k; }
     else if (sscanf(line, "pulse %d %15s", &i, a) == 2 && i >= 0 && i < NUM_PULSERS)

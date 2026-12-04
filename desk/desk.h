@@ -91,6 +91,8 @@ typedef struct {
   int pulse_cc[NUM_PULSERS];                  /* the CC that fires each pulser (any value above 0); -1 = none. Defaults 20..23 */
   int pad_swap;                              /* the handheld UI: swap a gamepad's A with B and X with Y (1, the default: the Brick
                                                 needs it; 0 for an Xbox-style pad). A checkbox in the handheld's Menu. */
+  int switch_p3;                             /* 1: the handheld's slide switch sets pot MP4 and each flip fires pulser P3; 0 (the default): a flip
+                                                does nothing in FEZ. A checkbox in the handheld's Menu. */
   int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */
   int osc_port;                              /* the UDP port OSC arrives on, on 127.0.0.1 only; 0 = off */
 } Setup;

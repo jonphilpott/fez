@@ -57,26 +57,31 @@
 
 <pre class="fez">MP0 CUTOFF 8000 ROUTE      \ left-right moves the cutoff around its own setting</pre>
 
-<p>Loading a patch leaves the pots where they are, because they belong to your hands and not to the patch. The CTRL screen shows all sixteen under the POTS heading. <code>MP4</code> to <code>MP15</code> are not connected to anything yet.</p>
+<p>Loading a patch leaves the pots where they are, because they belong to your hands and not to the patch. The CTRL screen shows all sixteen under the POTS heading. <code>MP4</code> holds the <a href="#switch">slide switch</a>'s position if you turn that on; <code>MP5</code> to <code>MP15</code> are not connected to anything yet.</p>
 
 <h3 id="switch">The slide switch</h3>
 
-<p>The Brick has a slide switch on its right side. Each time you flip it, in either direction, FEZ fires pulser <code>P3</code>. The patch decides what happens next: tick <b>Runs on P3</b> in a block's editor menu, and the block runs once for every flip.</p>
+<p>The Brick has a slide switch on its right side. A flip does nothing in FEZ until you tick <b>Switch fires P3</b> on the Menu's MENU tab. The setting is kept for next time and applies to every patch. With it ticked, FEZ does two things:</p>
 
-<p>How can one switch freeze the tape delay and then let it go again? A block on <code>P3</code> counts the flips and freezes on every odd one:</p>
+<ul>
+  <li>It puts the switch's position into the pot <code>MP4</code>: 32767 when the switch is down and 0 when it is up.</li>
+  <li>It fires pulser <code>P3</code> each time you flip the switch, in either direction.</li>
+</ul>
 
-<pre class="fez">P0 INC  P0 @ 2 MOD  32767 *  DLYFRZ !</pre>
+<p>The patch decides what happens next. To freeze the tape delay while the switch is down, tick <b>Runs on P3</b> in a block's editor menu and write this line in the block:</p>
+
+<pre class="fez">MP4 @ DLYFRZ !</pre>
 
 <ol>
-  <li><code>P0 INC</code> adds one to the block's own count of flips. <span class="stack">Stack: empty.</span></li>
-  <li><code>P0 @ 2 MOD</code> asks whether that count is odd. <span class="stack">Stack: 1 if odd, 0 if even.</span></li>
-  <li><code>32767 *</code> turns the answer into full or nothing. <span class="stack">Stack: 32767 or 0.</span></li>
+  <li><code>MP4 @</code> reads the switch's position. <span class="stack">Stack: 32767 or 0.</span></li>
   <li><code>DLYFRZ !</code> writes it to the freeze register. <span class="stack">Stack: empty.</span></li>
 </ol>
 
-<p>The block counts flips but cannot tell which way the switch points. If you start FEZ or load a patch with the switch already down, the first flip, upwards, is the one that freezes. <code>P3</code> also still works as an ordinary pulser: if its clock is on, or something else fires it, the same blocks run.</p>
+<p>The block runs only when <code>P3</code> fires. If you load a patch with the switch already down, <code>MP4</code> is right at once, but the delay does not freeze until the next flip. A matrix route from <code>MP4</code> needs no flip, since the matrix reads its sources all the time.</p>
 
-<p>KNULLI and NextUI use the switch to mute the Brick's speaker. On KNULLI, FEZ takes the switch over while it runs and gives it back when you quit. On KNULLI releases up to 20260511, a flip also turns the Brick's lights off or on. If the Brick loses power while FEZ is running, start and quit FEZ once to restore your switch setting. The launch script records what it did in <code>launch.log</code>, beside <code>fez.log</code>. On NextUI the switch still mutes the speaker; you can change that in NextUI's settings.</p>
+<p><code>P3</code> also still works as an ordinary pulser: if its clock is on, or something else fires it, the same blocks run. Likewise <code>MP4</code> is still a pot, so a MIDI knob or OSC message aimed at it will overwrite the position until the next flip.</p>
+
+<p>KNULLI and NextUI use the switch to mute the Brick's speaker. On KNULLI, FEZ takes the switch over while it runs, whether or not the option is ticked, and gives it back when you quit. On KNULLI releases up to 20260511, a flip also turns the Brick's lights off or on. If the Brick loses power while FEZ is running, start and quit FEZ once to restore your switch setting. The launch script records what it did in <code>launch.log</code>, beside <code>fez.log</code>. On NextUI the switch still mutes the speaker; you can change that in NextUI's settings.</p>
 
 <h3 id="stick-page">Playing tunes: the STICKS screen</h3>
 

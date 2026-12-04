@@ -320,6 +320,7 @@ static int translate_mods(Uint16 m) {
 /* The TrimUI Brick's slide switch is not a button SDL can see: it is a GPIO pin the kernel shows as a file holding "1"
    (slid down) or "0". The launch scripts name that file in FEZ_SWITCH; with no FEZ_SWITCH there is no switch.
    Returns 1 or 0, or -1 if the file cannot be read. */
+#define SWITCH_POT 4                 /* MP4: the sticks use MP0..MP3, so on the handheld nothing else moves this one */
 static int read_switch(const char *path) {
   FILE *f = fopen(path, "r");
   if (!f) return -1;
@@ -730,16 +731,26 @@ int main(int argc, char **argv) {
       }
     }
 
-    {                                                          /* the slide switch: each flip fires pulser P3 */
+    {                                                          /* the slide switch (only with the Menu's option on) */
       static Uint32 next = 0;
-      static int was = -1;                                     /* -1: not read yet, so the first reading is not a flip */
+      static int was = -1;                                     /* the last reading; -1: none yet, so the first is not a flip */
+      static int told = 0;                                     /* 1 once the pot holds the position (cleared when the option is off) */
       const char *path = getenv("FEZ_SWITCH");
       if (path && SDL_TICKS_PASSED(SDL_GetTicks(), next)) {
         next = SDL_GetTicks() + 200;                           /* five reads a second is quick enough for a hand */
         int on = read_switch(path);
         if (on >= 0) {
-          if (was >= 0 && on != was) {                         /* fires on the next tick, as the word TRIG does */
-            SDL_LockAudioDevice(dev); desk.synth->vm.pending |= 1u << 3; SDL_UnlockAudioDevice(dev);
+          int flipped = was >= 0 && on != was;
+          if (!desk.setup.switch_p3) told = 0;
+          else if (flipped || !told) {
+            /* The position goes into pot MP4 (full: down, 0: up), which blocks and the matrix can read. A flip also fires
+               P3 on the next tick, as the word TRIG does. Both under one lock, so a block on P3 sees the new position.
+               The first reading, or ticking the option, sets the pot without firing. */
+            SDL_LockAudioDevice(dev);
+            fez_set_pot(desk.synth, SWITCH_POT, on ? 32767 : 0);
+            if (flipped) desk.synth->vm.pending |= 1u << 3;
+            SDL_UnlockAudioDevice(dev);
+            told = 1;
           }
           was = on;
         }

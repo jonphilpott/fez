@@ -17,12 +17,13 @@ void test_setup(void) {
   /* 1) the settings as text, and back */
   Setup a; setup_defaults(&a);
   snprintf(a.audio, SETUP_NAME, "MacBook Pro Speakers"); snprintf(a.midi, SETUP_NAME, "Arturia BeatStep");
-  a.chan = 3; a.pad_swap = 0; a.mono = 2; a.osc_port = 0; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
+  a.chan = 3; a.pad_swap = 0; a.switch_p3 = 1; a.mono = 2; a.osc_port = 0; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
   char text[2048]; setup_write(&a, text, sizeof text);
   Setup b; setup_read(&b, text);
   CHECK(!memcmp(&a, &b, sizeof a), "the setup survives a write and read back (names with spaces too)");
   setup_read(&b, "FEZ SETUP 1\npot 99 5 abs\npot 2 off rel64\nchannel 40\nnonsense\n");
   CHECK(b.pot[2].cc == -1 && b.pot[2].mode == CC_REL64 && b.chan == 16, "bad lines are skipped and numbers kept in range");
+  CHECK(b.switch_p3 == 0, "a setup file with no switchp3 line leaves the slide switch alone");
   CHECK(b.pad_swap == 1, "a setup file with no padswap line swaps A/B and X/Y, as the Brick needs");
   CHECK(b.osc_port == OSC_PORT, "a setup file with no osc line listens on the usual port");
 
