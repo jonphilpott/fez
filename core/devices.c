@@ -1,6 +1,6 @@
 /* Virtual devices on the control side: the cellular automaton, the Lorenz attractor and the step sequencer.
    Each device exposes registers (read and write functions here, called from the register file in regs.c) and can
-   fire pulsers by setting bits in vm.pending; the next tick runs whatever is aimed at those pulsers. */
+   fire pulsers (fez_pulse); the next tick runs whatever is aimed at those pulsers. */
 #include "fez.h"
 #include "scales.h"
 #include "tables.h"
@@ -37,7 +37,7 @@ static void ca_step(FezSynth *s, int generations) {
     }
     int before = (r >> s->ca.tap) & 1, after = (next >> s->ca.tap) & 1;
     if (before == 0 && after == 1 && s->ca.trig < 4)                          /* a "birth" at the watched cell */
-      s->vm.pending |= 1u << s->ca.trig;
+      fez_pulse(s, s->ca.trig);
     s->ca.row = next; s->ca.hist[s->ca.gen % FEZ_RING] = next; s->ca.gen++;
   }
 }
@@ -108,7 +108,7 @@ void fez_lz_advance(FezSynth *s, double dt_ms) {
     s->lz.z = fez_clampd(z + h * k2z, -100, 200);
   }
   /* X crossing zero fires the chosen pulser */
-  if (s->lz.trig < 4 && ((x0 < 0) != (s->lz.x < 0)) && x0 != 0) s->vm.pending |= 1u << s->lz.trig;
+  if (s->lz.trig < 4 && ((x0 < 0) != (s->lz.x < 0)) && x0 != 0) fez_pulse(s, s->lz.trig);
 }
 
 /* ---------------------------------------------------------------- quantiser

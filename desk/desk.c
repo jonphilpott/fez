@@ -69,7 +69,7 @@ void desk_init(Desk *d, FezSynth *synth) {
   memset(d, 0, sizeof *d);
   d->synth = synth;
   d->scale = 1; d->pulsers_on = 1;
-  d->dev.stk_dir = d->dev.stk_note = -1;                  /* the stick: nothing held */
+  play_stick_init(&d->stick);                             /* the stick: nothing held */
   setup_defaults(&d->setup);
   init_layouts(d);
   d->nregs = regview_list(d->regs, MAX_LIST);
@@ -107,13 +107,12 @@ int desk_contains_nocase(const char *hay, const char *needle) {
 }
 
 void desk_say(Desk *d, const char *msg) { snprintf(d->msg, sizeof d->msg, "%s", msg); d->msg_since = d->now_ms; d->msg_until = d->now_ms + 1600; }
-static void kb_swell_tick(Desk *d, double dt_ms);   /* below, with the keys */
 void desk_tick(Desk *d, double dt_ms) {
   d->now_ms += dt_ms; editor_watch_blocks(d); devices_watch(d);
-  kb_swell_tick(d, dt_ms);
+  play_keys_tick(&d->keys, d->synth, dt_ms);                   /* a KEYS swell opens and closes whichever tab is in front */
   if (d->layouts[d->layout].tab[d->focus] != TAB_STICKS) {
-    if (d->dev.stk_dir >= 0 || d->dev.stk_note >= 0 || d->dev.stk_swell || d->dev.dpad) tab_devices_stick_release(d);   /* STICKS left the front while playing: let go */
-  } else tab_devices_dpad_tick(d, dt_ms);
+    if (play_stick_active(&d->stick)) tab_devices_stick_release(d);   /* STICKS left the front while playing: let go */
+  } else play_stick_tick(&d->stick, d->synth, dt_ms);
 }
 /* The tab's name as the tab bar shows it ("EDITOR", "SEQ", ...). */
 const char *desk_tab_name(int tab) { return TABS[tab].name; }
@@ -425,79 +424,19 @@ static int kb_semitones(int ch) {
   return -1;
 }
 
-/* What kb_key_note holds for a key down in pitch-only mode: positive (so not a swell key) but above any note + 1 (1..128). */
-enum { KB_PITCH_ONLY = 1000 };
-
+/* A computer key went down or up. Which keys play, and when, is the desktop's business (only the KEYS tab plays, never under
+   a dialog); what they play is the keyboard device's (play_key in core/play.c). */
 int desk_note_key(Desk *d, int ch, int down) {
   if (ch < 0 || ch >= 128) return 0;
-  if (!down) {                                                  /* a key up is always honoured, even if the page was left meanwhile, or the note would hang */
-    int k = d->kb_key_note[ch];
-    if (!k) return 0;
-    if (k > 0 && k != KB_PITCH_ONLY) fez_note_off(d->synth, k - 1);   /* a swell key (negative) only stops holding the swell open; a pitch-only key has no note to let go of */
-    d->kb_key_note[ch] = 0;
-    return 1;
-  }
+  if (!down) return play_key(&d->keys, d->synth, ch, 0, 0);    /* a key up is always honoured, even if the page was left meanwhile, or the note would hang */
   if (d->help || d->setup_open || d->quit_ask) return 0;        /* a page or the quit dialog is open: no notes */
   int semi = kb_semitones(ch);
   const Layout *l = &d->layouts[d->layout];
-  if (semi < 0 || l->tab[d->focus] != TAB_KEYS) return 0;   /* only the KEYS tab plays */
-  if (d->kb_key_note[ch]) return 1;                             /* key repeat: the key is already down */
-
-  /* 1) the pitch (8.8) this key plays */
-  int base = (fez_reg_read(d->synth, REG_KBOCT) + 1) * 12;     /* KBOCT 3: the bottom key is MIDI 48, C3 */
-  int pitch;
-  if (fez_reg_read(d->synth, REG_KBTYPE)) {
-    /* Colour mode: the white keys are steps of the colour, in order up the keyboard (Z X C V B N M are degrees 0 to 6,
-       Q W E R T Y U go on from 7), above KBROOT (any note; KBOCT is for chromatic mode only). The black keys are silent. A colour is just-intoned, so
-       its notes fall between the keys: step 3 presses the nearest whole note, then sets PITCH exactly, as STICKS does. */
-    static const int WHITE_INDEX[12] = { 0, -1, 1, -1, 2, 3, -1, 4, -1, 5, -1, 6 };   /* semitone in the octave -> white key 0..6 */
-    int w = WHITE_INDEX[semi % 12];
-    if (w < 0) return 1;                                         /* a black key: taken (it is not typing), but silent */
-    pitch = fez_reg_read(d->synth, REG_KBROOT) + fez_colour_degree(fez_reg_read(d->synth, REG_KBCOL), (semi / 12) * 7 + w);
-  } else pitch = (base + semi) * 256;
-  pitch = fez_clamp(pitch, 0, 127 * 256);
-  int note = (pitch + 128) / 256;
-
-  /* 2) swell mode: the key only moves PITCH, with no attack; kb_swell_tick opens LPG while any such key is held.
-        The key is remembered as a negative number, so its key up knows there is no note to let go of. */
-  int mode = fez_reg_read(d->synth, REG_KBMODE);
-  if (mode == 1) {
-    fez_reg_write(d->synth, REG_PITCH, pitch);
-    d->kb_key_note[ch] = -(note + 1);
-    return 1;
-  }
-  /* 2b) pitch-only mode: the same, but nothing else moves, so a pot or a block can shape the sound (a swell on a knob, say).
-         The key is marked KB_PITCH_ONLY: held (it lights on the piano) but with no note to let go of and no swell to hold open. */
-  if (mode == 2) {
-    fez_reg_write(d->synth, REG_PITCH, pitch);
-    d->kb_key_note[ch] = KB_PITCH_ONLY;
-    return 1;
-  }
-
-  /* 3) play mode: a note through the keyboard device (the attack, KBNOTE, KBPUL), then the exact pitch */
-  fez_note_on(d->synth, note);
-  fez_reg_write(d->synth, REG_PITCH, pitch);
-  d->kb_key_note[ch] = note + 1;                                /* remembered, so the key up lets go of this note even if KBOCT changes meanwhile */
-  return 1;
+  if (semi < 0 || l->tab[d->focus] != TAB_KEYS) return 0;       /* only the KEYS tab plays */
+  return play_key(&d->keys, d->synth, ch, semi, 1);
 }
 
-/* KEYS in swell mode: LPG opens over KBSWELL ms while any swell key is held, and closes over the same time once none
-   is. It runs on every tick, whichever tab is in front: key ups always arrive (or losing focus lets go of them all), so a
-   swell left open closes by itself. */
-static void kb_swell_tick(Desk *d, double dt_ms) {
-  int held = 0;
-  for (int i = 0; i < 128 && !held; i++) held = d->kb_key_note[i] < 0;
-  if (!held && d->kb_swell <= 0) return;                        /* closed and nothing held: leave LPG alone */
-  double step = dt_ms / fez_reg_read(d->synth, REG_KBSWELL);
-  d->kb_swell += held ? step : -step;
-  d->kb_swell = d->kb_swell < 0 ? 0 : d->kb_swell > 1 ? 1 : d->kb_swell;
-  fez_reg_write(d->synth, REG_LPG, (int)lround(d->kb_swell * 32767));
-}
-
-void desk_all_notes_off(Desk *d) {
-  fez_all_notes_off(d->synth);
-  memset(d->kb_key_note, 0, sizeof d->kb_key_note);
-}
+void desk_all_notes_off(Desk *d) { play_keys_off(&d->keys, d->synth); }
 
 void desk_key(Desk *d, int key, int mods) {
   Layout *l = &d->layouts[d->layout];
@@ -542,7 +481,7 @@ void desk_key(Desk *d, int key, int mods) {
       case 'g': desk_fire_gate(d); return;
       case 'p': desk_toggle_pulsers(d); return;
       case '7': case '8': case '9': case '0':                    /* fire pulser P0..P3 from any tab, on the next tick (as TRIG does); 7 8 9 0 sit above the 1 2 3 4 that pick which pulsers run a block */
-        d->synth->vm.pending |= 1u << (key == '0' ? 3 : key - '7');
+        fez_pulse(d->synth, key == '0' ? 3 : key - '7');
         return;
       case 'n': *tab = TAB_PATCHES; desk_patches_begin_new(d); return;       /* new blank patch: asks first, in the Patches tab */
       case 's': *tab = TAB_PATCHES; desk_patches_begin_save(d); return;     /* save: shows the name prompt in the Patches tab */

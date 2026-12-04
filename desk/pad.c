@@ -428,7 +428,7 @@ static void screen_key(Pad *p, Button b) {
       else if (b == BTN_X) desk_key(d, KEY_BACKSPACE, 0);
       break;
     case TAB_STICKS:
-      if (b >= BTN_A && b <= BTN_Y) d->synth->vm.pending |= 1u << (b - BTN_A);  /* A B X Y: pulsers 0 to 3, on the next tick, as TRIG does */
+      if (b >= BTN_A && b <= BTN_Y) fez_pulse(d->synth, b - BTN_A);  /* A B X Y: pulsers 0 to 3 */
       break;
     case TAB_SCOPE: break;
     default:                                                                     /* devices, buffer, pulsers, sequencer */
@@ -506,7 +506,7 @@ static int repeatable(const Pad *p, Button b) {
 }
 
 void pad_button(Pad *p, Button b, int down) {
-  if (dpad_plays(p, b) || (!down && cur_tab(p) == TAB_STICKS && (p->d->dev.dpad & (b == BTN_UP ? DPAD_UP : b == BTN_RIGHT ? DPAD_RIGHT : b == BTN_DOWN ? DPAD_DOWN : b == BTN_LEFT ? DPAD_LEFT : 0)))) {
+  if (dpad_plays(p, b) || (!down && cur_tab(p) == TAB_STICKS && (p->d->stick.dpad & (b == BTN_UP ? DPAD_UP : b == BTN_RIGHT ? DPAD_RIGHT : b == BTN_DOWN ? DPAD_DOWN : b == BTN_LEFT ? DPAD_LEFT : 0)))) {
     int bit = b == BTN_UP ? DPAD_UP : b == BTN_RIGHT ? DPAD_RIGHT : b == BTN_DOWN ? DPAD_DOWN : DPAD_LEFT;
     if (down) p->held |= 1u << b; else p->held &= ~(1u << b);
     desk_gamepad_dpad(p->d, bit, down);                      /* (a release always reaches it, even with R2 held by then, or the note would hang) */

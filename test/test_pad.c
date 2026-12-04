@@ -288,7 +288,7 @@ void test_pad(void) {
     for (int k = 0; k < 30; k++) desk_tick(&d, 20);
     CHECK(fez_reg_read(&s, REG_LPG) == 0, "and ends closed");
     DOWN(BTN_UP); desk_tick(&d, 200); tap(BTN_R1); desk_tick(&d, 16);
-    CHECK(fez_reg_read(&s, REG_LPG) == 0 && d.dev.dpad == 0, "leaving the screen mid-swell closes the gate");
+    CHECK(fez_reg_read(&s, REG_LPG) == 0 && d.stick.dpad == 0, "leaving the screen mid-swell closes the gate");
     UP(BTN_UP); fez_reg_write(&s, REG_STKMODE, 0);
     d.layouts[LAYOUT_HAND].tab[0] = TAB_DEVICES;
     #undef DOWN
