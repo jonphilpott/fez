@@ -137,7 +137,7 @@ static void rec_start(void) {
   SDL_UnlockAudioDevice(dev);
   desk.recording = 1; desk.rec_secs = 0;
   snprintf(rec_file, sizeof rec_file, "%s_%s.wav", stamp, name);
-  char m[160];
+  char m[256];
   snprintf(m, sizeof m, "RECORDING to %s (%s stops)", rec_file, desk.handheld ? "Menu" : "Ctrl+T");
   desk_say(&desk, m); desk.msg_until = desk.now_ms + 3000;
 }
@@ -159,12 +159,12 @@ static void rec_stop(void) {
 
    The output device is opened by name (the one chosen on the F2 page), or SDL's default when the name is "" or that device
    is not there. Reopening closes the old one first; the synth carries on as if nothing happened. */
-static double buffer_secs;                    /* how long one audio buffer lasts (512 frames: 10.7 ms), for the load meter */
+static double buffer_secs;                    /* how long one audio buffer lasts (512 frames by default: 10.7 ms), for the load meter */
 
 static int open_audio(const char *name) {
   SDL_AudioSpec want, have;
   SDL_zero(want);
-  want.freq = FEZ_SAMPLE_RATE; want.format = AUDIO_F32SYS; want.channels = 2; want.samples = 512; want.callback = audio_cb;
+  want.freq = FEZ_SAMPLE_RATE; want.format = AUDIO_F32SYS; want.channels = 2; want.samples = (Uint16)desk.setup.audio_buf;   /* from setup.txt, a power of two (F2 page) */ want.callback = audio_cb;
   if (dev) SDL_CloseAudioDevice(dev);
   dev = name && name[0] ? SDL_OpenAudioDevice(name, 0, &want, &have, 0) : 0;   /* 0 for "allowed changes": SDL converts if the hardware differs from our request */
   int ok = dev != 0 || !(name && name[0]);

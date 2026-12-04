@@ -81,12 +81,12 @@ int main(int argc, char **argv) {
   tap(BTN_R2); tap(BTN_R2); for (int i = 0; i < 13; i++) tap(BTN_RIGHT); dump(prefix, "11d_palette_reference");   /* the picture in the manual (it lands on STACK, DROP) */
   tap(BTN_B);
   tap(BTN_A); for (int i = 0; i < 10 && pad.ptab != 7; i++) tap(BTN_R2);   /* the palette's NUMS page (the 8th list): the number dial */
-  for (int i = 0; i < 7; i++) tap(BTN_LEFT); tap(BTN_DOWN); tap(BTN_DOWN);   /* into the fractions column, on .5 */
+  for (int i = 0; i < 7; i++) { tap(BTN_LEFT); } tap(BTN_DOWN); tap(BTN_DOWN);   /* into the fractions column, on .5 */
   dump(prefix, "11e_number");
   tap(BTN_B);
   tap(BTN_MENU); dump(prefix, "12_menu");                 /* opens on the editor's actions */
   synth.mem[REG_BP0] = 0;                                  /* so the two ticks below are the only ones */
-  for (int i = 0; i < 9; i++) tap(BTN_DOWN); tap(BTN_A); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_A); dump(prefix, "12b_actions");   /* P0 and P2 ticked */
+  for (int i = 0; i < 9; i++) { tap(BTN_DOWN); } tap(BTN_A); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_A); dump(prefix, "12b_actions");   /* P0 and P2 ticked */
   tap(BTN_RIGHT); dump(prefix, "12c_menu_main");           /* the MENU tab */
   tap(BTN_A); dump(prefix, "13_goto");
   tap(BTN_B); tap(BTN_B);

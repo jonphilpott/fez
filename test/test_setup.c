@@ -18,7 +18,7 @@ void test_setup(void) {
   /* 1) the settings as text, and back */
   Setup a; setup_defaults(&a);
   snprintf(a.audio, SETUP_NAME, "MacBook Pro Speakers"); snprintf(a.midi, SETUP_NAME, "Arturia BeatStep");
-  a.chan = 3; a.pad_swap = 0; a.switch_p3 = 1; a.mono = 2; a.osc_port = 0; snprintf(a.osc_out_host, sizeof a.osc_out_host, "10.0.0.7"); a.osc_out_port = 1234; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
+  a.chan = 3; a.pad_swap = 0; a.switch_p3 = 1; a.mono = 2; a.osc_port = 0; snprintf(a.osc_out_host, sizeof a.osc_out_host, "10.0.0.7"); a.osc_out_port = 1234; a.audio_buf = 2048; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
   char text[2048]; setup_write(&a, text, sizeof text);
   Setup b; setup_read(&b, text);
   CHECK(!memcmp(&a, &b, sizeof a), "the setup survives a write and read back (names with spaces too)");
@@ -27,6 +27,8 @@ void test_setup(void) {
   CHECK(b.switch_p3 == 0, "a setup file with no switchp3 line leaves the slide switch alone");
   CHECK(b.pad_swap == 1, "a setup file with no padswap line swaps A/B and X/Y, as the Brick needs");
   CHECK(b.osc_port == OSC_PORT, "a setup file with no osc line listens on the usual port");
+  CHECK(b.audio_buf == AUDIO_BUF_DEFAULT, "a setup file with no buffer line uses 512 frames");
+  setup_read(&b, "FEZ SETUP 1\nbuffer 1000\n"); CHECK(b.audio_buf == AUDIO_BUF_DEFAULT, "a buffer that is not a power of two is ignored");
   CHECK(!strcmp(b.osc_out_host, "127.0.0.1") && b.osc_out_port == OSC_OUT_PORT, "with no oscout line it sends to this computer");
 
   /* 2) notes, with running status (the second note has no status byte) and a clock tick in the middle of a message */
@@ -105,10 +107,14 @@ void test_setup(void) {
   desk_set_canvas(&d, px, 1024, 600);
   desk_key(&d, KEY_F2, 0); CHECK(d.setup_open, "F2 opens the setup page");
   desk_draw(&d);
-  d.setup_row = 5; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, speed test, default, none, channel, OSC */
+  d.setup_row = 0; desk_text(&d, ']'); CHECK(d.setup_row == 4, "] goes to the MIDI tab's first row (no devices here)");
+  desk_text(&d, ']'); desk_text(&d, ']'); CHECK(d.setup_row == 9, "and on to OSC, then CONTROLS");
+  desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_UP, 0); desk_key(&d, KEY_UP, 0); CHECK(d.setup_row == 28, "Up wraps round inside a tab, to its last row");
+  desk_text(&d, '['); CHECK(d.setup_row == 6, "[ goes back a tab");
+  d.setup_row = 6; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, speed test, default, buffer, none, channel, OSC */
   desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.osc_port == 8999, "Left steps the OSC port down");
   desk_text(&d, '7'); desk_text(&d, '0'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_port == 70, "a typed port is taken on Enter");
-  d.setup_open = 1; d.setup_row = 6;                          /* the next two rows: where OSC output goes */
+  d.setup_open = 1; d.setup_row = 7;                          /* the next two rows: where OSC output goes */
   for (const char *c = "192.168.100.200"; *c; c++) desk_text(&d, *c);
   desk_key(&d, KEY_ENTER, 0); CHECK(!strcmp(d.setup.osc_out_host, "192.168.100.200"), "a typed host is taken on Enter, all 15 characters");
   desk_key(&d, KEY_DOWN, 0); desk_text(&d, '5'); desk_text(&d, '7'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_out_port == 57, "and a typed output port");

@@ -84,7 +84,7 @@ static double run(const char *name, double seconds, const char *wav, int stress,
 }
 
 int main(int argc, char **argv) {
-  char name[64], num[8];
+  char name[64], num[16];
   if (argc >= 2 && strcmp(argv[1], "all") == 0) {
     if (argc == 2)                                                                 /* every built-in example */
       for (int p = 1; p <= PATCH_COUNT; p++) { snprintf(num, sizeof num, "%d", p); if (load(num, name, sizeof name) == 0) run(name, 20, NULL, 0, 0); }

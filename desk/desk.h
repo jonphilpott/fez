@@ -99,7 +99,12 @@ typedef struct {
   int osc_port;                              /* the UDP port OSC arrives on, on 127.0.0.1 only; 0 = off */
   char osc_out_host[16];                     /* where OSC0..OSC15 are sent: an IPv4 address such as 192.168.1.20 */
   int osc_out_port;                          /* ... and the UDP port there; 0 = off */
+  int audio_buf;                             /* the audio buffer in frames: a power of two, AUDIO_BUF_MIN..AUDIO_BUF_MAX. Smaller = less delay
+                                                between a key and its sound; larger = more slack for a driver that distorts (a Pi's headphone jack) */
 } Setup;
+#define AUDIO_BUF_MIN 64
+#define AUDIO_BUF_MAX 8192
+#define AUDIO_BUF_DEFAULT 512
 
 /* One setting on a device or buffer page: its label, register, range, and the step for a key press (coarse with Shift). */
 typedef struct { const char *name; int addr, lo, hi, step, coarse; } Setting;
@@ -139,6 +144,7 @@ typedef struct Desk {
   int pulsers_on;                /* whether the pulsers run (Ctrl+P) */
   int help, help_top;            /* the F1 help page is open; how far it is scrolled (narrow windows only) */
   int setup_open, setup_row;     /* the F2 setup page is open; the row under the cursor */
+  int setup_scroll;              /* lines the current tab is scrolled up (setup.c keeps the cursor in view) */
   int gamepads;                  /* gamepads plugged in (desktop; main.c counts them): any shows the STICKS tab */
   Entry setup_in;                /* a CC number being typed */
   Setup setup;
@@ -147,7 +153,7 @@ typedef struct Desk {
   int midi_status, midi_n; unsigned char midi_data[2];     /* the MIDI byte reader: the message so far (see desk_midi_bytes) */
   int bench_req;                 /* the speed test: 0 idle, 1 asked (the status bar says so for one frame), 2 run it now (main.c does, then clears it) */
   double bench_score;            /* its last result: how many times faster than real time the synth rendered; 0 = not run yet */
-  char midi_last[48];            /* the last MIDI or OSC message, shown on the setup page so you can see what a knob sends */
+  char midi_last[96];            /* the last MIDI or OSC message, shown on the setup page so you can see what a knob sends */
   int osc_state;                 /* set by main.c: 1 listening, 0 off, -1 the port could not be opened (another program has it) */
   int osc_out_state;             /* set by main.c: 1 sending, 0 off, -1 the address is not an IPv4 address (or no sockets here) */
   int rec_toggle;                /* Ctrl+T sets this; main.c starts or stops the recording (it owns the file) and clears it */

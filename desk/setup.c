@@ -39,11 +39,12 @@ void setup_defaults(Setup *s) {
   s->osc_port = OSC_PORT;
   snprintf(s->osc_out_host, sizeof s->osc_out_host, "127.0.0.1");
   s->osc_out_port = OSC_OUT_PORT;
+  s->audio_buf = AUDIO_BUF_DEFAULT;
 }
 
 int setup_write(const Setup *s, char *out, int cap) {
-  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nscreen %s\nosc %d\noscout %s %d\n",
-                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, GFX_MONO_NAMES[s->mono], s->osc_port, s->osc_out_host, s->osc_out_port);
+  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nscreen %s\nosc %d\noscout %s %d\nbuffer %d\n",
+                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, GFX_MONO_NAMES[s->mono], s->osc_port, s->osc_out_host, s->osc_out_port, s->audio_buf);
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
     else n += snprintf(out + n, (size_t)(cap - n), "pot %d %d %s\n", i, s->pot[i].cc, MODE_NAMES[s->pot[i].mode]);
@@ -72,6 +73,7 @@ void setup_read(Setup *s, const char *text) {
     else if (sscanf(line, "padswap %d", &ch) == 1) s->pad_swap = ch != 0;
     else if (sscanf(line, "switchp3 %d", &ch) == 1) s->switch_p3 = ch != 0;
     else if (sscanf(line, "oscout %15s %d", a, &ch) == 2) { snprintf(s->osc_out_host, sizeof s->osc_out_host, "%s", a); s->osc_out_port = fez_clamp(ch, 0, 65535); }
+    else if (sscanf(line, "buffer %d", &ch) == 1) { if (ch >= AUDIO_BUF_MIN && ch <= AUDIO_BUF_MAX && (ch & (ch - 1)) == 0) s->audio_buf = ch; }   /* SDL wants a power of two; anything else keeps 512 */
     else if (sscanf(line, "osc %d", &ch) == 1) s->osc_port = fez_clamp(ch, 0, 65535);
     else if (sscanf(line, "screen %15s", a) == 1) { for (int k = 0; k < GFX_MONO_MODES; k++) if (!strcmp(a, GFX_MONO_NAMES[k])) s->mono = k; }
     else if (sscanf(line, "pulse %d %15s", &i, a) == 2 && i >= 0 && i < NUM_PULSERS)
@@ -224,14 +226,16 @@ int desk_osc_encode(unsigned char out[OSC_MSG], int n, int value) {
 
    The rows, top to bottom (Up/Down walks them in this order): the screen; the speed test; "default" and each audio device; "none" and
    each MIDI input; the channel; the OSC port; the OSC output's host and port; the four pulsers; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
-enum { R_SCREEN, R_BENCH, R_AUDIO, R_MIDI, R_CHAN, R_OSC, R_OUTHOST, R_OUTPORT, R_PULSE, R_POT };
-static int row_count(const Desk *d) { return 2 + d->n_audio + 1 + d->n_midi + 4 + NUM_PULSERS + NUM_POTS; }
+enum { R_SCREEN, R_BENCH, R_AUDIO, R_BUF, R_MIDI, R_CHAN, R_OSC, R_OUTHOST, R_OUTPORT, R_PULSE, R_POT };
+static int row_count(const Desk *d) { return 2 + (1 + d->n_audio) + 1 + (1 + d->n_midi) + 4 + NUM_PULSERS + NUM_POTS; }
 static int row_kind(const Desk *d, int r, int *index) {                       /* index: -1 for default / none, else the device or pot */
   if (r == 0) { *index = 0; return R_SCREEN; }
   if (r == 1) { *index = 0; return R_BENCH; }
   r -= 2;
   if (r < 1 + d->n_audio) { *index = r - 1; return R_AUDIO; }
   r -= 1 + d->n_audio;
+  if (r == 0) { *index = 0; return R_BUF; }
+  r -= 1;
   if (r < 1 + d->n_midi) { *index = r - 1; return R_MIDI; }
   r -= 1 + d->n_midi;
   if (r == 0) { *index = 0; return R_CHAN; }
@@ -241,6 +245,21 @@ static int row_kind(const Desk *d, int r, int *index) {                       /*
   r -= 4;
   if (r < NUM_PULSERS) { *index = r; return R_PULSE; }
   *index = r - NUM_PULSERS; return R_POT;
+}
+
+/* The page has four tabs. Each is one unbroken run of rows, so the tab is worked out from the row under the cursor and
+   there is no separate tab state: GENERAL (theme, speed test, output, buffer), MIDI (input, channel), OSC (three rows),
+   MIDI MAP (pulsers and pots). Up/Down stay inside a tab; [ and ] (or Tab) move to the first row of the next. */
+enum { T_GENERAL, T_MIDI, T_OSC, T_MAP, TABS };
+static const char *const TAB_NAMES[TABS] = { "GENERAL", "MIDI", "OSC", "MIDI MAP" };
+static int tab_first(const Desk *d, int t) {
+  int midi = 2 + d->n_audio + 1 + 1, osc = midi + 1 + d->n_midi + 1;
+  return t == T_GENERAL ? 0 : t == T_MIDI ? midi : t == T_OSC ? osc : osc + 3;
+}
+static int tab_of(const Desk *d, int row) { int t = TABS - 1; while (t > 0 && row < tab_first(d, t)) t--; return t; }
+static void tab_go(Desk *d, int dir) {
+  int t = (tab_of(d, d->setup_row) + dir + TABS) % TABS;
+  d->setup_row = tab_first(d, t); d->setup_scroll = 0; entry_clear(&d->setup_in);
 }
 
 /* The speed test: how many times faster than real time this machine renders a fixed, heavy patch (main.c times it).
@@ -269,12 +288,20 @@ void desk_setup_key(Desk *d, int key, int mods) {
   switch (key) {
     case KEY_F2: d->setup_open = 0; break;
     case KEY_ESC: if (d->setup_in.editing) entry_clear(&d->setup_in); else d->setup_open = 0; break;
-    case KEY_UP:   d->setup_row = (d->setup_row + n - 1) % n; entry_clear(&d->setup_in); break;
-    case KEY_DOWN: d->setup_row = (d->setup_row + 1) % n; entry_clear(&d->setup_in); break;
+    case KEY_UP: case KEY_DOWN: {                                              /* wrap round inside the tab */
+      int tb = tab_of(d, d->setup_row), lo = tab_first(d, tb), hi = tb + 1 < TABS ? tab_first(d, tb + 1) : n;
+      d->setup_row = lo + (d->setup_row - lo + (key == KEY_DOWN ? 1 : hi - lo - 1)) % (hi - lo);
+      entry_clear(&d->setup_in); break;
+    }
+    case KEY_TAB: tab_go(d, (mods & MOD_SHIFT) ? -1 : 1); break;
     case KEY_BACKSPACE: entry_backspace(&d->setup_in); break;
     case KEY_LEFT: case KEY_RIGHT: {
       int dir = key == KEY_RIGHT ? 1 : -1;
-      if (kind == R_CHAN) { d->setup.chan = fez_clamp(d->setup.chan + dir, 0, 16); saved(d, SETUP_SAVE); }
+      if (kind == R_BUF) {                                                     /* halve or double: always a power of two */
+        int b = dir > 0 ? d->setup.audio_buf * 2 : d->setup.audio_buf / 2;
+        d->setup.audio_buf = fez_clamp(b, AUDIO_BUF_MIN, AUDIO_BUF_MAX); saved(d, SETUP_AUDIO);
+      }
+      else if (kind == R_CHAN) { d->setup.chan = fez_clamp(d->setup.chan + dir, 0, 16); saved(d, SETUP_SAVE); }
       else if (kind == R_OSC) { d->setup.osc_port = fez_clamp(d->setup.osc_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
       else if (kind == R_OUTPORT) { d->setup.osc_out_port = fez_clamp(d->setup.osc_out_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
       else if (kind == R_SCREEN) { d->setup.mono = (d->setup.mono + dir + GFX_MONO_MODES) % GFX_MONO_MODES; saved(d, SETUP_SAVE); }
@@ -319,16 +346,141 @@ void desk_setup_text(Desk *d, int ch) {
   else if ((kind == R_OSC || kind == R_OUTPORT) && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 5);
   else if (kind == R_OUTHOST && ((ch >= '0' && ch <= '9') || ch == '.')) entry_add(&d->setup_in, ch, 15);
   else if (kind == R_POT && ch == ' ') { d->setup.pot[idx].mode = (d->setup.pot[idx].mode + 1) % CC_MODES; saved(d, SETUP_SAVE); }
+  else if (ch == '[' || ch == ']') tab_go(d, ch == ']' ? 1 : -1);
   else if (ch == 'r' || ch == 'R') desk_setup_open(d);                        /* look for devices again (one was just plugged in) */
 }
+
+/* The cursor's highlight bar on a row. It also notes which screen line that was, so the page can scroll to keep it in view. */
+static int seen_line;
+static int imin(int a, int b) { return a < b ? a : b; }
+static void hilite(View *v, int col, int row) { view_fill(v, col, row, COLW - 2, 1, COL_AMBD); seen_line = row; }
 
 /* One row of a device list: a mark on the one in use, the cursor's highlight. */
 static void device_row(Desk *d, View *v, int col, int row, int r, const char *name, int in_use) {
   int sel = r == d->setup_row;
-  if (sel) view_fill(v, col, row, COLW - 2, 1, COL_AMBD);
+  if (sel) hilite(v, col, row);
   view_text(v, col, row, in_use ? "*" : " ", COL_GRN);
   char buf[COLW]; snprintf(buf, sizeof buf, "%.*s", COLW - 5, name);
   view_text(v, col + 2, row, buf, sel ? COL_AMB : in_use ? COL_GRN : COL_FG);
+}
+
+/* The static footer, as on the editor's screen: a rule, then FOOT_ROWS lines that never scroll. Each tab gives two or three lines of
+   help; every tab but GENERAL ends with the last MIDI or OSC message, which is what you watch while mapping a knob or testing OSC. */
+#define FOOT_ROWS 3
+static void draw_foot(Desk *d, View *v, int tab) {
+  static const char *const HELP[TABS][FOOT_ROWS] = {
+    { "Enter: use a device   R: look again", "Buffer: Left/Right halve or double it;", "smaller = less delay, larger = more slack" },
+    { "Enter: use a device   R: look again", "Channel: Left/Right", "" },
+    { "Type a port or host, then Enter", "Ports: Left/Right (Shift 10); 0 is off", "" },
+    { "Left/Right: CC (Shift 10), or type a CC", "Space: mode (abs, rel64, rel2c)", "" },
+  };
+  int first = v->rows - FOOT_ROWS;
+  gfx_fill(&d->cv, v->x, v->y + first * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
+  for (int i = 0; i < FOOT_ROWS; i++) view_text(v, 0, first + i, HELP[tab][i], COL_DIM);
+  if (tab != T_GENERAL) {
+    view_text(v, 0, v->rows - 1, "LAST MESSAGE", COL_MAG);
+    view_text(v, 14, v->rows - 1, d->midi_last[0] ? d->midi_last : "(nothing yet)", d->midi_last[0] ? COL_MAG : COL_DIM);
+  }
+}
+
+/* One tab's rows, drawn from screen line `row` down (the page's scroll has already been taken off it). The rows are numbered
+   across all tabs, so `r` starts at this tab's first row. Returns the line just below the last thing drawn. */
+static int draw_tab(Desk *d, View *v, int tab, int row) {
+  int r = tab_first(d, tab), sel, found, end = 0, wide = v->cols >= 2 * COLW + 2;
+  char buf[64];
+  if (tab == T_GENERAL) {
+    sel = r == d->setup_row;                                                   /* the theme: Left/Right steps colour, white, amber, green */
+    if (sel) hilite(v, 0, row);
+    snprintf(buf, sizeof buf, "THEME   < %s >", GFX_MONO_NAMES[d->setup.mono]);
+    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+    r++;
+    row++;
+    view_text(v, 0, row++, "SPEED TEST", COL_MAG);                            /* Enter runs it; the score is x times real time */
+    sel = r == d->setup_row;
+    if (sel) hilite(v, 0, row);
+    if (d->bench_score > 0) { view_text(v, 0, row, "Run again", sel ? COL_AMB : COL_FG); view_text(v, 14, row, desk_bench_text(d), COL_GRN); }
+    else view_text(v, 0, row, "Run the speed test", sel ? COL_AMB : COL_FG);
+    row++;
+    r++;
+    view_text(v, 0, row++, "Enter: run (4 s, sound stops)", COL_DIM);      /* always there, so the rows below never move */
+    row++;
+    view_text(v, 0, row++, "AUDIO OUTPUT", COL_MAG);
+    device_row(d, v, 0, row++, r++, "default (the system's choice)", d->setup.audio[0] == '\0');
+    found = !d->setup.audio[0];
+    for (int i = 0; i < d->n_audio; i++) { int on = !strcmp(d->audio_names[i], d->setup.audio); found |= on; device_row(d, v, 0, row++, r++, d->audio_names[i], on); }
+    if (!found) { char b[COLW + 24]; snprintf(b, sizeof b, "  saved %.*s: not found", COLW - 20, d->setup.audio); view_text(v, 0, row++, b, COL_RED); }
+    row++;
+    sel = r == d->setup_row;                                                   /* the buffer: Left/Right halve or double it */
+    if (sel) hilite(v, 0, row);
+    snprintf(buf, sizeof buf, "BUFFER  < %d >  %.1f ms", d->setup.audio_buf, 1000.0 * d->setup.audio_buf / FEZ_SAMPLE_RATE);
+    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+  } else if (tab == T_MIDI) {
+    view_text(v, 0, row++, "MIDI INPUT", COL_MAG);
+    device_row(d, v, 0, row++, r++, "none", d->setup.midi[0] == '\0');
+    found = !d->setup.midi[0];
+    for (int i = 0; i < d->n_midi; i++) { int on = !strcmp(d->midi_names[i], d->setup.midi); found |= on; device_row(d, v, 0, row++, r++, d->midi_names[i], on); }
+    if (!found) { char b[COLW + 24]; snprintf(b, sizeof b, "  saved %.*s: not found", COLW - 20, d->setup.midi); view_text(v, 0, row++, b, COL_RED); }
+    row++;
+    sel = r == d->setup_row;
+    if (sel) hilite(v, 0, row);
+    if (d->setup.chan) snprintf(buf, sizeof buf, "CHANNEL  %d", d->setup.chan); else snprintf(buf, sizeof buf, "CHANNEL  every one");
+    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+  } else if (tab == T_OSC) {
+    sel = r == d->setup_row;                                                   /* the port listened on, and whether it is open */
+    if (sel) hilite(v, 0, row);
+    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "IN PORT  %s_", d->setup_in.buf);
+    else if (d->setup.osc_port) snprintf(buf, sizeof buf, "IN PORT  %d", d->setup.osc_port);
+    else snprintf(buf, sizeof buf, "IN PORT  off");
+    view_text(v, 0, row, buf, sel ? COL_AMB : COL_FG);
+    if (d->setup.osc_port && d->osc_state) view_text(v, 20, row, d->osc_state > 0 ? "listening" : "in use", d->osc_state > 0 ? COL_GRN : COL_RED);
+    row++; r++;
+    sel = r == d->setup_row;                                                   /* where OSC0..OSC15 are sent */
+    if (sel) hilite(v, 0, row);
+    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OUT HOST %s_", d->setup_in.buf);
+    else snprintf(buf, sizeof buf, "OUT HOST %s", d->setup.osc_out_host);
+    view_text(v, 0, row, buf, sel ? COL_AMB : COL_FG);
+    if (d->osc_out_state < 0) view_text(v, 26, row, "bad", COL_RED);
+    row++; r++;
+    sel = r == d->setup_row;
+    if (sel) hilite(v, 0, row);
+    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OUT PORT %s_", d->setup_in.buf);
+    else if (d->setup.osc_out_port) snprintf(buf, sizeof buf, "OUT PORT %d", d->setup.osc_out_port);
+    else snprintf(buf, sizeof buf, "OUT PORT off");
+    view_text(v, 0, row, buf, sel ? COL_AMB : COL_FG);
+    row++;
+  } else {
+    /* the pulsers (the CC that fires each one) and the pots; side by side when the window is wide enough */
+    int col = 0, prow = row;
+    view_text(v, col, prow++, "PULSERS", COL_MAG);
+    for (int i = 0; i < NUM_PULSERS; i++, r++, prow++) {
+      sel = r == d->setup_row;
+      if (sel) hilite(v, col, prow);
+      snprintf(buf, sizeof buf, "P%d", i);
+      view_text(v, col, prow, buf, sel ? COL_AMB : COL_CYN);
+      if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
+      else if (d->setup.pulse_cc[i] < 0) snprintf(buf, sizeof buf, "off");
+      else snprintf(buf, sizeof buf, "CC %d", d->setup.pulse_cc[i]);
+      view_text_right(v, col + 5, 6, prow, buf, d->setup.pulse_cc[i] < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
+    }
+    prow++;
+    if (wide) { col = COLW + 2; prow = row; }                                  /* else the pots go underneath */
+    view_text(v, col, prow++, "POTS", COL_MAG);                               /* CC number, mode, and the pot's value now (watch a knob move it) */
+    view_text(v, col, prow++, "pot    CC    mode   now", COL_DIM);
+    for (int i = 0; i < NUM_POTS; i++, r++, prow++) {
+      sel = r == d->setup_row;
+      if (sel) hilite(v, col, prow);
+      snprintf(buf, sizeof buf, "MP%d", i);
+      view_text(v, col, prow, buf, sel ? COL_AMB : COL_CYN);
+      if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
+      else if (d->setup.pot[i].cc < 0) snprintf(buf, sizeof buf, "off");
+      else snprintf(buf, sizeof buf, "%d", d->setup.pot[i].cc);
+      view_text_right(v, col + 5, 4, prow, buf, d->setup.pot[i].cc < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
+      view_text(v, col + 13, prow, MODE_NAMES[d->setup.pot[i].mode], COL_FG);
+      view_bar(v, col + 20, prow, COLW - 23, fez_reg_read(d->synth, REG_MP0 + i) / 32767.0, COL_MAG, COL_SEL);
+    }
+    end = prow;
+  }
+  return tab == T_MAP ? end : row;
 }
 
 void desk_setup_draw(Desk *d) {
@@ -344,109 +496,35 @@ void desk_setup_draw(Desk *d) {
   gfx_frame(cv, 0, 0, cv->w, cv->h - status, gfx_colour(COL_AMB));
   gfx_clip(cv, 0, 0, cv->w, cv->h - status);
   view_text(&v, 0, 0, "FEZ SETUP", COL_AMB);
-  view_text_right(&v, 10, v.cols - 10, 0, "F2 or Esc: close", COL_DIM);
+  view_text_right(&v, 10, v.cols - 10, 0, "[ ] tab   F2 or Esc: close", COL_DIM);
   gfx_fill(cv, v.x, v.y + v.rh - 2 * s, v.w, 1, gfx_colour(COL_LINE));
 
-  /* 1. the left column: devices, channel, the last message. (A narrow window stacks the pots underneath, and the page may
-        run off the bottom. ponytail: no scrolling; widen the window or make the text smaller.) */
-  int wide = v.cols >= 2 * COLW + 2, row = 2, r = 0;
-  char buf[64];
-  int sel = r == d->setup_row;                                                 /* the screen: Left/Right steps colour, white, amber, green */
-  view_text(&v, 0, row++, "SCREEN", COL_MAG);
-  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
-  snprintf(buf, sizeof buf, "< %s >", GFX_MONO_NAMES[d->setup.mono]);
-  view_text(&v, 0, row++, buf, sel ? COL_AMB : COL_FG);
-  r++;
-  row++;
-  view_text(&v, 0, row++, "SPEED TEST", COL_MAG);                              /* Enter runs it; the score is x times real time */
-  sel = r == d->setup_row;
-  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
-  if (d->bench_score > 0) { view_text(&v, 0, row, "Run again", sel ? COL_AMB : COL_FG); view_text(&v, 14, row, desk_bench_text(d), COL_GRN); }
-  else view_text(&v, 0, row, "Run the speed test", sel ? COL_AMB : COL_FG);
-  row++;
-  r++;
-  view_text(&v, 0, row++, "Enter: run (4 s, sound stops)", COL_DIM);      /* always there, so the rows below never move */
-  row++;
-  view_text(&v, 0, row++, "AUDIO OUTPUT", COL_MAG);
-  device_row(d, &v, 0, row++, r++, "default (the system's choice)", d->setup.audio[0] == '\0');
-  int found = !d->setup.audio[0];
-  for (int i = 0; i < d->n_audio; i++) { int on = !strcmp(d->audio_names[i], d->setup.audio); found |= on; device_row(d, &v, 0, row++, r++, d->audio_names[i], on); }
-  if (!found) { char b[COLW + 24]; snprintf(b, sizeof b, "  saved %.*s: not found", COLW - 20, d->setup.audio); view_text(&v, 0, row++, b, COL_RED); }
-  row++;
-  view_text(&v, 0, row++, "MIDI INPUT", COL_MAG);
-  device_row(d, &v, 0, row++, r++, "none", d->setup.midi[0] == '\0');
-  found = !d->setup.midi[0];
-  for (int i = 0; i < d->n_midi; i++) { int on = !strcmp(d->midi_names[i], d->setup.midi); found |= on; device_row(d, &v, 0, row++, r++, d->midi_names[i], on); }
-  if (!found) { char b[COLW + 24]; snprintf(b, sizeof b, "  saved %.*s: not found", COLW - 20, d->setup.midi); view_text(&v, 0, row++, b, COL_RED); }
-  row++;
-  sel = r == d->setup_row;
-  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
-  if (d->setup.chan) snprintf(buf, sizeof buf, "CHANNEL  %d", d->setup.chan); else snprintf(buf, sizeof buf, "CHANNEL  every one");
-  view_text(&v, 0, row++, buf, sel ? COL_AMB : COL_FG);
-  r++;
-  row++;
-  view_text(&v, 0, row++, "OSC", COL_MAG);                                      /* its own block, apart from MIDI */
-  sel = r == d->setup_row;                                                     /* the port listened on, and whether it is open */
-  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
-  if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "IN PORT  %s_", d->setup_in.buf);
-  else if (d->setup.osc_port) snprintf(buf, sizeof buf, "IN PORT  %d", d->setup.osc_port);
-  else snprintf(buf, sizeof buf, "IN PORT  off");
-  view_text(&v, 0, row, buf, sel ? COL_AMB : COL_FG);
-  if (d->setup.osc_port && d->osc_state) view_text(&v, 20, row, d->osc_state > 0 ? "listening" : "in use", d->osc_state > 0 ? COL_GRN : COL_RED);
-  row++; r++;
-  sel = r == d->setup_row;                                                     /* where OSC0..OSC15 are sent */
-  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
-  if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OUT HOST %s_", d->setup_in.buf);
-  else snprintf(buf, sizeof buf, "OUT HOST %s", d->setup.osc_out_host);
-  view_text(&v, 0, row, buf, sel ? COL_AMB : COL_FG);
-  if (d->osc_out_state < 0) view_text(&v, 26, row, "bad", COL_RED);
-  row++; r++;
-  sel = r == d->setup_row;
-  if (sel) view_fill(&v, 0, row, COLW - 2, 1, COL_AMBD);
-  if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OUT PORT %s_", d->setup_in.buf);
-  else if (d->setup.osc_out_port) snprintf(buf, sizeof buf, "OUT PORT %d", d->setup.osc_out_port);
-  else snprintf(buf, sizeof buf, "OUT PORT off");
-  view_text(&v, 0, row, buf, sel ? COL_AMB : COL_FG);
-  row++; r++;
-  row++;
-  view_text(&v, 0, row++, "LAST MESSAGE", COL_MAG);
-  view_text(&v, 0, row++, d->midi_last[0] ? d->midi_last : "(nothing yet)", d->midi_last[0] ? COL_MAG : COL_DIM);
-  row++;
-  view_text(&v, 0, row++, "Enter use a device   R look again", COL_DIM);
-  view_text(&v, 0, row++, "OSC: type a port or host, Enter", COL_DIM);
-
-  /* 2. the pulsers: the CC that fires each one */
-  int col = wide ? COLW + 2 : 0, prow = wide ? 2 : row + 1;
-  view_text(&v, col, prow++, "PULSERS", COL_MAG);
-  for (int i = 0; i < NUM_PULSERS; i++, r++, prow++) {
-    sel = r == d->setup_row;
-    if (sel) view_fill(&v, col, prow, COLW - 2, 1, COL_AMBD);
-    snprintf(buf, sizeof buf, "P%d", i);
-    view_text(&v, col, prow, buf, sel ? COL_AMB : COL_CYN);
-    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
-    else if (d->setup.pulse_cc[i] < 0) snprintf(buf, sizeof buf, "off");
-    else snprintf(buf, sizeof buf, "CC %d", d->setup.pulse_cc[i]);
-    view_text_right(&v, col + 5, 6, prow, buf, d->setup.pulse_cc[i] < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
+  /* 1. the tab bar. The footer (help, last message) is drawn after the rows (draw_foot). */
+  int tab = tab_of(d, d->setup_row), tx = 0;
+  for (int i = 0; i < TABS; i++) {
+    int w = (int)strlen(TAB_NAMES[i]);
+    if (i == tab) view_fill(&v, tx, 1, w + 2, 1, COL_AMBD);
+    view_text(&v, tx + 1, 1, TAB_NAMES[i], i == tab ? COL_AMB : COL_DIM);
+    tx += w + 3;
   }
-  prow++;
-
-  /* 3. the pots: CC number, mode, and the pot's value now (so you can watch a knob move it) */
-  view_text(&v, col, prow++, "POTS", COL_MAG);
-  view_text(&v, col, prow++, "pot    CC    mode   now", COL_DIM);
-  for (int i = 0; i < NUM_POTS; i++, r++, prow++) {
-    sel = r == d->setup_row;
-    if (sel) view_fill(&v, col, prow, COLW - 2, 1, COL_AMBD);
-    snprintf(buf, sizeof buf, "MP%d", i);
-    view_text(&v, col, prow, buf, sel ? COL_AMB : COL_CYN);
-    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
-    else if (d->setup.pot[i].cc < 0) snprintf(buf, sizeof buf, "off");
-    else snprintf(buf, sizeof buf, "%d", d->setup.pot[i].cc);
-    view_text_right(&v, col + 5, 4, prow, buf, d->setup.pot[i].cc < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
-    view_text(&v, col + 13, prow, MODE_NAMES[d->setup.pot[i].mode], COL_FG);
-    view_bar(&v, col + 20, prow, COLW - 23, fez_reg_read(d->synth, REG_MP0 + i) / 32767.0, COL_MAG, COL_SEL);
+  /* 2. the rows of the tab, scrolled so the one under the cursor is in view. They are drawn clipped between the tab bar and the
+        footer; if the cursor was off screen, the scroll is corrected and the tab drawn again (at most twice). */
+  int top = 3, bot = v.rows - FOOT_ROWS - 2, end = 0;      /* the content lines; one blank line above the footer rule */
+  for (int pass = 0; pass < 2; pass++) {
+    gfx_unclip(cv);
+    gfx_fill(cv, v.x, v.y + top * v.rh, v.w, (bot - top + 1) * v.rh, gfx_colour(COL_BG));
+    gfx_clip(cv, v.x, v.y + top * v.rh, v.w, (bot - top + 1) * v.rh);
+    seen_line = -1;
+    end = draw_tab(d, &v, tab, top - d->setup_scroll);
+    int old = d->setup_scroll;
+    if (seen_line >= 0 && seen_line < top) d->setup_scroll -= top - seen_line;                    /* cursor above the window */
+    else if (seen_line > bot) d->setup_scroll += seen_line - bot;                                  /* below it */
+    else if (end <= bot && d->setup_scroll > 0) d->setup_scroll -= imin(d->setup_scroll, bot + 1 - end);   /* room to spare: scroll back */
+    if (d->setup_scroll < 0) d->setup_scroll = 0;
+    if (d->setup_scroll == old) break;
   }
-  prow++;
-  view_text(&v, col, prow++, "Left/Right CC (Shift 10)  type a CC", COL_DIM);
-  view_text(&v, col, prow, "Space mode: abs, rel64, rel2c", COL_DIM);
+  gfx_unclip(cv);
+  view_scrollbar(&v, d->setup_scroll, bot - top + 1, end - top + d->setup_scroll, top, bot - top + 1);   /* the same bar as the CTRL list */
+  draw_foot(d, &v, tab);
   gfx_unclip(cv);
 }
