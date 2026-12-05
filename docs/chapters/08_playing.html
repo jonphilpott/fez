@@ -95,9 +95,9 @@
       <li><b>OUT PORT</b>: the port there, 9001 unless you change it. It is set in the same way as IN PORT.</li>
     </ul>
   </li>
-  <li><b>LAST MESSAGE</b>: the most recent thing the input sent, such as <code>CC 74 = 90  ch 1</code>, or an OSC message such as <code>OSC /fez/pot 3 0.5</code>. Turn a knob and read its controller number here, then type it into that pot's row on the MIDI MAP tab, where the line is shown too.</li>
+  <li><b>LAST MESSAGE</b>: the most recent thing the input sent, such as <code>CC 74 = 90  ch 1</code>, or an OSC message such as <code>OSC /fez/pot 3 0.5</code>. Turn a knob and read its controller number here, then type it into that pot's row on the MIDI MAP tab, where the line is shown too (or let the pot learn it: see POTS below).</li>
   <li><b>PULSERS</b>: which MIDI controller number (CC) fires each of <code>P0</code> to <code>P3</code>, set the same way as a pot's. They start on CC 20 to 23, and <b>off</b> is below 0. Any value above 0 fires the pulser on the next tick; a value of 0 is ignored, so a button that sends 127 when pressed and 0 when released fires once.</li>
-  <li><b>POTS</b>: the sixteen modulation pots, <code>MP0</code> to <code>MP15</code>, which the <a href="#matrix">matrix</a> can route anywhere. For each pot, choose which MIDI controller number (CC) moves it: <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type the number and press <b>Enter</b>. Below 0 is <b>off</b>. A bar shows where each pot is now.</li>
+  <li><b>POTS</b>: the sixteen modulation pots, <code>MP0</code> to <code>MP15</code>, which the <a href="#matrix">matrix</a> can route anywhere. For each pot, choose which MIDI controller number (CC) moves it: <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type the number and press <b>Enter</b>. Quicker still, press <b>Enter</b> without typing: the CC shows <b>?</b>, and the next controller you move becomes that pot's. Press <b>Enter</b> again, or any other key, to give up waiting. Below 0 is <b>off</b>. A bar shows where each pot is now.</li>
 </ul>
 
 <p><b>Space</b> on a pot changes how its controller is read, because knobs and endless encoders send different things:</p>

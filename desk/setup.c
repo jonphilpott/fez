@@ -104,6 +104,13 @@ static void handle(Desk *d, int status, int d1, int d2) {
     regview_fmt_note(note, sizeof note, d1 * 256);
     snprintf(d->midi_last, sizeof d->midi_last, "NOTE %s %s vel %d  ch %d%s", note, type == 0x90 && d2 ? "on" : "off", d2, ch, heard ? "" : " (not heard)");
   } else snprintf(d->midi_last, sizeof d->midi_last, "status %02X  ch %d", status, ch);
+  /* MIDI learn: Enter on a pot's row of the MIDI MAP tab, then the first CC that arrives, whatever its number or channel,
+     becomes that pot's CC. The message then goes on as normal below, so the knob moves the pot at once (if its channel is heard). */
+  if (type == 0xB0 && d->setup_open && d->setup_learn) {
+    d->setup.pot[d->setup_learn - 1].cc = d1;
+    d->setup_learn = 0;
+    if (d->setup_apply) d->setup_apply(d, SETUP_SAVE);                       /* only marks it to be saved: main.c writes the file later, outside the audio lock */
+  }
   if (!heard) return;
   /* 2) notes: a note-on with velocity 0 is a note-off (many devices send it that way) */
   if (type == 0x90 && d2 > 0) fez_note_on(s, d1);
@@ -275,7 +282,7 @@ const char *desk_bench_text(const Desk *d) {
 }
 
 void desk_setup_open(Desk *d) {
-  d->setup_open = 1; entry_clear(&d->setup_in);
+  d->setup_open = 1; d->setup_learn = 0; entry_clear(&d->setup_in);
   if (d->setup_scan) d->setup_scan(d);                                         /* devices may have come and gone since last time */
   if (d->setup_row >= row_count(d)) d->setup_row = 0;
 }
@@ -285,6 +292,8 @@ static void saved(Desk *d, int what) { if (d->setup_apply) d->setup_apply(d, wha
 void desk_setup_key(Desk *d, int key, int mods) {
   int n = row_count(d), idx, kind = row_kind(d, d->setup_row, &idx);
   int big = (mods & MOD_SHIFT) ? 10 : 1;
+  int was_learning = d->setup_learn;
+  d->setup_learn = 0;                                                          /* any key stops MIDI learn; Enter on a pot row starts it again below */
   switch (key) {
     case KEY_F2: d->setup_open = 0; break;
     case KEY_ESC: if (d->setup_in.editing) entry_clear(&d->setup_in); else d->setup_open = 0; break;
@@ -325,7 +334,7 @@ void desk_setup_key(Desk *d, int key, int mods) {
       } else if (kind == R_POT && d->setup_in.editing) {
         d->setup.pot[idx].cc = fez_clamp(atoi(d->setup_in.buf), 0, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
-      } else if (kind == R_OUTHOST && d->setup_in.editing) {
+      } else if (kind == R_POT && !was_learning) d->setup_learn = idx + 1;    /* MIDI learn: the next CC heard (see handle); a second Enter cancels */ else if (kind == R_OUTHOST && d->setup_in.editing) {
         snprintf(d->setup.osc_out_host, sizeof d->setup.osc_out_host, "%s", d->setup_in.buf);
         entry_clear(&d->setup_in); saved(d, SETUP_OSC);
       } else if (kind == R_OUTPORT && d->setup_in.editing) {
@@ -372,7 +381,7 @@ static void draw_foot(Desk *d, View *v, int tab) {
     { "Enter: use a device   R: look again", "Buffer: Left/Right halve or double it;", "smaller = less delay, larger = more slack" },
     { "Enter: use a device   R: look again", "Channel: Left/Right", "" },
     { "Type a port or host, then Enter", "Ports: Left/Right (Shift 10); 0 is off", "" },
-    { "Left/Right: CC (Shift 10), or type a CC", "Space: mode (abs, rel64, rel2c)", "" },
+    { "Left/Right: CC (Shift 10), or type a CC", "Space: mode (abs, rel64, rel2c)", "Enter, then move a knob: learn its CC" },
   };
   int first = v->rows - FOOT_ROWS;
   gfx_fill(&d->cv, v->x, v->y + first * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
@@ -471,10 +480,12 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
       if (sel) hilite(v, col, prow);
       snprintf(buf, sizeof buf, "MP%d", i);
       view_text(v, col, prow, buf, sel ? COL_AMB : COL_CYN);
+      int learning = d->setup_learn == i + 1;
       if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
+      else if (learning) snprintf(buf, sizeof buf, "?");                       /* waiting for a knob */
       else if (d->setup.pot[i].cc < 0) snprintf(buf, sizeof buf, "off");
       else snprintf(buf, sizeof buf, "%d", d->setup.pot[i].cc);
-      view_text_right(v, col + 5, 4, prow, buf, d->setup.pot[i].cc < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
+      view_text_right(v, col + 5, 4, prow, buf, learning ? COL_AMB : d->setup.pot[i].cc < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
       view_text(v, col + 13, prow, MODE_NAMES[d->setup.pot[i].mode], COL_FG);
       view_bar(v, col + 20, prow, COLW - 23, fez_reg_read(d->synth, REG_MP0 + i) / 32767.0, COL_MAG, COL_SEL);
     }
