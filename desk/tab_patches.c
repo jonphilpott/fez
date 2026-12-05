@@ -1,7 +1,8 @@
 /* The PATCHES tab: load and save patches.
 
    Two lists, switched with [ and ] (or Left/Right):
-     MY PATCHES   your own, one text file each in the patch folder (see userpatch.c). The default list.
+     MY PATCHES   your own, one text file each in the patch folder (see userpatch.c). The default list. Its first row,
+                  "+ NEW BLANK PATCH", starts from nothing (as Ctrl+N does), so the way to a blank patch is on screen.
      EXAMPLES     the patches built into the program (read-only), with a description and what to listen for
    The program starts from a blank patch (no code, pulsers off), not from an example.
 
@@ -27,9 +28,16 @@ static char file_buf[PATCH_TEXT_BUF];
 static const char *list_name(const Desk *d, int sub, int i) { return sub == SUB_EXAMPLES ? PATCH_TABLE[i].name : d->pat.names[i]; }
 static int list_size(const Desk *d, int sub) { return sub == SUB_EXAMPLES ? PATCH_COUNT : d->pat.nuser; }
 
-/* The rows that match the filter, as indexes into the full list. Returns how many. */
+/* MY PATCHES starts with a row that is not a file: "+ NEW BLANK PATCH". In the list of visible rows it is NEW_ROW, never a
+   real index, so each place that reads a row asks is_new() first: Enter asks to start blank, delete skips it, and the text
+   beside the list says what it does. It is shown only while nothing is typed in the filter, which narrows the files. */
+#define NEW_ROW (-1)
+static int is_new(int row) { return row == NEW_ROW; }
+
+/* The rows that match the filter, as indexes into the full list (or NEW_ROW, first in MY PATCHES). Returns how many. */
 static int visible_rows(const Desk *d, int *rows, int max) {
   int n = 0, sub = d->pat.sub;
+  if (sub == SUB_MINE && !d->pat.flen && max > 0) rows[n++] = NEW_ROW;
   for (int i = 0; i < list_size(d, sub) && n < max; i++)
     if (desk_contains_nocase(list_name(d, sub, i), d->pat.filter)) rows[n++] = i;
   return n;
@@ -108,7 +116,7 @@ static void do_save(Desk *d) {
   snprintf(d->loaded_name, sizeof d->loaded_name, "%s", d->pat.name); d->loaded_user = 1;
   desk_patches_refresh(d);
   d->pat.sub = SUB_MINE; d->pat.flen = 0; d->pat.filter[0] = '\0';
-  for (int i = 0; i < d->pat.nuser; i++) if (!strcmp(d->pat.names[i], d->pat.name)) d->pat.sel[SUB_MINE] = i;   /* select the saved patch */
+  for (int i = 0; i < d->pat.nuser; i++) if (!strcmp(d->pat.names[i], d->pat.name)) d->pat.sel[SUB_MINE] = i + 1;   /* select the saved patch (+ 1: the NEW row is first) */
   char m[48]; snprintf(m, sizeof m, "SAVED %.38s", d->pat.name); desk_say(d, m);
 }
 
@@ -135,11 +143,11 @@ static void refresh_keep_selection(Desk *d) {
   int rows[MAX_USER_PATCHES], *sel = &d->pat.sel[SUB_MINE];
   char keep[PATCH_NAME_MAX] = "";
   int n = d->pat.sub == SUB_MINE ? visible_rows(d, rows, MAX_USER_PATCHES) : 0;
-  if (*sel >= 0 && *sel < n) snprintf(keep, sizeof keep, "%s", d->pat.names[rows[*sel]]);
+  if (*sel >= 0 && *sel < n && !is_new(rows[*sel])) snprintf(keep, sizeof keep, "%s", d->pat.names[rows[*sel]]);
   desk_patches_refresh(d);
   if (d->pat.sub != SUB_MINE) return;
   n = visible_rows(d, rows, MAX_USER_PATCHES);
-  for (int i = 0; i < n; i++) if (!strcmp(d->pat.names[rows[i]], keep)) *sel = i;
+  for (int i = 0; i < n; i++) if (keep[0] && !is_new(rows[i]) && !strcmp(d->pat.names[rows[i]], keep)) *sel = i;
   if (*sel >= n) *sel = n > 0 ? n - 1 : 0;
 }
 
@@ -172,10 +180,20 @@ void tab_patches_draw(Desk *d, View *v) {
   for (int r = 0; r < vis; r++) {
     int i = rows[top + r], is_sel = top + r == *sel;
     char line[PATCH_NAME_MAX + 4];
-    int loaded = d->loaded_user == (sub == SUB_MINE) && !strcmp(list_name(d, sub, i), d->loaded_name);
-    snprintf(line, sizeof line, "%s%s", list_name(d, sub, i), loaded ? " *" : "");
+    if (is_new(i)) snprintf(line, sizeof line, "+ NEW BLANK PATCH");
+    else {
+      int loaded = d->loaded_user == (sub == SUB_MINE) && !strcmp(list_name(d, sub, i), d->loaded_name);
+      snprintf(line, sizeof line, "%s%s", list_name(d, sub, i), loaded ? " *" : "");
+    }
     if (is_sel) view_fill(v, 0, top_rows + r, wide ? list_col_w : v->cols - 1, 1, COL_AMBD);
-    view_text(v, 0, top_rows + r, line, is_sel ? COL_AMB : COL_FG);
+    int ink = is_sel ? COL_AMB : is_new(i) ? COL_GRN : COL_FG;
+    view_text(v, 0, top_rows + r, line, ink);
+    /* In mono the green is just another shade of the one ink, so the NEW row is underlined to stand apart from the files
+       (placed as gfx_text places an error's underline: just under the letters, half a scale step thick) */
+    if (gfx_mono && is_new(i)) {
+      int s = d->scale;
+      gfx_fill(&d->cv, v->x, v->y + (top_rows + r) * v->rh + 8 * s, (int)strlen(line) * GFX_CELL_W * s, s > 1 ? s / 2 : 1, gfx_colour(ink));
+    }
   }
   if (n > vis) view_scrollbar(v, top, vis, n, top_rows, vis);
   if (n == 0) view_text(v, 0, top_rows, sub == SUB_MINE && !d->pat.nuser ? d->handheld ? "none yet: X saves one" : "none yet: Ctrl+S saves one" : "no match", COL_DIM);
@@ -184,7 +202,12 @@ void tab_patches_draw(Desk *d, View *v) {
   const char *name = ""; const char *desc = ""; const char *listen = "";
   if (n) {
     int i = rows[*sel];
-    if (sub == SUB_EXAMPLES) { name = PATCH_TABLE[i].name; desc = PATCH_TABLE[i].desc; listen = PATCH_TABLE[i].listen; }
+    if (is_new(i)) {
+      name = "New blank patch";
+      desc = d->handheld ? "Start from nothing: the default sound, no code, pulsers off. A asks first, then clears the current patch. X saves your patch."
+                         : "Start from nothing: the default sound, no code, pulsers off. Enter asks first, then clears the current patch. Ctrl+N does the same from any tab; Ctrl+S saves your patch.";
+    }
+    else if (sub == SUB_EXAMPLES) { name = PATCH_TABLE[i].name; desc = PATCH_TABLE[i].desc; listen = PATCH_TABLE[i].listen; }
     else {
       if (strcmp(d->pat.shown, d->pat.names[i]) != 0) {        /* read the file's header once per selection, not every frame */
         PatchInfo *si = &d->pat.shown_info;
@@ -267,7 +290,8 @@ void tab_patches_key(Desk *d, int key, int mods) {
     case KEY_BACKSPACE: if (d->pat.flen > 0) d->pat.filter[--d->pat.flen] = '\0'; break;
     case KEY_ENTER:
       if (!n) break;
-      if (sub == SUB_EXAMPLES) {
+      if (is_new(rows[*sel])) desk_patches_begin_new(d);       /* the NEW row: ask, as Ctrl+N does */
+      else if (sub == SUB_EXAMPLES) {
         desk_patches_loaded_example(d, rows[*sel]);
         desk_reload_editor(d);
         char m[48]; snprintf(m, sizeof m, "LOADED %.36s", PATCH_TABLE[rows[*sel]].name); desk_say(d, m);
@@ -275,7 +299,7 @@ void tab_patches_key(Desk *d, int key, int mods) {
       break;
     case KEY_DELETE: case 'd':                                 /* 'd' arrives with Ctrl held: plain letters come through the text path */
       if (key == KEY_DELETE || (mods & MOD_CTRL)) {
-        if (sub == SUB_MINE && n) { d->pat.mode = PAT_CONFIRM_DELETE; snprintf(d->pat.name, sizeof d->pat.name, "%s", d->pat.names[rows[*sel]]); }   /* the name is kept for the question */
+        if (sub == SUB_MINE && n && !is_new(rows[*sel])) { d->pat.mode = PAT_CONFIRM_DELETE; snprintf(d->pat.name, sizeof d->pat.name, "%s", d->pat.names[rows[*sel]]); }   /* the name is kept for the question */
       }
       break;
     default: break;
