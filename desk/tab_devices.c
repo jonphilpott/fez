@@ -179,22 +179,28 @@ static void draw_settings(Desk *d, View *v, int sub, int col, int row, int width
   }
 }
 
-/* A picture of a row of 16 bits over time: newest generation at the bottom. Bit 0 is drawn at the right, like a number.
+/* A picture of a row of 16 bits over time: newest generation at the bottom. bit0_left says which end bit 0 is drawn at:
+   the Turing machine draws it at the right, like a number; the cellular automaton at the left, because its rule calls
+   cell i - 1 the LEFT neighbour (ca_step in core/devices.c), and only then does Rule 30 look as it does in the textbooks
+   (drawn the other way it was the mirror image, which is Rule 86).
    cs is the size of one cell in pixels (usually the text row height; smaller on the handheld, to leave room for the settings
    beside the picture). The picture is prows text rows tall, so a smaller cell shows more generations.
    live_mask says which bits are in use (others are drawn as dark columns); mark_col, if not negative, shades one bit's column. */
-static void draw_history(Desk *d, View *v, const uint16_t *hist, int n, int prows, int cs, int live_mask, int mark_col) {
+/* Which of the picture's 16 columns (0 = leftmost) bit c is drawn in. */
+static int bit_col(int c, int bit0_left) { return bit0_left ? c : 15 - c; }
+
+static void draw_history(Desk *d, View *v, const uint16_t *hist, int n, int prows, int cs, int live_mask, int mark_col, int bit0_left) {
   int x0 = v->x, y0 = v->y + 2 * v->rh, rows = prows * v->rh / cs, sc = d->scale;
   if (rows > CA_HIST) rows = CA_HIST;
   gfx_fill(&d->cv, x0, y0, 16 * cs, rows * cs, gfx_colour(COL_PNL));
   for (int c = 0; c < 16; c++)
-    if (!((live_mask >> c) & 1)) gfx_fill(&d->cv, x0 + (15 - c) * cs, y0, cs, rows * cs, gfx_colour(COL_BG));
-  if (mark_col >= 0) gfx_fill(&d->cv, x0 + (15 - mark_col) * cs, y0, cs, rows * cs, gfx_colour(COL_SEL));
+    if (!((live_mask >> c) & 1)) gfx_fill(&d->cv, x0 + bit_col(c, bit0_left) * cs, y0, cs, rows * cs, gfx_colour(COL_BG));
+  if (mark_col >= 0) gfx_fill(&d->cv, x0 + bit_col(mark_col, bit0_left) * cs, y0, cs, rows * cs, gfx_colour(COL_SEL));
   for (int r = 0; r < rows && r < n; r++) {
     int gen = n - 1 - r, y = y0 + (rows - 1 - r) * cs, bits = hist[gen];
     for (int c = 0; c < 16; c++)
       if (((bits >> c) & 1) && ((live_mask >> c) & 1))
-        gfx_fill(&d->cv, x0 + (15 - c) * cs + sc, y + sc, cs - 2 * sc, cs - 2 * sc, gfx_colour(r == 0 ? COL_AMB : COL_CYN));
+        gfx_fill(&d->cv, x0 + bit_col(c, bit0_left) * cs + sc, y + sc, cs - 2 * sc, cs - 2 * sc, gfx_colour(r == 0 ? COL_AMB : COL_CYN));
   }
   gfx_frame(&d->cv, x0, y0, 16 * cs, rows * cs, gfx_colour(COL_LINE));
 }
@@ -203,7 +209,7 @@ static void draw_history(Desk *d, View *v, const uint16_t *hist, int n, int prow
    status lines run along the bottom under both. Otherwise the status lines sit under the settings. */
 static void draw_cellular(Desk *d, View *v, int prows, int cs, int compact, int sx, int sy, int swidth) {
   FezSynth *s = d->synth;
-  draw_history(d, v, d->dev.ca_hist, d->dev.ca_n, prows, cs, 0xFFFF, s->ca.tap);    /* the watched column is shaded */
+  draw_history(d, v, d->dev.ca_hist, d->dev.ca_n, prows, cs, 0xFFFF, s->ca.tap, 1);    /* the watched column is shaded; cell 0 at the left */
   draw_settings(d, v, DEV_CELLULAR, sx, sy, swidth);
   char buf[64];
   int alive = fez_reg_read(s, REG_CACOUNT), watched = fez_reg_read(s, REG_CABIT);
@@ -255,7 +261,7 @@ static void draw_turing(Desk *d, View *v, int pane_w, int prows, int sx, int sy,
   FezSynth *s = d->synth;
   int len = s->mem[REG_TMLEN] < 2 ? 2 : s->mem[REG_TMLEN] > 16 ? 16 : s->mem[REG_TMLEN];
   (void)pane_w;
-  draw_history(d, v, d->dev.tm_hist, d->dev.tm_n, prows, v->rh, (1 << len) - 1, -1);        /* bits past the loop length are dark */
+  draw_history(d, v, d->dev.tm_hist, d->dev.tm_n, prows, v->rh, (1 << len) - 1, -1, 0);     /* bits past the loop length are dark; bit 0 at the right */
   draw_settings(d, v, DEV_TURING, sx, sy, swidth);
   char buf[32];
   int out = fez_reg_read(s, REG_TMOUT);
