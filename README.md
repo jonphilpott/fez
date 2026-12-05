@@ -87,6 +87,13 @@ The handheld chapter of the manual has the button layout.
 
 This builds `FEZ.app` with SDL2 linked into the program (so no Homebrew or SDL2 is needed to run it) and the icon from `mac/`. The app is signed ad hoc, not with an Apple Developer ID, so on a Mac that did not build it the first launch needs a right-click, then Open. Or run `xattr -dr com.apple.quarantine FEZ.app` once.
 
+## Linux
+
+    sudo apt install libsdl2-dev   # or your system's SDL2 development package
+    make && sudo make install      # or: make install PREFIX=~/.local
+
+`make install` puts `fez` in `bin/`, and a menu entry (`linux/fez.desktop`) with the icon, so FEZ shows in the app launcher and dock with its icon. The window carries the icon too, for title bars and Alt+Tab.
+
 ## Windows
 
     brew install mingw-w64         # once, on the Mac

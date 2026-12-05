@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FEZ
+GenericName=Synthesizer
+Comment=A Forth-programmable virtual analog synth
+Exec=fez %f
+Icon=fez
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+StartupWMClass=fez

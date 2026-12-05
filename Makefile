@@ -40,15 +40,25 @@ test: test_core
 	./test_core
 
 # Install the desktop app (Linux and macOS): make install, or make install PREFIX=~/.local. DESTDIR is for packagers.
-# Only the program is installed; patches and recordings live in ~/FEZ, made on first run.
+# The program, and on Linux its menu entry (linux/fez.desktop) and icon, so launchers and docks show FEZ with its icon;
+# after a PREFIX=~/.local install the menu may need a log out and in. Patches and recordings live in ~/FEZ, made on first run.
 PREFIX ?= /usr/local
+LINUX := $(filter Linux,$(shell uname -s))
 
 install: fez
 	install -d $(DESTDIR)$(PREFIX)/bin
 	install -m 755 fez $(DESTDIR)$(PREFIX)/bin/fez
+ifneq ($(LINUX),)
+	install -d $(DESTDIR)$(PREFIX)/share/applications $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps
+	install -m 644 linux/fez.desktop $(DESTDIR)$(PREFIX)/share/applications/fez.desktop
+	install -m 644 mac/icon.png $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps/fez.png
+endif
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/fez
+ifneq ($(LINUX),)
+	rm -f $(DESTDIR)$(PREFIX)/share/applications/fez.desktop $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps/fez.png
+endif
 
 clean:
 	rm -rf fez fez_mac demo deskshot padshot test_core render tools/manual_gen dist *.dSYM *.ppm
