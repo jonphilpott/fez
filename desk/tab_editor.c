@@ -651,14 +651,17 @@ void tab_editor_draw(Desk *d, View *v) {
         for (int x = 0; x < vis_cols && cs + x < le; x++) {
           int ci = cs + x;
           if (has_sel && ci >= sa && ci < sb) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_SEL);
-          int bad = ci >= bad_s && ci < bad_e;                 /* the flagged word: red block, dark letters */
+          /* the flagged word: red block, dark letters. In mono, red and amber (the cursor) come out the same shade, so there
+             it is red letters instead, which gfx_text underlines in mono: a block would look just like the cursor. */
+          int bad = ci >= bad_s && ci < bad_e && !gfx_mono;
+          int bad_mono = ci >= bad_s && ci < bad_e && gfx_mono;
           if (bad) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_RED);
           int lit = ci >= lit_s && ci < lit_e && v->focused;
           if (lit) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_AMB);
           int picking = ci >= pick_s && ci < pick_e;           /* the word Tab just put in, still open to change */
           if (picking) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_AMBD);
           char ch[2] = { t[ci], '\0' };
-          view_text(v, x, HEADER_ROWS + sr, ch, bad || lit ? COL_BG : picking ? COL_AMB : colours[ci - ls]);
+          view_text(v, x, HEADER_ROWS + sr, ch, bad || lit ? COL_BG : picking ? COL_AMB : bad_mono ? COL_RED : colours[ci - ls]);
         }
       if (cs + vis_cols > le) { row++; break; }               /* that was the line's last chunk */
     }
