@@ -95,7 +95,6 @@ void play_keys_off(PlayKeys *k, FezSynth *s) {
 
 /* ---------------------------------------------------------------- a stick that plays a scale (see play.h) */
 
-#define PI_ 3.14159265358979323846     /* C99 has no M_PI */
 #define STK_ON  12000                  /* pushed this far (of 32767) the stick picks a direction */
 #define STK_OFF 8000                   /* and lets go only back inside this: the gap stops a note chattering at the edge */
 #define STK_DEAD 4096                  /* LPG is 0 inside this (a stick at rest is never exactly at the centre) */
@@ -125,7 +124,7 @@ void play_stick(PlayStick *p, FezSynth *s, int x, int y) {
   if (swell && p->note >= 0) { fez_note_off(s, p->note); p->note = -1; }
   if (!swell && p->swell) { fez_reg_write(s, REG_LPG, 0); p->swell = 0; }
   /* 2) how far and which way. atan2(x, y) measures the angle from straight up, clockwise, in -180..180 degrees. */
-  double mag = sqrt((double)x * x + (double)y * y), ang = atan2((double)x, (double)y) * 180.0 / PI_;
+  double mag = sqrt((double)x * x + (double)y * y), ang = atan2((double)x, (double)y) * 180.0 / FEZ_PI;
   if (ang < 0) ang += 360;
   int out = mag > STK_ON || (p->dir >= 0 && mag > STK_OFF);
   if (!out) p->dir = -1;
@@ -166,10 +165,13 @@ void play_dpad_bit(PlayStick *p, int bit, int down) { if (down) p->dpad |= bit; 
 
 void play_dpad(PlayStick *p, FezSynth *s) {
   int dir = DPAD_DIR[p->dpad & 15];
-  int x = dir >= 0 ? (int)lround(32767 * sin(dir * 45.0 * PI_ / 180)) : 0, y = dir >= 0 ? (int)lround(32767 * cos(dir * 45.0 * PI_ / 180)) : 0;
+  int x = dir >= 0 ? (int)lround(32767 * sin(dir * 45.0 * FEZ_PI / 180)) : 0, y = dir >= 0 ? (int)lround(32767 * cos(dir * 45.0 * FEZ_PI / 180)) : 0;
   if (fez_reg_read(s, REG_STKMODE) != 1) { play_stick(p, s, x, y); return; }   /* play: a full push that way */
   p->x = x; p->y = y;                                              /* swell: the note now (no attack), the gate in the tick */
   p->dir = dir;
+  /* swell = 1 marks LPG as ours, so play_stick_release (leaving the tab) puts it back to 0. It is set here, on the press,
+     because PITCH has moved and the ramp's first LPG write comes on the next tick; play_stick_tick sets it again each time
+     it writes LPG. The two overlap; the second is a safeguard and may be redundant. */
   if (dir >= 0) { fez_reg_write(s, REG_PITCH, play_stick_pitch(s, dir)); p->swell = 1; }
 }
 

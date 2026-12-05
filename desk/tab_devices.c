@@ -109,7 +109,7 @@ void devices_watch(Desk *d) {
   if (d->dev.lz_n < LZ_HIST) d->dev.lz_n++;
   /* the keyboard's trace: the note held this frame, or -1. Shifting 480 bytes a frame is nothing. */
   if (d->dev.kb_n == KB_HIST) { memmove(d->dev.kb_hist, d->dev.kb_hist + 1, KB_HIST - 1); d->dev.kb_n--; }
-  int swelling = d->keys.swell > 0;                                  /* swell mode plays no notes (KBGATE stays 0): trace PITCH while it sounds */
+  int swelling = d->keys.swell > 0;                                /* swell mode plays no notes (KBGATE stays 0): trace PITCH while it sounds */
   d->dev.kb_hist[d->dev.kb_n++] = (int8_t)(s->mem[REG_KBGATE] ? s->mem[REG_KBNOTE] / 256 : swelling ? (s->mem[REG_PITCH] + 128) / 256 : -1);
 }
 
@@ -444,8 +444,6 @@ void desk_gamepad_button(Desk *d, int button) {
   if (d->layouts[d->layout].tab[d->focus] == TAB_STICKS) fez_pulse(d->synth, button);
 }
 
-#define PI_ 3.14159265358979323846     /* C99 has no M_PI */
-
 /* The stick's picture: the eight directions as a ring of note names (degree numbers for colours) round the centre, the one held lit, and a dot where
    the stick is now. In swell mode a bar along the bottom shows LPG. */
 static void draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int sy, int swidth) {
@@ -454,11 +452,11 @@ static void draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int s
   int tr = R - v->rh;                                               /* the note names sit on a ring just inside the edge */
   uint32_t edge = gfx_colour(d->stick.dir >= 0 ? COL_AMB : COL_LINE);
   for (int k = 0; k < 64; k++) {                                    /* the outline: 64 short straight lines make a smooth circle */
-    double a0 = k * 2 * PI_ / 64, a1 = (k + 1) * 2 * PI_ / 64;
+    double a0 = k * 2 * FEZ_PI / 64, a1 = (k + 1) * 2 * FEZ_PI / 64;
     gfx_line(&d->cv, cx + (int)(sin(a0) * (R - 1)), cy - (int)(cos(a0) * (R - 1)), cx + (int)(sin(a1) * (R - 1)), cy - (int)(cos(a1) * (R - 1)), edge);
   }
   for (int dir = 0; dir < 8; dir++) {
-    double a = dir * 45.0 * PI_ / 180.0;
+    double a = dir * 45.0 * FEZ_PI / 180.0;
     char name[8];
     if (fez_reg_read(s, REG_STKTYPE)) snprintf(name, sizeof name, "%d", dir);   /* colours are just-intoned: a note name would need an offset, so show the degree */
     else regview_fmt_note(name, sizeof name, play_stick_pitch(s, dir));
