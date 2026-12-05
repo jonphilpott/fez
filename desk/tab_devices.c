@@ -205,6 +205,30 @@ static void draw_history(Desk *d, View *v, const uint16_t *hist, int n, int prow
   gfx_frame(&d->cv, x0, y0, 16 * cs, rows * cs, gfx_colour(COL_LINE));
 }
 
+/* The rule's legend, as the textbooks draw it: the eight patterns a cell and its two neighbours can make, 111 down to 000,
+   each with the cell it gives in the next generation underneath. A pattern's number is 4 x left + 2 x centre + right, and
+   the rule's bit of that number is the answer (ca_step in core/devices.c), so read left to right, top to bottom, the
+   answers spell the rule in binary, as the RULE row shows it (rule 30 is 00011110).
+   Two rows of four patterns, each pattern 3 cells wide with a cell's gap between, so 15 cells across and 5 down (a row of
+   patterns, the answers, a gap, then the same again). It fills the box x, y, w, h with cells no bigger than a text row,
+   and is left out if the cells would be smaller than 3 pixels. */
+static void draw_rule_legend(Desk *d, View *v, int rule, int x, int y, int w, int h) {
+  int cs = w / 15;
+  if (cs > v->rh) cs = v->rh;
+  if (cs > h / 5) cs = h / 5;
+  if (cs < 3) return;
+  for (int k = 0; k < 8; k++) {
+    int pat = 7 - k;                                                   /* 111 first, as in the textbooks */
+    int px = x + (k % 4) * 4 * cs, py = y + (k / 4) * 3 * cs;
+    for (int c = 0; c < 3; c++) {                                      /* the pattern: left, centre, right */
+      gfx_frame(&d->cv, px + c * cs, py, cs, cs, gfx_colour(COL_LINE));
+      if ((pat >> (2 - c)) & 1) gfx_fill(&d->cv, px + c * cs + 1, py + 1, cs - 2, cs - 2, gfx_colour(COL_CYN));
+    }
+    gfx_frame(&d->cv, px + cs, py + cs, cs, cs, gfx_colour(COL_LINE));    /* the answer, under the centre cell, amber like the newest generation */
+    if ((rule >> pat) & 1) gfx_fill(&d->cv, px + cs + 1, py + cs + 1, cs - 2, cs - 2, gfx_colour(COL_AMB));
+  }
+}
+
 /* compact: the handheld's layout. The picture (cells of size cs) is on the left, the settings on the right, and the two
    status lines run along the bottom under both. Otherwise the status lines sit under the settings. */
 static void draw_cellular(Desk *d, View *v, int prows, int cs, int compact, int sx, int sy, int swidth) {
@@ -217,7 +241,13 @@ static void draw_cellular(Desk *d, View *v, int prows, int cs, int compact, int 
   snprintf(buf, sizeof buf, "alive %d of 16", alive); view_text(v, col, row, buf, COL_FG);
   snprintf(buf, sizeof buf, "watching cell %d: %s", s->ca.tap, watched ? "alive" : "dead"); view_text(v, col, row + 1, buf, COL_FG);
   if (!d->handheld && sy + 7 < v->rows - 1) view_text(v, sx, sy + 7, "Space: step once", COL_DIM);     /* (the handheld's button bar says it) */
-  if (!d->handheld && sy + 8 < v->rows - 1) view_text(v, sx, sy + 8, "n: random row   c: one cell", COL_DIM);
+  if (!d->handheld && sy + 8 < v->rows - 1) view_text(v, sx, sy + 8, "n: random row", COL_DIM);
+  if (!d->handheld && sy + 9 < v->rows - 1) view_text(v, sx, sy + 9, "c: one cell", COL_DIM);
+  /* The legend goes in the space left under all that text, half a row below it: from row sy + 10 (the handheld has no key
+     lines, so sy + 7, after at most two lines of help) down to the row above the status lines (compact) or the help row. */
+  int top = d->handheld ? sy + 7 : sy + 10, bottom = compact ? 2 + prows : v->rows - 1;
+  if (bottom > top)
+    draw_rule_legend(d, v, s->ca.rule, v->x + sx * v->cw, v->y + top * v->rh + v->rh / 2, swidth * v->cw, (bottom - top) * v->rh - v->rh / 2);
 }
 
 /* One octave of piano keys. A key is lit if its note is in the scale over the root. The key the voice is playing now

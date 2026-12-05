@@ -6,6 +6,8 @@
 
 <p>Picture a row of 16 cells, each on or off, joined in a ring. At each <b>generation</b> every cell looks at itself and its two neighbours, which gives three bits, or a number from 0 to 7. A <b>rule</b> says what the cell becomes for each of the eight patterns. The rule is itself a number from 0 to 255, one bit for each pattern, and it is held in <code>CARULE</code>. Rule 30 produces a tangled, unpredictable-looking pattern from almost nothing, and rule 90 draws triangles. The row is <code>CAROW</code>, one bit per cell.</p>
 
+<p>The page draws the current rule as a legend, the way textbooks do. Each of the eight patterns, from 111 down to 000, appears as three cells with the cell it produces underneath. Read left to right and top to bottom, the cells underneath spell the rule in binary, the same digits the <code>RULE</code> row shows beside the number. Change the rule and the legend changes with it.</p>
+
 <ul>
   <li><code>CASTEP</code>: write a number from 1 to 16 to run that many generations. <code>1 CASTEP !</code> runs one. On the DEVICES page, Space does it.</li>
   <li><code>CATAP</code> picks one cell to watch (0 to 15) and <code>CABIT</code> reads its state.</li>
@@ -29,7 +31,7 @@ CAROW @ 15 AND 13 COLOUR C3 + PITCH !
 
 <p>Turn pulser 0 on at 120 pulses a minute. <code>COLOUR</code> turns a number into a note of a five-note scale: the first number steps up the scale, and the second chooses the flavour, 0 to 15. The word reference explains it in full.</p>
 
-<figure class="shot pad"><img src="shots/pad-cellular.png" alt="The cellular automaton page on the handheld: the recent generations as a grid of squares, the watched cell marked by the grey column, and the settings (rule, tap, trigger) on the right."><figcaption>The cellular automaton page on the handheld. Each row of squares is one generation, with the newest at the bottom. The grey column is the watched cell, and the settings are on the right.</figcaption></figure>
+<figure class="shot pad"><img src="shots/pad-cellular.png" alt="The cellular automaton page on the handheld: the recent generations as a grid of squares, the watched cell marked by the grey column, and the settings (rule, tap, trigger) on the right, with the rule's legend under them."><figcaption>The cellular automaton page on the handheld. Each row of squares is one generation, with the newest at the bottom. The grey column is the watched cell. The settings are on the right, with the rule's legend under them.</figcaption></figure>
 
 <h3 id="lorenz">Lorenz attractor</h3>
 
