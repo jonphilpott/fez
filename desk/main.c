@@ -668,6 +668,7 @@ int main(int argc, char **argv) {
         SDL_LockAudioDevice(dev); desk_gamepad_button(&desk, ev.cbutton.button); SDL_UnlockAudioDevice(dev);
       } else if (ev.type == SDL_KEYDOWN) {                     /* (key repeats are wanted: held arrows keep stepping) */
         int mods = translate_mods(ev.key.keysym.mod), key = translate_key(ev.key.keysym.sym);
+        if (ev.key.repeat && (key == KEY_LEFT || key == KEY_RIGHT)) mods |= MOD_REPEAT;   /* held: values step faster (only arrows, so nothing else sees it) */
         int nk = note_key_char(ev.key.keysym.scancode), played = 0;
         if (nk && !(mods & (MOD_CTRL | MOD_ALT))) {            /* on the KEYS tab a letter or digit plays a note (key repeats are swallowed there) */
           SDL_LockAudioDevice(dev);

@@ -19,7 +19,7 @@ typedef struct {
 static const TabDef TABS[TAB_COUNT] = {
   { "EDITOR",  tab_editor_draw,  tab_editor_key,  tab_editor_text,  "Ctrl+Enter apply  Ctrl+R apply+run  [ ] block  Tab complete  F3 words" },
   { "PATCHES", tab_patches_draw, tab_patches_key, tab_patches_text, "Up/Down pick  [ ] mine/examples  Enter load  Ctrl+S save  Ctrl+D delete  type to filter" },
-  { "CTRL",    tab_ctrl_draw,    tab_ctrl_key,    tab_ctrl_text,    "Up/Down pick  Left/Right change (Shift: coarse)  type a number, Enter  Tab units/raw" },
+  { "CTRL",    tab_ctrl_draw,    tab_ctrl_key,    tab_ctrl_text,    "Up/Down pick  Left/Right change (tap: fine, hold: faster, Shift: coarse)  type a number, Enter  Tab units/raw" },
   { "DEVICES", tab_devices_draw, tab_devices_key, tab_devices_text, "[ ] device  Up/Down setting  Left/Right change  Space step/reseed/freeze" },
   { "DELAY",   tab_delay_draw,   tab_delay_key,   tab_delay_text,   "Up/Down setting  Left/Right change (Shift: coarse)  Space freeze" },
   { "BUFFER",  tab_buffer_draw,  tab_buffer_key,  tab_buffer_text,  "[ ] tape/voices  Space trigger  S stop  R record  F freeze  C clear" },
@@ -535,3 +535,6 @@ void view_pages(View *v, const char *const names[], int n, int showing) {
     col += len + 2;
   }
 }
+
+/* A Left/Right press's step size: Shift jumps, a held key's repeats move at the normal pace, a fresh press is a fine tap. */
+int desk_step_size(int mods) { return mods & MOD_SHIFT ? STEP_COARSE : mods & MOD_REPEAT ? STEP_HELD : STEP_TAP; }

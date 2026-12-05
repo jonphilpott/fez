@@ -30,7 +30,9 @@
 #endif
 
 enum { KEY_NONE = 0, KEY_UP = 256, KEY_DOWN, KEY_LEFT, KEY_RIGHT, KEY_ENTER, KEY_ESC, KEY_BACKSPACE, KEY_TAB, KEY_DELETE, KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6, KEY_F7, KEY_F8, KEY_F9 };
-enum { MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4 };
+enum { MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4,
+       MOD_REPEAT = 8 };   /* a held Left/Right's repeat (not a fresh press): steps grow while a key is held (regview_step) */
+int desk_step_size(int mods);   /* STEP_TAP, STEP_HELD or STEP_COARSE for a Left/Right press with these modifiers */
 
 /* The order of the tabs, which is also the order Ctrl+[ ] and the handheld's L1/R1 walk through them. */
 enum { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, TAB_DEVICES, TAB_DELAY, TAB_BUFFER, TAB_PULSERS, TAB_SEQ, TAB_MATRIX, TAB_KEYS, TAB_STICKS, TAB_SCOPE, TAB_COUNT };   /* KEYS on the desktop only, STICKS on the handheld only (desk_tab_shown) */

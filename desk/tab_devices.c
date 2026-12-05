@@ -596,7 +596,7 @@ static void page_key(Desk *d, int sub, int key, int mods) {
     case KEY_LEFT: case KEY_RIGHT: {
       const Setting *t = &st[*sel];
       int dir = key == KEY_RIGHT ? 1 : -1, v = fez_reg_read(d->synth, t->addr);
-      fez_reg_write(d->synth, t->addr, fez_clamp(v + dir * ((mods & MOD_SHIFT) ? t->coarse : t->step), t->lo, setting_hi(d, t)));
+      fez_reg_write(d->synth, t->addr, fez_clamp(v + dir * regview_step(t->step, t->coarse, desk_step_size(mods)), t->lo, setting_hi(d, t)));
       if (t->addr == REG_STKTYPE && fez_reg_read(d->synth, REG_STKSCALE) > 7 && !fez_reg_read(d->synth, REG_STKTYPE)) fez_reg_write(d->synth, REG_STKSCALE, 7);   /* back to scales: there are only 8 */
       stop_entry(d);
       break;

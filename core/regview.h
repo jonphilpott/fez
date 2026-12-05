@@ -35,10 +35,18 @@ const char *regview_help(const char *name);
 /* Raw register access as a screen wants it: LEVEL is the panel pot, and writes skip the VM's fault rules. */
 int  regview_read(FezSynth *s, int addr);
 void regview_write(FezSynth *s, int addr, int value);
-/* Parameters hold 0..32767. A step is a semitone (an octave when coarse) for PITCH and 512 (4096 coarse) otherwise. */
+/* How big a Left/Right step is. A single tap takes a small step, so a value can be set exactly; holding the key (its
+   repeats) moves faster; Shift (Y on the handheld) jumps. regview_step gives the size for a knob whose table lists a
+   normal and a coarse step: a tap is normal / 8, held is normal / 2, coarse is coarse. A normal step under 64 is a count
+   (a length, a pulser mask, a switch) and every press moves it by that step. */
+enum { STEP_TAP, STEP_HELD, STEP_COARSE };
+int  regview_step(int normal, int coarse, int size);
+/* Parameters hold 0..32767. regview_pstep steps one: for PITCH and MDPITCH a tap is about 3 cents (for detuning), held
+   walks whole semitones (the first repeat snaps to one), coarse is an octave;
+   for PRATE 1 (10 coarse) pulse a minute; otherwise as regview_step with 512 and 4096: a tap 64, held 256, coarse 4096. */
 int  regview_pget(FezSynth *s, int addr);
 void regview_pset(FezSynth *s, int addr, int value);
-void regview_pstep(FezSynth *s, int addr, int dir, int coarse);
+void regview_pstep(FezSynth *s, int addr, int dir, int size);  /* size: STEP_TAP, STEP_HELD or STEP_COARSE */
 
 /* What a word in block source is, for colouring and completion. */
 enum { TOK_OTHER, TOK_OP, TOK_REG, TOK_NOTE, TOK_NUM };

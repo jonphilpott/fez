@@ -1,5 +1,5 @@
 /* The CTRL tab: every register in one scrolling list, grouped under headings (MASTER, VOICE, MIXER, DELAY, BUFFER ...).
-   Left/Right steps the selected register, typing a digit starts an entry (shown in amber with a cursor); Enter stores it,
+   Left/Right steps the selected register (a tap fine, held faster, Shift coarse: regview_step), typing a digit starts an entry (shown in amber with a cursor); Enter stores it,
    Esc drops it. Tab switches the whole list between two ways of reading it:
      UNITS  parameters in human terms (Hz, ms, note names, percent), with a "now" column where the modulation matrix moves
             the value away from what you set. Left/Right steps are musical (a semitone for PITCH, a fixed fraction of the range
@@ -149,6 +149,17 @@ void tab_ctrl_draw(Desk *d, View *v) {
   draw_help(v, d->regs[d->crow[l->sel]].name);
 }
 
+/* Step the selected register by dir (+1 or -1); size is STEP_TAP, STEP_HELD or STEP_COARSE (desk_step_size). */
+static void step(Desk *d, int dir, int size) {
+  ValueList *l = &d->vl;
+  const RegEntry *e = &d->regs[d->crow[l->sel]];
+  int a = e->addr;
+  entry_clear(&l->in);
+  if (locked(e) || e->wo) return;
+  if (is_param(d->synth, a) && !d->ctl_raw) regview_pstep(d->synth, a, dir, size);     /* a musical step */
+  else regview_write(d->synth, a, fez_clamp(regview_read(d->synth, a) + dir * (size == STEP_COARSE ? 256 : 1), -32768, 32767));   /* raw: always 1 (256 coarse) */
+}
+
 void tab_ctrl_key(Desk *d, int key, int mods) {
   ValueList *l = &d->vl;
   const RegEntry *e = &d->regs[d->crow[l->sel]];
@@ -157,14 +168,7 @@ void tab_ctrl_key(Desk *d, int key, int mods) {
     case KEY_UP:   move_selection(d, -1, mods); break;
     case KEY_DOWN: move_selection(d, 1, mods); break;
     case KEY_TAB:  d->ctl_raw = !d->ctl_raw; break;
-    case KEY_LEFT: case KEY_RIGHT: {
-      int dir = key == KEY_RIGHT ? 1 : -1;
-      entry_clear(&l->in);
-      if (locked(e) || e->wo) break;
-      if (is_param(d->synth, a) && !d->ctl_raw) regview_pstep(d->synth, a, dir, mods & MOD_SHIFT);     /* a musical step */
-      else regview_write(d->synth, a, fez_clamp(regview_read(d->synth, a) + dir * (mods & MOD_SHIFT ? 256 : 1), -32768, 32767));
-      break;
-    }
+    case KEY_LEFT: case KEY_RIGHT: step(d, key == KEY_RIGHT ? 1 : -1, desk_step_size(mods)); break;
     case KEY_ENTER:
       if (l->in.editing) {
         if (locked(e)) desk_say(d, "READ ONLY");

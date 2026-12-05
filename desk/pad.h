@@ -27,6 +27,7 @@ typedef struct Pad {
   Desk *d;
   unsigned held;                       /* bit n is set while button n is down */
   double repeat_at[BTN_COUNT];         /* when a held button next repeats (now_ms) */
+  int repeating;                       /* set while pad_tick replays a held button: its Left/Right carry MOD_REPEAT */
   int menu, msel, menu_top;            /* menu level (-1 closed, 0 main, 1 go to screen, 2 tab actions), the highlighted row, first row shown */
   int help, help_top;                  /* the button help page is open; its scroll */
   int pal, ref;                        /* the editor's palette of words is open; ref: opened as Reference (taller, with each word's help) */

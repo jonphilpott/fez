@@ -392,11 +392,12 @@ static void say_volume(Pad *p) {
 static void screen_key(Pad *p, Button b) {
   Desk *d = p->d;
   int tab = cur_tab(p), shift = held(p, BTN_Y) && tab != TAB_STICKS ? MOD_SHIFT : 0;   /* on STICKS, Y is a pulser */
+  int rep = p->repeating ? MOD_REPEAT : 0;                   /* a held button's repeat: values step faster (regview_step) */
   switch (b) {
     case BTN_UP:    desk_key(d, KEY_UP, shift); return;
     case BTN_DOWN:  desk_key(d, KEY_DOWN, shift); return;
-    case BTN_LEFT:  desk_key(d, KEY_LEFT, shift); return;
-    case BTN_RIGHT: desk_key(d, KEY_RIGHT, shift); return;
+    case BTN_LEFT:  desk_key(d, KEY_LEFT, shift | rep); return;
+    case BTN_RIGHT: desk_key(d, KEY_RIGHT, shift | rep); return;
     case BTN_L2:    if (tab != TAB_STICKS) desk_text(d, '['); return;   /* STICKS has no pages: R2 is held for its settings */
     case BTN_R2:    if (tab != TAB_STICKS) desk_text(d, ']'); return;
     default: break;
@@ -418,8 +419,8 @@ static void screen_key(Pad *p, Button b) {
       else if (b == BTN_X) desk_key(d, 's', MOD_CTRL);
       break;
     case TAB_CTRL:
-      if (b == BTN_A) { desk_key(d, KEY_RIGHT, shift); desk_key(d, KEY_ENTER, 0); }   /* step up; on a write-only register Enter fires it */
-      else if (b == BTN_B) desk_key(d, KEY_LEFT, shift);
+      if (b == BTN_A) { desk_key(d, KEY_RIGHT, shift | rep); desk_key(d, KEY_ENTER, 0); }   /* step up; on a write-only register Enter fires it */
+      else if (b == BTN_B) desk_key(d, KEY_LEFT, shift | rep);
       else if (b == BTN_X) desk_key(d, KEY_TAB, 0);
       break;
     case TAB_MATRIX:
@@ -530,7 +531,10 @@ void pad_button(Pad *p, Button b, int down) {
 void pad_tick(Pad *p) {
   p->d->hint_override = tab_hint(p);                        /* the status bar's button hints for whatever is on screen now */
   for (int b = 0; b < BTN_COUNT; b++)
-    if (held(p, (Button)b) && repeatable(p, (Button)b) && p->d->now_ms >= p->repeat_at[b]) { press(p, (Button)b); p->repeat_at[b] = p->d->now_ms + 70; }
+    if (held(p, (Button)b) && repeatable(p, (Button)b) && p->d->now_ms >= p->repeat_at[b]) {
+      p->repeating = 1; press(p, (Button)b); p->repeating = 0;            /* marked, so a held value steps faster than a tap */
+      p->repeat_at[b] = p->d->now_ms + 70;
+    }
 }
 
 /* ---------------------------------------------------------------- drawing the overlays */

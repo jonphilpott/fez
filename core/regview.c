@@ -146,7 +146,13 @@ void regview_pset(FezSynth *s, int a, int v) {
    Returns the number of choices, or 0 for an ordinary register. */
 static int switch_choices(int a) { return a == REG_CXWAVE ? 3 : a == REG_MDWAVE || a == REG_LFOWAVE ? 4 : a == REG_MDTRACK ? 2 : 0; }
 
-void regview_pstep(FezSynth *s, int a, int dir, int coarse) {
+int regview_step(int normal, int coarse, int size) {
+  if (size == STEP_COARSE) return coarse;
+  if (normal < 64) return normal;                                              /* a count: every press is one step */
+  return size == STEP_HELD ? normal / 2 : normal / 8;                          /* 512: held 256, a tap 64 (about 23 ms of DLYTIME) */
+}
+
+void regview_pstep(FezSynth *s, int a, int dir, int size) {
   int n = switch_choices(a);
   if (n) {
     int c = fez_clamp(regview_pget(s, a) * n / 32768, 0, n - 1) + dir;        /* the band the value is in now, then one band along */
@@ -154,9 +160,16 @@ void regview_pstep(FezSynth *s, int a, int dir, int coarse) {
     regview_pset(s, a, (2 * c + 1) * 32768 / (2 * n));                      /* the middle of the new band */
     return;
   }
-  int step = a == REG_PITCH || a == REG_MDPITCH ? 256 * (coarse ? 12 : 1)       /* a semitone, or an octave */
-           : a >= REG_PRATE0 && a <= REG_PRATE3 ? (coarse ? 10 : 1)            /* pulses per minute */
-           : coarse ? 4096 : 512;
+  if ((a == REG_PITCH || a == REG_MDPITCH) && size == STEP_HELD) {
+    /* held: on to the next whole semitone that way, so holding walks the notes even after a detuning tap
+       (8.8: 256 is a semitone; v >= 0, so v / 256 rounds down and v % 256 is how far past that semitone it is) */
+    int v = regview_pget(s, a), semis = v / 256, rest = v % 256;
+    regview_pset(s, a, dir > 0 ? (semis + 1) * 256 : (rest ? semis : semis - 1) * 256);
+    return;
+  }
+  int step = a == REG_PITCH || a == REG_MDPITCH ? (size == STEP_COARSE ? 256 * 12 : 8)      /* a tap is 8, about 3 cents (to detune); coarse an octave */
+           : a >= REG_PRATE0 && a <= REG_PRATE3 ? regview_step(1, 10, size)                 /* pulses per minute */
+           : regview_step(512, 4096, size);
   regview_pset(s, a, regview_pget(s, a) + dir * step);
 }
 

@@ -258,9 +258,9 @@ static void pick_key(Desk *d, int key) {
   }
 }
 
-static void step_weight(Desk *d, int dir, int coarse) {
+static void step_weight(Desk *d, int dir, int mods) {
   RouteDef *rt = &d->synth->routes[d->mtx.row];
-  rt->w = fez_clamp(rt->w + dir * (coarse ? WEIGHT_COARSE : WEIGHT_STEP), -32768, 32767);
+  rt->w = fez_clamp(rt->w + dir * regview_step(WEIGHT_STEP, WEIGHT_COARSE, desk_step_size(mods)), -32768, 32767);
 }
 
 void tab_matrix_key(Desk *d, int key, int mods) {
@@ -278,7 +278,7 @@ void tab_matrix_key(Desk *d, int key, int mods) {
     }
     case KEY_LEFT: case KEY_RIGHT: {
       int dir = key == KEY_RIGHT ? 1 : -1;
-      if (d->mtx.mode == MTX_ADJUST && on_route) step_weight(d, dir, mods & MOD_SHIFT);   /* only while adjusting */
+      if (d->mtx.mode == MTX_ADJUST && on_route) step_weight(d, dir, mods);   /* only while adjusting */
       else { d->mtx.cell = fez_clamp(d->mtx.cell + dir, 0, 2); stop_entry(d); }
       break;
     }

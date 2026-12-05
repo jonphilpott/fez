@@ -225,10 +225,10 @@ static int current_target(const Desk *d, int *addr, int *lo, int *hi, int *step,
   return 1;
 }
 
-static void change(Desk *d, int dir, int coarse) {
+static void change(Desk *d, int dir, int mods) {
   int addr, lo, hi, step, big;
   if (!current_target(d, &addr, &lo, &hi, &step, &big)) return;
-  int v = fez_reg_read(d->synth, addr) + dir * (coarse ? big : step);
+  int v = fez_reg_read(d->synth, addr) + dir * regview_step(step, big, desk_step_size(mods));
   fez_reg_write(d->synth, addr, fez_clamp(v, lo, hi));
 }
 
@@ -250,8 +250,8 @@ void tab_buffer_key(Desk *d, int key, int mods) {
     }
     case KEY_LEFT: case KEY_RIGHT: {
       int dir = key == KEY_RIGHT ? 1 : -1;
-      if (tape) { change(d, dir, mods & MOD_SHIFT); stop_entry(d); }                    /* the tape page has one column: Left/Right change the value */
-      else if (d->bf.mode == BFM_ADJUST) change(d, dir, mods & MOD_SHIFT);              /* the table: only while adjusting */
+      if (tape) { change(d, dir, mods); stop_entry(d); }                    /* the tape page has one column: Left/Right change the value */
+      else if (d->bf.mode == BFM_ADJUST) change(d, dir, mods);              /* the table: only while adjusting */
       else { d->bf.cell = fez_clamp(d->bf.cell + dir, 0, 7); stop_entry(d); }
       break;
     }
