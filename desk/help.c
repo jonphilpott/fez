@@ -16,7 +16,7 @@ static const HelpLine LEFT[] = {
   { "Ctrl+Arrows",   "jump to the tile that way" },
   { "Ctrl+[  Ctrl+]", "previous / next tab" },
   { "[  ]",          "previous / next page in a tab" },
-  { "Ctrl+Tab",      "next window layout (there are 4)" },
+  { "Ctrl+Tab",      "next window layout (there are 5)" },
   { "Up / Down",     "pick a row; its help shows below" },
   { "Left / Right",  "change it: tap fine, hold fast" },
   { "Shift+L / R",   "change it in big steps" },

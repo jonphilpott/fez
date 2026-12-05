@@ -38,7 +38,7 @@ int desk_step_size(int mods);   /* STEP_TAP, STEP_HELD or STEP_COARSE for a Left
 enum { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, TAB_DEVICES, TAB_DELAY, TAB_BUFFER, TAB_PULSERS, TAB_SEQ, TAB_MATRIX, TAB_KEYS, TAB_STICKS, TAB_SCOPE, TAB_COUNT };   /* KEYS on the desktop only, STICKS on the handheld only (desk_tab_shown) */
 
 #define MAX_TILES  4
-#define DESK_LAYOUTS 4                 /* the layouts Ctrl+Tab cycles through on the desktop (numbered 1 to 4) */
+#define DESK_LAYOUTS 5                 /* the layouts Ctrl+Tab cycles through on the desktop (numbered 1 to 5) */
 #define LAYOUT_HAND  DESK_LAYOUTS      /* the handheld's layout comes after them */
 #define MAX_LIST   256
 #define SCOPE_RING 16384         /* frames kept for the scope (each a left and a right sample); a power of two so indexes can wrap with a mask */

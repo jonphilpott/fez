@@ -33,7 +33,7 @@ static const TabDef TABS[TAB_COUNT] = {
 
 /* ---------------------------------------------------------------- layouts */
 
-/* Four ways to cut the window up, named 1 to 4 like workspaces in a tiling window manager. Rectangles are in thousandths of
+/* Five ways to cut the window up, named 1 to 5 like workspaces in a tiling window manager. Rectangles are in thousandths of
    the window (see Frac). Ctrl+Tab cycles through them. Each tile starts on a sensible tab and can be changed with Ctrl+[ ]. */
 static void init_layouts(Desk *d) {
   Layout one   = { "LAYOUT 1", 3, { { 0, 0, 580, 1000 }, { 580, 0, 1000, 400 }, { 580, 400, 1000, 1000 } }, { TAB_EDITOR, TAB_SCOPE, TAB_CTRL } };     /* a tall tile and two small ones */
@@ -41,7 +41,9 @@ static void init_layouts(Desk *d) {
   Layout three = { "LAYOUT 3", 3, { { 0, 0, 1000, 340 }, { 0, 340, 500, 1000 }, { 500, 340, 1000, 1000 } }, { TAB_SCOPE, TAB_CTRL, TAB_DEVICES } };      /* a wide strip over two halves */
   /* Three equal columns for a big or very wide screen: the editor, the CTRL list, and the scope over the devices. */
   Layout four  = { "LAYOUT 4", 4, { { 0, 0, 340, 1000 }, { 340, 0, 670, 1000 }, { 670, 0, 1000, 400 }, { 670, 400, 1000, 1000 } }, { TAB_EDITOR, TAB_CTRL, TAB_SCOPE, TAB_DEVICES } };
-  d->layouts[0] = one; d->layouts[1] = two; d->layouts[2] = three; d->layouts[3] = four;
+  /* One tile, the whole window: any one tab at its biggest, for a small screen or a projector. */
+  Layout five  = { "LAYOUT 5", 1, { { 0, 0, 1000, 1000 } }, { TAB_EDITOR } };
+  d->layouts[0] = one; d->layouts[1] = two; d->layouts[2] = three; d->layouts[3] = four; d->layouts[4] = five;
   Layout hand = { "HAND", 1, { { 0, 0, 1000, 1000 } }, { TAB_PATCHES } };   /* the handheld: one tile, the whole screen */
   d->layouts[LAYOUT_HAND] = hand;
 }
