@@ -1,51 +1,46 @@
 #!/usr/bin/env python3
-"""Draws the FEZ app icon (amber pixel letters on black, like the manual's title) and writes mac/FEZ.icns.
+"""Draws the FEZ app icon (a block of code as amber words on black, the current line a cyan band) and writes mac/FEZ.icns.
 Plain Python, no libraries: the PNG is written by hand with zlib. Needs macOS's iconutil and sips for the last step.
 Run from the repo root:   python3 mac/make_icon.py   (or with --ios out.png for the full-square iPad version)"""
-import math, os, struct, subprocess, tempfile, zlib
+import os, struct, subprocess, tempfile, zlib
 
 SIZE = 1024
 AMBER = (255, 210, 26)
 CYAN = (0, 220, 230)           # the scope's colour in the app
 BLACK = (0, 0, 0)
 
-# Each letter is a 5 wide, 7 tall grid of blocks. '#' is lit.
-LETTERS = {
-  "F": ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
-  "E": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
-  "Z": ["#####", "....#", "...#.", "..#..", ".#...", "#....", "#####"],
-}
+# The icon is one page of code, the way the editor shows a block: six lines made of words (bars), with the current line
+# as a cyan band holding black words. The numbers below are in pixels of a plate 824 wide (the rounded square of the
+# normal icon: 1024 with a 100 margin); draw() scales them for a different margin.
+LINES = [[3, 2, 4], [5, 3], [2, 2, 3, 2], [6, 3], [4, 4], [3, 5]]   # each number is one word, that many units wide; a gap of one unit follows it
+CURRENT = 3                    # the line shown as a cyan band
+UNIT = 42                      # width of one unit
+BAR_H = 62                     # height of one line
+PITCH = 104                    # distance from one line to the next
+WORDS_LEFT = 137               # from the plate's left edge to the first word
+BAND_PAD_Y = 21                # the band is this much taller than the line, above and below
+BAND_LEFT, BAND_W = 97, 631    # the band's left edge from the plate's left edge, and its width
+CORNER = 6                     # rounded corner of each word
 
 def draw(margin=100, radius=185):
-    # 1) lay the three letters out on one grid: 5 wide each, one empty column between them
-    cols = 3 * 5 + 2
-    rows = 7
-    grid = [[False] * cols for _ in range(rows)]
-    for n, ch in enumerate("FEZ"):
-        for y, row in enumerate(LETTERS[ch]):
-            for x, c in enumerate(row):
-                if c == "#": grid[y][n * 6 + x] = True
-    # 2) one block is 34 pixels, so the text is 578 wide: about 120 pixels of black either side inside the rounded
-    #    square (at 46 the letters nearly touched its edges)
-    block = 34
-    left = (SIZE - cols * block) // 2
-    # a sine wave in small blocks under the letters (a "sound computer"): one block per column, joined so the line has no gaps
-    cell = block // 2
-    amp = 3                                       # how many rows high each half of the wave is
-    gap = 2 * block                               # space between the letters and the top of the wave
-    # the letters and the wave together, centred top to bottom
-    height = rows * block + gap + (2 * amp + 1) * cell
-    top = (SIZE - height) // 2
-    wave_left = left
-    wave_cols = (cols * block) // cell
-    mid = (top + rows * block + gap) // cell + amp   # the wave's centre row
-    wave = set()
-    prev = None
-    for i in range(wave_cols):
-        y = mid + round(amp * math.sin(2 * math.pi * i / (wave_cols / 2)))
-        lo_y, hi_y = (y, y) if prev is None else (min(prev, y), max(prev, y))
-        for yy in range(lo_y, hi_y + 1): wave.add((i, yy))
-        prev = y
+    k = (SIZE - 2 * margin) / 824.0                 # 1.0 for the normal icon; a full-square icon (margin 0) is larger
+    u, bar_h, pitch = round(UNIT * k), round(BAR_H * k), round(PITCH * k)
+    pad_y, corner = round(BAND_PAD_Y * k), max(1, round(CORNER * k))
+    # 1) the page is centred top to bottom: its height is five pitches and one bar
+    page_h = (len(LINES) - 1) * pitch + bar_h
+    top = margin + (SIZE - 2 * margin - page_h) // 2
+    words_left = margin + round(WORDS_LEFT * k)
+    band_left, band_right = margin + round(BAND_LEFT * k), margin + round((BAND_LEFT + BAND_W) * k)
+    # 2) every word as a rectangle (x0, y0, x1, y1, colour); the band as one more, drawn first so the words sit on it
+    bars = []
+    for n, words in enumerate(LINES):
+        y0 = top + n * pitch
+        if n == CURRENT: bars.append((band_left, y0 - pad_y, band_right, y0 + bar_h + pad_y, CYAN, 4 * corner))
+        x = words_left
+        for w in words:
+            colour = BLACK if n == CURRENT else AMBER
+            bars.append((x, y0, x + w * u, y0 + bar_h, colour, corner))
+            x += (w + 1) * u
     # 3) macOS icons are a rounded square, with a margin round it (the system draws no mask of its own).
     #    For iOS the picture is a plain full square (margin 0, radius 0): iOS rounds the corners itself
     lo, hi = margin, SIZE - margin
@@ -54,21 +49,24 @@ def draw(margin=100, radius=185):
         cx = min(max(x, lo + radius), hi - 1 - radius)      # nearest point of the inner rectangle
         cy = min(max(y, lo + radius), hi - 1 - radius)
         return (x - cx) ** 2 + (y - cy) ** 2 <= radius ** 2
+    def in_bar(b, x, y):
+        x0, y0, x1, y1, _, r = b
+        if not (x0 <= x < x1 and y0 <= y < y1): return False
+        cx = min(max(x, x0 + r), x1 - 1 - r)                # the same nearest-point test, for the rounded corners
+        cy = min(max(y, y0 + r), y1 - 1 - r)
+        return (x - cx) ** 2 + (y - cy) ** 2 <= r * r
     rows_out = []
     for y in range(SIZE):
         line = bytearray([0])                               # PNG filter byte: none
+        here = [b for b in bars if b[1] <= y < b[3]]        # only the bars this row touches (later ones are drawn on top)
         for x in range(SIZE):
             if not inside(x, y):
                 line += bytes((0, 0, 0, 0))                 # outside the square: transparent
                 continue
-            wx, wy = (x - wave_left) // cell, y // cell
-            if (wx, wy) in wave and (x - wave_left) % cell and y % cell:
-                line += bytes(CYAN + (255,)); continue
-            gx, gy = (x - left) // block, (y - top) // block
-            lit = 0 <= gx < cols and 0 <= gy < rows and grid[gy][gx]
-            # a one-pixel gap between blocks gives the chunky pixel look
-            if lit and ((x - left) % block == 0 or (y - top) % block == 0): lit = False
-            line += bytes(AMBER + (255,) if lit else BLACK + (255,))
+            colour = BLACK
+            for b in here:
+                if in_bar(b, x, y): colour = b[4]
+            line += bytes(colour + (255,))
         rows_out.append(bytes(line))
     return b"".join(rows_out)
 
