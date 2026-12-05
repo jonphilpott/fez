@@ -6,7 +6,11 @@
    a dialog is open, which physical key is which); this file decides WHAT it plays. So the desktop, the handheld and any
    other front end play the same way.
 
-   Call these with the audio callback locked out, like any other write to the synth. */
+   Call these with the audio callback locked out, like any other write to the synth.
+
+   Known overlap: the keys' swell and the stick's swell both write LPG, so if both are open at once the last writer wins.
+   Reaching it takes a held key and a pushed gamepad stick in the same second on different tiles, and the keys rewrite
+   LPG every frame, so it was left alone. */
 #ifndef FEZ_PLAY_H
 #define FEZ_PLAY_H
 
