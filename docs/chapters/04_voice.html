@@ -37,6 +37,8 @@
 
 <p>Three things go into the mixer: the folded complex oscillator (<code>MIXCX</code>, full by default), the mod oscillator itself (<code>MIXMD</code>) and white noise (<code>MIXNZ</code>). White noise is a hiss with equal energy at every frequency. <code>NZTONE</code> is a lowpass on the noise: at the top it is open, and turning it down gives a softer rumble. The mixer has two more levels for the buffer device's output: <code>MIXBP</code> sends it into the lowpass gate, and <code>MIXBF</code> sends it to the effects, never gated. See <a href="#devices">Devices</a>.</p>
 
+<p><code>DRIVE</code> overdrives the mix on its way into the lowpass gate, as players often overdrive a Moog's mixer into its filter. At 0, the default, the mix is clean. Turning it up rounds the peaks, which adds harmonics, and where two sources are mixed (the oscillator and the mod voice, say) they colour each other, which gives the sound its thickness. The level stays about the same: only loud peaks are squashed. Near the top it is hard overdrive, and a saw starts to sound like a square.</p>
+
 <h4>The lowpass gate</h4>
 
 <p>Next comes the part that gives the voice its character. A <b>lowpass gate</b> is a filter and a volume control in one, and the same signal drives both. When it is open, the sound passes at full level and bright. As it closes, the sound grows quieter <em>and</em> duller at once, as a plucked string or a struck bell does. It is modelled on the vactrol, a small lamp and light-sensitive resistor used in the lowpass gates of west-coast synthesisers. The lamp lights quickly and fades slowly, and the fade slows down the closer to dark it gets. That long tail is the sound.</p>

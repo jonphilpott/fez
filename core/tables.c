@@ -20,6 +20,7 @@ const ParamDef PARAM_TABLE[] = {
   { "MIXCX", REG_MIXCX, 32767, 0.01 },
   { "MIXMD", REG_MIXMD, 0, 0.01 },
   { "MIXNZ", REG_MIXNZ, 0, 0.01 },
+  { "DRIVE", REG_DRIVE, 0, 0.01 },                                          /* 0: a clean mix, as before this register existed */
   { "NZTONE", REG_NZTONE, 32767, 0.02 },
   { "LEVEL", REG_LEVEL, 16384, 0.01 },
   { "MDPITCH", REG_MDPITCH, 15360, 0.012 },                                  /* as PITCH: C4, and the same glide */
@@ -80,6 +81,7 @@ const NameDef NAME_TABLE[] = {
   { "MIXCX", REG_MIXCX },
   { "MIXMD", REG_MIXMD },
   { "MIXNZ", REG_MIXNZ },
+  { "DRIVE", REG_DRIVE },
   { "NZTONE", REG_NZTONE },
   { "CXWAVE", REG_CXWAVE },
   { "CXBLEND", REG_CXBLEND },
@@ -331,6 +333,7 @@ const HelpDef HELP_TABLE[] = {
   { "MIXCX", "Mixer: complex oscillator level" },
   { "MIXMD", "Mixer: modulation oscillator level" },
   { "MIXNZ", "Mixer: white noise level" },
+  { "DRIVE", "Mixer overdrive into the gate, 0 is clean" },
   { "NZTONE", "Noise tone, a lowpass; open at the top" },
   { "CXWAVE", "Complex wave: triangle, square or saw" },
   { "CXBLEND", "Complex oscillator blend: sine to chosen wave" },

@@ -104,16 +104,25 @@ static double poly_blep(double t, double dt) {
 
 /* shape 0 sine, 1 triangle, 2 square, 3 saw. At phase 0, sine and triangle are at 0, square is at +1 and saw at -1.
    dt is the phase step per sample, used to round off the square's and saw's jumps (poly_blep). The LFO passes 0, which
-   turns that off: poly_blep(t, 0) is always 0, so the LFO gets the plain hard-edged shapes. */
-double wave(int shape, double ph, double dt) {
+   turns that off: poly_blep(t, 0) is always 0, so the LFO gets the plain hard-edged shapes.
+   w moves the square's falling edge from phase 0.5 to 0.5 + w. The audio oscillators pass SQ_SKEW, the LFO 0. */
+double wave(int shape, double ph, double dt, double w) {
   switch (shape) {
     case 0: return fez_sin2pi(ph);
     case 1: return ph < 0.25 ? 4 * ph : ph < 0.75 ? 2 - 4 * ph : 4 * ph - 4;   /* ponytail: naive triangle; harmonics fall as 1/n^2, so aliasing is mild */
-    case 2: { double sq = ph < 0.5 ? 1.0 : -1.0; double ph2 = ph + 0.5; if (ph2 >= 1) ph2 -= 1;
-              return sq + poly_blep(ph, dt) - poly_blep(ph2, dt); }
+    case 2: { double e = 0.5 + w;                             /* where the falling edge is */
+              double sq = ph < e ? 1.0 : -1.0; double ph2 = ph - e; if (ph2 < 0) ph2 += 1;   /* ph2: the phase counted from that edge */
+              /* - 2 w: high for 0.5 + w, low for 0.5 - w, so the average is 2 w; take it off, or a gate would thump */
+              return sq + poly_blep(ph, dt) - poly_blep(ph2, dt) - 2 * w; }
     default: return 2 * ph - 1 - poly_blep(ph, dt);
   }
 }
+
+/* The audio square is a 52/48 pulse, not a perfect 50/50 one. Measured on a Moog at 51.5 Hz (5 Dec 2026): its square
+   had even harmonics all at one level, about 24 dB below the fundamental, and odd ones falling away a little faster than
+   a perfect square's; a pulse 2 percent off centre gives exactly that (the even ones sit pi * 0.02 below the fundamental).
+   A perfect square has no even harmonics and sounds hollow, like a clarinet; this one is a touch fuller. It costs nothing. */
+#define SQ_SKEW 0.02
 
 static double advance_phase(double ph, double hz) {
   ph += hz * (1.0 / FEZ_SAMPLE_RATE);                       /* a multiply: the compiler works 1 / rate out once (a divide costs ~40 cycles) */
@@ -242,6 +251,9 @@ static void begin_chunk(FezSynth *s) {
   a->f_cx = pitch_hz(P(s, REG_PITCH));
   /* MDTRACK on: MDPITCH is an interval above the voice's pitch as heard (after glide, matrix and quantiser), C4 being none */
   a->f_md = pitch_hz(P(s, REG_MDTRACK) >= 16384 ? P(s, REG_PITCH) + P(s, REG_MDPITCH) - 15360 : P(s, REG_MDPITCH));
+  a->drv_amt = P(s, REG_DRIVE) / FULL;                              /* DRIVE, 0..1 (see render_sample) */
+  a->drv_g = 1.0 + 3.0 * a->drv_amt;                                /* how far the mix is turned up into the soft clip: 1 to 4 (+12 dB) */
+  a->drv_wet = fmin(1.0, 3.0 * a->drv_amt);                         /* how much of the driven mix is heard: all of it from a third up */
   a->fm_depth = fm_depth_hz(P(s, REG_FMAMT));
   a->cx_shape = cx_shape(s->eff[REG_CXWAVE]);
   a->md_shape = md_shape(s->eff[REG_MDWAVE]);
@@ -357,7 +369,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   double dt_md = fabs(a->f_md) * (1.0 / FEZ_SAMPLE_RATE);
   /* The mod oscillator, as in west-coast synthesis: one oscillator that is both the FM source (it moves the complex oscillator's
      pitch, by FMAMT) and the mod voice's sound. MDPITCH tunes it like PITCH. */
-  double m = wave(a->md_shape, a->ph_md, dt_md);
+  double m = wave(a->md_shape, a->ph_md, dt_md, SQ_SKEW);
   a->ph_md = advance_phase(a->ph_md, a->f_md);
   double zraw = white(a);
   double nz = svf_lowpass(&a->nz_svf, &a->nz_c, zraw * 0.7);       /* noise through its tone control (0.7: a level set by ear) */
@@ -366,7 +378,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   double f = a->f_cx + m * a->fm_depth;
   double dt_cx = fabs(f) * (1.0 / FEZ_SAMPLE_RATE);
   double sine = fez_sin2pi(a->ph_cx);
-  double shaped = wave(a->cx_shape + 1, a->ph_cx, dt_cx);           /* cx_shape counts from triangle, wave() from sine: hence + 1 */
+  double shaped = wave(a->cx_shape + 1, a->ph_cx, dt_cx, SQ_SKEW);  /* cx_shape counts from triangle, wave() from sine: hence + 1 */
   a->ph_cx = advance_phase(a->ph_cx, f);
   double cx = ramp_next(&a->g_sine) * sine + ramp_next(&a->g_shape) * shaped;
   /* wavefolder: sin(2 pi x) bends the wave back on itself when it gets loud, adding harmonics (the "fold") */
@@ -377,6 +389,19 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   double mix_md = m * ramp_next(&a->mix_md);
   double mix_nz = nz * ramp_next(&a->mix_nz);
   double mix = mix_cx + mix_md + mix_nz;
+  /* DRIVE: the mixer is overdriven into the lowpass gate, as a Moog's mixer often is into its filter. How it works:
+     1. Turn the mix up by drv_g (1 to 4) and pass it through a soft clip: d - (4/27) d^3 bends smoothly from a straight line
+        at small levels to flat at d = +-1.5, where it reaches +-1; beyond that it is held at +-1. The bend rounds the peaks,
+        adding odd harmonics, and where two sources are mixed (oscillator and mod voice, or noise) they multiply and make new
+        tones: the thickness. Pushed hard, a saw turns toward a square.
+     2. Divide by drv_g again, so quiet sounds keep their level and only loud peaks are squashed.
+     3. Blend with the clean mix (drv_wet), so the effect grows from nothing as DRIVE leaves 0, with no jump.
+     A few multiplies, no tanh (about 140 cycles on the Daisy). At DRIVE 0 the clean mix passes untouched. */
+  if (a->drv_amt > 0.0) {
+    double d = mix * a->drv_g;
+    d = d > 1.5 ? 1.0 : d < -1.5 ? -1.0 : d - (4.0 / 27.0) * d * d * d;
+    mix += a->drv_wet * (d / a->drv_g - mix);
+  }
 
   /* ---- lowpass gate: a vactrol. y is how open it is. ---- */
   double drive = 0;

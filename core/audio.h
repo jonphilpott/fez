@@ -34,6 +34,7 @@ typedef struct {
   uint32_t nz_state;                    /* white-noise generator (separate from the synth's, which must stay deterministic) */
   double f_cx, f_md, fm_depth;          /* frequencies in Hz (PITCH, MDPITCH), FM depth in Hz (per chunk) */
   int cx_shape, md_shape;
+  double drv_amt, drv_g, drv_wet;       /* DRIVE: 0..1, the gain into the soft clip, the share of it heard (see render_sample) */
 
   /* ---- gains (ramped) ---- */
   Ramp g_sine, g_shape, pre, mix_cx, mix_md, mix_nz, md_osc_g, md_nz_g, md_vca, master, out_bf, out_bp, dly_dry, dly_wet, spr_wet, spr_wid, dly_in;
@@ -87,7 +88,7 @@ typedef struct {
 } Audio;
 
 void audio_init(Audio *a, float *dly, float *buf);   /* the delay's and the buffer device's sound memory: DLY_SAMPLES and BUF_SAMPLES floats */
-double wave(int shape, double ph, double dt);  /* one cycle of shape 0 sine, 1 tri, 2 square, 3 saw at phase 0..1; -1..1. Shared with the LFO */
+double wave(int shape, double ph, double dt, double w);  /* w: the square's skew (0 = 50/50); one cycle of shape 0 sine, 1 tri, 2 square, 3 saw at phase 0..1; -1..1. Shared with the LFO */
 void audio_clear_fx(Audio *a);        /* empty the delay, spring and compressor (state only, not settings) */
 
 #endif

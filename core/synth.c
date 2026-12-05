@@ -290,7 +290,7 @@ static void advance(FezSynth *s, double dt_ms) {
      for gating the mod voice (route LFO to MDLVL) or for trills. */
   s->lfo_phase += lfo_hz(s->eff[REG_LFORATE]) * dt_ms / 1000.0;
   s->lfo_phase -= floor(s->lfo_phase);
-  s->lfo_val = fez_round(wave(md_shape(s->eff[REG_LFOWAVE]), s->lfo_phase, 0) * 32767);
+  s->lfo_val = fez_round(wave(md_shape(s->eff[REG_LFOWAVE]), s->lfo_phase, 0, 0) * 32767);
 
   /* slew generators: one-pole smoothing of CV0..CV3, written to SLO0..SLO3. A one-pole filter moves a fixed
      fraction of the remaining distance each step: y += (target - y) * (1 - e^(-dt/tau)). */

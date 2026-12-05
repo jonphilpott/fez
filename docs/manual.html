@@ -540,6 +540,8 @@ table.keys.words th { color: var(--cyn); }
 
 <p>Three things go into the mixer: the folded complex oscillator (<code>MIXCX</code>, full by default), the mod oscillator itself (<code>MIXMD</code>) and white noise (<code>MIXNZ</code>). White noise is a hiss with equal energy at every frequency. <code>NZTONE</code> is a lowpass on the noise: at the top it is open, and turning it down gives a softer rumble. The mixer has two more levels for the buffer device's output: <code>MIXBP</code> sends it into the lowpass gate, and <code>MIXBF</code> sends it to the effects, never gated. See <a href="#devices">Devices</a>.</p>
 
+<p><code>DRIVE</code> overdrives the mix on its way into the lowpass gate, as players often overdrive a Moog's mixer into its filter. At 0, the default, the mix is clean. Turning it up rounds the peaks, which adds harmonics, and where two sources are mixed (the oscillator and the mod voice, say) they colour each other, which gives the sound its thickness. The level stays about the same: only loud peaks are squashed. Near the top it is hard overdrive, and a saw starts to sound like a square.</p>
+
 <h4>The lowpass gate</h4>
 
 <p>Next comes the part that gives the voice its character. A <b>lowpass gate</b> is a filter and a volume control in one, and the same signal drives both. When it is open, the sound passes at full level and bright. As it closes, the sound grows quieter <em>and</em> duller at once, as a plucked string or a struck bell does. It is modelled on the vactrol, a small lamp and light-sensitive resistor used in the lowpass gates of west-coast synthesisers. The lamp lights quickly and fades slowly, and the fade slows down the closer to dark it gets. That long tail is the sound.</p>
@@ -1631,27 +1633,28 @@ block 0                     its code; lines start "> "
 <tr class="ref-row"><td class="name" id="r-LEVEL">LEVEL</td><td class="addr">120</td><td class="def">16384 = 50%</td><td class="def">read only</td><td>Master volume: set on CTRL, not by blocks</td></tr>
 <tr class="ref-row"><td class="name" id="r-MIXBF">MIXBF</td><td class="addr">121</td><td class="def">0 = 0%</td><td class="def"></td><td>Buffer out to the effects bus, never gated</td></tr>
 <tr class="ref-row"><td class="name" id="r-MIXBP">MIXBP</td><td class="addr">122</td><td class="def">0 = 0%</td><td class="def"></td><td>Buffer out into the filter and VCA</td></tr>
+<tr class="ref-row"><td class="name" id="r-DRIVE">DRIVE</td><td class="addr">123</td><td class="def">0 = 0%</td><td class="def"></td><td>Mixer overdrive into the gate, 0 is clean</td></tr>
 <tr class="grp"><th colspan="5">MOD VOICE</th></tr>
-<tr class="ref-row"><td class="name" id="r-MDPITCH">MDPITCH</td><td class="addr">123</td><td class="def">15360 = C4</td><td class="def"></td><td>Mod oscillator pitch: the mod voice and FM</td></tr>
-<tr class="ref-row"><td class="name" id="r-MDWAVE">MDWAVE</td><td class="addr">124</td><td class="def">0 = SIN</td><td class="def"></td><td>Mod oscillator wave: sine, tri, square, saw</td></tr>
-<tr class="ref-row"><td class="name" id="r-MDCUT">MDCUT</td><td class="addr">125</td><td class="def">32767 = 14k</td><td class="def"></td><td>Mod voice lowpass cutoff</td></tr>
-<tr class="ref-row"><td class="name" id="r-MDLVL">MDLVL</td><td class="addr">126</td><td class="def">0 = 0%</td><td class="def"></td><td>Mod voice level, never gated</td></tr>
-<tr class="ref-row"><td class="name" id="r-MDNZ">MDNZ</td><td class="addr">127</td><td class="def">0 = 0%</td><td class="def"></td><td>Mod voice: oscillator to white noise blend</td></tr>
-<tr class="ref-row"><td class="name" id="r-MDRES">MDRES</td><td class="addr">128</td><td class="def">0 = 0%</td><td class="def"></td><td>Mod voice filter resonance</td></tr>
-<tr class="ref-row"><td class="name" id="r-MDTRACK">MDTRACK</td><td class="addr">129</td><td class="def">0 = off</td><td class="def"></td><td>On: MDPITCH is an interval above PITCH, C4 same</td></tr>
+<tr class="ref-row"><td class="name" id="r-MDPITCH">MDPITCH</td><td class="addr">124</td><td class="def">15360 = C4</td><td class="def"></td><td>Mod oscillator pitch: the mod voice and FM</td></tr>
+<tr class="ref-row"><td class="name" id="r-MDWAVE">MDWAVE</td><td class="addr">125</td><td class="def">0 = SIN</td><td class="def"></td><td>Mod oscillator wave: sine, tri, square, saw</td></tr>
+<tr class="ref-row"><td class="name" id="r-MDCUT">MDCUT</td><td class="addr">126</td><td class="def">32767 = 14k</td><td class="def"></td><td>Mod voice lowpass cutoff</td></tr>
+<tr class="ref-row"><td class="name" id="r-MDLVL">MDLVL</td><td class="addr">127</td><td class="def">0 = 0%</td><td class="def"></td><td>Mod voice level, never gated</td></tr>
+<tr class="ref-row"><td class="name" id="r-MDNZ">MDNZ</td><td class="addr">128</td><td class="def">0 = 0%</td><td class="def"></td><td>Mod voice: oscillator to white noise blend</td></tr>
+<tr class="ref-row"><td class="name" id="r-MDRES">MDRES</td><td class="addr">129</td><td class="def">0 = 0%</td><td class="def"></td><td>Mod voice filter resonance</td></tr>
+<tr class="ref-row"><td class="name" id="r-MDTRACK">MDTRACK</td><td class="addr">130</td><td class="def">0 = off</td><td class="def"></td><td>On: MDPITCH is an interval above PITCH, C4 same</td></tr>
 <tr class="grp"><th colspan="5">DELAY</th></tr>
-<tr class="ref-row"><td class="name" id="r-DLYTIME">DLYTIME</td><td class="addr">130</td><td class="def">814 = 298ms</td><td class="def"></td><td>Delay time, 0 to 12 s, linear</td></tr>
-<tr class="ref-row"><td class="name" id="r-DLYFB">DLYFB</td><td class="addr">131</td><td class="def">0 = 0%</td><td class="def"></td><td>Delay feedback, 0 to 100 percent (no cap)</td></tr>
-<tr class="ref-row"><td class="name" id="r-DLYMIX">DLYMIX</td><td class="addr">132</td><td class="def">0 = 0%</td><td class="def"></td><td>Delay dry/wet: 0 dry, full all loop</td></tr>
-<tr class="ref-row"><td class="name" id="r-DLYLP">DLYLP</td><td class="addr">133</td><td class="def">29165 = 8.0k</td><td class="def"></td><td>Delay feedback lowpass, 300 Hz to 12 kHz</td></tr>
-<tr class="ref-row"><td class="name" id="r-DLYWOB">DLYWOB</td><td class="addr">134</td><td class="def">0 = 0%</td><td class="def"></td><td>Delay wobble: wow and flutter</td></tr>
-<tr class="ref-row"><td class="name" id="r-DLYNZ">DLYNZ</td><td class="addr">135</td><td class="def">0 = 0%</td><td class="def"></td><td>Delay tape hiss in the loop</td></tr>
-<tr class="ref-row"><td class="name" id="r-DLYFRZ">DLYFRZ</td><td class="addr">136</td><td class="def">0 = off</td><td class="def"></td><td>Delay freeze: on at or above half</td></tr>
-<tr class="ref-row"><td class="name" id="r-DLYIN">DLYIN</td><td class="addr">137</td><td class="def">32767 = 100%</td><td class="def"></td><td>Delay loop input level (0 closes the loop)</td></tr>
-<tr class="ref-row"><td class="name" id="r-SPRMIX">SPRMIX</td><td class="addr">138</td><td class="def">0 = 0%</td><td class="def"></td><td>Spring reverb wet level</td></tr>
-<tr class="ref-row"><td class="name" id="r-SPRDEC">SPRDEC</td><td class="addr">139</td><td class="def">16000 = 49%</td><td class="def"></td><td>Spring reverb decay</td></tr>
-<tr class="ref-row"><td class="name" id="r-SPRWID">SPRWID</td><td class="addr">140</td><td class="def">0 = 0%</td><td class="def"></td><td>Spring width: 0 mono, full a tank per ear</td></tr>
-<tr class="ref-row"><td class="name" id="r-SPRTONE">SPRTONE</td><td class="addr">141</td><td class="def">16384 = 50%</td><td class="def"></td><td>Spring: 0 metallic and pingy, full soft wash</td></tr>
+<tr class="ref-row"><td class="name" id="r-DLYTIME">DLYTIME</td><td class="addr">131</td><td class="def">814 = 298ms</td><td class="def"></td><td>Delay time, 0 to 12 s, linear</td></tr>
+<tr class="ref-row"><td class="name" id="r-DLYFB">DLYFB</td><td class="addr">132</td><td class="def">0 = 0%</td><td class="def"></td><td>Delay feedback, 0 to 100 percent (no cap)</td></tr>
+<tr class="ref-row"><td class="name" id="r-DLYMIX">DLYMIX</td><td class="addr">133</td><td class="def">0 = 0%</td><td class="def"></td><td>Delay dry/wet: 0 dry, full all loop</td></tr>
+<tr class="ref-row"><td class="name" id="r-DLYLP">DLYLP</td><td class="addr">134</td><td class="def">29165 = 8.0k</td><td class="def"></td><td>Delay feedback lowpass, 300 Hz to 12 kHz</td></tr>
+<tr class="ref-row"><td class="name" id="r-DLYWOB">DLYWOB</td><td class="addr">135</td><td class="def">0 = 0%</td><td class="def"></td><td>Delay wobble: wow and flutter</td></tr>
+<tr class="ref-row"><td class="name" id="r-DLYNZ">DLYNZ</td><td class="addr">136</td><td class="def">0 = 0%</td><td class="def"></td><td>Delay tape hiss in the loop</td></tr>
+<tr class="ref-row"><td class="name" id="r-DLYFRZ">DLYFRZ</td><td class="addr">137</td><td class="def">0 = off</td><td class="def"></td><td>Delay freeze: on at or above half</td></tr>
+<tr class="ref-row"><td class="name" id="r-DLYIN">DLYIN</td><td class="addr">138</td><td class="def">32767 = 100%</td><td class="def"></td><td>Delay loop input level (0 closes the loop)</td></tr>
+<tr class="ref-row"><td class="name" id="r-SPRMIX">SPRMIX</td><td class="addr">139</td><td class="def">0 = 0%</td><td class="def"></td><td>Spring reverb wet level</td></tr>
+<tr class="ref-row"><td class="name" id="r-SPRDEC">SPRDEC</td><td class="addr">140</td><td class="def">16000 = 49%</td><td class="def"></td><td>Spring reverb decay</td></tr>
+<tr class="ref-row"><td class="name" id="r-SPRWID">SPRWID</td><td class="addr">141</td><td class="def">0 = 0%</td><td class="def"></td><td>Spring width: 0 mono, full a tank per ear</td></tr>
+<tr class="ref-row"><td class="name" id="r-SPRTONE">SPRTONE</td><td class="addr">142</td><td class="def">16384 = 50%</td><td class="def"></td><td>Spring: 0 metallic and pingy, full soft wash</td></tr>
 <tr class="grp"><th colspan="5">SLEW</th></tr>
 <tr class="ref-row"><td class="name" id="r-SLT0">SLT0</td><td class="addr">144</td><td class="def"></td><td class="def"></td><td>Slew time for CV0, 1 ms to 5 s, 0 is off</td></tr>
 <tr class="ref-row"><td class="name" id="r-SLT1">SLT1</td><td class="addr">145</td><td class="def"></td><td class="def"></td><td>Slew time for CV1, 1 ms to 5 s, 0 is off</td></tr>
