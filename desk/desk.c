@@ -335,6 +335,16 @@ static void draw_status(Desk *d) {
       double need = d->msg_since + 1000 + extra * 80.0 + 1500;
       if (d->msg_until < need) d->msg_until = need;
     }
+  } else {
+    /* A key hint wider than its space slides the same way, over and over while it shows: 3 s still at the start, a cell
+       every 80 ms, 3 s still at the end, then back to the start (the pauses the other scrolling text uses). The clock
+       starts again whenever the hint changes, so a new tab's hint begins at its start. */
+    if (strcmp(text, d->hint_shown) != 0) { snprintf(d->hint_shown, sizeof d->hint_shown, "%s", text); d->hint_since = d->now_ms; }
+    int extra = (int)strlen(text) + 1 - room / cell;
+    if (extra > 0) {
+      double period = 3000 + extra * 80.0 + 3000, t = fmod(d->now_ms - d->hint_since, period) - 3000;
+      shift = t < 0 ? 0 : (int)(t / 80) > extra ? extra : (int)(t / 80);
+    }
   }
   gfx_clip(cv, hx, y, room, sh);
   gfx_text(cv, hx - shift * cell, y + 3, text, s, gfx_colour(d->msg_until > d->now_ms ? COL_AMB : COL_DIM));

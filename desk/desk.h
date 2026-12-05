@@ -137,6 +137,7 @@ typedef struct Desk {
   struct { int x, y, w, h; } rect[MAX_TILES];   /* the tiles in pixels, from the layout and the window size */
 
   char msg[160]; double msg_until, msg_since;   /* msg_since: when it showed, so a long one can slide (draw_status) */
+  char hint_shown[160]; double hint_since;      /* the key hint last drawn in the status bar and when it first showed, so a long one can slide */
   double now_ms;
   float peak;                    /* recent output level 0..1, for the scope's header (set by the platform layer) */
   float cpu, cpu_peak;           /* audio load: share of real time the callback uses, smoothed; and the worst in 3 s, with the time the
