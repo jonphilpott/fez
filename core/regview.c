@@ -149,7 +149,7 @@ static int switch_choices(int a) { return a == REG_CXWAVE ? 3 : a == REG_MDWAVE 
 
 int regview_step(int normal, int coarse, int size) {
   if (size == STEP_COARSE) return coarse;
-  if (normal < 64) return normal;                                              /* a count: every press is one step */
+  if (normal < 64 || normal >= 32767) return normal;                           /* a count, or a whole-range flip (FREEZE, SPRING TYPE): every press is one step */
   return size == STEP_HELD ? normal / 2 : normal / 8;                          /* 512: held 256, a tap 64 (about 23 ms of DLYTIME) */
 }
 
