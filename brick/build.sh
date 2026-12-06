@@ -2,7 +2,7 @@
 # Build FEZ for the TrimUI Brick and lay out the two paks to copy onto the SD card. Needs Docker (Colima is fine) running.
 #   brick/build.sh            builds dist/FEZ-probe.pak and dist/FEZ.pak (NextUI, MinUI), and dist/knulli/ (KNULLI)
 # NextUI / MinUI: copy a pak folder to the card as Tools/tg5040/<name>.pak (they list it under Tools).
-# KNULLI: copy what is inside dist/knulli/ports/ (FEZ.sh, FEZ Probe.sh and the hidden .data folder) into roms/ports on
+# KNULLI: copy what is inside dist/knulli/ports/ (FEZ.sh, FEZ Probe.sh, Update FEZ.sh and the hidden .data folder) into roms/ports on
 # the SHARE partition (/userdata/roms/ports), then Start > Game settings > Update gamelists. Both appear under Ports.
 # TrimUI's own (stock) firmware: copy dist/trimui/Apps/FEZ and FEZProbe into Apps/ on the card; they appear under Apps.
 # The same binary serves them all: it needs only libSDL2, libm and libc, and KNULLI has its own SDL2, so none is bundled.
@@ -34,6 +34,9 @@ mkdir -p dist/knulli/ports/.data/FEZ
 cp dist/fez dist/probe dist/knulli/ports/.data/FEZ/
 cp brick/knulli-fez.sh "dist/knulli/ports/FEZ.sh"
 cp brick/knulli-probe.sh "dist/knulli/ports/FEZ Probe.sh"
+cp brick/knulli-update.sh "dist/knulli/ports/Update FEZ.sh"   # installs the newest release over Wi-Fi, from the handheld
+cp brick/knulli-fez.sh dist/knulli/ports/.data/FEZ/FEZ.sh.installed   # Update FEZ compares FEZ.sh with it: kept if edited by hand
+echo "v$(cat VERSION)" > dist/knulli/ports/.data/FEZ/version.txt   # the release tag, so Update FEZ knows what is installed
 chmod +x dist/knulli/ports/*.sh dist/knulli/ports/.data/FEZ/fez dist/knulli/ports/.data/FEZ/probe
 # 5) the TrimUI stock firmware layout: Apps/FEZ and Apps/FEZProbe, each a folder with config.json, launch.sh and the icon
 #    ("icontop" is the icon centred in its tile, firmware 1.0.5 and later; "icon" stays empty or it would be stretched)

@@ -1123,15 +1123,17 @@ while True:
   <tr><td>TrimUI's own (stock)</td><td><code>FEZ-trimui-v*.zip</code></td><td>the folder <code>FEZ</code> from its <code>Apps/</code> into <code>Apps/</code></td><td>Apps</td></tr>
 </table>
 
-<p>The KNULLI download takes a few more steps. It holds two launch scripts, <code>FEZ.sh</code> and <code>FEZ Probe.sh</code>, and a hidden folder, <code>.data/FEZ/</code>, with the programs in it. The steps below install all three.</p>
+<p>The KNULLI download takes a few more steps. It holds three launch scripts, <code>FEZ.sh</code>, <code>FEZ Probe.sh</code> and <code>Update FEZ.sh</code>, and a hidden folder, <code>.data/FEZ/</code>, with the programs in it. The steps below install them all.</p>
 
 <ol>
   <li>Show hidden files on the computer, so you can see <code>.data</code>. In the macOS Finder, press Cmd+Shift+. (full stop).</li>
-  <li>Copy <code>FEZ.sh</code>, <code>FEZ Probe.sh</code> and <code>.data</code> straight into <code>roms/ports/</code>, not into a subfolder: <code>FEZ.sh</code> looks for <code>.data/FEZ/</code> beside itself. If <code>roms/ports/.data/</code> already exists, merge the two folders. Replacing it could delete other ports' files.</li>
+  <li>Copy the three scripts and <code>.data</code> straight into <code>roms/ports/</code>, not into a subfolder: <code>FEZ.sh</code> looks for <code>.data/FEZ/</code> beside itself. If <code>roms/ports/.data/</code> already exists, merge the two folders. Replacing it could delete other ports' files.</li>
   <li>On the handheld, update the game lists (or restart), then open Ports and start <b>FEZ</b>.</li>
 </ol>
 
 <p>The second entry under Ports, <b>FEZ Probe</b>, is a button tester. It shows the number each button sends, which helps if A and B seem the wrong way round. FEZ does not need it, so you may delete <code>FEZ Probe.sh</code> and <code>.data/FEZ/probe</code>.</p>
+
+<p>On KNULLI you need the computer only once. After that, <b>Update FEZ</b>, the third entry under Ports, installs new versions from the handheld itself. Turn Wi-Fi on and start it like a game. The screen stays black for a few seconds while it asks GitHub for the newest release, downloads it, checks it and copies it in; then you are back in the Ports list, and FEZ's MENU tab shows the new version once you start it. If you are already up to date it changes nothing. The version you had is kept as <code>.data/FEZ.old</code> (rename it to <code>.data/FEZ</code> to go back). If you have changed <code>FEZ.sh</code> by hand, your copy is kept and the new one is saved beside it as <code>FEZ.sh.new</code>. Update FEZ updates itself too, as its last step. Each run writes what it did to <code>roms/ports/update.txt</code>.</p>
 
 <p>To build FEZ yourself, run <code>brick/build.sh</code> on a computer with Docker (or Colima on a Mac). It compiles FEZ for the Brick's ARM processor and produces the same three layouts: <code>dist/FEZ.pak</code>, <code>dist/knulli/ports/</code> and <code>dist/trimui/Apps/FEZ</code>.</p>
 

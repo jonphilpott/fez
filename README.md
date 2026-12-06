@@ -70,10 +70,12 @@ Download the zip for your Brick's firmware from the releases page. Each has a di
 | Firmware | Download | Copy onto the card | FEZ appears under |
 |---|---|---|---|
 | NextUI or MinUI | `FEZ-nextui-v*.zip` | the `FEZ.pak` folder into `Tools/tg5040/` | Tools |
-| KNULLI | `FEZ-knulli-v*.zip` | everything inside its `ports/` folder (`FEZ.sh`, `FEZ Probe.sh` and the hidden `.data/` folder) straight into `roms/ports/` on the SHARE partition (`/userdata/roms/ports/`), not into a subfolder; then update the game lists | Ports |
+| KNULLI | `FEZ-knulli-v*.zip` | everything inside its `ports/` folder (`FEZ.sh`, `FEZ Probe.sh`, `Update FEZ.sh` and the hidden `.data/` folder) straight into `roms/ports/` on the SHARE partition (`/userdata/roms/ports/`), not into a subfolder; then update the game lists | Ports |
 | TrimUI's own (stock) | `FEZ-trimui-v*.zip` | the `FEZ` folder from its `Apps/` into `Apps/` | Apps |
 
 The KNULLI zip's `.data/` folder is hidden; in the macOS Finder, press Cmd+Shift+. to see it. Copy it too, since `FEZ.sh` runs the program from `.data/FEZ/`. If `roms/ports/.data/` already exists, merge the two folders. FEZ Probe is a button tester that FEZ does not need; you may delete `FEZ Probe.sh` and `.data/FEZ/probe`.
+
+On KNULLI, later versions need no computer: with Wi-Fi on, start **Update FEZ** from Ports. It downloads the newest release from this page and installs it (Update FEZ itself included), keeping the old one as `.data/FEZ.old`; then start FEZ again. It writes what it did to `roms/ports/update.txt`.
 
 To build FEZ yourself:
 
