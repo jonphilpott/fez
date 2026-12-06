@@ -1,8 +1,9 @@
 #!/bin/sh
 # Update FEZ: a KNULLI port that downloads the newest FEZ release for KNULLI from GitHub and installs it over the
 # FEZ already in this Ports folder. Needs Wi-Fi. Start it from Ports like a game; the screen stays black for a few
-# seconds, then you are back in the Ports list. Start FEZ from there: its MENU tab shows the version. What happened is
-# in update.txt next to this script. (It does not start FEZ itself: chained from here, FEZ hung with a black screen.)
+# seconds, then you are back in the Ports list. Start FEZ from there: its MENU tab shows the version. When it installs
+# something or fails, what happened is in update.txt next to this script; a run that finds FEZ up to date writes
+# nothing to the card. (It does not start FEZ itself: chained from here, FEZ hung with a black screen.)
 #
 # What it does, in order:
 #   1. asks GitHub for the latest release of REPO and finds its FEZ-knulli zip
@@ -16,12 +17,15 @@
 REPO=jonphilpott/fez
 
 PORTS="$(cd "$(dirname "$0")" && pwd)"
-LOG="$PORTS/update.txt"
-rm -f "$LOG"                                              # a fresh file each run: rewriting an old one hung the Brick once
+# The log is written in /tmp (memory) and copied to the card only when something was installed or went wrong. On a
+# Brick, writing to the card (exFAT through FUSE) now and then hung the whole handheld, and nobody knows why yet, so
+# the common run, already up to date, does not write to the card at all.
+LOG=/tmp/fez-update.txt
 TMP=/tmp/fez-update
 exec > "$LOG" 2>&1
 echo "FEZ update from $REPO, $(date)"
-fail() { echo "FAILED: $1"; rm -rf "$TMP"; exit 1; }
+keep_log() { rm -f "$PORTS/update.txt"; cp "$LOG" "$PORTS/update.txt"; sync; }   # a new file, never one rewritten
+fail() { echo "FAILED: $1"; keep_log; rm -rf "$TMP"; exit 1; }
 
 # 1) the latest release and its KNULLI zip
 API="$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest")" || fail "no answer from GitHub (is Wi-Fi on?)"
@@ -75,6 +79,7 @@ echo "installed $TAG"
     cp -f "$NEW/Update FEZ.sh" "$SELF.new" && rm -f "$SELF" && mv "$SELF.new" "$SELF" && chmod +x "$SELF" \
       && echo "updated Update FEZ itself" || echo "could not update Update FEZ itself (the new one may be $SELF.new)"
   fi
+  keep_log
   rm -rf "$TMP"
   exit 0
 }
