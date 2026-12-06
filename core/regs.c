@@ -169,6 +169,12 @@ void fez_set_route(FezSynth *s, int sr, int d, int w, unsigned *fault) {
   else *fault |= FAULT_ADDR;                                      /* matrix full */
 }
 
+void fez_remove_route(FezSynth *s, int i) {
+  if (i < 0 || i >= s->nroutes) return;
+  for (int k = i; k < s->nroutes - 1; k++) s->routes[k] = s->routes[k + 1];   /* close the gap, keeping the order */
+  s->nroutes--;
+}
+
 /* A matrix source by name (any case), as SRC_TABLE spells it. Returns its number (its row), or -1. Patch files and the
    example patches hold names, never numbers, so adding or moving a source cannot change what a saved route means. */
 int fez_source_index(const char *name) {

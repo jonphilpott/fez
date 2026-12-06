@@ -218,9 +218,7 @@ void tab_matrix_draw(Desk *d, View *v) {
 static void stop_entry(Desk *d) { d->mtx.mode = MTX_NORMAL; entry_clear(&d->mtx.in); }
 
 static void delete_route(Desk *d, int i) {
-  FezSynth *s = d->synth;
-  for (int k = i; k < s->nroutes - 1; k++) s->routes[k] = s->routes[k + 1];
-  s->nroutes--;
+  fez_remove_route(d->synth, i);
   d->mtx.row = fez_clamp(d->mtx.row, 0, row_count(d) - 1);
 }
 

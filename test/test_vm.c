@@ -73,6 +73,10 @@ void test_vm(void) {
     CHECK(s.env.atk > atk_sec(100) * 2, "the gate takes ATK with its modulation, at once, even when the block just wrote ATK");
     fez_set_route(&s, REG_MP0, REG_PRATE0, 32767, &f); fez_tick(&s, 5);
     CHECK(s.eff[REG_PRATE0] == PRATE_MAX, "a pulser rate stops at 600 however much is routed to it");
+    fez_remove_route(&s, 1);                                           /* LFORATE's route: the rest move up, in order */
+    CHECK(s.nroutes == 5 && s.routes[0].dst == REG_PRATE0 && s.routes[1].dst == REG_LZRATE && s.routes[4].dst == REG_ATK, "removing a route keeps the others in order");
+    fez_remove_route(&s, 5); fez_remove_route(&s, -1);
+    CHECK(s.nroutes == 5, "removing a route that is not there does nothing");
     s.nroutes = 0; f = 0;
     fez_set_route(&s, REG_LPG, REG_CUTOFF, 16384, &f);           /* SWELL (the LPG register) moves the cutoff */
     s.mem[REG_CUTOFF] = 0; s.mem[REG_LPG] = 0; fez_tick(&s, 5);

@@ -120,6 +120,9 @@ int fez_osc_pop(FezSynth *s, int *n, int *value);
 /* Fire pulser n (0..3) on the next tick, as the word TRIG does: whatever blocks run on it run then. A button, a MIDI CC or an
    OSC message uses this. Any other n is ignored. */
 void fez_pulse(FezSynth *s, int n);
+/* Take route i (0..nroutes - 1) out of the modulation matrix, as deleting a line in the MATRIX tab does: the routes after it
+   move up one, so their order is kept. Any other i is ignored. */
+void fez_remove_route(FezSynth *s, int i);
 
 /* ---- time ---- */
 void fez_tick(FezSynth *s, double dt_ms);               /* advance the control side by dt_ms milliseconds */
