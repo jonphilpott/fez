@@ -65,6 +65,10 @@ With Nix, `nix develop` gives a shell with the compiler, make and SDL2 for the c
 
 Patches and recordings live in `~/FEZ/` (`patches/` and `recordings/`).
 
+**As a library**: `make lib` builds `libfez.a`, the core and the screens without FEZ's own window, sound or MIDI, for a
+program that brings its own. `make install-lib` (with `PREFIX=` like `make install`) puts it, the headers and `fez.pc`
+in place, so that program builds with `pkg-config --cflags --libs fez`.
+
 ## The TrimUI Brick
 
 Download the zip for your Brick's firmware from the releases page. Each has a different folder layout. The KNULLI one also works on Anbernic handhelds that run KNULLI.

@@ -1,6 +1,7 @@
 # FEZ build. Plain make and a C compiler; SDL2 for the apps.
 #   make test      build and run the tests
 #   make           build the SDL app (./fez)
+#   make lib       build FEZ as a library (libfez.a) for another program to use
 CC      ?= cc
 # -D_DEFAULT_SOURCE: strict C99 hides POSIX calls (opendir, mkdir) on Linux's glibc; macOS shows them anyway.
 # -ffp-contract=off: never fuse a*b+c into one instruction. A fused multiply-add rounds differently, and compilers on
@@ -60,8 +61,36 @@ ifneq ($(LINUX),)
 	rm -f $(DESTDIR)$(PREFIX)/share/applications/fez.desktop $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps/fez.png
 endif
 
+# ---- FEZ as a library, for another program that wants the synth and the screens without FEZ's own window (a VR front
+# end, a plugin). libfez.a holds the core and the screens: everything the tests build, so no SDL, MIDI or OSC. The program
+# gives it its own sound, input and window. make install-lib puts the library, every header (in include/fez/) and fez.pc
+# under PREFIX, so the program builds with  cc $(pkg-config --cflags fez) ... $(pkg-config --libs fez).
+# Each file is compiled to obj/core/x.o or obj/desk/x.o, then the objects are gathered into one archive.
+LIB_OBJ := $(patsubst %.c,obj/%.o,$(CORE) $(UI))
+
+obj/%.o: %.c core/*.h desk/*.h VERSION
+	@mkdir -p $(dir $@)
+	$(CC) $(CFLAGS) -Icore -Idesk -c $< -o $@
+
+libfez.a: $(LIB_OBJ)
+	rm -f $@
+	$(AR) rcs $@ $(LIB_OBJ)
+
+lib: libfez.a
+
+# fez.pc tells pkg-config where the headers and the library went: one line each for the compile and the link.
+install-lib: libfez.a
+	install -d $(DESTDIR)$(PREFIX)/lib/pkgconfig $(DESTDIR)$(PREFIX)/include/fez
+	install -m 644 libfez.a $(DESTDIR)$(PREFIX)/lib/libfez.a
+	install -m 644 core/*.h desk/*.h $(DESTDIR)$(PREFIX)/include/fez
+	printf 'prefix=%s\nName: fez\nDescription: FEZ, the Forth-programmable synth: core and screens\nVersion: %s\nCflags: -I$${prefix}/include/fez\nLibs: -L$${prefix}/lib -lfez -lm\n' \
+	  '$(PREFIX)' '$(VERSION)' > $(DESTDIR)$(PREFIX)/lib/pkgconfig/fez.pc
+
+uninstall-lib:
+	rm -rf $(DESTDIR)$(PREFIX)/lib/libfez.a $(DESTDIR)$(PREFIX)/lib/pkgconfig/fez.pc $(DESTDIR)$(PREFIX)/include/fez
+
 clean:
-	rm -rf fez fez_mac demo deskshot padshot test_core render tools/manual_gen dist *.dSYM *.ppm
+	rm -rf fez fez_mac demo deskshot padshot test_core render tools/manual_gen dist *.dSYM *.ppm obj libfez.a
 
 # Cross-build for the TrimUI Brick: run inside the toolchain container (brick/build.sh does that). The container's environment
 # supplies CC (an aarch64 compiler) and pkg-config pointing at the Brick's own SDL2. Output goes to dist/, so it never overwrites
@@ -168,7 +197,7 @@ win-zip: dist/FEZ.exe
 	cd dist && zip -q FEZ-win-v$(VERSION).zip FEZ.exe
 	@echo "made dist/FEZ-win-v$(VERSION).zip"
 
-.PHONY: all test install uninstall clean brick manual brick-zip mac-app mac-zip mac-dmg win-sdl win-zip
+.PHONY: all test install uninstall lib install-lib uninstall-lib clean brick manual brick-zip mac-app mac-zip mac-dmg win-sdl win-zip
 
 # Draws every handheld screen to a picture file without a window (see tools/padshot.c).
 padshot: $(CORE) $(DESK) tools/padshot.c core/*.h desk/*.h

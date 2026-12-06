@@ -4,6 +4,8 @@
 /padshot
 /render
 /test_core
+/libfez.a
+/obj/
 *.dSYM/
 *.o
 # picture files from deskshot / padshot
