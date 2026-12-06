@@ -55,7 +55,8 @@ static const Setting DLY_SETTINGS[] = {
   { "MIX", REG_DLYMIX, 0, 32767, 512, 4096 }, { "INPUT", REG_DLYIN, 0, 32767, 512, 4096 },
   /* the spring reverb comes after the delay in the effects chain, so its rows follow the delay's */
   { "SPRING MIX", REG_SPRMIX, 0, 32767, 512, 4096 }, { "SPRING DECAY", REG_SPRDEC, 0, 32767, 512, 4096 },
-  { "SPRING TONE", REG_SPRTONE, 0, 32767, 512, 4096 }, { "SPRING WIDTH", REG_SPRWID, 0, 32767, 512, 4096 } };
+  { "SPRING TONE", REG_SPRTONE, 0, 32767, 512, 4096 }, { "SPRING WIDTH", REG_SPRWID, 0, 32767, 512, 4096 },
+  { "SPRING TYPE", REG_SPRTYPE, 0, 32767, 32767, 32767 } };                 /* the spring, or Fezverb: one step flips it, as FREEZE */
 static const char *const DEVICE_NAMES[DEV_COUNT] = { [DEV_DELAY] = "DELAY", [DEV_CELLULAR] = "CELLULAR", [DEV_LORENZ] = "LORENZ", [DEV_QUANTISER] = "QUANTISER", [DEV_TURING] = "TURING", [DEV_KEYS] = "KEYS", [DEV_STICK] = "LEFT STICK" };
 
 static const Setting KB_SETTINGS[] = {
@@ -136,7 +137,7 @@ static void setting_extra(const Desk *d, int addr, int val, char *extra, size_t 
       if (rnd <= 0) snprintf(extra, n, val < 16384 ? "locked" : "locked, 2x long");
       else snprintf(extra, n, val > 16384 ? "%d%% random, 2x" : "%d%% random", rnd);
     }
-    else if (addr >= REG_DLYTIME && addr <= REG_SPRTONE) regview_fmt_param(extra, n, addr, val);      /* the tape delay's and the spring's registers (one run of addresses) */
+    else if (addr >= REG_DLYTIME && addr <= REG_SPRTYPE) regview_fmt_param(extra, n, addr, val);      /* the tape delay's and the spring's registers (one run of addresses) */
     else if (addr == REG_KBOCT) snprintf(extra, n, fez_reg_read(d->synth, REG_KBTYPE) ? "C%d to B%d (unused: ROOT)" : "C%d to B%d", val, val + 1);     /* the two rows of keys */
     else if (addr == REG_KBTYPE) snprintf(extra, n, "%s", val ? "colour (white keys)" : "chromatic");
     else if (addr == REG_KBMODE) snprintf(extra, n, "%s", val == 2 ? "pitch only" : val ? "swell (LPG)" : "play notes");

@@ -86,6 +86,7 @@ void regview_fmt_param(char *o, size_t n, int a, int v) {
     case REG_DLYLP: fmt_hz(o, n, dly_lp_hz(v)); break;
     case REG_DLYFRZ: snprintf(o, n, "%s", v >= 16384 ? "FROZEN" : "off"); break;
     case REG_MDTRACK: snprintf(o, n, "%s", v >= 16384 ? "on" : "off"); break;
+    case REG_SPRTYPE: snprintf(o, n, "%s", v >= 16384 ? "FEZVERB" : "SPRING"); break;
     case REG_PRATE0: case REG_PRATE1: case REG_PRATE2: case REG_PRATE3: snprintf(o, n, "%d/min", v); break;
     default: regview_fmt_pct(o, n, v);
   }
@@ -144,7 +145,7 @@ void regview_pset(FezSynth *s, int a, int v) {
 /* A register that selects one of a few shapes (CXWAVE: 3, MDWAVE and LFOWAVE: 4; MDTRACK: off or on) is a switch, not a knob: the value is cut into equal bands
    (cx_shape and md_shape in scales.c do the cutting). One step moves to the next shape, so a press never lands inside the same band.
    Returns the number of choices, or 0 for an ordinary register. */
-static int switch_choices(int a) { return a == REG_CXWAVE ? 3 : a == REG_MDWAVE || a == REG_LFOWAVE ? 4 : a == REG_MDTRACK ? 2 : 0; }
+static int switch_choices(int a) { return a == REG_CXWAVE ? 3 : a == REG_MDWAVE || a == REG_LFOWAVE ? 4 : a == REG_MDTRACK || a == REG_SPRTYPE ? 2 : 0; }
 
 int regview_step(int normal, int coarse, int size) {
   if (size == STEP_COARSE) return coarse;

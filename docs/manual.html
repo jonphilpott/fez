@@ -821,7 +821,17 @@ table.keys.words th { color: var(--cyn); }
   <li><code>SPRDEC</code>: how long it takes to die away.</li>
   <li><code>SPRWID</code>: the stereo width. At 0 both ears hear the same, and at full the two sides are as different as they can be, which makes the room seem wide.</li>
   <li><code>SPRTONE</code>: how metallic it is. At 0 each loop repeats one clean copy of the sound every few hundredths of a second, which rings like a tin can: the classic, boingy spring. Raising it smears each repeat into a spread of smaller ones, softens the pitches the spring rings at, and lets the loops drift a little so those pitches never settle. At full it is a soft wash. A blank patch starts halfway; patches saved before <code>SPRTONE</code> existed load at 0, the spring they were made with.</li>
+  <li><code>SPRTYPE</code>: which reverb it is, the spring or <b>Fezverb</b> (below). It is a switch: below half is the spring, half and above is Fezverb. A blank patch, and every patch saved before it existed, has the spring.</li>
 </ul>
+
+<p><b>Fezverb</b> is a room rather than a spring. It began as a reverb patch in Pure Data. The sound first waits 120 milliseconds (the <b>pre-delay</b>, the gap before a big room answers), then passes through four <b>combs</b> side by side. A comb is a delay that feeds its own output back in, so a sound repeats every few tens of milliseconds, a little quieter and duller each time; four of them at nearby lengths blur into one dense tail. Each comb's length drifts slowly, so the tail never rings on fixed pitches. A little of the tail also returns to the start, which thickens it. Each ear has its own four combs, a little longer on the right, so the two sides differ as the spring's two loops do. The same knobs work it, with two that mean something different:</p>
+
+<ul>
+  <li><code>SPRDEC</code>: how much each comb feeds back, so again how long the tail lasts.</li>
+  <li><code>SPRTONE</code>: the size of the room: the combs' length, from 30 to 110 milliseconds. Small is a boxy, close room; large is a hall.</li>
+</ul>
+
+<p>Only one of the two runs at a time, so choosing Fezverb costs nothing extra; it is in fact a little cheaper than the spring. Switching from one to the other cuts off the tail of the one you leave.</p>
 
 <h3 id="compressor">The compressor</h3>
 
@@ -1662,6 +1672,7 @@ block 0                     its code; lines start "> "
 <tr class="ref-row"><td class="name" id="r-SPRDEC">SPRDEC</td><td class="addr">140</td><td class="def">16000 = 49%</td><td class="def"></td><td>Spring reverb decay</td></tr>
 <tr class="ref-row"><td class="name" id="r-SPRWID">SPRWID</td><td class="addr">141</td><td class="def">0 = 0%</td><td class="def"></td><td>Spring width: 0 mono, full a tank per ear</td></tr>
 <tr class="ref-row"><td class="name" id="r-SPRTONE">SPRTONE</td><td class="addr">142</td><td class="def">16384 = 50%</td><td class="def"></td><td>Spring: 0 metallic and pingy, full soft wash</td></tr>
+<tr class="ref-row"><td class="name" id="r-SPRTYPE">SPRTYPE</td><td class="addr">143</td><td class="def">0 = SPRING</td><td class="def"></td><td>Spring kind: the spring, or Fezverb (a room)</td></tr>
 <tr class="grp"><th colspan="5">SLEW</th></tr>
 <tr class="ref-row"><td class="name" id="r-SLT0">SLT0</td><td class="addr">144</td><td class="def"></td><td class="def"></td><td>Slew time for CV0, 1 ms to 5 s, 0 is off</td></tr>
 <tr class="ref-row"><td class="name" id="r-SLT1">SLT1</td><td class="addr">145</td><td class="def"></td><td class="def"></td><td>Slew time for CV1, 1 ms to 5 s, 0 is off</td></tr>

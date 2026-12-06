@@ -40,6 +40,32 @@ static const double SPR_LP_HZ[SPR_TANKS] = { 3200, 3000 };
    The diffusers delay the sound too, so the main loop is shortened by their total: each tank's loop time stays the same. */
 static const int SPR_DIFF_LEN[SPR_TANKS][SPR_DIFF] = { { 113, 337, 509 }, { 127, 373, 563 } };
 static const double SPR_WOB_HZ[SPR_TANKS] = { 0.71, 0.93 };
+
+/* Fezverb (SPRTYPE 1): Jon's Schroeder-style reverb from his Pure Data patch Fezverb9000.pd, made stereo. The path:
+     pre-delay (120 ms, 10 percent fed back to itself) + the feedback path
+       -> two allpasses (13.5 and 5.1 ms) -> four combs in parallel, per ear, summed at a quarter -> two allpasses per ear -> out
+     and 5 percent of the combs' sum returns to the input through a 120 ms delay (the feedback path).
+   A comb is a delay whose output is fed back into its input (gain SPRDEC), so a sound repeats every comb length, quieter each
+   time: four of them at nearby lengths make a dense tail. Each loop has a 50 Hz highpass and a lowpass (a different corner per
+   comb), so the tail darkens as it fades, and each comb's length wobbles a little (a slow sine), so the tail never rings on
+   fixed pitches. Comb 2 also takes a tenth of comb 1's line. The allpasses smear each echo into many without colouring it.
+   The knobs: SPRTONE is the size (comb 1 from 30 to 110 ms, the others a few ms longer: the patch's "reflections"), SPRDEC the
+   combs' feedback, SPRWID and SPRMIX as for the spring. The patch is mono; the right ear's combs and output allpasses are a
+   little longer, so the ears differ as the spring's two tanks do. */
+static const double VRB_COMB_OFS_MS[SPR_TANKS][VRB_COMBS] = { { 0, 3, 5, 8 }, { 1.3, 4.1, 6.7, 9.6 } };   /* added to comb 1's length */
+static const double VRB_LP_HZ[VRB_COMBS] = { 2000, 1100, 900, 1200 };
+static const double VRB_WOB_HZ[SPR_TANKS][VRB_COMBS] = { { 2, 0.3, 0.4, 0.8 }, { 2.27, 0.34, 0.45, 0.9 } };
+static const double VRB_WOB_MS[VRB_COMBS] = { 0.5, 0.2, 0.1, 0.04 };     /* how far each comb's length swings either way */
+static const int VRB_AP_IN_LEN[2] = { 648, 245 };                          /* 13.5 and 5.1 ms, in samples */
+static const int VRB_AP_OUT_LEN[SPR_TANKS][2] = { { 224, 139 }, { 250, 163 } };   /* 4.67 and 2.89 ms on the left, a little longer on the right */
+#define VRB_AP_G   0.7                   /* every allpass's gain, as in the patch */
+#define VRB_PRE    (int)(0.120 * FEZ_SAMPLE_RATE)   /* pre-delay, 120 ms */
+#define VRB_PRE_FB 0.1                   /* the pre-delay's own feedback: a faint second slap */
+#define VRB_FB     (int)(0.120 * FEZ_SAMPLE_RATE)   /* the feedback path's delay */
+#define VRB_FB_G   0.05                  /* how much of the combs' sum returns to the input */
+#define VRB_CROSS  0.1                   /* comb 1's line into comb 2 */
+#define VRB_GAIN   0.7                   /* level match with the spring at the default SPRDEC and SPRTONE (measured: the tail's RMS was
+                                            1.5 times the spring's); judge by ear. SPRMIX's 1.7 applies on top */
 /* The tape's speed error at full DLYWOB, as a fraction of normal speed (0.01 is one percent: a pitch 17 cents off). Wow is the
    slow part (a capstan or reel turning once or twice a second), flutter the quick part (5 to 15 Hz). Each is three sine
    waves at frequencies with no simple ratio, so the sum does not repeat for minutes. Drift is a random part, filtered noise
@@ -152,6 +178,8 @@ void audio_init(Audio *a, float *dly, float *buf) {
     for (int i = 0; i < SPR_ALLPASS; i++) svf_coef(&a->spr_ap_c[t][i], SPR_AP_HZ[t][i], SPR_Q_METAL);   /* until the first chunk sets SPRTONE's */
     svf_coef(&a->spr_c[t], SPR_LP_HZ[t], 0.7071);               /* Q 0.7071: flattest lowpass, gain never above 1 */
   }
+  for (int k = 0; k < VRB_COMBS; k++) a->vrb_lp_a[k] = onepole_coef(VRB_LP_HZ[k]);
+  a->vrb_hp_a = onepole_coef(50.0);                           /* the highpass is the input less this lowpass (as dc_block does at 10 Hz) */
   a->comp_ka = 1.0 - exp(-1.0 / (0.003 * FEZ_SAMPLE_RATE));   /* compressor attack 3 ms */
   a->comp_kr = 1.0 - exp(-1.0 / (0.2 * FEZ_SAMPLE_RATE));     /* release 200 ms */
   a->dly_len = 0.3 * FEZ_SAMPLE_RATE;
@@ -160,6 +188,25 @@ void audio_init(Audio *a, float *dly, float *buf) {
 }
 
 /* ---------------------------------------------------------------- clearing the effects */
+
+/* Empty Fezverb's rings and filters (a patch load, and a switch to it, so an old tail never comes back). */
+static void vrb_clear(Audio *a) {
+  memset(a->vrb_pre, 0, sizeof a->vrb_pre);
+  memset(a->vrb_fb, 0, sizeof a->vrb_fb);
+  memset(a->vrb_comb, 0, sizeof a->vrb_comb);
+  memset(a->vrb_hp, 0, sizeof a->vrb_hp);
+  memset(a->vrb_lp, 0, sizeof a->vrb_lp);
+  memset(a->vrb_ap_in, 0, sizeof a->vrb_ap_in);
+  memset(a->vrb_ap_out, 0, sizeof a->vrb_ap_out);
+}
+
+/* The spring's likewise, for a switch back to it. */
+static void spr_clear(Audio *a) {
+  memset(a->spr, 0, sizeof a->spr);
+  memset(a->spr_ap, 0, sizeof a->spr_ap);
+  memset(a->spr_svf, 0, sizeof a->spr_svf);
+  memset(a->spr_dif, 0, sizeof a->spr_dif);
+}
 
 /* Empty everything that remembers sound: the delay ring and its feedback lowpass, the spring's ring and filters, the
    compressor's level follower, and the voice's own filters and gate (which also clears any NaN stuck in them). Only state is cleared. Settings (delay length, filter coefficients, freeze) are left alone, because
@@ -170,10 +217,8 @@ void audio_clear_fx(Audio *a) {
   a->dly_dc.y = 0;
   memset(a->wob_hist, 0, sizeof a->wob_hist);                /* the tape's stray so far: none, with the ring that held the sound */
   a->wob_sum = 0;
-  memset(a->spr, 0, sizeof a->spr);                          /* both tanks */
-  memset(a->spr_ap, 0, sizeof a->spr_ap);
-  memset(a->spr_svf, 0, sizeof a->spr_svf);
-  memset(a->spr_dif, 0, sizeof a->spr_dif);
+  spr_clear(a);                                              /* both tanks */
+  vrb_clear(a);
   a->comp_env = 0;
   memset(&a->lpg_lp, 0, sizeof a->lpg_lp);
   memset(&a->nz_svf, 0, sizeof a->nz_svf);
@@ -347,6 +392,23 @@ static void begin_chunk(FezSynth *s) {
     if (!a->primed) wobbles[i].ramp->cur = wobbles[i].next;
     ramp_to(wobbles[i].ramp, wobbles[i].next);
   }
+  /* Fezverb's combs: their lengths (SPRTONE's size plus each comb's offset and slow wobble, worked out once a chunk like the
+     spring's) and their feedback. A switch of SPRTYPE empties the one switched to, so no stale tail plays; the one left
+     simply stops (its tail is cut: a switch is a choice of sound, not something played). */
+  int type = P(s, REG_SPRTYPE) >= 16384;
+  if (type != a->spr_type) { if (type) vrb_clear(a); else spr_clear(a); a->spr_type = type; }
+  if (a->spr_type) {
+    a->vrb_g = 0.7 + 0.25 * P(s, REG_SPRDEC) / FULL;               /* 0.7 to 0.95, the patch's own setting at full */
+    double size_ms = 30.0 + 80.0 * a->spr_tone;                     /* comb 1: 30 to 110 ms */
+    for (int t = 0; t < SPR_TANKS; t++)
+      for (int k = 0; k < VRB_COMBS; k++) {
+        a->ph_vrb[t][k] = advance_phase(a->ph_vrb[t][k], VRB_WOB_HZ[t][k] * CHUNK);
+        double ms = size_ms + VRB_COMB_OFS_MS[t][k] + VRB_WOB_MS[k] * fez_sin2pi(a->ph_vrb[t][k]);
+        Ramp *r = &a->vrb_len[t][k];
+        if (!a->primed || r->cur == 0) r->cur = ms * FEZ_SAMPLE_RATE / 1000.0;   /* first time: start there, do not sweep up from 0 */
+        ramp_to(r, ms * FEZ_SAMPLE_RATE / 1000.0);
+      }
+  }
   a->spr_dif_g = SPR_DIFF_G * a->spr_tone;
   /* the 14 chirp allpasses' Q glides with SPRTONE. Retuned only when the knob has moved: 14 tan() a chunk was about a tenth
      of the Daisy's time. audio_init tuned them for SPRTONE 0, the value spr_coef_tone starts at. */
@@ -360,6 +422,62 @@ static void begin_chunk(FezSynth *s) {
 }
 
 /* ---------------------------------------------------------------- one sample */
+
+/* A Schroeder allpass (the spring's diffusers are the same thing): delays by `len` and mixes in -g of its input and +g of its
+   own output, which smears an echo into many without changing the level of any frequency. `w` is the shared write counter. */
+static double vrb_allpass(float *ring, int len, unsigned w, double x) {
+  double y = ring[(w - (unsigned)len) & (VRB_AP_RING - 1)] - VRB_AP_G * x;
+  ring[w & (VRB_AP_RING - 1)] = (float)flush_denormal(x + VRB_AP_G * y);
+  return y;
+}
+
+/* Read a ring `back` samples behind the write counter, between two samples (linear interpolation, so a wobbling length glides). */
+static double vrb_read(const float *ring, unsigned w, double back) {
+  int n = (int)back; double fr = back - n;
+  unsigned i0 = (w - (unsigned)n) & (VRB_RING - 1), i1 = (i0 - 1) & (VRB_RING - 1);   /* i1 is one sample further back */
+  return ring[i0] * (1 - fr) + ring[i1] * fr;
+}
+
+/* One sample of Fezverb (SPRTYPE 1; see VRB_COMB_OFS_MS for the whole path). `in` is mono; out[0] and out[1] are the two
+   ears, before the wet level and the width, exactly where the spring's two tanks come out.
+   noinline: left to itself the compiler copies this function into render_sample, which made the whole sample about 5 percent
+   slower with the spring chosen (measured over every example patch), though this code never ran: the bigger function no
+   longer kept its values in the processor's registers as well. Kept apart, the spring is as fast as before and this is
+   faster still. (__attribute__ is a gcc and clang extension; every compiler FEZ is built with understands it.) */
+__attribute__((noinline)) static void render_verb(Audio *a, double in, double out[SPR_TANKS]) {
+  unsigned w = a->vrb_w;
+  /* 1) pre-delay with a little of its own feedback, then the feedback path's return, then the two shared allpasses */
+  double pre = a->vrb_pre[(w - VRB_PRE) & (VRB_RING - 1)];
+  a->vrb_pre[w & (VRB_RING - 1)] = (float)flush_denormal(in + VRB_PRE_FB * pre);
+  double x = pre + a->vrb_fb[(w - VRB_FB) & (VRB_RING - 1)];
+  x = vrb_allpass(a->vrb_ap_in[0], VRB_AP_IN_LEN[0], w, x);
+  x = vrb_allpass(a->vrb_ap_in[1], VRB_AP_IN_LEN[1], w, x);
+  /* 2) each ear: four combs in parallel. A comb's output is its input plus g times what it wrote one length ago; what it
+        writes is that output through its highpass and lowpass, so every trip round the loop loses lows and highs. */
+  double both = 0;
+  for (int t = 0; t < SPR_TANKS; t++) {
+    double sum = 0;
+    for (int k = 0; k < VRB_COMBS; k++) {
+      double len = ramp_next(&a->vrb_len[t][k]);
+      double back = vrb_read(a->vrb_comb[t][k], w, len);
+      if (k == 1) back += VRB_CROSS * vrb_read(a->vrb_comb[t][0], w, len);   /* comb 2 also hears comb 1's line */
+      double y = x + a->vrb_g * back;
+      double hp = y - onepole_run(&a->vrb_hp[t][k], a->vrb_hp_a, y);          /* highpass: the input less its lowpass */
+      a->vrb_comb[t][k][w & (VRB_RING - 1)] = (float)onepole_run(&a->vrb_lp[t][k], a->vrb_lp_a[k], hp);
+      sum += y;
+    }
+    sum *= 0.25;
+    both += sum;
+    /* 3) the ear's two output allpasses */
+    sum = vrb_allpass(a->vrb_ap_out[t][0], VRB_AP_OUT_LEN[t][0], w, sum);
+    out[t] = vrb_allpass(a->vrb_ap_out[t][1], VRB_AP_OUT_LEN[t][1], w, sum) * VRB_GAIN;
+  }
+  /* 4) the feedback path: a little of the combs' sum (both ears) back to the input 120 ms later. The combs alone are stable
+        (feedback at most 0.95, filters that never gain), but this loop round all of them could add up past 1 where their
+        peaks line up, so it is soft clipped: whatever it does, it can never feed back more than a bounded amount. */
+  a->vrb_fb[w & (VRB_RING - 1)] = (float)flush_denormal(fez_tanh(VRB_FB_G * 0.5 * both));
+  a->vrb_w = w + 1;                                     /* unsigned: it wraps past 4 billion to 0, and every mask still lines up */
+}
 
 /* One sample of the whole synth, as a left and a right value. Everything up to the spring is mono; the spring makes it stereo. */
 static void render_sample(FezSynth *s, double *out_l, double *out_r) {
@@ -507,35 +625,38 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
      they are tuned differently (see SPR_LEN) and each is also fed a little of the other, so the two ears get related but
      different reverb. Steps: (a) read both tanks, (b) write both loops, (c) blend the two outputs by the width control. */
   double tank[SPR_TANKS];
-  for (int t = 0; t < SPR_TANKS; t++) {                                       /* (a) */
-    /* read the loop SPR_LEN back, less what the diffusers add, plus the slow wobble (between two samples, so it glides) */
-    double back = SPR_LEN[t] - SPR_DIFF_LEN[t][0] - SPR_DIFF_LEN[t][1] - SPR_DIFF_LEN[t][2]
-                + ramp_next(&a->spr_wob[t]);                                         /* the wobble, from begin_chunk */
-    double rp = a->spr_w - back;
-    if (rp < 0) rp += SPR_SAMPLES;
-    int i0 = (int)rp; double fr = rp - i0;
-    if (i0 >= SPR_SAMPLES) i0 -= SPR_SAMPLES;
-    int i1 = i0 + 1 >= SPR_SAMPLES ? 0 : i0 + 1;
-    double x = a->spr[t][i0] * (1 - fr) + a->spr[t][i1] * fr;
-    /* the diffusers: Schroeder allpasses. Each delays by its length D and mixes in -g of its input and +g of its own
-       output, which spreads an echo out without colouring it (every frequency passes at the same level). At g 0 each is a
-       plain delay of D, which is why the read above is shortened by the three D: at SPRTONE 0 the loop is the old one. */
-    for (int k = 0; k < SPR_DIFF; k++) {
-      float *ring = a->spr_dif[t][k];
-      double delayed = ring[(a->spr_dif_w - SPR_DIFF_LEN[t][k] + SPR_DIFF_MAX) % SPR_DIFF_MAX];
-      double y = delayed - a->spr_dif_g * x;
-      ring[a->spr_dif_w] = (float)flush_denormal(x + a->spr_dif_g * y);
-      x = y;
+  if (a->spr_type) render_verb(a, stage1, tank);                              /* SPRTYPE 1: Fezverb in its place, the spring skipped */
+  else {
+    for (int t = 0; t < SPR_TANKS; t++) {                                       /* (a) */
+      /* read the loop SPR_LEN back, less what the diffusers add, plus the slow wobble (between two samples, so it glides) */
+      double back = SPR_LEN[t] - SPR_DIFF_LEN[t][0] - SPR_DIFF_LEN[t][1] - SPR_DIFF_LEN[t][2]
+                  + ramp_next(&a->spr_wob[t]);                                         /* the wobble, from begin_chunk */
+      double rp = a->spr_w - back;
+      if (rp < 0) rp += SPR_SAMPLES;
+      int i0 = (int)rp; double fr = rp - i0;
+      if (i0 >= SPR_SAMPLES) i0 -= SPR_SAMPLES;
+      int i1 = i0 + 1 >= SPR_SAMPLES ? 0 : i0 + 1;
+      double x = a->spr[t][i0] * (1 - fr) + a->spr[t][i1] * fr;
+      /* the diffusers: Schroeder allpasses. Each delays by its length D and mixes in -g of its input and +g of its own
+         output, which spreads an echo out without colouring it (every frequency passes at the same level). At g 0 each is a
+         plain delay of D, which is why the read above is shortened by the three D: at SPRTONE 0 the loop is the old one. */
+      for (int k = 0; k < SPR_DIFF; k++) {
+        float *ring = a->spr_dif[t][k];
+        double delayed = ring[(a->spr_dif_w - SPR_DIFF_LEN[t][k] + SPR_DIFF_MAX) % SPR_DIFF_MAX];
+        double y = delayed - a->spr_dif_g * x;
+        ring[a->spr_dif_w] = (float)flush_denormal(x + a->spr_dif_g * y);
+        x = y;
+      }
+      for (int i = 0; i < SPR_ALLPASS; i++) x = svf_allpass(&a->spr_ap[t][i], &a->spr_ap_c[t][i], x);
+      tank[t] = svf_lowpass(&a->spr_svf[t], &a->spr_c[t], x);
     }
-    for (int i = 0; i < SPR_ALLPASS; i++) x = svf_allpass(&a->spr_ap[t][i], &a->spr_ap_c[t][i], x);
-    tank[t] = svf_lowpass(&a->spr_svf[t], &a->spr_c[t], x);
+    for (int t = 0; t < SPR_TANKS; t++) {                                       /* (b) the loop is the tank's own output mixed with the other's, soft clipped */
+      double fed = (1.0 - SPR_CROSS) * tank[t] + SPR_CROSS * tank[1 - t];
+      a->spr[t][a->spr_w] = (float)flush_denormal(stage1 + fez_tanh(fed * a->spr_fb_g));
+    }
+    if (++a->spr_w >= SPR_SAMPLES) a->spr_w = 0;
+    if (++a->spr_dif_w >= SPR_DIFF_MAX) a->spr_dif_w = 0;
   }
-  for (int t = 0; t < SPR_TANKS; t++) {                                       /* (b) the loop is the tank's own output mixed with the other's, soft clipped */
-    double fed = (1.0 - SPR_CROSS) * tank[t] + SPR_CROSS * tank[1 - t];
-    a->spr[t][a->spr_w] = (float)flush_denormal(stage1 + fez_tanh(fed * a->spr_fb_g));
-  }
-  if (++a->spr_w >= SPR_SAMPLES) a->spr_w = 0;
-  if (++a->spr_dif_w >= SPR_DIFF_MAX) a->spr_dif_w = 0;
   /* (c) width by mid and side: mid is what the tanks share, side is how they differ. Width 0 keeps only the mid, so both ears
      hear the same signal (mono); full width gives each ear its own tank. This changes smoothly, with no retuning clicks. */
   double wet_g = ramp_next(&a->spr_wet), wid = ramp_next(&a->spr_wid);

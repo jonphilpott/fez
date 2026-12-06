@@ -41,6 +41,7 @@ const ParamDef PARAM_TABLE[] = {
   { "SPRDEC", REG_SPRDEC, 16000, 0.02 },
   { "SPRWID", REG_SPRWID, 0, 0.01 },
   { "SPRTONE", REG_SPRTONE, 16384, 0.02 },                                   /* 0 is the old, metallic spring; a blank patch starts halfway */
+  { "SPRTYPE", REG_SPRTYPE, 0, 0 },                                          /* a switch (16384 and up is Fezverb): no smoothing; 0 is the spring, so old patches keep it */
   { "DLYIN", REG_DLYIN, 32767, 0.02 },
   { "MIXBF", REG_MIXBF, 0, 0.02 },
   { "MIXBP", REG_MIXBP, 0, 0.02 },
@@ -103,6 +104,7 @@ const NameDef NAME_TABLE[] = {
   { "SPRDEC", REG_SPRDEC },
   { "SPRWID", REG_SPRWID },
   { "SPRTONE", REG_SPRTONE },
+  { "SPRTYPE", REG_SPRTYPE },
   { "DLYIN", REG_DLYIN },
   { "MIXBF", REG_MIXBF },
   { "MIXBP", REG_MIXBP },
@@ -359,6 +361,7 @@ const HelpDef HELP_TABLE[] = {
   { "SPRMIX", "Spring reverb wet level" },
   { "SPRDEC", "Spring reverb decay" },
   { "SPRTONE", "Spring: 0 metallic and pingy, full soft wash" },
+  { "SPRTYPE", "Spring kind: the spring, or Fezverb (a room)" },
   { "SLT#", "Slew time for CV#, 1 ms to 5 s, 0 is off" },
   { "SLO#", "CV# smoothed by its slew, matrix source" },
   { "S#", "Scratch slot shared by every block" },

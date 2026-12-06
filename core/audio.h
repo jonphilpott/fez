@@ -17,6 +17,10 @@
 #define SPR_TANKS    2                  /* the spring is a stereo pair: tank 0 feeds the left ear, tank 1 the right */
 #define SPR_DIFF     3                  /* diffusers in each tank's loop (SPRTONE) */
 #define SPR_DIFF_MAX 1024               /* samples in each diffuser's ring; the longest diffuser is 563 */
+/* Fezverb (SPRTYPE 1), the other kind of "spring". Every ring is a power of two long, so one counter, masked, indexes them all. */
+#define VRB_COMBS    4                  /* parallel combs per ear */
+#define VRB_RING     8192               /* samples in each comb's ring, the pre-delay's and the feedback's (170 ms; the longest use is 121 ms) */
+#define VRB_AP_RING  1024               /* samples in each allpass's ring (the longest allpass is 648) */
 
 /* A gain that moves linearly from where it is to a new target over one chunk, so a parameter change never
    makes a step (a step in gain is a click). */
@@ -78,6 +82,18 @@ typedef struct {
   double spr_coef_tone;                 /* the SPRTONE the allpass coefficients were last worked out for */
   double ph_spr[SPR_TANKS];              /* each tank's slow length wobble (SPRTONE) ... */
   Ramp spr_wob[SPR_TANKS];               /* ... in samples, worked out once a chunk and ramped */
+  /* Fezverb (SPRTYPE 1; see render_verb in audio.c). The two ears share the pre-delay, the feedback path and the input allpasses;
+     each has its own four combs and two output allpasses. */
+  int spr_type;                          /* which one runs: 0 the spring, 1 Fezverb (the other is skipped) */
+  float vrb_pre[VRB_RING], vrb_fb[VRB_RING];                /* the pre-delay, and the 120 ms path from the combs back to the input */
+  float vrb_comb[SPR_TANKS][VRB_COMBS][VRB_RING];           /* the combs, per ear */
+  OnePole vrb_hp[SPR_TANKS][VRB_COMBS], vrb_lp[SPR_TANKS][VRB_COMBS];   /* each comb's loop filters */
+  float vrb_ap_in[2][VRB_AP_RING], vrb_ap_out[SPR_TANKS][2][VRB_AP_RING];
+  unsigned vrb_w;                        /* the one write counter; each ring masks it to its own length */
+  double vrb_g;                          /* per chunk: the combs' feedback (SPRDEC) */
+  double vrb_lp_a[VRB_COMBS], vrb_hp_a;  /* the loop filters' coefficients: fixed, worked out in audio_init */
+  double ph_vrb[SPR_TANKS][VRB_COMBS];   /* each comb's slow wobble ... */
+  Ramp vrb_len[SPR_TANKS][VRB_COMBS];    /* ... and its length in samples, wobble included, ramped across the chunk */
   double comp_env, comp_ka, comp_kr;    /* compressor level follower and its attack/release coefficients (one detector for both ears) */
 
   /* ---- buffer device ---- */

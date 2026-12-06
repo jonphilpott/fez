@@ -15,6 +15,7 @@ static float lr[2 * 4800];
 /* Set up a plain voice into the spring only: no tape delay echo, the spring wet and its feedback as given. */
 static void spring_patch(int sprmix, int sprdec, int sprwid) {
   fez_init(&s, 1);
+  fez_load_blank(&s);                                              /* nothing playing but the note each test plays, so a tail can be measured */
   fez_reg_write(&s, REG_MIXCX, 20000); fez_reg_write(&s, REG_CUTOFF, 32767); fez_reg_write(&s, REG_FOLD, 0);
   fez_reg_write(&s, REG_FMAMT, 0); fez_reg_write(&s, REG_ATK, 0); fez_reg_write(&s, REG_REL, 24000);
   fez_reg_write(&s, REG_DLYMIX, 0); fez_reg_write(&s, REG_DLYIN, 0);
@@ -38,6 +39,14 @@ static void run(int blocks, double *diff, double *peak, int *bad) {
   }
 }
 
+/* The loudest sample of one more second with no note: what is left of a tail. */
+static void run_tail(double *peak) {
+  *peak = 0;
+  for (int b = 0; b < 10; b++) {
+    fez_render_stereo(&s, lr, 4800);
+    for (int i = 0; i < 2 * 4800; i++) if (fabs(lr[i]) > *peak) *peak = fabs(lr[i]);
+  }
+}
 
 static double gate_peak_from(int level, int fire, int blocks, int from);
 static double gate_peak(int level, int fire, int blocks) { return gate_peak_from(level, fire, blocks, blocks - 2); }
@@ -166,6 +175,21 @@ void test_audio(void) {
     run(100, &diff, &peak, &bad);
     CHECK(!bad && peak <= 1.0, tone ? "full SPRTONE at maximum feedback stays finite and within full scale" : "SPRTONE 0 at maximum feedback likewise");
   }
+  /* Fezverb (SPRTYPE on): the same worst case at both sizes, then stereo at full width and mono at none */
+  for (int tone = 0; tone <= 32767; tone += 32767) {
+    spring_patch(32767, 32767, 32767);
+    fez_reg_write(&s, REG_MIXCX, 32767); fez_reg_write(&s, REG_SPRTONE, tone); fez_reg_write(&s, REG_SPRTYPE, 32767);
+    run(100, &diff, &peak, &bad);
+    CHECK(!bad && peak <= 1.0, "Fezverb at maximum feedback stays finite and within full scale");
+    run_tail(&peak);
+    CHECK(peak < 0.001, "and its tail dies away (no feedback runs away round the combs)");
+  }
+  spring_patch(20000, 16000, 32767); fez_reg_write(&s, REG_SPRTYPE, 32767);
+  run(10, &diff, &peak, &bad);
+  CHECK(diff > 0.005, "Fezverb at full width is stereo (the ears differ)");
+  spring_patch(20000, 16000, 0); fez_reg_write(&s, REG_SPRTYPE, 32767);
+  run(10, &diff, &peak, &bad);
+  CHECK(diff == 0 && peak > 0.01, "Fezverb at width 0 is mono (left equals right)");
 
   /* a patch load empties the spring tails in both tanks. A short release means the voice itself is silent soon after the note
      ends, so anything still heard before the load is the spring ringing, and anything heard after it would be a tail left behind. */
