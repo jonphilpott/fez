@@ -627,8 +627,8 @@ static void word_help(const Pad *p, int tab, int i, char *out, size_t n) {
   }
   for (int k = 0; k < WORD_COUNT; k++)
     if (!strcmp(WORD_TABLE[k].name, w)) { snprintf(out, n, "%s %s  %s", w, WORD_TABLE[k].stack, WORD_TABLE[k].text); return; }
-  for (int k = 0; k < HELP_COUNT; k++)
-    if (!strcmp(HELP_TABLE[k].name, w)) { snprintf(out, n, "%s: %s", w, HELP_TABLE[k].text); return; }
+  const char *h = regview_help(w);                               /* an exact row, or a family's ("GPOS#" covers GPOS0..GPOS7) */
+  if (h[0]) snprintf(out, n, "%s: %s", w, h);
 }
 
 /* s is the text scale (1 on the handheld, the desktop's own size there) and rows the number of rows of words shown.
