@@ -41,7 +41,7 @@ typedef struct { const char *name; int base, lo, hi, step, coarse, col, width; }
 static const Col COLS[4] = {
   { "POS",  REG_GPOS0, 0, 32767, 256, 2048, 3, 7 },
   { "RATE", REG_GRATE0, 0, 32767, 256, 3072, 11, 8 },       /* a semitone; Shift: an octave */
-  { "LEN",  REG_GLEN0, 0, 32767, 50, 500, 20, 6 },
+  { "LEN",  REG_GLEN0, 0, 32767, 10, 500, 20, 6 },          /* 10 ms, so short grains are in reach; Shift: 500 ms */
   { "LVL",  REG_GLVL0, 0, 32767, 512, 4096, 27, 5 },
 };
 static const char FLAG_LABEL[4] = { 'R', 'V', 'T', 'L' };   /* bits 0..3 of GFLG: REL, REV, TRK, LOOP */
