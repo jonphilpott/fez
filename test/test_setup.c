@@ -107,17 +107,22 @@ void test_setup(void) {
   desk_set_canvas(&d, px, 1024, 600);
   desk_key(&d, KEY_F2, 0); CHECK(d.setup_open, "F2 opens the setup page");
   desk_draw(&d);
-  d.setup_row = 0; desk_text(&d, ']'); CHECK(d.setup_row == 4, "] goes to the MIDI tab's first row (no devices here)");
-  desk_text(&d, ']'); desk_text(&d, ']'); CHECK(d.setup_row == 9, "and on to OSC, then CONTROLS");
-  desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_UP, 0); desk_key(&d, KEY_UP, 0); CHECK(d.setup_row == 28, "Up wraps round inside a tab, to its last row");
-  desk_text(&d, '['); CHECK(d.setup_row == 6, "[ goes back a tab");
-  d.setup_row = 6; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, speed test, default, buffer, none, channel, OSC */
+  d.setup_row = 0; desk_text(&d, ']'); CHECK(d.setup_row == 6, "] goes to the MIDI tab's first row (no devices here)");
+  desk_text(&d, ']'); desk_text(&d, ']'); CHECK(d.setup_row == 11, "and on to OSC, then CONTROLS");
+  desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_UP, 0); desk_key(&d, KEY_UP, 0); CHECK(d.setup_row == 30, "Up wraps round inside a tab, to its last row");
+  desk_text(&d, '['); CHECK(d.setup_row == 8, "[ goes back a tab");
+  d.setup_row = 8; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, text, layout, speed test, default, buffer, none, channel, OSC */
   desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.osc_port == 8999, "Left steps the OSC port down");
   desk_text(&d, '7'); desk_text(&d, '0'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_port == 70, "a typed port is taken on Enter");
-  d.setup_open = 1; d.setup_row = 7;                          /* the next two rows: where OSC output goes */
+  d.setup_open = 1; d.setup_row = 9;                          /* the next two rows: where OSC output goes */
   for (const char *c = "192.168.100.200"; *c; c++) desk_text(&d, *c);
   desk_key(&d, KEY_ENTER, 0); CHECK(!strcmp(d.setup.osc_out_host, "192.168.100.200"), "a typed host is taken on Enter, all 15 characters");
   desk_key(&d, KEY_DOWN, 0); desk_text(&d, '5'); desk_text(&d, '7'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_out_port == 57, "and a typed output port");
+  d.setup_row = 1; desk_key(&d, KEY_RIGHT, 0); CHECK(d.setup.scale == 1 && d.scale == 1, "TEXT steps from auto to 1 and applies it");
+  desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.layout == DESK_LAYOUTS - 1 && d.layout == DESK_LAYOUTS - 1, "LAYOUT wraps to the last and applies it");
+  { char t[2048]; Setup back; setup_write(&d.setup, t, sizeof t); setup_read(&back, t);
+    CHECK(back.scale == 1 && back.layout == DESK_LAYOUTS - 1, "text size and layout survive a save"); }
+  desk_set_scale(&d, 0); desk_set_layout(&d, 0);
   desk_draw(&d);
   desk_key(&d, KEY_ESC, 0); CHECK(!d.setup_open, "Esc closes it");
 

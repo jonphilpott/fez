@@ -3,6 +3,7 @@
 
    It is a full-window page like F1 help, on the desktop only. Its parts:
      SCREEN         colour, or one ink: white, amber or green (see gfx_mono_pass)
+     TEXT, LAYOUT   the text scale (auto or 1..4) and layout (1..5) the desktop starts with
      AUDIO OUTPUT   the output devices SDL found; Enter on one switches to it ("default" follows the system's choice)
      MIDI INPUT     the MIDI inputs found (see midi.c); Enter on one listens to it, "none" stops listening
      CHANNEL        which MIDI channel is heard: every channel, or 1 to 16
@@ -43,8 +44,9 @@ void setup_defaults(Setup *s) {
 }
 
 int setup_write(const Setup *s, char *out, int cap) {
-  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nscreen %s\nosc %d\noscout %s %d\nbuffer %d\n",
-                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, GFX_MONO_NAMES[s->mono], s->osc_port, s->osc_out_host, s->osc_out_port, s->audio_buf);
+  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nscreen %s\ntextsize %d\nlayout %d\nosc %d\noscout %s %d\nbuffer %d\n",
+                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, GFX_MONO_NAMES[s->mono], s->scale, s->layout + 1,
+                   s->osc_port, s->osc_out_host, s->osc_out_port, s->audio_buf);
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
     else n += snprintf(out + n, (size_t)(cap - n), "pot %d %d %s\n", i, s->pot[i].cc, MODE_NAMES[s->pot[i].mode]);
@@ -74,6 +76,8 @@ void setup_read(Setup *s, const char *text) {
     else if (sscanf(line, "switchp3 %d", &ch) == 1) s->switch_p3 = ch != 0;
     else if (sscanf(line, "oscout %15s %d", a, &ch) == 2) { snprintf(s->osc_out_host, sizeof s->osc_out_host, "%s", a); s->osc_out_port = fez_clamp(ch, 0, 65535); }
     else if (sscanf(line, "buffer %d", &ch) == 1) { if (ch >= AUDIO_BUF_MIN && ch <= AUDIO_BUF_MAX && (ch & (ch - 1)) == 0) s->audio_buf = ch; }   /* SDL wants a power of two; anything else keeps 512 */
+    else if (sscanf(line, "textsize %d", &ch) == 1) s->scale = fez_clamp(ch, 0, 4);              /* 0 = automatic */
+    else if (sscanf(line, "layout %d", &ch) == 1) s->layout = fez_clamp(ch, 1, DESK_LAYOUTS) - 1;  /* written 1..5, kept 0..4 */
     else if (sscanf(line, "osc %d", &ch) == 1) s->osc_port = fez_clamp(ch, 0, 65535);
     else if (sscanf(line, "screen %15s", a) == 1) { for (int k = 0; k < GFX_MONO_MODES; k++) if (!strcmp(a, GFX_MONO_NAMES[k])) s->mono = k; }
     else if (sscanf(line, "pulse %d %15s", &i, a) == 2 && i >= 0 && i < NUM_PULSERS)
@@ -233,12 +237,12 @@ int desk_osc_encode(unsigned char out[OSC_MSG], int n, int value) {
 
    The rows, top to bottom (Up/Down walks them in this order): the screen; the speed test; "default" and each audio device; "none" and
    each MIDI input; the channel; the OSC port; the OSC output's host and port; the four pulsers; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
-enum { R_SCREEN, R_BENCH, R_AUDIO, R_BUF, R_MIDI, R_CHAN, R_OSC, R_OUTHOST, R_OUTPORT, R_PULSE, R_POT };
-static int row_count(const Desk *d) { return 2 + (1 + d->n_audio) + 1 + (1 + d->n_midi) + 4 + NUM_PULSERS + NUM_POTS; }
+enum { R_SCREEN, R_SCALE, R_LAYOUT, R_BENCH, R_AUDIO, R_BUF, R_MIDI, R_CHAN, R_OSC, R_OUTHOST, R_OUTPORT, R_PULSE, R_POT };
+#define FIXED_TOP 4         /* the rows before the audio devices: theme, text size, layout, speed test */
+static int row_count(const Desk *d) { return FIXED_TOP + (1 + d->n_audio) + 1 + (1 + d->n_midi) + 4 + NUM_PULSERS + NUM_POTS; }
 static int row_kind(const Desk *d, int r, int *index) {                       /* index: -1 for default / none, else the device or pot */
-  if (r == 0) { *index = 0; return R_SCREEN; }
-  if (r == 1) { *index = 0; return R_BENCH; }
-  r -= 2;
+  if (r < FIXED_TOP) { *index = 0; return r; }                               /* R_SCREEN..R_BENCH are 0..3, in this order */
+  r -= FIXED_TOP;
   if (r < 1 + d->n_audio) { *index = r - 1; return R_AUDIO; }
   r -= 1 + d->n_audio;
   if (r == 0) { *index = 0; return R_BUF; }
@@ -260,7 +264,7 @@ static int row_kind(const Desk *d, int r, int *index) {                       /*
 enum { T_GENERAL, T_MIDI, T_OSC, T_MAP, TABS };
 static const char *const TAB_NAMES[TABS] = { "GENERAL", "MIDI", "OSC", "MIDI MAP" };
 static int tab_first(const Desk *d, int t) {
-  int midi = 2 + d->n_audio + 1 + 1, osc = midi + 1 + d->n_midi + 1;
+  int midi = FIXED_TOP + d->n_audio + 1 + 1, osc = midi + 1 + d->n_midi + 1;
   return t == T_GENERAL ? 0 : t == T_MIDI ? midi : t == T_OSC ? osc : osc + 3;
 }
 static int tab_of(const Desk *d, int row) { int t = TABS - 1; while (t > 0 && row < tab_first(d, t)) t--; return t; }
@@ -314,6 +318,10 @@ void desk_setup_key(Desk *d, int key, int mods) {
       else if (kind == R_OSC) { d->setup.osc_port = fez_clamp(d->setup.osc_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
       else if (kind == R_OUTPORT) { d->setup.osc_out_port = fez_clamp(d->setup.osc_out_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
       else if (kind == R_SCREEN) { d->setup.mono = (d->setup.mono + dir + GFX_MONO_MODES) % GFX_MONO_MODES; saved(d, SETUP_SAVE); }
+      /* Text size and layout: what the desktop starts with. Each takes effect at once too, so you see what you chose
+         (Ctrl+= / Ctrl+- and Ctrl+Tab still change them for the session without touching the saved choice). */
+      else if (kind == R_SCALE) { d->setup.scale = fez_clamp(d->setup.scale + dir, 0, 4); desk_set_scale(d, d->setup.scale); saved(d, SETUP_SAVE); }
+      else if (kind == R_LAYOUT) { d->setup.layout = (d->setup.layout + dir + DESK_LAYOUTS) % DESK_LAYOUTS; desk_set_layout(d, d->setup.layout); saved(d, SETUP_SAVE); }
       else if (kind == R_PULSE) {                                              /* -1 is "off", below CC 0 */
         d->setup.pulse_cc[idx] = fez_clamp(d->setup.pulse_cc[idx] + dir * big, -1, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
@@ -403,8 +411,22 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
     snprintf(buf, sizeof buf, "THEME   < %s >", GFX_MONO_NAMES[d->setup.mono]);
     view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
     r++;
+    sel = r == d->setup_row;                                                   /* the text size at start: auto, then 1..4 */
+    if (sel) hilite(v, 0, row);
+    if (d->setup.scale) snprintf(buf, sizeof buf, "TEXT    < %d >", d->setup.scale);
+    else snprintf(buf, sizeof buf, "TEXT    < auto >");
+    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+    r++;
+    sel = r == d->setup_row;                                                   /* the layout at start, by its number and name */
+    if (sel) hilite(v, 0, row);
+    static const char *const LAYOUT_DESC[DESK_LAYOUTS] = {                     /* what each starts with (init_layouts in desk.c) */
+      "editor, scope, ctrl", "editor | ctrl", "scope / ctrl, devices", "three columns", "editor, whole window" };
+    /* "LAYOUT  < n >  " takes 15 of the highlight's COLW - 2 characters; %.*s cuts a longer description to the rest */
+    snprintf(buf, sizeof buf, "LAYOUT  < %d >  %.*s", d->setup.layout + 1, COLW - 2 - 15, LAYOUT_DESC[d->setup.layout]);
+    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+    r++;
     row++;
-    view_text(v, 0, row++, "SPEED TEST", COL_MAG);                            /* Enter runs it; the score is x times real time */
+    view_text(v, 0, row++, "SPEED TEST", COL_MAG);                           /* Enter runs it; the score is x times real time */
     sel = r == d->setup_row;
     if (sel) hilite(v, 0, row);
     if (d->bench_score > 0) { view_text(v, 0, row, "Run again", sel ? COL_AMB : COL_FG); view_text(v, 14, row, desk_bench_text(d), COL_GRN); }

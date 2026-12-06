@@ -581,7 +581,11 @@ int main(int argc, char **argv) {
   /* The saved setup: the F2 page's choices (the page is desktop only) and the handheld's pad swap, then the devices they name.
      The handheld saves through setup_apply too (SETUP_SAVE, from its Menu). FEZ_PAD_SWAP, if set, overrides the saved swap. */
   desk.setup_apply = setup_apply; setup_load();
-  if (!brick_mode) desk.setup_scan = setup_scan;
+  if (!brick_mode) {
+    desk.setup_scan = setup_scan;
+    desk_set_scale(&desk, desk.setup.scale);                 /* the saved text size and layout to start with (the F2 page) */
+    desk_set_layout(&desk, desk.setup.layout);
+  }
   { const char *e = getenv("FEZ_PAD_SWAP"); if (e) desk.setup.pad_swap = e[0] != '0'; }
   if (patch_arg) desk_patches_load_path(&desk, patch_arg);   /* before the audio starts, so the first sound is the patch's */
   /* No usable output (e.g. a Pi with two HDMI ports where the default will not open) is not fatal: start silent, so the

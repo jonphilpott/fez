@@ -92,6 +92,13 @@ void desk_set_scale(Desk *d, int scale) {
   compute_rects(d);
 }
 
+/* Ctrl+Tab and the F2 page's LAYOUT row. The focused tile stays if the new layout has that many tiles, else the first. */
+void desk_set_layout(Desk *d, int layout) {
+  d->layout = fez_clamp(layout, 0, DESK_LAYOUTS - 1);
+  d->focus = d->focus < d->layouts[d->layout].ntiles ? d->focus : 0;
+  compute_rects(d);
+}
+
 void desk_set_canvas(Desk *d, uint32_t *pixels, int w, int h) {
   d->cv.px = pixels; d->cv.w = w; d->cv.h = h;
   gfx_unclip(&d->cv);
@@ -482,9 +489,7 @@ void desk_key(Desk *d, int key, int mods) {
       case '[': do *tab = (*tab + TAB_COUNT - 1) % TAB_COUNT; while (!desk_tab_shown(d, *tab)); return;
       case ']': do *tab = (*tab + 1) % TAB_COUNT; while (!desk_tab_shown(d, *tab)); return;
       case KEY_TAB:
-        d->layout = (d->layout + 1) % DESK_LAYOUTS;
-        d->focus = d->focus < d->layouts[d->layout].ntiles ? d->focus : 0;
-        compute_rects(d);
+        desk_set_layout(d, (d->layout + 1) % DESK_LAYOUTS);
         desk_say(d, d->layouts[d->layout].name);
         return;
       case '=': case '+': desk_set_scale(d, d->scale + 1); return;

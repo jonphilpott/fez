@@ -99,6 +99,8 @@ typedef struct {
   int switch_p3;                             /* 1: the handheld's slide switch sets pot MP4 and each flip fires pulser P3; 0 (the default): a flip
                                                 does nothing in FEZ. A checkbox in the handheld's Menu. */
   int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */
+  int scale;                                 /* the desktop's text scale at start: 0 = pick from the window size, else 1..4 */
+  int layout;                                /* the desktop's layout at start: 0..DESK_LAYOUTS-1 (shown and saved as 1..5) */
   int osc_port;                              /* the UDP port OSC arrives on, on 127.0.0.1 only; 0 = off */
   char osc_out_host[16];                     /* where OSC0..OSC15 are sent: an IPv4 address such as 192.168.1.20 */
   int osc_out_port;                          /* ... and the UDP port there; 0 = off */
@@ -244,6 +246,7 @@ void desk_init(Desk *d, FezSynth *synth);
 void desk_set_canvas(Desk *d, uint32_t *pixels, int w, int h);   /* (re)size: call at start and whenever the window changes */
 void desk_set_handheld(Desk *d);                                   /* one full-screen tile, for the handheld; call after desk_init */
 void desk_set_scale(Desk *d, int scale);                          /* 0 = automatic */
+void desk_set_layout(Desk *d, int layout);                        /* one of the desktop layouts, 0..DESK_LAYOUTS-1 */
 void entry_clear(Entry *e);                                       /* stop typing and forget what was typed */
 void entry_add(Entry *e, int ch, int max);                        /* add a character if fewer than max are there; typing starts */
 void entry_backspace(Entry *e);                                   /* drop the last character; with none left, typing stops */
