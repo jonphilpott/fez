@@ -64,5 +64,4 @@ cp -f "$NEW/FEZ.sh" "$PORTS/.data/FEZ/FEZ.sh.installed"   # to tell next time wh
 chmod +x "$PORTS/FEZ.sh" "$PORTS/FEZ Probe.sh" 2>/dev/null
 echo "$TAG" > "$PORTS/.data/FEZ/version.txt"
 rm -rf "$TMP"
-rm -f "$PORTS/.data/FEZ/switch-mode.saved"               # a leftover from an unclean stop (the new FEZ.sh saves it afresh)
 echo "installed $TAG"
