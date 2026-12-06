@@ -34,7 +34,7 @@ The speed test (F2 setup page on a computer, Menu on the handheld) renders four 
 | Raspberry Pi 5 with cooler (Raspberry Pi OS Trixie, 64-bit) | 31.5x |
 | MacBook Air 2014 (Ubuntu 24.04 LTS) | 24.6x |
 | Surface Go, Intel Pentium 4425Y 1.7 GHz (Ubuntu 24.04.4 LTS) | 15x |
-| Odroid XU4 (DietPi Trixie) | 10x |
+| Odroid XU4 (DietPi Trixie, 32-bit, built on the device) | 10x |
 | TrimUI Brick (NextUI) | 8.2x |
 | Raspberry Pi 3B (Raspberry Pi OS Trixie, 64-bit) | 4.8x |
 | Raspberry Pi Zero W 2 (Raspberry Pi OS Trixie, 64-bit) | 4x |
