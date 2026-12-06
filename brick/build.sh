@@ -35,6 +35,8 @@ cp dist/fez dist/probe dist/knulli/ports/.data/FEZ/
 cp brick/knulli-fez.sh "dist/knulli/ports/FEZ.sh"
 cp brick/knulli-probe.sh "dist/knulli/ports/FEZ Probe.sh"
 cp brick/knulli-update.sh "dist/knulli/ports/Update FEZ.sh"   # installs the newest release over Wi-Fi, from the handheld
+cp brick/knulli-fez.sh dist/knulli/ports/.data/FEZ/FEZ.sh.installed   # Update FEZ compares FEZ.sh with it: kept if edited by hand
+echo "v$(cat VERSION)" > dist/knulli/ports/.data/FEZ/version.txt   # the release tag, so Update FEZ knows what is installed
 chmod +x dist/knulli/ports/*.sh dist/knulli/ports/.data/FEZ/fez dist/knulli/ports/.data/FEZ/probe
 # 5) the TrimUI stock firmware layout: Apps/FEZ and Apps/FEZProbe, each a folder with config.json, launch.sh and the icon
 #    ("icontop" is the icon centred in its tile, firmware 1.0.5 and later; "icon" stays empty or it would be stretched)

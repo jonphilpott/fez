@@ -10,6 +10,7 @@
 #   3. downloads the zip to /tmp and checks it holds ports/FEZ.sh and ports/.data/FEZ/fez
 #   4. keeps the old program as .data/FEZ.old (to go back: rename it to .data/FEZ)
 #   5. copies the new files in, keeping your FEZ.sh if you changed it (the new one is saved as FEZ.sh.new)
+#   6. last of all, replaces this script with the release's own Update FEZ.sh, if that one differs
 #
 # REPO is where the releases come from: jonphilpott/fez is FEZ's own page.
 REPO=jonphilpott/fez
@@ -63,5 +64,17 @@ cp -f "$NEW/FEZ.sh" "$PORTS/.data/FEZ/FEZ.sh.installed"   # to tell next time wh
 [ -f "$NEW/FEZ Probe.sh" ] && cp -f "$NEW/FEZ Probe.sh" "$PORTS/FEZ Probe.sh"
 chmod +x "$PORTS/FEZ.sh" "$PORTS/FEZ Probe.sh" 2>/dev/null
 echo "$TAG" > "$PORTS/.data/FEZ/version.txt"
-rm -rf "$TMP"
 echo "installed $TAG"
+
+# 6) this script itself. sh reads a script as it runs, so the running file must not be rewritten: the new one is
+#    copied beside it, the old one removed (sh keeps reading its open copy) and the new one renamed into place. The
+#    braces make sh read this whole block before running any of it.
+{
+  SELF="$PORTS/$(basename "$0")"
+  if [ -f "$NEW/Update FEZ.sh" ] && ! cmp -s "$NEW/Update FEZ.sh" "$SELF"; then
+    cp -f "$NEW/Update FEZ.sh" "$SELF.new" && rm -f "$SELF" && mv "$SELF.new" "$SELF" && chmod +x "$SELF" \
+      && echo "updated Update FEZ itself" || echo "could not update Update FEZ itself (the new one may be $SELF.new)"
+  fi
+  rm -rf "$TMP"
+  exit 0
+}
