@@ -381,15 +381,16 @@ static void device_row(Desk *d, View *v, int col, int row, int r, const char *na
   view_text(v, col + 2, row, buf, sel ? COL_AMB : in_use ? COL_GRN : COL_FG);
 }
 
-/* The static footer, as on the editor's screen: a rule, then FOOT_ROWS lines that never scroll. Each tab gives two or three lines of
-   help; every tab but GENERAL ends with the last MIDI or OSC message, which is what you watch while mapping a knob or testing OSC. */
+/* The static footer, as on the editor's screen: a rule, then FOOT_ROWS lines that never scroll. GENERAL gives three lines of help;
+   every other tab gives two, because its last line is the last MIDI or OSC message, which is what you watch while mapping a knob or
+   testing OSC (a third help line there would be drawn over). */
 #define FOOT_ROWS 3
 static void draw_foot(Desk *d, View *v, int tab) {
   static const char *const HELP[TABS][FOOT_ROWS] = {
     { "Enter: use a device   R: look again", "Buffer: Left/Right halve or double it;", "smaller = less delay, larger = more slack" },
     { "Enter: use a device   R: look again", "Channel: Left/Right", "" },
     { "Type a port or host, then Enter", "Ports: Left/Right (Shift 10); 0 is off", "" },
-    { "Left/Right: CC (Shift 10), or type a CC", "Space: mode (abs, rel64, rel2c)", "Enter, then move a knob: learn its CC" },
+    { "Left/Right: CC (Shift 10), or type a CC", "Space: mode   Enter, move a knob: learn", "" },
   };
   int first = v->rows - FOOT_ROWS;
   gfx_fill(&d->cv, v->x, v->y + first * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
