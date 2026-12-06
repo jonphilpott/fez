@@ -120,6 +120,10 @@ int fez_osc_pop(FezSynth *s, int *n, int *value);
 /* Fire pulser n (0..3) on the next tick, as the word TRIG does: whatever blocks run on it run then. A button, a MIDI CC or an
    OSC message uses this. Any other n is ignored. */
 void fez_pulse(FezSynth *s, int n);
+/* Wire a matrix source to a parameter with a weight (-32768..32767), as the word ROUTE does: src is the source's register
+   (REG_LZX, REG_MP0 ...), dst the parameter's. A pair already wired just changes its weight. If src is not a source, dst
+   is not a parameter (or is GATE), or all MAX_ROUTES are in use, nothing changes and FAULT_ADDR is set in *fault. */
+void fez_set_route(FezSynth *s, int src, int dst, int w, unsigned *fault);
 /* Take route i (0..nroutes - 1) out of the modulation matrix, as deleting a line in the MATRIX tab does: the routes after it
    move up one, so their order is kept. Any other i is ignored. */
 void fez_remove_route(FezSynth *s, int i);
@@ -141,7 +145,6 @@ int  fez_pop_gate_event(FezSynth *s, GateEvent *out);
 /* ---- internals shared between core files (not for apps) ---- */
 int  fez_read(FezSynth *s, int addr, int block, unsigned *fault);
 void fez_write(FezSynth *s, int addr, int value, int block, unsigned *fault);
-void fez_set_route(FezSynth *s, int src, int dst, int w, unsigned *fault);
 int  fez_source_index(const char *name);                /* a matrix source's number from its name (any case), or -1 */
 int fez_modulated_now(const FezSynth *s, int addr);   /* one register plus its routes, worked out now (eff is a tick old) */
 void fez_compute_eff(FezSynth *s);
