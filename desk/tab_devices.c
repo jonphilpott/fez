@@ -288,11 +288,10 @@ static void draw_quantiser(Desk *d, View *v, int pane_w, int prows, int sx, int 
   if (sy + 8 < v->rows - 1) view_text(v, sx, sy + 8, "amber frame: the root", COL_DIM);
 }
 
-static void draw_turing(Desk *d, View *v, int pane_w, int prows, int sx, int sy, int swidth) {
+static void draw_turing(Desk *d, View *v, int cs, int prows, int sx, int sy, int swidth) {
   FezSynth *s = d->synth;
   int len = s->mem[REG_TMLEN] < 2 ? 2 : s->mem[REG_TMLEN] > 16 ? 16 : s->mem[REG_TMLEN];
-  (void)pane_w;
-  draw_history(d, v, d->dev.tm_hist, d->dev.tm_n, prows, v->rh, (1 << len) - 1, -1, 0);     /* bits past the loop length are dark; bit 0 at the right */
+  draw_history(d, v, d->dev.tm_hist, d->dev.tm_n, prows, cs, (1 << len) - 1, -1, 0);     /* bits past the loop length are dark; bit 0 at the right */
   draw_settings(d, v, DEV_TURING, sx, sy, swidth);
   char buf[32];
   int out = fez_reg_read(s, REG_TMOUT);
@@ -561,7 +560,21 @@ static void page_draw(Desk *d, View *v, int sub) {
   int top = (d->handheld && sub == DEV_DELAY) ? 0 : 2;                       /* the first row of the picture */
   int prows, sx, sy, swidth, room = 1;                                      /* room: the bottom row is free for the setting's help */
   if (compact) { prows = v->rows - 5; sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1; }   /* 5 = the two header rows and the blank and two status rows below */
-  else if (wide) { prows = v->rows - 3; sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1; }   /* 3 = the two header rows and the help row */
+  else if (wide) {
+    /* The settings need only so much room (SET_COLS), so on a big screen the picture takes the rest, not the settings.
+       Lorenz stretches to fill it. The cellular and Turing histories are square cells, so a wider picture means bigger
+       cells, and with the height fixed bigger cells mean fewer generations: they grow only while 16 still fit. */
+    enum { SET_COLS = 24 };
+    prows = v->rows - 3;                                                     /* 3 = the two header rows and the help row */
+    pane_w = (v->cols - SET_COLS - 3) * v->cw;                               /* (the gap of 2 before the settings, 1 after) */
+    if (sub == DEV_CELLULAR || sub == DEV_TURING) {
+      int tall = prows * v->rh / 16;                                         /* the biggest cell that still shows 16 generations */
+      cs = pane_w / 16 < tall ? pane_w / 16 : tall;
+      if (cs < v->rh) cs = v->rh;                                            /* never smaller than before */
+      pane_w = 16 * cs;
+    }
+    sx = (pane_w + v->cw - 1) / v->cw + 2; sy = 2; swidth = v->cols - sx - 1;
+  }
   else {
     /* Narrow (or top_only): the picture on top, then a blank row, then the text. Rows the text needs under the picture:
        the blank row, the n settings, and each page's own lines below them (delay none; quantiser and keys their live
@@ -597,7 +610,7 @@ static void page_draw(Desk *d, View *v, int sub) {
   else if (sub == DEV_QUANTISER) draw_quantiser(d, v, wide ? pane_w : v->w - 2, prows, sx, sy, swidth);
   else if (sub == DEV_DELAY) { draw_delay(d, v, v->w - 2, prows, top); draw_settings(d, v, DEV_DELAY, sx, sy, swidth); }
   else if (sub == DEV_KEYS) draw_keys(d, v, v->w - 2, prows, sx, sy, swidth);
-  else draw_turing(d, v, pane_w, prows, sx, sy, swidth);
+  else draw_turing(d, v, cs, prows, sx, sy, swidth);
   draw_setting_help(d, v, sub, room, compact, sx, sy, swidth);
 }
 
