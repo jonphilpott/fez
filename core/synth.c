@@ -93,6 +93,7 @@ static void reset_machine(FezSynth *s) {
   s->buf_q_head = s->buf_q_count = 0; s->gate_q_head = s->gate_q_count = 0;
   s->osc_out.head = s->osc_out.count = 0;
   fez_push_buf_event(s, EV_CLEAR, 0);
+  fez_push_buf_event(s, EV_MODE, 0);          /* and the head runs or freezes as the new patch's BWMODE says (read when it is handled) */
   s->fx_clear = 1;                            /* and the effects start cold too: no tail from the last patch */
 }
 

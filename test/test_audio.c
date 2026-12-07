@@ -125,7 +125,13 @@ void test_audio(void) {
     int silent = 1, kept = 1, margin = 40;                                                 /* the event lands at the next chunk: allow a few samples */
     for (int k = margin; k < b->len / 2 - margin; k++) silent &= b->buf[(start + k) % b->len] == 0;
     for (int k = b->len / 2 + margin; k < b->len - margin; k++) kept &= b->buf[(start + k) % b->len] != 0;
-    CHECK(start != 0 && full && silent && kept, "a one-shot overwrites the stretch after the head and leaves the rest"); }
+    CHECK(start != 0 && full && silent && kept, "a one-shot overwrites the stretch after the head and leaves the rest");
+    /* After the one-shot the head is frozen though BWMODE still says 1. Writing 1 again must start it: it used to follow only a
+       change of value, so the head stayed frozen and BWSTAT said it ran. */
+    CHECK(s.mem[REG_BWMODE] == 1 && b->state == 0 && fez_reg_read(&s, REG_BWSTAT) == 0, "after a one-shot the head is frozen");
+    fez_reg_write(&s, REG_BWMODE, 1);
+    fez_render_stereo(&s, buf, 480);
+    CHECK(b->state == 1 && fez_reg_read(&s, REG_BWSTAT) == 1, "1 BWMODE ! after a one-shot starts the head again"); }
 
   /* MDTRACK: off, MDPITCH is the mod oscillator's own pitch; on, an interval above PITCH (C4 none, G4 a fifth) */
   { static float buf[2 * 4800];

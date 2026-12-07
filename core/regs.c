@@ -81,7 +81,9 @@ int fez_read(FezSynth *s, int a, int b, unsigned *fault) {
 
 /* Returns 1 if the address belongs to the buffer device (handled, even if only to flag an error). */
 static int buf_write(FezSynth *s, int a, int v, unsigned *fault) {
-  if (a == REG_BWMODE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 2); s->bw.state = s->mem[a] == 1 ? 1 : 0; return 1; }   /* BWMODE */
+  if (a == REG_BWMODE) {                                                                       /* BWMODE: the audio side follows every write */
+    s->mem[a] = (int16_t)fez_clamp(v, 0, 2); s->bw.state = s->mem[a] == 1 ? 1 : 0; fez_push_buf_event(s, EV_MODE, 0); return 1;
+  }
   if (a == REG_BWSRC) { s->mem[a] = (int16_t)fez_clamp(v, 0, 3); return 1; }                  /* BWSRC */
   if (a == REG_BWLEN) { s->mem[a] = (int16_t)fez_clamp(v, 1, 32767); return 1; }              /* BWLEN */
   if (a == REG_BWTRIG) {                                                                       /* BWTRIG: start a one-shot recording */

@@ -33,7 +33,7 @@ typedef struct {
   int len;                       /* samples in use (BUFMS worth) */
   int wp;                        /* write position, 0..len-1 */
   int state;                     /* 0 frozen, 1 running, 2 recording a one-shot */
-  int rec_left, last_mode;
+  int rec_left;
   BufCfg c;
   BufVoice vo[BUF_VOICES];
   double ratio[BUF_VOICES];      /* playback speed of each voice, from RATE (and PITCH if tracking); negative plays backwards */
@@ -47,6 +47,7 @@ typedef struct {
 void buf_init(BufEngine *e, float *store);   /* store: BUF_SAMPLES floats; emptied here */
 void buf_set_cfg(BufEngine *e, const BufCfg *c);
 void buf_record(BufEngine *e);
+void buf_set_mode(BufEngine *e);    /* the head does what BWMODE says now: run (1) or stay frozen (0, 2) */
 void buf_trig(BufEngine *e, int mask);
 void buf_stop(BufEngine *e, int mask);
 void buf_clear(BufEngine *e);

@@ -19,7 +19,7 @@ void buf_init(BufEngine *e, float *store) {
   memset(e, 0, sizeof *e);
   e->buf = store;
   memset(e->buf, 0, BUF_SAMPLES * sizeof *e->buf);
-  e->last_mode = 1; e->state = 1;
+  e->state = 1;
   e->c.mode = 1; e->c.bin = 1; e->c.ms = 2000; e->c.bwlen = 32767; e->c.win = 0.5; e->c.pitch = 15360;
   for (int i = 0; i < BUF_VOICES; i++) e->c.v[i].rate = 15360;
   /* k_off: the delay-time slew, about 40 ms, so changing a tap's position glides its pitch like tape.
@@ -43,7 +43,6 @@ void buf_set_cfg(BufEngine *e, const BufCfg *c) {
   /* Keep every voice's position inside the buffer, which may just have become shorter: read_at relies on it, so it need
      not check the position itself eight times a sample. */
   for (int i = 0; i < BUF_VOICES; i++) e->vo[i].pos = wrap(e, e->vo[i].pos);
-  if (c->mode != e->last_mode) { e->last_mode = c->mode; e->state = c->mode == 1 ? 1 : 0; }
   for (int i = 0; i < BUF_VOICES; i++) {
     const int *flags = &c->v[i].flags;
     double g = (c->v[i].rate - 15360) / 3072.0;               /* 8.8 semitones to octaves; C4 is unity speed */
@@ -63,6 +62,11 @@ void buf_record(BufEngine *e) {
   double n = floor(e->c.bwlen / 32767.0 * e->len + 0.5);
   e->rec_left = n < 1 ? 1 : (int)n;
 }
+
+/* Every write of BWMODE ends here (an EV_MODE event), even one that writes the value it already had: after a one-shot the head
+   is frozen while BWMODE still says 1, so "1 BWMODE !" must start it again. (It used to follow only a change of the value,
+   which left the head frozen and BWSTAT saying it ran.) 1 runs the head; 0 and 2 freeze it until BWTRIG. */
+void buf_set_mode(BufEngine *e) { e->state = e->c.mode == 1 ? 1 : 0; }
 
 /* Where a voice starts: behind the write head (flag REL) or at an absolute position, both given as a fraction. */
 static double start_pos(const BufEngine *e, int k) {

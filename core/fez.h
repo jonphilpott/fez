@@ -31,7 +31,7 @@
 #define KB_MAX_HELD  16         /* keys the keyboard device tracks at once */
 
 /* Events the control side hands to the audio side. */
-enum { EV_CLEAR, EV_TRIG, EV_STOP, EV_REC };
+enum { EV_CLEAR, EV_TRIG, EV_STOP, EV_REC, EV_MODE };          /* EV_MODE: the head takes up BWMODE again (see buf_set_mode) */
 typedef struct { int type; int mask; } BufEvent;                 /* mask: bit n is grain voice n */
 typedef struct { double atk, rel, v0; } GateEvent;               /* envelope fired: times in seconds, level it started from */
 

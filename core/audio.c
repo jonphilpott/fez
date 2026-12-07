@@ -259,6 +259,7 @@ static void service_events(FezSynth *s) {
     else if (be.type == EV_TRIG) buf_trig(&a->buf, be.mask);
     else if (be.type == EV_STOP) buf_stop(&a->buf, be.mask);
     else if (be.type == EV_REC) buf_record(&a->buf);
+    else if (be.type == EV_MODE) buf_set_mode(&a->buf);           /* after buf_set_cfg above, so it reads this tick's BWMODE */
   }
 
   /* A gate lights the vactrol's LED. The LED stays on long enough for the photoresistor to open fully:
