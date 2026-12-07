@@ -190,10 +190,14 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
       }
     }
     else if (!strcmp(word, "route") && sscanf(rest, "%31s %31s %d", sn, nm, &b) == 3) {
+      /* Through fez_set_route, like the ROUTE word, so a file and code follow one rule: a repeated source and destination
+         updates the first route's weight instead of adding a copy, and GATE (a switch, not a level) is refused. */
       int dst = addr_of(nm);
+      unsigned f = 0;
       a = fez_source_index(sn);
-      if (dst < 0 || a < 1 || s->nroutes >= MAX_ROUTES || s->param_index[dst] < 0) complain(err, errcap, &bad, lineno, "bad route", rest);
-      else { s->routes[s->nroutes].src = a; s->routes[s->nroutes].dst = dst; s->routes[s->nroutes].w = fez_clamp(b, -32768, 32767); s->nroutes++; }
+      if (dst < 0 || a < 1) f = FAULT_ADDR;
+      else fez_set_route(s, SRC_TABLE[a].addr, dst, fez_clamp(b, -32768, 32767), &f);
+      if (f) complain(err, errcap, &bad, lineno, "bad route", rest);
     }
     /* the devices: through their own register writers, so the same limits apply as for code (a trig of -1 would shift by -1) */
     else if (!strcmp(word, "ca") && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) {

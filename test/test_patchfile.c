@@ -92,6 +92,11 @@ void test_patchfile(void) {
   CHECK(patchfile_read(&copy, "FEZ PATCH 3\nlevel 20000\ncutoff 0\n", &back, err, sizeof err) == 0 && copy.master_level == 20000,
         "an old file's unused cutoff line is accepted quietly");
   CHECK(patchfile_read(&copy, "FEZ PATCH 99\n", &back, err, sizeof err) == -1, "a newer version is refused");
+  /* route lines follow the ROUTE word's rule: a repeated pair updates the first, and GATE is not a destination */
+  CHECK(patchfile_read(&copy, "FEZ PATCH 5\nroute LFO CUTOFF 1000\nroute LFO CUTOFF 2000\n", &back, err, sizeof err) == 0
+        && copy.nroutes == 1 && copy.routes[0].w == 2000, "a repeated route line updates the weight, with no copy");
+  CHECK(patchfile_read(&copy, "FEZ PATCH 5\nroute LFO GATE 1000\n", &back, err, sizeof err) == 1 && copy.nroutes == 0,
+        "a route to GATE is refused, as the ROUTE word refuses it");
   /* FMRATE (gone in version 3): older files keep the mod oscillator's frequency, as MDPITCH */
   int bad0 = patchfile_read(&copy, "FEZ PATCH 1\nreg FMRATE 21300\n", &back, err, sizeof err);
   CHECK(bad0 == 0 && abs(copy.mem[REG_MDPITCH] - 11512) <= 2, "version 1: FMRATE 21300 (109.8 Hz) becomes MDPITCH just under A2, quietly");

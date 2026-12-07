@@ -28,7 +28,7 @@ block 0                     its code; lines start "> "
 > 3 RND 0 =  1 JZ
 > ...</pre>
 
-<p>Only registers that differ from the defaults are written, so a file stays short, and registers are stored by name, so a patch keeps working if a register ever moves. Blank lines and lines beginning with <code>#</code> are ignored. A line FEZ does not understand is skipped, and the patch loads without it; the status bar says how many were skipped. A file that is not a patch at all is refused.</p>
+<p>Only registers that differ from the defaults are written, so a file stays short, and registers are stored by name, so a patch keeps working if a register ever moves. Blank lines and lines beginning with <code>#</code> are ignored. A <code>route</code> line follows the same rule as the word <code>ROUTE</code>: a second line with the same source and destination changes the first route's weight rather than adding another, and GATE cannot be a destination. A line FEZ does not understand is skipped, and the patch loads without it; the status bar says how many were skipped. A file that is not a patch at all is refused.</p>
 
 <p>What is <em>not</em> saved is whatever is only in motion: the audio in the buffer, the position of the sequencer, the phase of the LFO and the envelope. Looping grains that were playing are the exception: they start again on load, though over an empty tape until something records. A patch starts from rest, as the built-in ones do.</p>
 
