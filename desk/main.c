@@ -802,7 +802,7 @@ int main(int argc, char **argv) {
     }
 
     Uint32 now = SDL_GetTicks();
-    if (now - last_frame < 16) continue;
+    if (now - last_frame < 32) continue;                    /* about 30 frames a second: drawing costs by the pixel. 32, not 33: the loop wakes every 16 ms */
 
     int w, h;
     SDL_GetWindowSize(win, &w, &h);
