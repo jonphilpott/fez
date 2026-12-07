@@ -96,6 +96,8 @@ typedef struct {
   Ramp vrb_len[SPR_TANKS][VRB_COMBS];    /* ... and its length in samples, wobble included, ramped across the chunk */
   double comp_env, comp_ka, comp_kr;    /* compressor level follower and its attack/release coefficients (one detector for both ears) */
 
+  double amp_env, amp_ka, amp_kr;       /* the AMP register: how loud the output is (a second follower, slower than the compressor's) */
+
   /* ---- buffer device ---- */
   BufEngine buf;
   double buf_prev;                      /* its output one sample ago (used to break the loop through the gate) */

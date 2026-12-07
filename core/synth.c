@@ -207,6 +207,7 @@ static int source_value(const FezSynth *s, int addr) {
   if (addr == REG_LFO) return s->lfo_val;
   if (addr == REG_ENV) return fez_round(s->env.v * 32767);
   if (addr == REG_NOISE) return fez_noise_read(s);
+  if (addr == REG_AMP) return fez_amp_read(s);
   if (addr == REG_CADENS) return fez_ca_read(s, REG_CADENS);
   if (addr >= REG_LZX && addr <= REG_LZZ) return fez_lz_read(s, addr);
   if (addr == REG_SQOUT) return fez_clamp((s->mem[REG_SQ0 + fez_clamp(s->sq_cur, 0, 7)] - 15360) * 8, -32768, 32767);   /* the step's note around C4 */

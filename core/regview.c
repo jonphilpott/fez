@@ -24,7 +24,7 @@ int regview_list(RegEntry *out, int max) {
     if ((a >= REG_P0 && a <= REG_P15) || a == REG_CTR) continue; /* private to each block: not one value to list */
     RegEntry e;
     e.name = NAME_TABLE[i].name; e.addr = a;
-    e.ro = a == REG_LFO || a == REG_ENV || a == REG_NOISE || a == REG_LEVEL || (a >= REG_MP0 && a <= REG_MP15) || (a >= REG_SLO0 && a <= REG_SLO3) || (a >= REG_CACOUNT && a <= REG_CADENS) || a == REG_CABIT || (a >= REG_LZX && a <= REG_LZZ) || a == REG_SQOUT || a == REG_BWPOS || a == REG_BWSTAT || a == REG_TMOUT || a == REG_KBNOTE || a == REG_KBGATE;
+    e.ro = a == REG_LFO || a == REG_ENV || a == REG_NOISE || a == REG_AMP || a == REG_LEVEL || (a >= REG_MP0 && a <= REG_MP15) || (a >= REG_SLO0 && a <= REG_SLO3) || (a >= REG_CACOUNT && a <= REG_CADENS) || a == REG_CABIT || (a >= REG_LZX && a <= REG_LZZ) || a == REG_SQOUT || a == REG_BWPOS || a == REG_BWSTAT || a == REG_TMOUT || a == REG_KBNOTE || a == REG_KBGATE;
     e.is_signed = a == REG_LFO || a == REG_NOISE || (a >= REG_CV0 && a <= REG_CV3) || (a >= REG_S0 && a <= REG_S15) || (a >= REG_OSC0 && a <= REG_OSC15);
     e.wo = a == REG_CASTEP || a == REG_LZSEED || a == REG_GATE || a == REG_SQCLK || a == REG_BWTRIG || a == REG_GTRIG || a == REG_GSTOP || a == REG_TMSTEP || a == REG_RUN;
     int k = n++;

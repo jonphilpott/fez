@@ -14,7 +14,9 @@
 
 <p>You can also fire a pulser from code with <code>TRIG</code>: <code>2 TRIG</code> fires pulser 2 at the next tick. On the desktop, <b>F</b> on the PULSERS tab does the same by hand; on the handheld, the STICKS screen's four buttons do. A key on the KEYS page can fire pulsers too, through <code>KBPUL</code>.</p>
 
-<p>To run a block directly, without a pulser, write its number to <code>RUN</code>: <code>4 RUN !</code> runs block 4 at the next tick.</p>
+<p>To run a block directly, without a pulser, write its number to <code>RUN</code>: <code>4 RUN !</code> runs block 4 at the next tick. A block that names itself runs every tick until you take the line out. This one, in block 4, sends how loud FEZ is to another program 200 times a second. Run it once to start it.</p>
+
+<pre class="fez">AMP @ OSC0 !   4 RUN !</pre>
 
 <figure class="shot pad"><img src="shots/pad-pulsers.png" alt="The four pulsers on the handheld"><figcaption>The four pulsers on the handheld. Each has a rate in pulses a minute and an on/off switch, and a row of sixteen boxes for the blocks it runs (pulser 0 runs block 0). The desktop PULSERS tab shows the same.</figcaption></figure>
 
@@ -73,6 +75,7 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 <tr><th>Source</th><th>What it is</th><th>Range</th><th>Name in <code>ROUTE</code></th></tr>
 <tr><td>LFO</td><td>a slow sine wave, 0.01 Hz to 20 Hz (<code>LFORATE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
 <tr><td>ENV</td><td>the envelope: rises when the gate fires, falls over REL</td><td>0 to 32767</td><td><code>ENV</code></td></tr>
+<tr><td>AMP</td><td>how loud the output is, before the master level: rises quickly, falls over 150 ms</td><td>0 to 32767</td><td><code>AMP</code></td></tr>
 <tr><td>CV0 to CV3</td><td>numbers written by blocks</td><td>-32768 to 32767</td><td><code>CV0</code> to <code>CV3</code></td></tr>
 <tr><td>MP0 to MP15</td><td>sixteen read-only registers for knobs and controllers: the program cannot write them, only the outside world can (on the Brick, the two sticks are MP0 to MP3)</td><td>0 to 32767</td><td><code>MP0</code> to <code>MP15</code></td></tr>
 <tr><td>SLO0 to SLO3</td><td>CV0 to CV3, smoothed</td><td>-32768 to 32767</td><td><code>SLO0</code> to <code>SLO3</code></td></tr>

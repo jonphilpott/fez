@@ -72,6 +72,7 @@ int fez_read(FezSynth *s, int a, int b, unsigned *fault) {
   if (a == REG_CTR) return s->vm.blocks[b].runs;                          /* the running block's own count (read only) */
   if (a == REG_LFO) return s->lfo_val;                                     /* the LFO and envelope as they stand, as the matrix reads them */
   if (a == REG_ENV) return fez_round(s->env.v * 32767);
+  if (a == REG_AMP) return fez_amp_read(s);                               /* how loud the output is */
   if (a == REG_NOISE) return fez_noise_read(s);                           /* the raw white noise, a new value every tick */
   *fault |= FAULT_ADDR;
   return 0;

@@ -27,7 +27,7 @@
 #define MAX_ROUTES   16         /* modulation matrix size */
 #define BUF_Q_SIZE   64         /* events waiting for the audio side; extra events are dropped */
 #define GATE_Q_SIZE  16
-#define NUM_SOURCES  36         /* matrix sources, 0 (none) to 35 (SWELL); test_core checks it against SRC_TABLE */
+#define NUM_SOURCES  37         /* matrix sources, 0 (none) to 36 (SWELL); test_core checks it against SRC_TABLE */
 #define KB_MAX_HELD  16         /* keys the keyboard device tracks at once */
 
 /* Events the control side hands to the audio side. */
@@ -162,6 +162,7 @@ void fez_lz_write(FezSynth *s, int addr, int v, unsigned *fault);
 void fez_lz_advance(FezSynth *s, double dt_ms);
 void fez_seq_clock(FezSynth *s);
 void fez_tm_step(FezSynth *s);
+int  fez_amp_read(const FezSynth *s);                    /* how loud the output is, before the master level, 0..32767 */
 int  fez_noise_read(const FezSynth *s);                  /* the white noise generator's latest sample, -32768..32767 */
 int  fez_tm_out(const FezSynth *s);                      /* the Turing machine's output, 0..32767 */
 int  fez_scale_mask(int scale);                          /* 12 bits: bit k set = k semitones above the root is in the scale */

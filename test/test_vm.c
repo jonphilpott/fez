@@ -99,6 +99,16 @@ void test_vm(void) {
       last = c;
     }
     CHECK(f == 0 && lo < 10000 && hi > 22000 && same == 0, "NOISE is a source: a route throws CUTOFF about, a new value each tick");
+
+    /* AMP: silent at first, rises with a drone, ignores the master level, and falls once the gate shuts */
+    fez_init(&s, 1); fez_load_blank(&s);                        /* a fresh synth: nothing left sounding */
+    int quiet = fez_reg_read(&s, REG_AMP);
+    s.mem[REG_LPG] = 32767; s.master_level = 0;
+    for (int i = 0; i < 100; i++) fez_render(&s, out, 240);
+    int loud = fez_reg_read(&s, REG_AMP);
+    s.mem[REG_LPG] = 0;
+    for (int i = 0; i < 600; i++) fez_render(&s, out, 240);
+    CHECK(quiet == 0 && loud > 1000 && fez_reg_read(&s, REG_AMP) < loud / 10, "AMP follows the output, whatever the master level");
   }
   CHECK(!strcmp(why_of("5 0 / DROP 1 !"), "! needs 2, stack had 1"), "a halt replaces an earlier fault that did not stop the block");
 
@@ -212,7 +222,7 @@ void test_vm(void) {
     fez_set_pot(&s, 0, 1000); fez_set_pot(&s, 15, 32767); fez_set_pot(&s, 7, 99999); fez_set_pot(&s, 3, -5);
     CHECK(fez_reg_read(&s, REG_MP0) == 1000 && fez_reg_read(&s, REG_MP15) == 32767, "the first and last pot read back");
     CHECK(fez_reg_read(&s, REG_MP7) == 32767 && fez_reg_read(&s, REG_MP3) == -5, "a pot is signed and clamped to -32767..32767");
-    CHECK(fez_matrix_source(&s, 8) == 1000 && fez_matrix_source(&s, 23) == 32767, "MP0 is source 8 and MP15 is source 23");
+    CHECK(fez_matrix_source(&s, 9) == 1000 && fez_matrix_source(&s, 24) == 32767, "MP0 is source 9 and MP15 is source 24");
     vm_set_block(&s.vm, 0, "MP15 @ S0 ! 5 MP12 !");
     fez_reg_write(&s, REG_RUN, 0); fez_tick(&s, 20);
     CHECK(fez_reg_read(&s, REG_S0) == 32767, "a block can read a pot");

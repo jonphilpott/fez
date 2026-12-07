@@ -118,6 +118,9 @@ static double white(Audio *a) {
    The top 16 bits of the generator's state are the same number white() turned into -1..1. */
 int fez_noise_read(const FezSynth *s) { return (int)(s->audio.nz_state >> 16) - 32768; }
 
+/* The AMP register and matrix source: the loudness follower (see render_sample) as a whole number, 0..32767. */
+int fez_amp_read(const FezSynth *s) { return fez_round(s->audio.amp_env * 32767); }
+
 /* ---------------------------------------------------------------- oscillators
    A naive sawtooth or square jumps instantly, which creates frequencies above half the sample rate that fold
    back down as harsh "aliasing". PolyBLEP smooths the two samples around each jump with a short polynomial,
@@ -182,6 +185,8 @@ void audio_init(Audio *a, float *dly, float *buf) {
   a->vrb_hp_a = onepole_coef(50.0);                           /* the highpass is the input less this lowpass (as dc_block does at 10 Hz) */
   a->comp_ka = 1.0 - exp(-1.0 / (0.003 * FEZ_SAMPLE_RATE));   /* compressor attack 3 ms */
   a->comp_kr = 1.0 - exp(-1.0 / (0.2 * FEZ_SAMPLE_RATE));     /* release 200 ms */
+  a->amp_ka = 1.0 - exp(-1.0 / (0.005 * FEZ_SAMPLE_RATE));    /* AMP rises in 5 ms ... */
+  a->amp_kr = 1.0 - exp(-1.0 / (0.150 * FEZ_SAMPLE_RATE));    /* ... and falls in 150 ms */
   a->dly_len = 0.3 * FEZ_SAMPLE_RATE;
   set_rel(a, 0.2);                                            /* so the gate maths never divides by zero before the first note */
   a->lpg_y = -1;                                              /* no gate coefficient worked out yet (y is never below 0) */
@@ -220,6 +225,7 @@ void audio_clear_fx(Audio *a) {
   spr_clear(a);                                              /* both tanks */
   vrb_clear(a);
   a->comp_env = 0;
+  a->amp_env = 0;
   memset(&a->lpg_lp, 0, sizeof a->lpg_lp);
   memset(&a->nz_svf, 0, sizeof a->nz_svf);
   memset(&a->md_ladder, 0, sizeof a->md_ladder);
@@ -676,6 +682,12 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   const double thr = 0.3162;
   double over = a->comp_env / thr;                                   /* r above */
   double gain = over > 1.0 ? sqrt(sqrt(sqrt(over))) / over : 1.0;
+  /* AMP: an "envelope follower". Each sample it moves a fraction of the way towards the current level: a big fraction on the
+     way up (5 ms), a small one on the way down (150 ms), so it catches hits and does not flicker between the peaks of a wave.
+     Taken after the compressor but before the master level, so the volume knob never changes what a patch decides.
+     fmin also turns a NaN into 1, so a bad sample cannot stick in the follower for ever. */
+  double amp = fmin(lvl * gain, 1.0);
+  a->amp_env += (amp - a->amp_env) * (amp > a->amp_env ? a->amp_ka : a->amp_kr);
   double out_gain = gain * ramp_next(&a->master);
   double l = bus_l * out_gain, r = bus_r * out_gain;
 
