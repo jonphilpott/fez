@@ -57,6 +57,9 @@ Targets: the desktop app (macOS, Linux; works now), a Raspberry Pi build of the 
     make render && ./render all     # peak and RMS of every example patch (NaN, silence and runaway feedback show here)
     make deskshot / make padshot    # screens to .ppm files
     make manual                     # docs/manual.html from docs/ and the tables (words.c, tables.c, palette.c)
+    make lib / make install-lib     # libfez.a (core and screens, no SDL, MIDI or OSC), every header and fez.pc, for another
+                                    # program (fez-xr, a VR front end by Ada and Joshua Perry, merged 7 Dec 2026); no stable
+                                    # interface is promised
 
 Compile with `-ffp-contract=off` (the Makefile does): fused multiply-add changes the Lorenz results and filters between machines. The sound itself can only be judged by ear: `render` catches silence, clipping, NaN and runaway feedback, nothing more.
 
