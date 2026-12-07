@@ -23,6 +23,14 @@
 
 static char file_buf[PATCH_TEXT_BUF];
 
+/* Keys are handled with the audio locked (main.c), and the audio callback waits for that lock. A file read or write can take
+   a long time (an SD card, or the handheld's exFAT card, which has hung for seconds), so each disk call made from a key
+   handler lets go of the lock first and takes it back after: the sound plays on meanwhile. Only the synth needs the lock, and
+   nothing between the two touches it; file_buf and the Desk belong to the main thread alone. (The folder read while drawing
+   needs neither: drawing runs without the lock.) */
+static void disk_begin(Desk *d) { if (d->audio_unlock) d->audio_unlock(); }
+static void disk_end(Desk *d)   { if (d->audio_lock) d->audio_lock(); }
+
 /* ---------------------------------------------------------------- what is in each list */
 
 static const char *list_name(const Desk *d, int sub, int i) { return sub == SUB_EXAMPLES ? PATCH_TABLE[i].name : d->pat.names[i]; }
@@ -84,14 +92,20 @@ static void load_text(Desk *d, const char *name) {
 }
 
 static void load_user(Desk *d, const char *name) {
-  if (userpatch_read(d->pat.dir, name, file_buf, sizeof file_buf) < 0) { desk_say(d, "CANNOT READ THAT FILE"); return; }
+  disk_begin(d);
+  int got = userpatch_read(d->pat.dir, name, file_buf, sizeof file_buf);
+  disk_end(d);
+  if (got < 0) { desk_say(d, "CANNOT READ THAT FILE"); return; }
   load_text(d, name);
 }
 
 /* A patch file given on the command line: any path. Its name is the file name without the folder and ".fez",
    so a later Ctrl+S offers that name and saves into ~/FEZ/patches/. */
 void desk_patches_load_path(Desk *d, const char *path) {
-  if (userpatch_read_path(path, file_buf, sizeof file_buf) < 0) { desk_say(d, "CANNOT READ THAT FILE"); return; }
+  disk_begin(d);
+  int got = userpatch_read_path(path, file_buf, sizeof file_buf);
+  disk_end(d);
+  if (got < 0) { desk_say(d, "CANNOT READ THAT FILE"); return; }
   const char *base = path;
   for (const char *c = path; *c; c++) if (*c == '/' || *c == '\\') base = c + 1;    /* \ too, for Windows paths */
   char name[PATCH_NAME_MAX];
@@ -110,14 +124,19 @@ static void do_save(Desk *d) {
   for (int i = 0; i < NUM_PULSERS; i++) { was[i] = s->pulsers[i].on; if (!d->pulsers_on) s->pulsers[i].on = d->pul_was[i]; }
   int n = patchfile_write(s, &info, file_buf, sizeof file_buf);
   for (int i = 0; i < NUM_PULSERS; i++) s->pulsers[i].on = was[i];
-  if (n < 0 || userpatch_write(d->pat.dir, d->pat.name, file_buf) != 0) { desk_say(d, "SAVE FAILED"); return; }
+  disk_begin(d);                                               /* the text is made (above, from the synth); the disk needs no lock */
+  int bad = n < 0 || userpatch_write(d->pat.dir, d->pat.name, file_buf) != 0;
+  if (!bad) desk_patches_refresh(d);
+  disk_end(d);
+  if (bad) { desk_say(d, "SAVE FAILED"); return; }
 
   d->pat.info = info;
   snprintf(d->loaded_name, sizeof d->loaded_name, "%s", d->pat.name); d->loaded_user = 1;
-  desk_patches_refresh(d);
   d->pat.sub = SUB_MINE; d->pat.flen = 0; d->pat.filter[0] = '\0';
   for (int i = 0; i < d->pat.nuser; i++) if (!strcmp(d->pat.names[i], d->pat.name)) d->pat.sel[SUB_MINE] = i + 1;   /* select the saved patch (+ 1: the NEW row is first) */
-  char m[48]; snprintf(m, sizeof m, "SAVED %.38s", d->pat.name); desk_say(d, m);
+  char m[96], un[64];
+  if (desk_unapplied(d, un, sizeof un)) { snprintf(m, sizeof m, "SAVED %.30s. NOT APPLIED, SO NOT SAVED: %s", d->pat.name, un); desk_say(d, m); d->msg_until = d->now_ms + 6000; }
+  else { snprintf(m, sizeof m, "SAVED %.38s", d->pat.name); desk_say(d, m); }
 }
 
 void desk_patches_begin_save(Desk *d) {
@@ -246,14 +265,27 @@ void tab_patches_draw(Desk *d, View *v) {
   if (d->pat.mode == PAT_NAMING) { snprintf(buf, sizeof buf, "SAVE AS: %s_   Enter saves, Esc cancels", d->pat.name); view_text(v, 0, pr, buf, COL_AMB); }
   else if (d->pat.mode == PAT_CONFIRM_OVERWRITE) { snprintf(buf, sizeof buf, "\"%s\" EXISTS. Enter overwrites, Esc cancels", d->pat.name); view_text(v, 0, pr, buf, COL_RED); }
   else if (d->pat.mode == PAT_CONFIRM_NEW) view_text(v, 0, pr, "DISCARD AND START BLANK? Enter yes, Esc no", COL_RED);
-  else if (d->pat.mode == PAT_CONFIRM_DELETE) { snprintf(buf, sizeof buf, "DELETE \"%s\"? Enter deletes, Esc cancels", d->pat.names[rows[*sel]]); view_text(v, 0, pr, buf, COL_RED); }
+  else if (d->pat.mode == PAT_CONFIRM_LOAD) {
+    char un[64]; desk_unapplied(d, un, sizeof un);
+    snprintf(buf, sizeof buf, "NOT APPLIED: %s. LOAD AND LOSE THEM? Enter yes, Esc no", un); view_text(v, 0, pr, buf, COL_RED);
+  }
+  else if (d->pat.mode == PAT_CONFIRM_DELETE) { snprintf(buf, sizeof buf, "DELETE \"%s\"? Enter deletes, Esc cancels", d->pat.name); view_text(v, 0, pr, buf, COL_RED); }
 }
 
 /* ---------------------------------------------------------------- keys */
 
 static void set_sub(Desk *d, int sub) {
   d->pat.sub = sub; d->pat.flen = 0; d->pat.filter[0] = '\0';
-  if (sub == SUB_MINE) desk_patches_refresh(d);
+  if (sub == SUB_MINE) { disk_begin(d); desk_patches_refresh(d); disk_end(d); }
+}
+
+/* Load row `index` of list `sub` (its place in the full list, not the filtered one). */
+static void load_row(Desk *d, int sub, int index) {
+  if (sub == SUB_EXAMPLES) {
+    desk_patches_loaded_example(d, index);
+    desk_reload_editor(d);
+    char m[48]; snprintf(m, sizeof m, "LOADED %.36s", PATCH_TABLE[index].name); desk_say(d, m);
+  } else load_user(d, d->pat.names[index]);
 }
 
 void tab_patches_key(Desk *d, int key, int mods) {
@@ -268,16 +300,23 @@ void tab_patches_key(Desk *d, int key, int mods) {
     if (key != KEY_ENTER) return;
     if (d->pat.mode == PAT_NAMING) {
       if (!d->pat.nlen) return;
-      if (userpatch_exists(d->pat.dir, d->pat.name) && !(d->loaded_user && !strcmp(d->pat.name, d->loaded_name))) { d->pat.mode = PAT_CONFIRM_OVERWRITE; return; }
+      disk_begin(d); int exists = userpatch_exists(d->pat.dir, d->pat.name); disk_end(d);
+      if (exists && !(d->loaded_user && !strcmp(d->pat.name, d->loaded_name))) { d->pat.mode = PAT_CONFIRM_OVERWRITE; return; }
       d->pat.mode = PAT_NORMAL; do_save(d);
     } else if (d->pat.mode == PAT_CONFIRM_OVERWRITE) { d->pat.mode = PAT_NORMAL; do_save(d); }
+    else if (d->pat.mode == PAT_CONFIRM_LOAD) { d->pat.mode = PAT_NORMAL; load_row(d, d->pat.load_sub, d->pat.load_index); }
     else if (d->pat.mode == PAT_CONFIRM_NEW) {
       d->pat.mode = PAT_NORMAL;
       desk_patches_loaded_blank(d); desk_reload_editor(d); desk_say(d, "NEW BLANK PATCH");
     } else {                                                     /* delete */
       d->pat.mode = PAT_NORMAL;
-      if (n && userpatch_delete(d->pat.dir, d->pat.names[rows[*sel]]) == 0) { desk_say(d, "DELETED"); desk_patches_refresh(d); }
-      else desk_say(d, "DELETE FAILED");
+      /* the file the question named (kept in pat.name when it was asked), not whatever row is selected now: the folder is read
+         again while the question is open, so the rows may have moved */
+      disk_begin(d);
+      int ok = userpatch_delete(d->pat.dir, d->pat.name) == 0;
+      if (ok) desk_patches_refresh(d);
+      disk_end(d);
+      desk_say(d, ok ? "DELETED" : "DELETE FAILED");
     }
     return;
   }
@@ -290,12 +329,10 @@ void tab_patches_key(Desk *d, int key, int mods) {
     case KEY_BACKSPACE: if (d->pat.flen > 0) d->pat.filter[--d->pat.flen] = '\0'; break;
     case KEY_ENTER:
       if (!n) break;
-      if (is_new(rows[*sel])) desk_patches_begin_new(d);       /* the NEW row: ask, as Ctrl+N does */
-      else if (sub == SUB_EXAMPLES) {
-        desk_patches_loaded_example(d, rows[*sel]);
-        desk_reload_editor(d);
-        char m[48]; snprintf(m, sizeof m, "LOADED %.36s", PATCH_TABLE[rows[*sel]].name); desk_say(d, m);
-      } else load_user(d, d->pat.names[rows[*sel]]);
+      if (is_new(rows[*sel])) { desk_patches_begin_new(d); break; }    /* the NEW row: ask, as Ctrl+N does */
+      d->pat.load_sub = sub; d->pat.load_index = rows[*sel];
+      { char un[64]; if (desk_unapplied(d, un, sizeof un)) { d->pat.mode = PAT_CONFIRM_LOAD; break; } }   /* a load replaces the editor's text: ask first */
+      load_row(d, sub, rows[*sel]);
       break;
     case KEY_DELETE: case 'd':                                 /* 'd' arrives with Ctrl held: plain letters come through the text path */
       if (key == KEY_DELETE || (mods & MOD_CTRL)) {

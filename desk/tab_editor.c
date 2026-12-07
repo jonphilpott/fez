@@ -60,6 +60,23 @@ void desk_reload_editor(Desk *d) {
   Editor *e = ed(d);
   for (int b = 0; b < NUM_BLOCKS; b++) snprintf(e->text[b], BLOCK_SRC_MAX, "%s", d->synth->vm.blocks[b].src);
   e->cursor = 0; e->anchor = -1; e->top = 0; e->nundo = e->nredo = 0; e->typing = 0; e->cycle = 0;
+  /* Every load passes here, so the MATRIX tab lets go of the old patch's routes here too. A pick list left open while
+     adding a route (d->mtx.adding) would otherwise, on Esc, delete whatever route of the new patch sits in that row. */
+  d->mtx.mode = MTX_NORMAL; d->mtx.adding = 0; d->mtx.row = 0; d->mtx.cell = 0;
+  entry_clear(&d->mtx.in);
+}
+
+/* The blocks edited but not applied. The synth runs, and a save writes, only applied code, and a load replaces the editor's
+   text, so the Patches tab says so before either loses an edit. */
+int desk_unapplied(const Desk *d, char *out, int cap) {
+  int n = 0, k = 0;
+  if (cap > 0) out[0] = '\0';
+  for (int b = 0; b < NUM_BLOCKS; b++) {
+    if (!strcmp(d->ed.text[b], d->synth->vm.blocks[b].src)) continue;
+    if (k < cap) k += snprintf(out + k, (size_t)(cap - k), n ? " B%X" : "B%X", b);
+    n++;
+  }
+  return n;
 }
 
 /* Every block counts its runs. If the count went up since the last frame, the block ran: remember when, so the

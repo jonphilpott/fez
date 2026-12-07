@@ -56,6 +56,19 @@ void test_pad(void) {
     CHECK(!strcmp(e->text[e->blk], "DU\n"), "popup: Enter is a newline until a word has been picked");
     e->text[e->blk][0] = '\0'; e->cursor = 0; d.handheld = 1; }
 
+  /* Clear block (the editor Menu's eighth row) empties and applies this block only, and Undo brings the text back. It once
+     reloaded the editor, which emptied the undo history and threw away unapplied edits in the other blocks. */
+  { Editor *e = &d.ed;
+    vm_set_block(&s.vm, 0, "1 PITCH !"); vm_set_block(&s.vm, 1, "2 PITCH !"); desk_reload_editor(&d);
+    snprintf(e->text[1], BLOCK_SRC_MAX, "3 PITCH !");                           /* an unapplied edit in another block */
+    e->blk = 0;
+    editor_action(7);
+    CHECK(!e->text[0][0] && !s.vm.blocks[0].src[0], "Clear block empties the block and applies it");
+    CHECK(!strcmp(e->text[1], "3 PITCH !"), "Clear block keeps unapplied edits in the other blocks");
+    tab_editor_key(&d, 'z', MOD_CTRL);
+    CHECK(!strcmp(e->text[0], "1 PITCH !"), "Undo brings a cleared block back");
+    vm_set_block(&s.vm, 0, ""); vm_set_block(&s.vm, 1, ""); desk_reload_editor(&d); }
+
   /* L1 and R1 walk through every screen the handheld has (all but KEYS) and wrap round */
   int seen[TAB_COUNT] = { 0 };
   for (int i = 0; i < TAB_COUNT - 1; i++) { seen[tab()] = 1; tap(BTN_R1); }
@@ -389,6 +402,35 @@ void test_pad(void) {
     CHECK(s.mem[REG_FOLD] != before && !s.pulsers[0].on, "the registers are back to the defaults and the pulsers are off");
   }
 
+  /* Loading a patch replaces the editor's text, so with an edit not yet applied it asks first; with none it loads at once */
+  {
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_PATCHES;
+    d.pat.sub = SUB_EXAMPLES; d.pat.flen = 0; d.pat.filter[0] = '\0'; d.pat.sel[SUB_EXAMPLES] = 1;
+    snprintf(d.ed.text[2], BLOCK_SRC_MAX, "1 PITCH !");                          /* typed into B2, never applied */
+    char un[64];
+    CHECK(desk_unapplied(&d, un, sizeof un) == 1 && !strcmp(un, "B2"), "the unapplied block is found");
+    tap(BTN_A);
+    CHECK(d.pat.mode == PAT_CONFIRM_LOAD && strcmp(d.loaded_name, "(blank)") == 0, "a load with an unapplied edit asks first and loads nothing yet");
+    pad_draw(&pad);
+    tap(BTN_B);
+    CHECK(d.pat.mode == PAT_NORMAL && !strcmp(d.ed.text[2], "1 PITCH !"), "B says no and keeps the edit");
+    tap(BTN_A); tap(BTN_A);
+    CHECK(d.pat.mode == PAT_NORMAL && strcmp(d.loaded_name, PATCH_TABLE[1].name) == 0, "A says yes and loads the patch");
+    tap(BTN_A);
+    CHECK(d.pat.mode == PAT_NORMAL, "with nothing unapplied a load does not ask");
+    /* a load while the matrix is half-way through adding a route: Esc there must not delete one of the new patch's routes */
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_MATRIX;
+    d.mtx.row = s.nroutes; desk_key(&d, KEY_ENTER, 0);                     /* the "+" row: a new route, its source list open */
+    CHECK(d.mtx.mode == MTX_PICK_SRC && d.mtx.adding, "Enter on + opens the source list");
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_PATCHES;
+    tap(BTN_A);
+    int loaded = s.nroutes;
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_MATRIX;
+    desk_key(&d, KEY_ESC, 0);
+    CHECK(s.nroutes == loaded && !d.mtx.adding, "a load ends the half-made route, and Esc then deletes nothing");
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
+  }
+
   /* the desktop palette (F3 in the editor): typed letters find a word in any list, Enter puts it in, Esc closes */
   { static Desk dd; static Pad dp; static uint32_t big[1024 * 600];
     desk_init(&dd, &s); desk_set_canvas(&dd, big, 1024, 600);
@@ -404,6 +446,12 @@ void test_pad(void) {
     pad_desk_text(&dp, 'c'); pad_desk_text(&dp, 'o'); pad_desk_text(&dp, 'l');
     pad_desk_key(&dp, KEY_ENTER, 0);
     CHECK(!strcmp(dd.ed.text[dd.ed.blk], "CUTOFF COLOUR "), "COL finds COLOUR in another list");
+    { char keep[BLOCK_SRC_MAX];                                         /* a nearly full block takes a whole word or none of it */
+      memset(keep, '1', BLOCK_SRC_MAX - 4); keep[BLOCK_SRC_MAX - 4] = 0;
+      snprintf(dd.ed.text[dd.ed.blk], BLOCK_SRC_MAX, "%s", keep); dd.ed.cursor = (int)strlen(keep);
+      pad_desk_text(&dp, 'c'); pad_desk_text(&dp, 'u'); pad_desk_key(&dp, KEY_ENTER, 0);
+      CHECK(!strcmp(dd.ed.text[dd.ed.blk], keep), "a word that does not fit is not put in by halves");
+      dd.ed.text[dd.ed.blk][0] = 0; dd.ed.cursor = 0; }
     CHECK(!pad_desk_key(&dp, KEY_ENTER, MOD_CTRL), "Ctrl keys still go to the editor");
     pad_desk_key(&dp, KEY_ESC, 0);
     CHECK(!dp.pal && !pad_desk_text(&dp, 'x'), "Esc closes it, and typing goes to the editor again");

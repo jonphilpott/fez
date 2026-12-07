@@ -22,7 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define LIST_MAX 80                     /* the longest pick list: 34 sources, 66 parameters */
+#define LIST_MAX MAX_LIST               /* the longest pick list (70 parameters, 35 sources): the same cap as d->pars */
 #define WEIGHT_STEP 256
 #define WEIGHT_COARSE 4096
 

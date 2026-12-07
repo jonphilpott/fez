@@ -13,7 +13,8 @@
                       REL2C  an endless encoder, "two's complement": 1 is one step up, 127 one step down
                     (controllers name these differently: check which one yours sends; the LAST MESSAGE line shows it)
      OSC PORT       the UDP port other programs on this machine send OSC to (see desk_osc_packet); 0 is off
-   Notes on any heard channel play the keyboard device (fez_note_on), as the computer keys and the handheld's stick do.
+   MIDI notes play nothing (taken out 6 Dec 2026 until it is decided how a MIDI keyboard should play FEZ); the page still
+   shows them on its LAST MESSAGE line.
 
    This file has no system calls: the platform layer (main.c, midi.c) lists the devices into the Desk, opens what is
    chosen, saves the Setup as text (setup_write / setup_read here) and hands over the MIDI bytes as they arrive. */
@@ -106,7 +107,7 @@ static void handle(Desk *d, int status, int d1, int d2) {
   if (type == 0xB0) snprintf(d->midi_last, sizeof d->midi_last, "CC %d = %d  ch %d%s", d1, d2, ch, heard ? "" : " (not heard)");
   else if (type == 0x90 || type == 0x80) {
     regview_fmt_note(note, sizeof note, d1 * 256);
-    snprintf(d->midi_last, sizeof d->midi_last, "NOTE %s %s vel %d  ch %d%s", note, type == 0x90 && d2 ? "on" : "off", d2, ch, heard ? "" : " (not heard)");
+    snprintf(d->midi_last, sizeof d->midi_last, "NOTE %s %s vel %d  ch %d (not used)", note, type == 0x90 && d2 ? "on" : "off", d2, ch);
   } else snprintf(d->midi_last, sizeof d->midi_last, "status %02X  ch %d", status, ch);
   /* MIDI learn: Enter on a pot's row of the MIDI MAP tab, then the first CC that arrives, whatever its number or channel,
      becomes that pot's CC. The message then goes on as normal below, so the knob moves the pot at once (if its channel is heard). */
@@ -116,11 +117,9 @@ static void handle(Desk *d, int status, int d1, int d2) {
     if (d->setup_apply) d->setup_apply(d, SETUP_SAVE);                       /* only marks it to be saved: main.c writes the file later, outside the audio lock */
   }
   if (!heard) return;
-  /* 2) notes: a note-on with velocity 0 is a note-off (many devices send it that way) */
-  if (type == 0x90 && d2 > 0) fez_note_on(s, d1);
-  else if (type == 0x80 || type == 0x90) fez_note_off(s, d1);
-  else if (type == 0xB0) {
-    if (d1 == 120 || d1 == 123) fez_all_notes_off(s);                       /* "all sound off" and "all notes off" */
+  /* 2) notes play nothing for now: how a MIDI keyboard should play FEZ (the KEYS tab's modes, colours, swell) is not yet
+        decided, and no support is better than support that ignores those modes. Only CCs act. */
+  if (type == 0xB0) {
     /* 3) the pulsers set to this CC fire on the next tick, as OSC's /fez/pulse and TRIG do. A value of 0 is a button's
           release and is ignored, so one press fires once. */
     for (int i = 0; i < NUM_PULSERS; i++)

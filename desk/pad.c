@@ -95,6 +95,9 @@ static void insert_hand(Pad *p, const char *w, int stmt) {
 
 static void insert_word(Pad *p, const char *w) {
   p->num_replace = 0;                                                   /* a word went in: the dial no longer stands for the lit number */
+  /* The word goes in a character at a time, and the editor refuses each character once the block's text is full, so check
+     first that the word and its two separators fit: otherwise half a word (CUTO) would go in. */
+  if ((int)(strlen(p->d->ed.text[p->d->ed.blk]) + strlen(w)) + 2 >= BLOCK_SRC_MAX - 1) { desk_say(p->d, "BLOCK TEXT IS FULL"); return; }
   if (p->d->handheld) insert_hand(p, w, ends_statement(w));
   else insert_token(p, w, ends_statement(w));
 }
@@ -177,7 +180,15 @@ static const char *menu_label(const Pad *p, int row) {
 
 static void run_action(Pad *p, const Action *a) {
   Desk *d = p->d;
-  if (!a->key) { vm_set_block(&d->synth->vm, d->ed.blk, ""); desk_reload_editor(d); desk_say(d, "BLOCK CLEARED"); return; }   /* Clear block */
+  if (!a->key) {                                                          /* Clear block */
+    /* Select the whole block and delete it as the editor would, so Undo brings it back, then apply. (It used to set the block
+       and reload the editor, which emptied the undo history and threw away unapplied edits in every other block.) */
+    d->ed.anchor = 0; d->ed.cursor = (int)strlen(d->ed.text[d->ed.blk]);
+    desk_key(d, KEY_BACKSPACE, 0);
+    desk_key(d, KEY_ENTER, MOD_CTRL);
+    desk_say(d, "BLOCK CLEARED (UNDO BRINGS IT BACK)");
+    return;
+  }
   if (a->key == KEY_F3) { p->pal = 1; p->ref = 1; p->psel = 0; return; }   /* Reference: the palette with each word's help, as F3 gives on the desktop */
   if (a->text) desk_text(d, a->key); else desk_key(d, a->key, a->mods);
 }
@@ -361,13 +372,15 @@ static const char *const HELP_LINES[] = {
   "           opens it there, to change it",
   "Patches    load, save (X), delete (B)",
   "Control    every register, in units",
-  "Devices    cellular, Lorenz, quantiser,",
-  "           Turing and delay",
+  "Devices    Lorenz, cellular, Turing,",
+  "           quantiser (L2/R2: page)",
+  "Delay      tape delay, spring or Fezverb",
   "Buffer     the tape and its voices",
   "Pulsers    four timers that run blocks",
   "Sequencer  eight steps",
   "Matrix     modulation routes",
-  "Play       A B X Y fire the pulsers",
+  "Sticks     the left stick and D-pad play;",
+  "           A B X Y fire pulsers P0 to P3",
   "Scope      the output waveform",
 };
 #define HELP_N ((int)(sizeof HELP_LINES / sizeof *HELP_LINES))
@@ -770,6 +783,8 @@ static void draw_confirm(Pad *p) {
   switch (d->pat.mode) {
     case PAT_CONFIRM_NEW:       title = "START A BLANK PATCH?"; line1 = "This patch will be discarded."; line2 = "Unsaved changes are lost."; break;
     case PAT_CONFIRM_DELETE:    title = "DELETE PATCH?"; snprintf(buf, sizeof buf, "\"%.30s\"", d->pat.name); line1 = buf; line2 = "It cannot be brought back."; break;
+    case PAT_CONFIRM_LOAD:      title = "LOAD PATCH?"; { char un[40]; desk_unapplied(d, un, sizeof un); snprintf(buf, sizeof buf, "Unapplied: %.17s", un);   /* fits the 192-pixel box */ }
+                                line1 = buf; line2 = "Loading loses these edits."; break;
     case PAT_CONFIRM_OVERWRITE: title = "REPLACE PATCH?"; snprintf(buf, sizeof buf, "\"%.30s\"", d->pat.name); line1 = buf; line2 = "A patch with that name exists."; break;
     default: return;
   }

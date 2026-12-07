@@ -88,7 +88,7 @@
   <li><b>LAYOUT</b>: which of the five layouts the desktop starts in. It too shows at once, and <b>Ctrl+Tab</b> still moves between layouts without changing it.</li>
   <li><b>AUDIO OUTPUT</b>: the sound devices. <b>Enter</b> on one sends the sound there; <b>default</b> follows whatever the system uses. If the saved device is missing when FEZ starts, for example because it is unplugged, the sound goes to the default instead.</li>
   <li><b>BUFFER</b>: how many frames of sound the computer is given at a time, 512 unless you change it. <b>Left</b> halves it and <b>Right</b> doubles it, from 64 to 8192, and the sound restarts on the new size at once. A smaller buffer cuts the delay between a key and its sound; a larger one gives a sound driver more slack, which stops the crackle some drivers make when the buffer is short (a Raspberry Pi's headphone socket is one). The handheld has no F2 page: edit the line <code>buffer 512</code> in <code>setup.txt</code>, to a power of two.</li>
-  <li><b>MIDI INPUT</b>: the MIDI devices. <b>Enter</b> on one listens to it, and <b>none</b> stops listening. Notes play the <a href="#keyboard">keyboard device</a>, just as the KEYS tab does, so <code>KBNOTE</code>, <code>KBGATE</code> and the <code>KBPUL</code> pulsers follow them.</li>
+  <li><b>MIDI INPUT</b>: the MIDI devices. <b>Enter</b> on one listens to it, and <b>none</b> stops listening. FEZ listens to controllers (CCs) only: MIDI notes do not play it yet. The LAST MESSAGE line still shows them.</li>
   <li><b>CHANNEL</b>: <b>Left</b> and <b>Right</b> choose the MIDI channel FEZ hears, 1 to 16, or every one.</li>
   <li><b>OSC</b> has a block of its own, with three rows:
     <ul>

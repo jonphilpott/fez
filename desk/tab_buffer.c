@@ -285,7 +285,8 @@ void tab_buffer_text(Desk *d, int ch) {
       fez_reg_write(s, REG_GTRIG, 1 << d->bf.voice); break;                                   /* GTRIG */
     case 's': case 'S': fez_reg_write(s, REG_GSTOP, 1 << d->bf.voice); break;                  /* GSTOP */
     case 'r': case 'R': fez_reg_write(s, REG_BWTRIG, 1); desk_say(d, "RECORDING ONE-SHOT"); break;   /* BWTRIG */
-    case 'f': case 'F': fez_reg_write(s, REG_BWMODE, s->mem[REG_BWMODE] == 0 ? 1 : 0); desk_say(d, s->mem[REG_BWMODE] ? "HEAD RUNNING" : "HEAD FROZEN"); break;
+    case 'f': case 'F':                                         /* by what the head is doing (BWSTAT), not BWMODE: after a one-shot it is frozen with BWMODE still 1 */
+      fez_reg_write(s, REG_BWMODE, fez_reg_read(s, REG_BWSTAT) == 0 ? 1 : 0); desk_say(d, s->mem[REG_BWMODE] ? "HEAD RUNNING" : "HEAD FROZEN"); break;
     case 'c': case 'C': fez_clear_buffer(s); desk_say(d, "TAPE CLEARED"); break;
     default: break;
   }

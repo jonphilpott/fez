@@ -1,11 +1,13 @@
 /* The F2 setup page's two jobs that need no hardware: the settings survive a write and read back, and MIDI bytes do the
-   right thing (notes play the keyboard device, CCs move the pots in each of the three modes). The device code itself
+   right thing (notes play nothing for now, CCs move the pots in each of the three modes). The device code itself
    (midi.c) talks to the operating system and is not built into the tests. */
 #include "patchfile.h"
 #include <stdio.h>
 #include <string.h>
 #include "desk.h"
 #include "test.h"
+#include "wavrec.h"
+#include <stdlib.h>
 
 static FezSynth s;
 static Desk d;
@@ -31,17 +33,19 @@ void test_setup(void) {
   setup_read(&b, "FEZ SETUP 1\nbuffer 1000\n"); CHECK(b.audio_buf == AUDIO_BUF_DEFAULT, "a buffer that is not a power of two is ignored");
   CHECK(!strcmp(b.osc_out_host, "127.0.0.1") && b.osc_out_port == OSC_OUT_PORT, "with no oscout line it sends to this computer");
 
-  /* 2) notes, with running status (the second note has no status byte) and a clock tick in the middle of a message */
+  /* 2) notes play nothing for now, but are shown; running status (the second note has no status byte) and a clock tick in the
+        middle of a message are still read right */
   unsigned char on[] = { 0x90, 60, 100, 64, 100 };
-  send(on, 3);  CHECK(s.mem[REG_KBGATE] == 1 && s.mem[REG_KBNOTE] == 60 * 256, "note on plays the keyboard device");
-  send(on + 3, 2); CHECK(s.mem[REG_KBNOTE] == 64 * 256, "running status: data bytes alone reuse the last status");
+  send(on, 3);  CHECK(s.mem[REG_KBGATE] == 0 && !s.gate_hold && strstr(d.midi_last, "NOTE C4 on") && strstr(d.midi_last, "not used"), "a note on is shown and plays nothing");
+  send(on + 3, 2); CHECK(strstr(d.midi_last, "NOTE E4 on") != NULL, "running status: data bytes alone reuse the last status");
   unsigned char off[] = { 0x80, 64, 0, 0x90, 0xF8, 60, 0 };
-  send(off, 7); CHECK(s.mem[REG_KBGATE] == 0, "note off, and note on with velocity 0, let go (a clock byte mid-message is skipped)");
+  send(off, 7); CHECK(strstr(d.midi_last, "NOTE C4 off") != NULL, "note on with velocity 0 reads as off (a clock byte mid-message is skipped)");
 
-  /* 3) the channel: set to 2, a message on channel 1 is shown but not played */
-  d.setup.chan = 2;
-  send(on, 3);  CHECK(s.mem[REG_KBGATE] == 0 && strstr(d.midi_last, "not heard"), "another channel is ignored, and the page says so");
-  d.setup.chan = 0;
+  /* 3) the channel: set to 2, a CC on channel 1 is shown but does nothing */
+  d.setup.chan = 2; d.setup.pot[3].cc = 7; d.setup.pot[3].mode = CC_ABS; fez_set_pot(&s, 3, 0);
+  unsigned char vol[] = { 0xB0, 7, 127 };
+  send(vol, 3); CHECK(fez_reg_read(&s, REG_MP3) == 0 && strstr(d.midi_last, "not heard"), "another channel is ignored, and the page says so");
+  d.setup.chan = 0; d.setup.pot[3].cc = -1;
 
   /* 4) CCs move pots: absolute, and the two kinds of encoder */
   d.setup.pot[0].cc = 74; d.setup.pot[0].mode = CC_ABS;
@@ -152,4 +156,15 @@ void test_setup(void) {
   s.vm.pending = 0; desk_key(&d, '7', MOD_CTRL); CHECK(s.vm.pending == 1, "Ctrl+7 fires P0");
   s.vm.pending = 0; desk_key(&d, '0', MOD_CTRL); CHECK(s.vm.pending == 8, "Ctrl+0 fires P3");
   s.vm.pending = 0; desk_key(&d, '8', MOD_CTRL); desk_key(&d, '9', MOD_CTRL); CHECK(s.vm.pending == 6, "Ctrl+8 and Ctrl+9 fire P1 and P2");
+
+  /* 8) a recording stops at the WAV format's 4 GB rather than wrap its sizes round. The count starts just short of the limit,
+        so the test writes a few bytes, not 4 GB. */
+  { char path[600]; static float lr[2 * 100]; WavRec w;
+    snprintf(path, sizeof path, "%s/fez_test_limit.wav", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
+    CHECK(wavrec_start(&w, path, FEZ_SAMPLE_RATE) == 0, "a test recording opens");
+    w.frames = WAVREC_MAX_FRAMES - 10;
+    CHECK(wavrec_write(&w, lr, 100) == 1 && w.frames == WAVREC_MAX_FRAMES, "the write that reaches 4 GB says the file is full and stops there");
+    CHECK(wavrec_write(&w, lr, 100) == 1 && w.frames == WAVREC_MAX_FRAMES, "and writes nothing more");
+    CHECK(36 + w.frames * 6 <= 0xFFFFFFFFul, "the sizes in the header still fit in 32 bits");
+    wavrec_stop(&w); remove(path); }
 }

@@ -126,7 +126,7 @@ enum { DEV_LORENZ, DEV_CELLULAR, DEV_TURING, DEV_QUANTISER, DEV_DELAY, DEV_KEYS,
 #define LZ_HIST 400                                       /* points of the Lorenz trace */
 enum { MTX_NORMAL, MTX_PICK_SRC, MTX_PICK_DST, MTX_ADJUST, MTX_TYPE };   /* the MATRIX tab's modes */
 enum { SUB_MINE, SUB_EXAMPLES };               /* the Patches tab's two lists, in tab order */
-enum { PAT_NORMAL, PAT_NAMING, PAT_CONFIRM_DELETE, PAT_CONFIRM_OVERWRITE, PAT_CONFIRM_NEW };
+enum { PAT_NORMAL, PAT_NAMING, PAT_CONFIRM_DELETE, PAT_CONFIRM_OVERWRITE, PAT_CONFIRM_NEW, PAT_CONFIRM_LOAD };
 #define MAX_USER_PATCHES 512
 
 typedef struct Desk {
@@ -185,7 +185,8 @@ typedef struct Desk {
     int sub;                                 /* SUB_MINE or SUB_EXAMPLES */
     int sel[2];                              /* selected row in each list (index into the filtered list) */
     char filter[32]; int flen;               /* typed letters that narrow the list */
-    int mode;                                /* PAT_NORMAL, PAT_NAMING, PAT_CONFIRM_DELETE, PAT_CONFIRM_OVERWRITE, PAT_CONFIRM_NEW */
+    int mode;                                /* PAT_NORMAL, PAT_NAMING, or one of the PAT_CONFIRM_ questions */
+    int load_sub, load_index;                /* PAT_CONFIRM_LOAD: the patch to load on yes (a list and its row in the full list) */
     char name[PATCH_NAME_MAX]; int nlen;     /* the name being typed for a save */
     char dir[512];                           /* where user patches live ("" = nowhere: saving is off) */
     char names[MAX_USER_PATCHES][PATCH_NAME_MAX]; int nuser;
@@ -231,6 +232,10 @@ typedef struct Desk {
   void (*setup_apply)(struct Desk *d, int what);    /* ... and acts on a change: SETUP_AUDIO reopens the output, SETUP_MIDI the input; both save */
   void (*clip_set)(const char *text);
   int  (*clip_get)(char *buf, int max);      /* copies the clipboard text into buf; returns its length */
+  /* Let go of the audio lock and take it again (may be NULL: tests, and start-up before the audio opens). The Patches tab wraps
+     each disk call in a key handler with them, so a slow card stalls only the screen, never the sound (see disk_begin). */
+  void (*audio_unlock)(void);
+  void (*audio_lock)(void);
 } Desk;
 
 /* A drawing area for one tab: pixel box, and the same box in character cells. */
@@ -261,6 +266,7 @@ const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (on
 void desk_fire_gate(Desk *d);
 void desk_toggle_pulsers(Desk *d);
 void desk_reload_editor(Desk *d);            /* after a patch load: take every block's source from the synth */
+int desk_unapplied(const Desk *d, char *out, int cap);   /* blocks whose text differs from the code that runs: how many, and "B3 B5" in out */
 void desk_patches_refresh(Desk *d);          /* re-read the user patch folder */
 void desk_patches_load_path(Desk *d, const char *path);   /* load a patch file from anywhere (the command line) */
 void desk_patches_begin_save(Desk *d);       /* Ctrl+S: ask for a name */

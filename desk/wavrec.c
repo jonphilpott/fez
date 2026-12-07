@@ -4,7 +4,8 @@
    recording ends, so we write the header with zero lengths first and come back to fill the real sizes in at stop. If the app
    crashes mid-take the sizes stay zero; most editors still open such a file, and the audio is all there.
 
-   ponytail: the size fields are 32-bit, so a take stops being valid at 4 GB (about 3.9 hours of 48 kHz stereo). */
+   The size fields are 32-bit, so a take can hold WAVREC_MAX_FRAMES (4 GB); wavrec_write stops there and says so, and main.c ends
+   the take, rather than write a file whose sizes have wrapped round. */
 #include "wavrec.h"
 #include <math.h>
 
@@ -46,6 +47,8 @@ int wavrec_start(WavRec *w, const char *path, int rate) {
 
 int wavrec_write(WavRec *w, const float *lr, int frames) {
   unsigned char buf[512 * FRAME_BYTES];
+  int full = 0;
+  if ((unsigned long)frames > WAVREC_MAX_FRAMES - w->frames) { frames = (int)(WAVREC_MAX_FRAMES - w->frames); full = 1; }   /* written that way round, nothing can overflow */
   while (frames > 0) {
     int chunk = frames < 512 ? frames : 512;
     for (int i = 0; i < chunk; i++) {
@@ -62,7 +65,7 @@ int wavrec_write(WavRec *w, const float *lr, int frames) {
     w->frames += (unsigned long)chunk;
     lr += 2 * chunk; frames -= chunk;
   }
-  return 0;
+  return full;
 }
 
 int wavrec_stop(WavRec *w) {

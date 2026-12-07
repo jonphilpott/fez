@@ -107,14 +107,16 @@ static void audio_cb(void *user, Uint8 *stream, int len) {
   cpu_peak = (float)peak;
 }
 
-/* Move whatever the audio thread has queued into the file. Called often from the main loop; returns 0 unless the disk failed. */
+/* Move whatever the audio thread has queued into the file. Called often from the main loop; returns 0, -1 if the disk failed,
+   or 1 if the file reached the WAV format's 4 GB limit. */
 static int rec_drain(void) {
   int ok = 0;
   unsigned t = (unsigned)SDL_AtomicGet(&rec_tail), h = (unsigned)SDL_AtomicGet(&rec_head);   /* unsigned: see audio_cb */
   while (t != h) {
     unsigned n = h - t, start = t & (REC_RING - 1);
     if (n > REC_RING - start) n = REC_RING - start;          /* stop at the end of the ring; the next pass takes the wrapped part */
-    if (wavrec_write(&wav, rec_ring + start, (int)(n / 2)) != 0) ok = -1;          /* n counts floats; a frame is two */
+    int r = wavrec_write(&wav, rec_ring + start, (int)(n / 2));                    /* n counts floats; a frame is two */
+    if (r < 0) ok = -1; else if (r > 0 && ok == 0) ok = 1;
     t += n;
   }
   SDL_AtomicSet(&rec_tail, (int)t);
@@ -147,14 +149,15 @@ static void rec_start(void) {
 
 static void rec_stop(void) {
   SDL_LockAudioDevice(dev); rec_on = 0; SDL_UnlockAudioDevice(dev);     /* after this the audio thread no longer touches the ring */
-  int bad = rec_drain();
+  int bad = rec_drain(), full = wav.frames >= WAVREC_MAX_FRAMES;       /* full: the take reached the WAV format's 4 GB */
+  if (bad > 0) bad = 0;                                                /* (1 means full, which is not a failure) */
   unsigned long frames = wav.frames; int drops = SDL_AtomicGet(&rec_drops);
   if (wavrec_stop(&wav) != 0) bad = -1;
   desk.recording = 0;
   int secs = (int)(frames / FEZ_SAMPLE_RATE);
   char m[200];
   if (bad) snprintf(m, sizeof m, "RECORDING FAILED: DISK FULL OR UNWRITABLE");
-  else snprintf(m, sizeof m, "SAVED %d:%02d to FEZ/recordings/%s%s", secs / 60, secs % 60, rec_file, drops ? " (SOME SAMPLES LOST)" : "");
+  else snprintf(m, sizeof m, "%s %d:%02d to FEZ/recordings/%s%s", full ? "4 GB, THE MOST A WAV HOLDS: SAVED" : "SAVED", secs / 60, secs % 60, rec_file, drops ? " (SOME SAMPLES LOST)" : "");
   desk_say(&desk, m); desk.msg_until = desk.now_ms + 8000;
 }
 
@@ -278,6 +281,12 @@ static void run_bench(void) {
   desk_say(&desk, m);
   fprintf(stderr, "speed test (%s): %.2fx real time\n", BENCH_PATCH, desk.bench_score);
 }
+
+/* The Patches tab lets go of the audio lock around its disk calls (see disk_begin in tab_patches.c). They are only ever called
+   from inside a locked key handler, so the lock is always held when audio_unlock runs. (The one exception, the patch named on
+   the command line, loads before the audio opens: dev is still 0 then, and SDL ignores both calls on device 0.) */
+static void audio_unlock(void) { SDL_UnlockAudioDevice(dev); }
+static void audio_lock(void) { SDL_LockAudioDevice(dev); }
 
 /* The system clipboard, for the editor's copy, cut and paste. */
 static void clip_set(const char *text) { SDL_SetClipboardText(text); }
@@ -549,6 +558,7 @@ int main(int argc, char **argv) {
   else pad_palette_init(&pad, &desk);                        /* the desktop uses only the pad's palette of words (F3 in the editor) */
   desk.scope = scope_ring; desk.scope_head = &scope_head;
   desk.clip_set = clip_set; desk.clip_get = clip_get;
+  desk.audio_unlock = audio_unlock; desk.audio_lock = audio_lock;
   {                                                           /* one visible folder: ~/FEZ/patches/ and ~/FEZ/recordings/ (easy to find, back up and share) */
 #ifdef _WIN32
     const char *home = getenv("USERPROFILE");              /* C:\Users\<name>: Windows has no HOME. Forward slashes work in Windows paths. */
@@ -787,7 +797,7 @@ int main(int argc, char **argv) {
     }
     if (desk.rec_toggle) { desk.rec_toggle = 0; if (desk.recording) rec_stop(); else rec_start(); }
     if (desk.recording) {
-      if (rec_drain() != 0) rec_stop();                       /* the disk failed: stop rather than keep losing audio */
+      if (rec_drain() != 0) rec_stop();                       /* the disk failed, or the file reached 4 GB: stop rather than keep losing audio */
       else desk.rec_secs = (double)wav.frames / FEZ_SAMPLE_RATE;
     }
 

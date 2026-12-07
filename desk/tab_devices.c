@@ -12,7 +12,7 @@
    QUANTISER a piano keyboard: the keys lit are the notes of the scale over the root. When ON, the pitch the voice hears
              snaps to the nearest lit key. The PITCH register itself is left alone.
 
-   DELAY     (also holds the spring reverb's settings, SPRING MIX to SPRING WIDTH) the output tape delay: every sound, including the buffer's return, goes through it (then the spring, then the
+   DELAY     (a tab of its own; also holds the reverb's settings, SPRING MIX to SPRING TYPE, the spring or Fezverb) the output tape delay: every sound, including the buffer's return, goes through it (then the spring, then the
              compressor). The picture is the train of echoes it makes: one bar per repeat, each as tall as the feedback
              leaves it. TIME and FEEDBACK are the echo; DAMPING is the lowpass each echo passes through (lower = duller);
              WOBBLE is the tape's wandering speed (it bends the pitch of the echoes); NOISE is tape hiss written into
