@@ -155,7 +155,7 @@ static void rec_stop(void) {
   if (wavrec_stop(&wav) != 0) bad = -1;
   desk.recording = 0;
   int secs = (int)(frames / FEZ_SAMPLE_RATE);
-  char m[200];
+  char m[224];                                                         /* the longest message (214) fits, so gcc sees no truncation; desk_say cuts it to fit */
   if (bad) snprintf(m, sizeof m, "RECORDING FAILED: DISK FULL OR UNWRITABLE");
   else snprintf(m, sizeof m, "%s %d:%02d to FEZ/recordings/%s%s", full ? "4 GB, THE MOST A WAV HOLDS: SAVED" : "SAVED", secs / 60, secs % 60, rec_file, drops ? " (SOME SAMPLES LOST)" : "");
   desk_say(&desk, m); desk.msg_until = desk.now_ms + 8000;

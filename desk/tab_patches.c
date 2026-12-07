@@ -134,7 +134,7 @@ static void do_save(Desk *d) {
   snprintf(d->loaded_name, sizeof d->loaded_name, "%s", d->pat.name); d->loaded_user = 1;
   d->pat.sub = SUB_MINE; d->pat.flen = 0; d->pat.filter[0] = '\0';
   for (int i = 0; i < d->pat.nuser; i++) if (!strcmp(d->pat.names[i], d->pat.name)) d->pat.sel[SUB_MINE] = i + 1;   /* select the saved patch (+ 1: the NEW row is first) */
-  char m[96], un[64];
+  char m[136], un[64];                                          /* m holds the longest message (129) so gcc sees no truncation; desk_say cuts it to fit */
   if (desk_unapplied(d, un, sizeof un)) { snprintf(m, sizeof m, "SAVED %.30s. NOT APPLIED, SO NOT SAVED: %s", d->pat.name, un); desk_say(d, m); d->msg_until = d->now_ms + 6000; }
   else { snprintf(m, sizeof m, "SAVED %.38s", d->pat.name); desk_say(d, m); }
 }
