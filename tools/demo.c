@@ -134,15 +134,39 @@ static void draw_caption(double t) {
 int main(int argc, char **argv) {
   if (argc < 2) { fprintf(stderr, "usage: demo OUT_DIR [audio]\n"); return 1; }
   const char *dir = argv[1]; int audio_only = 0, grain = 0;
-  for (int i = 2; i < argc; i++) { if (!strcmp(argv[i], "audio")) audio_only = 1; if (!strcmp(argv[i], "grainkrell")) grain = 1; }
+  const char *file = NULL;                                   /* a saved patch to play as it is: ./demo OUT_DIR some.fez */
+  for (int i = 2; i < argc; i++) {
+    size_t n = strlen(argv[i]);
+    if (!strcmp(argv[i], "audio")) audio_only = 1;
+    if (!strcmp(argv[i], "grainkrell")) grain = 1;
+    if (n > 4 && !strcmp(argv[i] + n - 4, ".fez")) file = argv[i];
+  }
   char path[600];
+
+  /* a patch file is read whole into memory, as the app does (patchfile_read takes text, not a file) */
+  static char text[1 << 16]; PatchInfo finfo;
+  if (file) {
+    FILE *fp = fopen(file, "rb");
+    if (!fp) { perror(file); return 1; }
+    size_t n = fread(text, 1, sizeof text - 1, fp); fclose(fp); text[n] = 0;
+  }
 
   /* ---- the timeline ---- */
   const char *BELLS = "\\ a slow note\n5 RND 5 + 13 COLOUR C2 8 ST + + PITCH !\n1 GATE !";
   const char *LOOP  = "\\ let the loop remember\n25000 DLYFB !\n20000 DLYMIX !";
   const char *CHAOS = "\\ a dark bed, moved by chaos\n13000 MDLVL !\nLZX MDCUT 9000 ROUTE\nLZZ CUTOFF 5000 ROUTE";
   const char *PAST  = "\\ the past comes back\n20000 MIXBF !";
-  if (grain) {
+  if (file) {
+    /* a saved patch: no typing, only a tour. Every 6 s the middle tile changes and the editor shows the next block;
+       the caption is the patch's name (set after loading, below). */
+    static const int TOUR[4][2] = { { TAB_BUFFER, 0 }, { TAB_DEVICES, DEV_CELLULAR }, { TAB_DELAY, 0 }, { TAB_MATRIX, 0 } };
+    for (int i = 0; i < 4; i++) {
+      double t = 3.0 + 6.0 * i;
+      add(i ? t : 0.0, S_TAB, TOUR[i][0], 0, NULL, 0);
+      if (TOUR[i][0] == TAB_DEVICES) add(t, S_DEVPAGE, TOUR[i][1], 0, NULL, 0);
+      add(i ? t : 0.0, S_BLOCK, i, 0, NULL, 0);
+    }
+  } else if (grain) {
     /* Grainkrell: the patch is loaded as it ships; the performance is only what the viewer should notice, in this order */
     add(0.0, S_TAB, TAB_BUFFER, 0, NULL, 0); add(0.0, S_REG, REG_LZRATE, 10000, NULL, 0);
     add(3.0, S_CAPTION, 0, 0, "a drone, written onto tape", 0);
@@ -180,7 +204,10 @@ int main(int argc, char **argv) {
   fez_init(&synth, 7);
   desk_init(&desk, &synth);                    /* desk_init starts from a blank patch, so the piece is loaded after it */
   char err[200]; PatchInfo info;
-  if (grain) fez_load_patch(&synth, 13);       /* 13 = Grainkrell, the last example */
+  if (file) {
+    if (patchfile_read(&synth, text, &finfo, err, sizeof err) != 0) { fprintf(stderr, "%s: %s\n", file, err); return 1; }
+    add(3.0, S_CAPTION, 0, 0, finfo.name, 0);
+  } else if (grain) fez_load_patch(&synth, 13);       /* 13 = Grainkrell, the last example */
   else if (patchfile_read(&synth, PIECE, &info, err, sizeof err) != 0) { fprintf(stderr, "piece: %s\n", err); return 1; }
   desk.scope = ring; desk.scope_head = &head;
   desk_reload_editor(&desk);
@@ -194,7 +221,7 @@ int main(int argc, char **argv) {
   L->rect[2] = (Frac){ 56, 655, 944, 807 }; L->tab[2] = TAB_SCOPE;
   desk.layout = 0; desk.focus = 0;
   desk_set_canvas(&desk, px, W, H);          /* again: lays the tiles out */
-  if (!grain) for (int i = 0; i < NUM_PULSERS; i++) synth.pulsers[i].on = 0;
+  if (!grain && !file) for (int i = 0; i < NUM_PULSERS; i++) synth.pulsers[i].on = 0;
   desk.now_ms = 1000;
 
   FILE *vid = NULL;
