@@ -6,18 +6,20 @@
 
 /* ---------------------------------------------------------------- sizes */
 
-/* The picture is the screen divided by a scale. The scale is chosen so the picture is at least 400x600:
-     1) how many times 400x600 fits in the screen;
-     2) from 2 up, whole numbers only, so every pixel of the font is the same size (3 on a 1920x1280 or 1920x1200 tablet);
-     3) below 2 (a window on a computer) the fraction is kept, so a 600x900 window shows the tablet's 400 wide picture
-        at 1.5 rather than a different picture at 1. */
+/* The picture is the screen divided by a scale: how many whole times 400x600 fits in it (3 on a 1920x1280 or
+   1920x1200 tablet), and at least 1. Whole numbers only, so every pixel of the font is the same size: at 1.5, every other
+   pixel was drawn twice and the letters looked uneven. A window between one and two times 400x600 therefore shows a
+   bigger picture at 1, not the tablet's at 1.5. */
+int touch_scale(int screen_w, int screen_h) {
+  int scale = screen_w / 400 < screen_h / 600 ? screen_w / 400 : screen_h / 600;
+  return scale < 1 ? 1 : scale;
+}
+
 void touch_size(int screen_w, int screen_h, int *w, int *h) {
-  double scale = screen_w / 400.0 < screen_h / 600.0 ? screen_w / 400.0 : screen_h / 600.0;   /* 1) */
-  if (scale >= 2) scale = (int)scale;                                                         /* 2), 3) */
-  if (scale <= 0) scale = 1;                                          /* a window of no size (minimised) */
-  *w = (int)(screen_w / scale + 1e-6);             /* rounded down, so the picture never needs more than the screen */
-  *h = (int)(screen_h / scale + 1e-6);
-  if (*w < 400) *w = 400;
+  int scale = touch_scale(screen_w, screen_h);
+  *w = screen_w / scale;                         /* rounded down, so the picture never needs more than the screen */
+  *h = screen_h / scale;
+  if (*w < 400) *w = 400;                        /* (only a window smaller than 400x600, which main.c does not allow) */
   if (*h < 600) *h = 600;
 }
 

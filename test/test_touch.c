@@ -8,7 +8,7 @@ static FezSynth s;
 static Desk d;
 static Pad pad;
 static Touch t;
-static uint32_t px[426 * 640];
+static uint32_t px[600 * 900];          /* the biggest picture tested: a 600x900 window at 1 */
 
 /* The first control of a kind and number on the open page, and its middle in picture pixels. */
 static TouchCtl find_ctl(CtlKind kind, int arg, int *x, int *y) {
@@ -43,8 +43,8 @@ static void check_page(int page) {
 }
 
 /* Every page, with the deck as each screen (and each DEVICES page) makes it. */
-static void check_layouts(int w) {
-  touch_set_canvas(&t, px, w, 640);
+static void check_layouts(int w, int h) {
+  touch_set_canvas(&t, px, w, h);
   for (int tab = 0; tab < TAB_COUNT; tab++)
     for (int sub = 0; sub < (tab == TAB_DEVICES ? DEV_PAGES : 1); sub++) {
       pad_goto(&pad, tab); d.dev.sub = sub;
@@ -86,10 +86,12 @@ void test_touch(void) {
   int w, h;
   touch_size(1280, 1920, &w, &h); CHECK(w == 426, "touch: Surface Go 2 is 3x"); CHECK(h == 640, "touch: Surface Go 2 height");
   touch_size(1200, 1920, &w, &h); CHECK(w == 400 && h == 640, "touch: FZ-G1 is 3x");
-  touch_size(600, 900, &w, &h);   CHECK(w == 400 && h == 600, "touch: a 600x900 window shows 400x600");
+  touch_size(600, 900, &w, &h);   CHECK(w == 600 && h == 900, "touch: a 600x900 window shows 600x900 at 1, not 400x600 at 1.5");
+  touch_size(800, 1200, &w, &h);  CHECK(w == 400 && h == 600, "touch: an 800x1200 window shows 400x600 at 2");
 
-  check_layouts(400);
-  check_layouts(426);
+  check_layouts(600, 900);
+  check_layouts(400, 640);
+  check_layouts(426, 640);                /* (last: the tests below are on the Surface's picture) */
 
   /* two fingers at once: one holds a pulser pad while the other moves a slider */
   int x, y, sx, sy;

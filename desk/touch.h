@@ -51,6 +51,7 @@ typedef struct {
 } Touch;
 
 /* The size of the whole picture for a screen of screen_w x screen_h real pixels. */
+int touch_scale(int screen_w, int screen_h);   /* how many whole times 400x600 fits, at least 1 */
 void touch_size(int screen_w, int screen_h, int *w, int *h);
 /* The editor's own deck is showing: EDIT, on the editor, with no menu or palette open on the screen above. */
 int touch_coding(const Touch *t);

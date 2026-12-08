@@ -595,7 +595,12 @@ int main(int argc, char **argv) {
   /* 1024x600 is the Raspberry Pi LCD; the window can be resized, or taken full screen with Ctrl+F */
   SDL_Window *win = NULL;
   int win_w = 1024, win_h = brick_mode ? 768 : 600;          /* the handheld's is 4 x 256x192; 1024x600 is the Pi LCD */
-  if (tablet_mode) { win_w = 600; win_h = 900; }             /* a tablet held upright */
+  if (tablet_mode) {                                         /* a tablet held upright: 400x600 times 2, or 1 if that does not fit */
+    SDL_Rect usable;                                         /* the screen (a whole number, so the picture is not scaled by a fraction) */
+    int k = SDL_GetDisplayUsableBounds(0, &usable) == 0 ? touch_scale(usable.w, usable.h) : 1;
+    if (k > 2) k = 2;                                        /* at most 800x1200: a window, not the whole screen (Ctrl+F for that) */
+    win_w = 400 * k; win_h = 600 * k;
+  }
   Uint32 win_flags = SDL_WINDOW_RESIZABLE;
 #ifdef __linux__
   SDL_Rect screen;
@@ -619,7 +624,8 @@ int main(int argc, char **argv) {
   SDL_Surface *icon = SDL_CreateRGBSurfaceWithFormatFrom((void *)FEZ_ICON, FEZ_ICON_SIZE, FEZ_ICON_SIZE, 32, FEZ_ICON_SIZE * 4, SDL_PIXELFORMAT_RGBA32);
   if (icon) { SDL_SetWindowIcon(win, icon); SDL_FreeSurface(icon); }   /* SDL keeps its own copy */
 #endif
-  if (brick_mode && !tablet_mode) SDL_RenderSetIntegerScale(ren, SDL_TRUE);  /* the handheld's picture is scaled by whole numbers only (desk_hand_size) */
+  if (brick_mode) SDL_RenderSetIntegerScale(ren, SDL_TRUE);  /* the handheld's and tablet's pictures are scaled by whole numbers only (desk_hand_size, touch_size) */
+  if (tablet_mode) SDL_SetWindowMinimumSize(win, 400, 600);  /* the tablet's smallest picture, at 1 */
 
   fez_init(&synth, (uint32_t)SDL_GetTicks() | 1);            /* seed the random generator from the clock */
   desk_init(&desk, &synth);
