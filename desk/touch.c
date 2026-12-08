@@ -1,0 +1,596 @@
+/* The tablet's touch deck: see touch.h. */
+#include <string.h>
+#include <stdio.h>
+#include <math.h>
+#include "touch.h"
+
+/* ---------------------------------------------------------------- sizes */
+
+/* The picture is the screen divided by a scale. The scale is chosen so the picture is at least 400x600:
+     1) how many times 400x600 fits in the screen;
+     2) from 2 up, whole numbers only, so every pixel of the font is the same size (3 on a 1920x1280 or 1920x1200 tablet);
+     3) below 2 (a window on a computer) the fraction is kept, so a 600x900 window shows the tablet's 400 wide picture
+        at 1.5 rather than a different picture at 1. */
+void touch_size(int screen_w, int screen_h, int *w, int *h) {
+  double scale = screen_w / 400.0 < screen_h / 600.0 ? screen_w / 400.0 : screen_h / 600.0;   /* 1) */
+  if (scale >= 2) scale = (int)scale;                                                         /* 2), 3) */
+  if (scale <= 0) scale = 1;                                          /* a window of no size (minimised) */
+  *w = (int)(screen_w / scale + 1e-6);             /* rounded down, so the picture never needs more than the screen */
+  *h = (int)(screen_h / scale + 1e-6);
+  if (*w < 400) *w = 400;
+  if (*h < 600) *h = 600;
+}
+
+static int cur_screen(const Touch *t) { return t->d->layouts[t->d->layout].tab[t->d->focus]; }
+
+int touch_page(const Touch *t) { return pad_overlay(t->pad) ? DECK_EDIT : t->page; }
+
+int touch_coding(const Touch *t) { return touch_page(t) == DECK_EDIT && !pad_overlay(t->pad) && cur_screen(t) == TAB_EDITOR && !t->pad->pal; }
+
+/* Share the picture out: the editor's deck needs half of it, the others 40 percent. */
+static void fit(Touch *t) {
+  if (!t->pixels) return;
+  int top = t->h * (touch_coding(t) ? 50 : 60) / 100;
+  if (top == t->top && t->d->cv.px == t->pixels && t->d->cv.w == t->w && t->d->cv.h == top) return;
+  t->top = top;
+  desk_set_canvas(t->d, t->pixels, t->w, top);
+  t->cv.px = t->pixels + (size_t)t->w * (size_t)top;
+  t->cv.w = t->w; t->cv.h = t->h - top;
+  gfx_unclip(&t->cv);
+}
+
+void touch_tick(Touch *t) {
+  fit(t);
+  if (touch_page(t) != DECK_EDIT || pad_overlay(t->pad)) t->drop = 0;   /* e.g. a gamepad opened the menu */
+  if (t->drop == DROP_RUNS && !touch_coding(t)) t->drop = DROP_NONE;
+  if (t->d->typing) { t->d->hint_override = NULL; return; }     /* typing: the screen's own key hints */
+  if (touch_coding(t)) t->d->hint_override = "Tap a word to put it in";   /* the pad's hints name buttons the deck lacks */
+  if (cur_screen(t) == TAB_STICKS && !pad_overlay(t->pad)) t->d->hint_override = "Drag in the circle to play";
+}
+
+/* ---------------------------------------------------------------- the deck pages */
+
+/* Each page is one table, in its own units: a deck DECK_W wide and DECK_H high. touch_layout stretches it to
+   the real deck. To move or resize a control, edit its row: drawing and touching follow. */
+#define DECK_W 250
+#define DECK_H 144
+
+#define SLIDER(n, x) { CTL_SLIDER, n, x, 22, 27, 79 }
+#define TABS { CTL_PAGE, DECK_PLAY, 3, 4, 121, 15 }, { CTL_PAGE, DECK_EDIT, 126, 4, 121, 15 }
+
+static const TouchCtl PLAY_PAGE[] = {
+  TABS,
+  SLIDER(0, 3), SLIDER(1, 34), SLIDER(2, 65), SLIDER(3, 96), SLIDER(4, 127), SLIDER(5, 158), SLIDER(6, 189), SLIDER(7, 220),
+  { CTL_PULSE, 0, 3, 104, 39, 36 }, { CTL_PULSE, 1, 44, 104, 39, 36 }, { CTL_PULSE, 2, 85, 104, 39, 36 }, { CTL_PULSE, 3, 126, 104, 39, 36 },
+  { CTL_GATE, 0, 168, 104, 38, 17 },    { CTL_BANK, 0, 208, 104, 39, 17 },
+  { CTL_MUTE, 0, 168, 123, 38, 17 },    { CTL_PULSERS, 0, 208, 123, 39, 17 } };
+
+/* PAGE (the list of screens, see add_screens) at the top right; then the screen's actions; then the handheld's buttons:
+   D-pad on the left, page and gate buttons, and A B X Y where the Brick has them. */
+#define BUTTON(b, x, y, w) { CTL_BUTTON, b, x, y, w, 28 }
+
+static const TouchCtl EDIT_PAGE[] = {
+  { CTL_PAGE, DECK_PLAY, 3, 4, 108, 15 }, { CTL_PAGE, DECK_EDIT, 113, 4, 107, 15 }, { CTL_DROP, 0, 222, 4, 25, 15 },
+  { CTL_ACTION, 0, 3, 23, 244, 18 },                             /* one row, shared out between the screen's actions */
+  BUTTON(BTN_UP, 28, 47, 24), BUTTON(BTN_LEFT, 3, 77, 24), BUTTON(BTN_RIGHT, 53, 77, 24), BUTTON(BTN_DOWN, 28, 107, 24),
+  BUTTON(BTN_R2, 84, 47, 38), BUTTON(BTN_START, 84, 77, 38), BUTTON(BTN_L2, 84, 107, 38),
+  BUTTON(BTN_X, 168, 47, 39), BUTTON(BTN_Y, 127, 77, 40), BUTTON(BTN_A, 208, 77, 39), BUTTON(BTN_B, 168, 107, 39) };
+
+static const struct { const TouchCtl *c; int n; } PAGES[DECK_PAGES] = {
+  { PLAY_PAGE, (int)(sizeof PLAY_PAGE / sizeof *PLAY_PAGE) },
+  { EDIT_PAGE, (int)(sizeof EDIT_PAGE / sizeof *EDIT_PAGE) } };
+
+#define MAX_ROW 8                /* the most actions a screen may put in the row */
+
+static void add(TouchCtl *out, int *n, CtlKind kind, int arg, int x, int y, int w, int h) {
+  if (*n < TOUCH_CTLS) out[(*n)++] = (TouchCtl){ kind, arg, x, y, w, h };
+}
+
+/* The PAGE list: every screen and MENU, in two columns on the right, where a right thumb rests. step: one row's height,
+   from just below the top row. */
+static void add_screens(TouchCtl *out, int *n, int step) {
+  static const int GO[12] = { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, TAB_DEVICES, TAB_DELAY, TAB_BUFFER,
+                              TAB_PULSERS, TAB_SEQ, TAB_MATRIX, TAB_STICKS, TAB_SCOPE, -1 };
+  for (int i = 0; i < 12; i++) add(out, n, CTL_SCREEN, GO[i], 125 + 62 * (i % 2), 23 + step * (i / 2), 60, step - 2);
+}
+
+/* The menu, laid out like the PAGE list: two columns on the right while they are enough, three across the deck when
+   there are more (the editor's). height: the deck's, in table units. */
+static void add_menu(const Touch *t, TouchCtl *out, int *n, int height) {
+  int count = pad_menu_count(t->pad), cols = count > 12 ? 3 : 2;
+  int rows = (count + cols - 1) / cols, step = (height - 23) / rows;
+  if (step > 26) step = 26;
+  int left = cols == 2 ? 87 : 3, width = (247 - left + 2) / cols;
+  for (int i = 0; i < count; i++) add(out, n, CTL_MENU, i, left + width * (i % cols), 23 + step * (i / cols), width - 2, step - 2);
+}
+
+/* "Quit?": a stray touch must not end the music. YES is on the left and high up, away from where the menu's Quit was,
+   so a double tap cannot reach it. */
+static void add_quit(TouchCtl *out, int *n) {
+  add(out, n, CTL_QUIT, 2, 3, 24, 244, 20);
+  add(out, n, CTL_QUIT, 1, 3, 48, 80, 34);
+  add(out, n, CTL_QUIT, 0, 167, 48, 80, 34);
+}
+
+static int page_layout(const Touch *t, int page, TouchCtl *out) {
+  const char *labels[MAX_ROW];
+  int n = 0;
+  for (int i = 0; i < PAGES[page].n; i++) {
+    TouchCtl c = PAGES[page].c[i];
+    /* with the PAGE list open, only the top row stays */
+    if (page == DECK_EDIT && t->drop && c.kind != CTL_PAGE && c.kind != CTL_DROP) continue;
+    int parts = 1;
+    if (c.kind == CTL_ACTION) parts = pad_deck_actions(t->pad, labels, MAX_ROW);
+    for (int k = 0; k < (parts ? parts : 1); k++) {
+      TouchCtl o = c;
+      /* On STICKS the four are just the pulsers, so they go round like a clock: P0 top, P1 right, P2 bottom, P3 left.
+         (The top place is normally X, the right A, the bottom B and the left Y.) */
+      if (c.kind == CTL_BUTTON && cur_screen(t) == TAB_STICKS && !pad_overlay(t->pad)) {
+        if (c.arg == BTN_X) o.arg = BTN_A;
+        else if (c.arg == BTN_A) o.arg = BTN_B;
+        else if (c.arg == BTN_B) o.arg = BTN_X;
+      }
+      if (c.kind == CTL_ACTION) {
+        o.arg = parts ? k : -1;
+        if (parts) { o.x = c.x + k * (c.w + 2) / parts; o.w = c.x + (k + 1) * (c.w + 2) / parts - 2 - o.x; }
+      }
+      out[n++] = o;
+    }
+  }
+  if (page == DECK_EDIT && t->drop == DROP_PAGES) add_screens(out, &n, 20);
+  if (page == DECK_EDIT && t->drop == DROP_MENU) add_menu(t, out, &n, DECK_H);
+  if (page == DECK_EDIT && t->drop == DROP_QUIT) add_quit(out, &n);
+  return n;
+}
+
+/* ---------------------------------------------------------------- the editor's deck
+
+   The same idea in a deck CODE_H high (it gets more of the picture). The top and bottom rows are fixed; what is between
+   them depends on the word list chosen, so it is worked out here from the palette's lists (pad.c). */
+#define CODE_H 179
+#define BODY_Y 41                /* the part that changes: from here ... */
+#define BODY_H 110               /* ... this far down */
+
+/* count controls of one kind, numbered from first, in a grid cols wide filling the width from y, each row at most h high. */
+static void grid(TouchCtl *out, int *n, CtlKind kind, int first, int count, int cols, int y, int space, int h) {
+  int rows = (count + cols - 1) / cols;
+  if (rows * h > space) h = space / rows;
+  for (int i = 0; i < count; i++) {
+    int x = 3 + (i % cols) * 246 / cols, x1 = 3 + (i % cols + 1) * 246 / cols - 2;
+    add(out, n, kind, first + i, x, y + (i / cols) * h, x1 - x, h - 2);
+  }
+}
+
+static int code_layout(const Touch *t, TouchCtl *out) {
+  int n = 0;
+  /* 1) the top row */
+  add(out, &n, CTL_PAGE, DECK_PLAY, 3, 4, 38, 15);      add(out, &n, CTL_PAGE, DECK_EDIT, 43, 4, 38, 15);
+  add(out, &n, CTL_BUTTON, BTN_L2, 83, 4, 36, 15);      add(out, &n, CTL_BUTTON, BTN_R2, 121, 4, 36, 15);
+  add(out, &n, CTL_UNDO, 0, 159, 4, 30, 15);            add(out, &n, CTL_BUTTON, BTN_START, 191, 4, 29, 15);
+  add(out, &n, CTL_DROP, 0, 222, 4, 25, 15);
+  /* the PAGE list or the menu takes the place of everything below */
+  if (t->drop == DROP_PAGES) { add_screens(out, &n, 26); return n; }
+  if (t->drop == DROP_MENU) { add_menu(t, out, &n, CODE_H); return n; }
+  if (t->drop == DROP_QUIT) { add_quit(out, &n); return n; }
+  /* 2) the ten word lists */
+  grid(out, &n, CTL_LIST, 0, PAD_PAL_TABS, PAD_PAL_TABS, 23, 16, 16);
+  /* 3) what the chosen list holds */
+  if (t->list == PT_NOTES) {
+    static const int WHITE[7] = { 0, 2, 4, 5, 7, 9, 11 }, BLACK[5] = { 1, 3, 6, 8, 10 }, AFTER[5] = { 1, 2, 4, 5, 6 };   /* AFTER: white keys to its left */
+    for (int i = 0; i < 5; i++) add(out, &n, CTL_OCTAVE, i + 1, 3 + 49 * i, BODY_Y, 48, 18);
+    for (int i = 0; i < 5; i++) add(out, &n, CTL_NOTE, BLACK[i], 3 + 35 * AFTER[i] - 14, BODY_Y + 21, 26, 45);
+    for (int i = 0; i < 7; i++) add(out, &n, CTL_NOTE, WHITE[i], 3 + 35 * i, BODY_Y + 68, 33, 42);
+  } else if (t->list == PT_NUMS) {
+    for (int i = 0; i < PAD_PRESETS; i++) add(out, &n, CTL_PRESET, i, 3 + 33 * (i / 4), BODY_Y + 28 * (i % 4), 31, 26);
+    add(out, &n, CTL_NUMBER, 0, 105, BODY_Y, 142, 22);
+    static const int PAD_KEYS[12] = { 7, 8, 9, 4, 5, 6, 1, 2, 3, KEY_RUB, 0, KEY_PUT };
+    for (int i = 0; i < 12; i++) add(out, &n, CTL_KEY, PAD_KEYS[i], 105 + 48 * (i % 3), BODY_Y + 24 + 22 * (i / 3), 46, 20);
+  } else if (t->list == PT_REGS) {
+    int groups = pad_reg_groups(t->pad), first, count;
+    grid(out, &n, CTL_GROUP, 0, groups, 7, BODY_Y, 42, 14);
+    pad_reg_group(t->pad, t->group, &first, &count);
+    grid(out, &n, CTL_REG, first, count, count > 18 ? 8 : 6, BODY_Y + 44, BODY_H - 44 + 2, 22);   /* eight columns for the long groups */
+  } else {
+    int count = pad_list_count(t->pad, t->list), cols = t->list == PT_SCRATCH ? 8 : 6;
+    grid(out, &n, CTL_WORD, 0, count, cols, BODY_Y, BODY_H, 23);
+  }
+  /* 4) the bottom row; the register page has @ and ! where NEW LINE is */
+  static const Button ARROWS[4] = { BTN_LEFT, BTN_UP, BTN_DOWN, BTN_RIGHT };
+  for (int i = 0; i < 4; i++) add(out, &n, CTL_BUTTON, ARROWS[i], 3 + 19 * i, 155, 17, 20);
+  add(out, &n, CTL_SHIFT, 0, 79, 155, 30, 20);
+  add(out, &n, CTL_BUTTON, BTN_B, 111, 155, 28, 20);
+  if (t->list == PT_REGS) { add(out, &n, CTL_TOKEN, 0, 141, 155, 14, 20); add(out, &n, CTL_TOKEN, 1, 157, 155, 14, 20); }
+  else add(out, &n, CTL_NEWLINE, 0, 141, 155, 30, 20);
+  add(out, &n, CTL_RUNS, 0, 173, 155, 28, 20);
+  add(out, &n, CTL_BUTTON, BTN_X, 203, 155, 23, 20);
+  add(out, &n, CTL_GO, 0, 228, 155, 19, 20);
+  /* 5) the pulser pop-up: four boxes just above its button. What they cover is left out, so nothing overlaps. */
+  if (t->drop == DROP_RUNS) {
+    int x0 = 127, y0 = 125, kept = 0;
+    for (int i = 0; i < n; i++)
+      if (!(out[i].x + out[i].w > x0 - 2 && out[i].y + out[i].h > y0 - 2 && out[i].y < 153)) out[kept++] = out[i];
+    n = kept;
+    for (int i = 0; i < NUM_PULSERS; i++) add(out, &n, CTL_RUN, i, x0 + 30 * i, y0, 28, 26);
+  }
+  return n;
+}
+
+int touch_layout(const Touch *t, int page, TouchCtl *out) {
+  int coding = page == DECK_EDIT && touch_coding(t);
+  int n = coding ? code_layout(t, out) : page_layout(t, page, out);
+  /* From the tables' units to pixels. Both edges are scaled and the size taken from them, so rounding can never make two
+     neighbours overlap. */
+  int w = t->cv.w, h = t->cv.h, units = coding ? CODE_H : DECK_H;
+  for (int i = 0; i < n; i++) {
+    TouchCtl *o = &out[i];
+    int x1 = (o->x + o->w) * w / DECK_W, y1 = (o->y + o->h) * h / units;
+    o->x = o->x * w / DECK_W; o->y = o->y * h / units;
+    o->w = x1 - o->x; o->h = y1 - o->y;
+  }
+  return n;
+}
+
+/* Whether a control does anything just now. One that does not is drawn dim, stays where it is and ignores fingers. */
+static int enabled(const Touch *t, const TouchCtl *c) {
+  int overlay = pad_overlay(t->pad), tab = cur_screen(t);
+  switch (c->kind) {
+    case CTL_PAGE:   return !overlay || c->arg == DECK_EDIT;
+    case CTL_SCREEN: return !overlay;
+    case CTL_MENU:   return !overlay;
+    case CTL_QUIT:   return c->arg != 2 && !overlay;
+    case CTL_DROP:   return !overlay;                            /* B closes the menu, the help page and questions */
+    case CTL_ACTION: return c->arg >= 0 && !overlay;
+    case CTL_KEY:    return c->arg != KEY_PUT || t->digits > 0;
+    case CTL_BUTTON:
+      if (touch_coding(t)) return 1;
+      if (c->arg >= BTN_A && c->arg <= BTN_Y) return pad_caption(t->pad, (Button)c->arg) != NULL;
+      if (c->arg == BTN_L2 || c->arg == BTN_R2) {                /* pages: only where there are some */
+        if (t->d->setup_open) return 1;                          /* the setup page's tabs */
+        if (overlay) return 0;
+        return tab == TAB_EDITOR || tab == TAB_PATCHES || tab == TAB_DEVICES || tab == TAB_BUFFER;
+      }
+      return 1;
+    default: return 1;
+  }
+}
+
+/* Does pulser p run the block being edited? */
+static int runs_on(const Touch *t, int p) { return (t->d->synth->mem[REG_BP0 + t->d->ed.blk] >> p) & 1; }
+
+static const char *const PADS_NAMES[NUM_PULSERS] = { "P0", "P1", "P2", "P3" };
+
+const char *touch_label(const Touch *t, const TouchCtl *c) {
+  static const char *const POTS[16] = { "MP0", "MP1", "MP2", "MP3", "MP4", "MP5", "MP6", "MP7",
+                                        "MP8", "MP9", "MP10", "MP11", "MP12", "MP13", "MP14", "MP15" };
+  switch (c->kind) {
+    case CTL_PAGE:    return c->arg == DECK_PLAY ? "PLAY" : "EDIT";
+    case CTL_SLIDER:  return POTS[t->bank * 8 + c->arg];
+    case CTL_PULSE:   return PADS_NAMES[c->arg];
+    case CTL_GATE:    return "GATE";
+    case CTL_MUTE:    return "MUTE";
+    case CTL_BANK:    return t->bank ? "BANK\nMP8-15" : "BANK\nMP0-7";
+    case CTL_PULSERS: return desk_pulsers_running(t->d) ? "PULSERS\nON" : "PULSERS\nOFF";
+    case CTL_CIRCLE:  return "";
+    case CTL_RUNS: {                                             /* the pulsers' numbers, a dash for one not ticked */
+      static char b[16];
+      snprintf(b, sizeof b, "RUNS ON\n");
+      for (int i = 0; i < NUM_PULSERS; i++) b[8 + i] = runs_on(t, i) ? (char)('0' + i) : '-';
+      b[8 + NUM_PULSERS] = '\0';
+      return b;
+    }
+    case CTL_RUN:     return PADS_NAMES[c->arg];
+    case CTL_SCREEN:  return c->arg < 0 ? "MENU" : desk_tab_name(c->arg);
+    case CTL_ACTION: {
+      const char *labels[MAX_ROW];
+      int n = pad_deck_actions(t->pad, labels, MAX_ROW);
+      if (c->arg >= 0 && c->arg < n) return labels[c->arg];
+      return cur_screen(t) == TAB_EDITOR ? "the editor's actions are under MENU" : "no extra actions on this screen";
+    }
+    case CTL_UNDO:    return "UNDO";
+    case CTL_GO:      return "RUN";
+    case CTL_DROP:    return "PAGE";
+    case CTL_MENU:    return pad_caps(pad_menu_label(t->pad, c->arg));
+    case CTL_QUIT:    return c->arg == 2 ? "QUIT FEZ? Unsaved changes are lost." : c->arg ? "YES, QUIT" : "NO";
+    case CTL_LIST:    return c->arg == PT_MEMORY ? "MEM" : pad_list_name(c->arg);
+    case CTL_WORD:    return pad_list_word(t->pad, t->list, c->arg);
+    case CTL_GROUP: {                                            /* the headings, but the first is far too long */
+      const char *s = pad_reg_group_name(t->pad, c->arg);
+      return strncmp(s, "LFO,", 4) ? s : "LFO/ENV";
+    }
+    case CTL_REG:     return pad_list_word(t->pad, PT_REGS, c->arg);
+    case CTL_OCTAVE:  { static const char *const O[5] = { "OCTAVE 1", "OCTAVE 2", "OCTAVE 3", "OCTAVE 4", "OCTAVE 5" }; return O[c->arg - 1]; }
+    case CTL_NOTE:    return pad_list_word(t->pad, PT_NOTES, (t->octave - 1) * 12 + c->arg);
+    case CTL_PRESET:  return pad_preset(c->arg);
+    case CTL_KEY:     { static const char *const K[12] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "RUB OUT", "PUT IN" }; return K[c->arg]; }
+    case CTL_NUMBER:  { static char b[8]; if (!t->digits) return ""; snprintf(b, sizeof b, "%d", t->number); return b; }
+    case CTL_SHIFT:   return "SELECT\n(hold)";
+    case CTL_NEWLINE: return "NEW LINE";
+    case CTL_TOKEN:   return c->arg ? "!" : "@";
+    case CTL_BUTTON:
+      if (touch_coding(t)) {
+        if (c->arg == BTN_B) return "DELETE";
+        if (c->arg == BTN_X) return "APPLY";
+        if (c->arg == BTN_L2) return "< BLOCK";
+        if (c->arg == BTN_R2) return "BLOCK >";
+      }
+      if (c->arg >= BTN_A && c->arg <= BTN_Y) { const char *s = pad_caption(t->pad, (Button)c->arg); return s ? s : ""; }
+      if (c->arg == BTN_START) return "GATE";
+      if (c->arg == BTN_R2) return "NEXT >";
+      if (c->arg == BTN_L2) return "< PREV";
+      return "";                                                 /* the D-pad has arrows, drawn by hand */
+  }
+  return "";
+}
+
+/* ---------------------------------------------------------------- fingers */
+
+void touch_init(Touch *t, Desk *d, Pad *pad) {
+  memset(t, 0, sizeof *t);
+  t->d = d; t->pad = pad;
+  d->tablet = 1;
+  pad->dpad_edits = 1;                                         /* the circle plays, so the D-pad is free for the settings */
+  t->list = PT_STACK; t->octave = 3;
+}
+
+void touch_set_canvas(Touch *t, uint32_t *pixels, int w, int h) {
+  t->pixels = pixels; t->w = w; t->h = h; t->top = -1;
+  fit(t);
+}
+
+/* A slider is set from where the finger is: the top of the control is full, the bottom is 0, like a MIDI knob. A finger
+   that slides off the end stays with its slider and holds it at that end. */
+static void slide(Touch *t, const TouchCtl *c, int y) {
+  int from_bottom = c->y + c->h - 1 - (y - t->top);
+  int value = fez_clamp(from_bottom * 32767 / (c->h > 1 ? c->h - 1 : 1), 0, 32767);
+  fez_set_pot(t->d->synth, t->bank * 8 + c->arg, value);
+}
+
+static int held_down(const Touch *t, const TouchCtl *c) {
+  for (int i = 0; i < TOUCH_FINGERS; i++)
+    if (t->finger[i].has && t->finger[i].ctl.kind == c->kind && t->finger[i].ctl.arg == c->arg) return 1;
+  return 0;
+}
+
+/* A finger leaves its control. A handheld button comes up only when no other finger is still on it. */
+static void let_go(Touch *t, TouchFinger *f) {
+  if (!f->has) return;
+  f->has = 0;
+  if (held_down(t, &f->ctl)) return;
+  if (f->ctl.kind == CTL_BUTTON) pad_button(t->pad, (Button)f->ctl.arg, 0);
+  if (f->ctl.kind == CTL_SHIFT) pad_shift(t->pad, 0);
+  if (f->ctl.kind == CTL_CIRCLE) tab_devices_stick(t->d, 0, 0);   /* lifting sends the centre */
+}
+
+/* Every finger but the one on `c` leaves its control (it stays on the glass, holding nothing). */
+static void release_others(Touch *t, const TouchCtl *c) {
+  for (int i = 0; i < TOUCH_FINGERS; i++)
+    if (t->finger[i].has && !(t->finger[i].ctl.kind == c->kind && t->finger[i].ctl.arg == c->arg)) let_go(t, &t->finger[i]);
+}
+
+/* The STICKS circle is played like the left stick: the finger's offset from the centre is the push, full at the rim.
+   x, y are picture pixels (the screen is at the top of the picture, so they are the desk's too). Both directions go in
+   together: one at a time, a finger landing up and right would first sound "right". */
+static void push_stick(Touch *t, const TouchCtl *c, int x, int y) {
+  double dx = x - c->x, dy = c->y - y;                       /* up is positive, as the stick code has it */
+  double far = sqrt(dx * dx + dy * dy), r = c->w > 0 ? c->w : 1;
+  if (far < r) far = r;                                      /* outside the rim: a full push in that direction */
+  tab_devices_stick(t->d, (int)(dx * 32767 / far), (int)(dy * 32767 / far));
+}
+
+/* A finger landed on the screen: if it is on the circle, and no other finger has it, it plays. */
+static void touch_circle(Touch *t, TouchFinger *f, int x, int y) {
+  const Desk *d = t->d;
+  if (cur_screen(t) != TAB_STICKS || pad_overlay(t->pad) || !d->circle_r) return;
+  for (int i = 0; i < TOUCH_FINGERS; i++) if (t->finger[i].has && t->finger[i].ctl.kind == CTL_CIRCLE) return;
+  long dx = x - d->circle_x, dy = y - d->circle_y, r = d->circle_r;
+  if (dx * dx + dy * dy > r * r) return;
+  f->has = 1; f->ctl = (TouchCtl){ CTL_CIRCLE, 0, d->circle_x, d->circle_y, d->circle_r, 0 };
+  push_stick(t, &f->ctl, x, y);
+}
+
+/* What a control does when a finger lands on it. */
+static void press(Touch *t, const TouchCtl *c, int y) {
+  Desk *d = t->d;
+  int open = t->drop;
+  if (c->kind != CTL_DROP) t->drop = DROP_NONE;                /* anything else closes the list or menu */
+  switch (c->kind) {
+    case CTL_DROP:
+      release_others(t, c);                                    /* what other fingers hold is about to be hidden */
+      t->drop = open && open != DROP_RUNS ? DROP_NONE : DROP_PAGES;
+      break;
+    case CTL_PAGE:
+      if (c->arg != t->page) { touch_release_all(t); t->page = c->arg; }
+      break;
+    case CTL_SLIDER:  slide(t, c, y); break;
+    case CTL_PULSE:   fez_pulse(d->synth, c->arg); break;
+    case CTL_GATE:    desk_fire_gate(d); break;
+    case CTL_MUTE:    d->muted = !d->muted; break;
+    case CTL_BANK:
+      /* a finger resting on a slider would move a different pot after this, so the sliders are let go */
+      for (int i = 0; i < TOUCH_FINGERS; i++) if (t->finger[i].has && t->finger[i].ctl.kind == CTL_SLIDER) t->finger[i].has = 0;
+      t->bank = !t->bank;
+      break;
+    case CTL_PULSERS: desk_toggle_pulsers(d); break;
+    case CTL_SCREEN:
+      /* anything another finger holds belongs to the screen being left, so let it go first */
+      release_others(t, c);
+      if (c->arg >= 0) pad_goto(t->pad, c->arg);
+      else t->drop = DROP_MENU;
+      break;
+    case CTL_MENU:
+      if (pad_menu_is_quit(t->pad, c->arg)) t->drop = DROP_QUIT;
+      else if (pad_menu_choose(t->pad, c->arg)) t->drop = DROP_MENU;  /* a checkbox or setting: stay, to see it change */
+      break;
+    case CTL_QUIT:
+      if (c->arg == 1) d->quit = 1;
+      break;
+    case CTL_ACTION:  pad_deck_action(t->pad, c->arg); break;
+    case CTL_BUTTON:  pad_button(t->pad, (Button)c->arg, 1); break;   /* held until the finger lifts; pad_tick repeats it */
+    case CTL_SHIFT:   pad_shift(t->pad, 1); break;                    /* held: the arrows select */
+    case CTL_UNDO:    desk_key(d, 'z', MOD_CTRL); break;
+    case CTL_GO:      desk_key(d, 'r', MOD_CTRL); break;          /* apply the block and run it once */
+    case CTL_RUNS:    t->drop = open == DROP_RUNS ? DROP_NONE : DROP_RUNS; break;
+    case CTL_RUN:                                                /* the same key as the menu's "Runs on P#"; stays open */
+      desk_key(d, '1' + c->arg, MOD_CTRL);
+      t->drop = DROP_RUNS;
+      break;
+    case CTL_NEWLINE: desk_key(d, KEY_ENTER, 0); break;
+    case CTL_LIST:    t->list = c->arg; break;
+    case CTL_GROUP:   t->group = c->arg; break;
+    case CTL_OCTAVE:  t->octave = c->arg; break;
+    case CTL_WORD:    pad_insert(t->pad, pad_list_word(t->pad, t->list, c->arg)); break;
+    case CTL_REG:     pad_insert(t->pad, pad_list_word(t->pad, PT_REGS, c->arg)); break;
+    case CTL_NOTE:    pad_insert(t->pad, pad_list_word(t->pad, PT_NOTES, (t->octave - 1) * 12 + c->arg)); break;
+    case CTL_PRESET:  pad_insert(t->pad, pad_preset(c->arg)); break;
+    case CTL_TOKEN:   pad_insert(t->pad, c->arg ? "!" : "@"); break;
+    case CTL_NUMBER:  break;                                     /* only shows what has been keyed */
+    case CTL_CIRCLE:  break;                                     /* not on a deck page: see touch_circle */
+    case CTL_KEY:
+      if (c->arg == KEY_PUT) {
+        char b[8]; snprintf(b, sizeof b, "%d", t->number);
+        pad_insert(t->pad, b);
+        t->number = t->digits = 0;
+      } else if (c->arg == KEY_RUB) {
+        t->number /= 10;
+        if (t->digits) t->digits--;
+        if (!t->number) t->digits = 0;
+      } else {
+        t->number = fez_clamp(t->number * 10 + c->arg, 0, 32767);   /* past 32767 it stops there */
+        t->digits++;
+      }
+      break;
+  }
+}
+
+static TouchFinger *find(Touch *t, long long id) {
+  for (int i = 0; i < TOUCH_FINGERS; i++) if (t->finger[i].down && t->finger[i].id == id) return &t->finger[i];
+  return NULL;
+}
+
+void touch_down(Touch *t, long long id, int x, int y) {
+  if (t->d->typing) { t->d->typing = 0; desk_editor_snap(t->d); }   /* a finger again, after the keyboard */
+  /* 1) a place to remember the finger (a second "down" for the same finger means its "up" was lost: start again) */
+  touch_up(t, id);
+  TouchFinger *f = NULL;
+  for (int i = 0; i < TOUCH_FINGERS && !f; i++) if (!t->finger[i].down) f = &t->finger[i];
+  if (!f) return;                                              /* more fingers than we follow */
+  f->down = 1; f->id = id; f->has = 0;
+  /* 2) on the screen above the deck only the STICKS circle answers; below it, the control under the finger */
+  if (y < t->top) { touch_circle(t, f, x, y); t->drop = DROP_NONE; return; }
+  TouchCtl c[TOUCH_CTLS];
+  int n = touch_layout(t, touch_page(t), c), dy = y - t->top;
+  for (int i = 0; i < n; i++)
+    if (x >= c[i].x && x < c[i].x + c[i].w && dy >= c[i].y && dy < c[i].y + c[i].h) {
+      /* 3) it belongs to this finger from now until it lifts. A page change lets go of every finger, this one
+            included, so it is noted before the press. */
+      if (!enabled(t, &c[i])) return;
+      int already = held_down(t, &c[i]);
+      f->has = 1; f->ctl = c[i];
+      if (!(already && (c[i].kind == CTL_BUTTON || c[i].kind == CTL_SHIFT))) press(t, &c[i], y);
+      fit(t);                                                  /* the press may have changed what shows */
+      return;
+    }
+  t->drop = DROP_NONE;                                         /* a touch beside the list or menu closes it */
+}
+
+void touch_move(Touch *t, long long id, int x, int y) {
+  TouchFinger *f = find(t, id);                               /* only sliders and the circle follow a moving finger */
+  if (!f || !f->has) return;
+  if (f->ctl.kind == CTL_SLIDER) slide(t, &f->ctl, y);
+  if (f->ctl.kind == CTL_CIRCLE) push_stick(t, &f->ctl, x, y);
+}
+
+void touch_up(Touch *t, long long id) {
+  TouchFinger *f = find(t, id);
+  if (f) { let_go(t, f); f->down = 0; }
+}
+
+void touch_release_all(Touch *t) {
+  for (int i = 0; i < TOUCH_FINGERS; i++) if (t->finger[i].down) touch_up(t, t->finger[i].id);
+}
+
+/* ---------------------------------------------------------------- drawing */
+
+/* A label centred across a control, one or two lines, with its top at y. */
+static void centred(Canvas *cv, const TouchCtl *c, int y, const char *s, int scale, uint32_t colour) {
+  char line[48];                 /* longer than any label */
+  while (*s) {
+    int len = (int)strcspn(s, "\n");
+    snprintf(line, sizeof line, "%.*s", len, s);
+    gfx_text(cv, c->x + (c->w - (int)strlen(line) * GFX_CELL_W * scale + scale) / 2, y, line, scale, colour);
+    y += GFX_CELL_H * scale;
+    s += len + (s[len] == '\n');
+  }
+}
+
+static void draw_slider(Touch *t, const TouchCtl *c) {
+  Canvas *cv = &t->cv;
+  int pot = t->bank * 8 + c->arg;
+  int value = fez_reg_read(t->d->synth, REG_MP0 + pot);        /* from the register, so MIDI and gamepad moves show too */
+  if (value < 0) value = 0;                                    /* a gamepad stick pushed down: the bottom */
+  int ink = c->arg < 4 ? COL_MAG : COL_CYN;
+  int foot = GFX_CELL_H + 3;                                   /* the name sits under the travel */
+  int travel = c->h - foot - 4;
+  int level = c->y + 2 + travel - value * travel / 32767;
+  gfx_fill(cv, c->x, c->y, c->w, c->h, gfx_colour(COL_PNL));
+  gfx_fill(cv, c->x + 2, level, c->w - 4, c->y + 2 + travel - level, gfx_mix(gfx_colour(COL_PNL), gfx_colour(ink), 0.35));
+  gfx_fill(cv, c->x + 2, level - 1, c->w - 4, 3, gfx_colour(ink));
+  gfx_frame(cv, c->x, c->y, c->w, c->h, gfx_colour(held_down(t, c) ? COL_AMB : COL_LINE));
+  centred(cv, c, c->y + c->h - foot, touch_label(t, c), 1, gfx_colour(COL_FG));
+}
+
+/* The D-pad's arrows: a small triangle built from rows (or columns) of growing length. */
+static void arrow(Canvas *cv, const TouchCtl *c, Button b, uint32_t colour) {
+  int cx = c->x + c->w / 2, cy = c->y + c->h / 2;
+  for (int i = 0; i < 6; i++) {                                  /* i: how far from the point */
+    int along = b == BTN_UP || b == BTN_LEFT ? i - 3 : 3 - i;
+    if (b == BTN_UP || b == BTN_DOWN) gfx_fill(cv, cx - i, cy + along, 2 * i + 1, 1, colour);
+    else gfx_fill(cv, cx + along, cy - i, 1, 2 * i + 1, colour);
+  }
+}
+
+static void draw_button(Touch *t, const TouchCtl *c) {
+  Canvas *cv = &t->cv;
+  const char *label = touch_label(t, c);
+  int on = enabled(t, c), face = c->kind == CTL_BUTTON && c->arg >= BTN_A && c->arg <= BTN_Y && !touch_coding(t) &&
+           !(cur_screen(t) == TAB_STICKS && !pad_overlay(t->pad));   /* (no letters there: see page_layout) */
+  /* amber fill: the open page, anything under a finger, and mute while it is on. Cyan fill: the screen showing. */
+  int lit = held_down(t, c) || (c->kind == CTL_PAGE && c->arg == touch_page(t)) || (c->kind == CTL_MUTE && t->d->muted);
+  int here = c->kind == CTL_SCREEN && c->arg == cur_screen(t);
+  if (c->kind == CTL_DROP && t->drop && t->drop != DROP_RUNS) lit = 1;
+  if (c->kind == CTL_RUNS && t->drop == DROP_RUNS) lit = 1;
+  int fill = lit ? COL_AMB : here ? COL_CYN : COL_PNL;
+  if (c->kind == CTL_RUN && runs_on(t, c->arg)) { here = 1; fill = COL_MAG; }
+  /* the editor's deck: the word list showing is cyan, the chosen group and octave magenta, APPLY amber */
+  if (c->kind == CTL_LIST && c->arg == t->list) { here = 1; fill = COL_CYN; }
+  if ((c->kind == CTL_GROUP && c->arg == t->group) || (c->kind == CTL_OCTAVE && c->arg == t->octave)) { here = 1; fill = COL_MAG; }
+  if (c->kind == CTL_BUTTON && c->arg == BTN_X && touch_coding(t)) { here = 1; fill = COL_AMB; }
+  if (c->kind == CTL_GO) { here = 1; fill = COL_GRN; }
+  int ink = lit || here ? COL_BG : c->kind == CTL_ACTION || (c->kind == CTL_BUTTON && c->arg == BTN_B && touch_coding(t)) ? COL_MAG :
+            c->kind == CTL_NUMBER ||
+            (c->kind == CTL_KEY && c->arg == KEY_PUT) || c->kind == CTL_PULSE || c->kind == CTL_GATE || (c->kind == CTL_BUTTON && c->arg == BTN_START) ? COL_AMB : COL_FG;
+  int scale = c->kind == CTL_PULSE || c->kind == CTL_NUMBER ? 2 : 1;
+  int lines = strchr(label, '\n') ? 2 : 1;
+  /* a control that does nothing just now: black, with its outline and label faded most of the way into it */
+  if (c->kind == CTL_QUIT && c->arg == 2) on = 1, fill = COL_BG, ink = COL_RED;   /* the question: not a button, but not faded */
+  uint32_t text = on ? gfx_colour(ink) : gfx_mix(gfx_colour(COL_BG), gfx_colour(here ? COL_CYN : COL_DIM), 0.45);
+  uint32_t edge = on ? gfx_colour(lit || here ? fill : COL_LINE) : gfx_mix(gfx_colour(COL_BG), gfx_colour(COL_LINE), 0.4);
+  gfx_fill(cv, c->x, c->y, c->w, c->h, gfx_colour(on ? fill : COL_BG));
+  gfx_frame(cv, c->x, c->y, c->w, c->h, edge);
+  centred(cv, c, c->y + (c->h - lines * GFX_CELL_H * scale + scale) / 2, label, scale, text);
+  if (c->kind == CTL_BUTTON && c->arg <= BTN_RIGHT) arrow(cv, c, (Button)c->arg, text);
+  if (face) {                                                    /* the button's letter in the corner */
+    char letter[2] = { "ABXY"[c->arg - BTN_A], '\0' };
+    gfx_text(cv, c->x + 3, c->y + 3, letter, 1, on && !lit ? gfx_colour(COL_AMB) : text);
+  }
+}
+
+void touch_draw(Touch *t) {
+  gfx_fill(&t->cv, 0, 0, t->cv.w, t->cv.h, gfx_colour(COL_BG));
+  TouchCtl c[TOUCH_CTLS];
+  int n = touch_layout(t, touch_page(t), c);
+  for (int i = 0; i < n; i++) {
+    if (c[i].kind == CTL_SLIDER) draw_slider(t, &c[i]);
+    else draw_button(t, &c[i]);
+  }
+}

@@ -14,5 +14,6 @@ void test_audio(void);
 void test_pad(void);
 void test_setup(void);
 void test_play(void);
+void test_touch(void);
 
 #endif

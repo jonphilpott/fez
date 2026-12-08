@@ -302,7 +302,9 @@ void desk_setup_key(Desk *d, int key, int mods) {
     case KEY_ESC: if (d->setup_in.editing) entry_clear(&d->setup_in); else d->setup_open = 0; break;
     case KEY_UP: case KEY_DOWN: {                                              /* wrap round inside the tab */
       int tb = tab_of(d, d->setup_row), lo = tab_first(d, tb), hi = tb + 1 < TABS ? tab_first(d, tb + 1) : n;
-      d->setup_row = lo + (d->setup_row - lo + (key == KEY_DOWN ? 1 : hi - lo - 1)) % (hi - lo);
+      int i;
+      do d->setup_row = lo + (d->setup_row - lo + (key == KEY_DOWN ? 1 : hi - lo - 1)) % (hi - lo);
+      while (d->handheld && (row_kind(d, d->setup_row, &i) == R_SCALE || row_kind(d, d->setup_row, &i) == R_LAYOUT));   /* not shown there */
       entry_clear(&d->setup_in); break;
     }
     case KEY_TAB: tab_go(d, (mods & MOD_SHIFT) ? -1 : 1); break;
@@ -391,9 +393,15 @@ static void draw_foot(Desk *d, View *v, int tab) {
     { "Type a port or host, then Enter", "Ports: Left/Right (Shift 10); 0 is off", "" },
     { "Left/Right: CC (Shift 10), or type a CC", "Space: mode   Enter, move a knob: learn", "" },
   };
+  static const char *const BUTTON_HELP[TABS][FOOT_ROWS] = {          /* the same, for the tablet's deck */
+    { "A: use a device", "Buffer: Left/Right halve or double it;", "smaller = less delay, larger = more slack" },
+    { "A: use a device", "Channel: Left/Right", "" },
+    { "Ports: Left/Right; 0 is off", "Typing a port or host needs a keyboard", "" },
+    { "Left/Right: CC", "X: mode   A, move a knob: learn", "" },
+  };
   int first = v->rows - FOOT_ROWS;
   gfx_fill(&d->cv, v->x, v->y + first * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
-  for (int i = 0; i < FOOT_ROWS; i++) view_text(v, 0, first + i, HELP[tab][i], COL_DIM);
+  for (int i = 0; i < FOOT_ROWS; i++) view_text(v, 0, first + i, (desk_buttons(d) ? BUTTON_HELP : HELP)[tab][i], COL_DIM);
   if (tab != T_GENERAL) {
     view_text(v, 0, v->rows - 1, "LAST MESSAGE", COL_MAG);
     view_text(v, 14, v->rows - 1, d->midi_last[0] ? d->midi_last : "(nothing yet)", d->midi_last[0] ? COL_MAG : COL_DIM);
@@ -411,19 +419,22 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
     snprintf(buf, sizeof buf, "THEME   < %s >", GFX_MONO_NAMES[d->setup.mono]);
     view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
     r++;
-    sel = r == d->setup_row;                                                   /* the text size at start: auto, then 1..4 */
-    if (sel) hilite(v, 0, row);
-    if (d->setup.scale) snprintf(buf, sizeof buf, "TEXT    < %d >", d->setup.scale);
-    else snprintf(buf, sizeof buf, "TEXT    < auto >");
-    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
-    r++;
-    sel = r == d->setup_row;                                                   /* the layout at start, by its number and name */
-    if (sel) hilite(v, 0, row);
-    static const char *const LAYOUT_DESC[DESK_LAYOUTS] = {                     /* what each starts with (init_layouts in desk.c) */
-      "editor, scope, ctrl", "editor | ctrl", "scope / ctrl, devices", "three columns", "editor, whole window" };
-    /* "LAYOUT  < n >  " takes 15 of the highlight's COLW - 2 characters; %.*s cuts a longer description to the rest */
-    snprintf(buf, sizeof buf, "LAYOUT  < %d >  %.*s", d->setup.layout + 1, COLW - 2 - 15, LAYOUT_DESC[d->setup.layout]);
-    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+    if (d->handheld) r++;                                    /* the small screen has one text size and one layout: neither row */
+    else {
+      sel = r == d->setup_row;                                                   /* the text size at start: auto, then 1..4 */
+      if (sel) hilite(v, 0, row);
+      if (d->setup.scale) snprintf(buf, sizeof buf, "TEXT    < %d >", d->setup.scale);
+      else snprintf(buf, sizeof buf, "TEXT    < auto >");
+      view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+      r++;
+      sel = r == d->setup_row;                                                   /* the layout at start, by its number and name */
+      if (sel) hilite(v, 0, row);
+      static const char *const LAYOUT_DESC[DESK_LAYOUTS] = {                     /* what each starts with (init_layouts in desk.c) */
+        "editor, scope, ctrl", "editor | ctrl", "scope / ctrl, devices", "three columns", "editor, whole window" };
+      /* "LAYOUT  < n >  " takes 15 of the highlight's COLW - 2 characters; %.*s cuts a longer description to the rest */
+      snprintf(buf, sizeof buf, "LAYOUT  < %d >  %.*s", d->setup.layout + 1, COLW - 2 - 15, LAYOUT_DESC[d->setup.layout]);
+      view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+    }
     r++;
     row++;
     view_text(v, 0, row++, "SPEED TEST", COL_MAG);                           /* Enter runs it; the score is x times real time */
@@ -433,7 +444,7 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
     else view_text(v, 0, row, "Run the speed test", sel ? COL_AMB : COL_FG);
     row++;
     r++;
-    view_text(v, 0, row++, "Enter: run (4 s, sound stops)", COL_DIM);      /* always there, so the rows below never move */
+    view_text(v, 0, row++, desk_buttons(d) ? "A: run (4 s, sound stops)" : "Enter: run (4 s, sound stops)", COL_DIM);      /* always there, so the rows below never move */
     row++;
     view_text(v, 0, row++, "AUDIO OUTPUT", COL_MAG);
     device_row(d, v, 0, row++, r++, "default (the system's choice)", d->setup.audio[0] == '\0');
@@ -529,7 +540,7 @@ void desk_setup_draw(Desk *d) {
   gfx_frame(cv, 0, 0, cv->w, cv->h - status, gfx_colour(COL_AMB));
   gfx_clip(cv, 0, 0, cv->w, cv->h - status);
   view_text(&v, 0, 0, "FEZ SETUP", COL_AMB);
-  view_text_right(&v, 10, v.cols - 10, 0, "[ ] tab   F2 or Esc: close", COL_DIM);
+  view_text_right(&v, 10, v.cols - 10, 0, desk_buttons(d) ? "NEXT/PREV tab   B: close" : "[ ] tab   F2 or Esc: close", COL_DIM);
   gfx_fill(cv, v.x, v.y + v.rh + s, v.w, 1, gfx_colour(COL_LINE));             /* a pixel clear of the title's letters */
   v.y += 4 * s; v.h -= 4 * s; v.rows = v.h / v.rh;                             /* move everything below down, clear of the rule */
 

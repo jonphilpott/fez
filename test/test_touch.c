@@ -1,0 +1,330 @@
+/* The tablet's touch deck: the layouts fit, the labels fit, and fingers do what they should. */
+#include <stdio.h>
+#include <string.h>
+#include "touch.h"
+#include "test.h"
+
+static FezSynth s;
+static Desk d;
+static Pad pad;
+static Touch t;
+static uint32_t px[426 * 640];
+
+/* The first control of a kind and number on the open page, and its middle in picture pixels. */
+static TouchCtl find_ctl(CtlKind kind, int arg, int *x, int *y) {
+  TouchCtl c[TOUCH_CTLS];
+  int n = touch_layout(&t, touch_page(&t), c);
+  for (int i = 0; i < n; i++)
+    if (c[i].kind == kind && c[i].arg == arg) { *x = c[i].x + c[i].w / 2; *y = t.top + c[i].y + c[i].h / 2; return c[i]; }
+  CHECK(0, "touch: no such control");
+  *x = *y = 0;
+  return c[0];
+}
+
+static void check_page(int page) {
+  TouchCtl c[TOUCH_CTLS];
+  int n = touch_layout(&t, page, c);
+  for (int i = 0; i < n; i++) {
+    CHECK(c[i].x >= 0 && c[i].y >= 0 && c[i].x + c[i].w <= t.cv.w && c[i].y + c[i].h <= t.cv.h, "touch: a control is outside the deck");
+    for (int j = 0; j < i; j++)
+      CHECK(c[i].x >= c[j].x + c[j].w || c[j].x >= c[i].x + c[i].w || c[i].y >= c[j].y + c[j].h || c[j].y >= c[i].y + c[i].h,
+            "touch: two controls overlap");
+    for (t.bank = 0; t.bank < 2; t.bank++) {                   /* each line of each label, at the size it is drawn */
+      const char *label = touch_label(&t, &c[i]);
+      int scale = c[i].kind == CTL_PULSE ? 2 : 1;
+      while (*label) {
+        int len = (int)strcspn(label, "\n");
+        CHECK(len * GFX_CELL_W * scale <= c[i].w - 2, "touch: a label is wider than its button");
+        label += len + (label[len] == '\n');
+      }
+    }
+    t.bank = 0;
+  }
+}
+
+/* Every page, with the deck as each screen (and each DEVICES page) makes it. */
+static void check_layouts(int w) {
+  touch_set_canvas(&t, px, w, 640);
+  for (int tab = 0; tab < TAB_COUNT; tab++)
+    for (int sub = 0; sub < (tab == TAB_DEVICES ? DEV_PAGES : 1); sub++) {
+      pad_goto(&pad, tab); d.dev.sub = sub;
+      t.page = DECK_EDIT; touch_tick(&t); check_page(DECK_EDIT);
+      for (t.drop = DROP_PAGES; t.drop <= DROP_QUIT; t.drop++) check_page(DECK_EDIT);
+      t.drop = 0;
+      t.page = DECK_PLAY; touch_tick(&t); check_page(DECK_PLAY);
+    }
+  /* the editor's deck with every word list, register group and octave */
+  pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
+  CHECK(touch_coding(&t), "touch: the editor has its own deck");
+  for (t.list = 0; t.list < PAD_PAL_TABS; t.list++)
+    for (t.group = 0; t.group < (t.list == PT_REGS ? pad_reg_groups(&pad) : 1); t.group++)
+      for (t.octave = 1; t.octave <= (t.list == PT_NOTES ? 5 : 1); t.octave++) check_page(DECK_EDIT);
+  for (t.drop = DROP_PAGES; t.drop <= DROP_QUIT; t.drop++) check_page(DECK_EDIT);
+  t.drop = 0;
+  t.list = PT_STACK; t.group = 0; t.octave = 3; t.page = DECK_PLAY; touch_tick(&t);
+  d.dev.sub = 0;
+  pad_goto(&pad, TAB_EDITOR);
+}
+
+void test_touch(void) {
+  fez_init(&s, 1);
+  desk_init(&d, &s);
+  desk_set_handheld(&d);
+  pad_init(&pad, &d);
+  touch_init(&t, &d, &pad);
+
+  /* the picture's size on the two tablets and in a desktop window */
+  int w, h;
+  touch_size(1280, 1920, &w, &h); CHECK(w == 426, "touch: Surface Go 2 is 3x"); CHECK(h == 640, "touch: Surface Go 2 height");
+  touch_size(1200, 1920, &w, &h); CHECK(w == 400 && h == 640, "touch: FZ-G1 is 3x");
+  touch_size(600, 900, &w, &h);   CHECK(w == 400 && h == 600, "touch: a 600x900 window shows 400x600");
+
+  check_layouts(400);
+  check_layouts(426);
+
+  /* two fingers at once: one holds a pulser pad while the other moves a slider */
+  int x, y, sx, sy;
+  find_ctl(CTL_PULSE, 1, &x, &y);
+  s.vm.pending = 0;
+  touch_down(&t, 1, x, y);
+  CHECK(s.vm.pending == 2u, "touch: the pad fires its pulser");
+  TouchCtl sl = find_ctl(CTL_SLIDER, 2, &sx, &sy);
+  touch_down(&t, 2, sx, sy);
+  touch_move(&t, 2, sx, 0);
+  CHECK(fez_reg_read(&s, REG_MP2) == 32767, "touch: a slider pushed past the top is full");
+  touch_move(&t, 2, x, 5000);                                  /* far off to the side and below: it keeps its slider */
+  CHECK(fez_reg_read(&s, REG_MP2) == 0, "touch: a finger keeps the slider it landed on");
+  touch_move(&t, 1, sx, t.top + sl.y);
+  CHECK(fez_reg_read(&s, REG_MP2) == 0, "touch: the pad's finger does not move the slider it strays onto");
+  CHECK(t.finger[0].has && t.finger[1].has, "touch: both fingers are held");
+  touch_up(&t, 1); touch_up(&t, 2);
+
+  /* the bank button: the same slider is MP10 */
+  find_ctl(CTL_BANK, 0, &x, &y);
+  touch_down(&t, 1, x, y); touch_up(&t, 1);
+  find_ctl(CTL_SLIDER, 2, &x, &y);
+  touch_down(&t, 1, x, t.top + sl.y); touch_up(&t, 1);
+  CHECK(fez_reg_read(&s, REG_MP10) == 32767 && fez_reg_read(&s, REG_MP2) == 0, "touch: bank 2 moves MP8..15");
+
+  /* the EDIT deck: a screen button, the D-pad held (it repeats through pad_tick), and the menu taking over the deck */
+  pad_goto(&pad, TAB_PATCHES);                                 /* (the editor's deck has no screen buttons) */
+  t.page = DECK_EDIT; touch_tick(&t);
+  find_ctl(CTL_DROP, 0, &x, &y);
+  touch_down(&t, 1, x, y); touch_up(&t, 1);
+  find_ctl(CTL_SCREEN, TAB_CTRL, &x, &y);
+  touch_down(&t, 1, x, y); touch_up(&t, 1);
+  CHECK(d.layouts[d.layout].tab[0] == TAB_CTRL && !t.drop, "touch: the PAGE list shows a screen");
+  find_ctl(CTL_BUTTON, BTN_DOWN, &x, &y);
+  int row = d.vl.sel;
+  touch_down(&t, 1, x, y); touch_down(&t, 2, x, y);
+  for (int i = 0; i < 40; i++) { desk_tick(&d, 20); pad_tick(&pad); }
+  CHECK(d.vl.sel > row + 3, "touch: a held button repeats");
+  touch_up(&t, 1);
+  CHECK(pad.held & (1u << BTN_DOWN), "touch: the second finger still holds the button");
+  touch_up(&t, 2);
+  CHECK(pad.held == 0, "touch: the button comes up with the last finger");
+  t.page = DECK_PLAY;
+  pad_button(&pad, BTN_MENU, 1); pad_button(&pad, BTN_MENU, 0);
+  CHECK(touch_page(&t) == DECK_EDIT, "touch: the menu brings up the EDIT deck");
+  find_ctl(CTL_BUTTON, BTN_B, &x, &y);
+  touch_down(&t, 1, x, y); touch_up(&t, 1);
+  CHECK(touch_page(&t) == DECK_PLAY, "touch: B closes the menu and the PLAY deck returns");
+
+  /* the editor's deck: words go in, a number is keyed, and SELECT does not start a new line when let go */
+#define TAP(kind, arg) do { find_ctl(kind, arg, &x, &y); touch_down(&t, 1, x, y); touch_up(&t, 1); } while (0)
+  pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
+  CHECK(d.cv.h == 320 && t.cv.h == 320, "touch: the editor splits the picture in half");
+  d.ed.text[d.ed.blk][0] = '\0'; d.ed.cursor = 0; d.ed.anchor = -1;
+  TAP(CTL_LIST, PT_NUMS);
+  TAP(CTL_KEY, 4); TAP(CTL_KEY, 0); TAP(CTL_KEY, 0); TAP(CTL_KEY, 0); TAP(CTL_KEY, KEY_PUT);
+  TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9);
+  CHECK(t.number == 32767, "touch: a keyed number stops at 32767");
+  TAP(CTL_LIST, PT_NOTES); TAP(CTL_OCTAVE, 4); TAP(CTL_NOTE, 1);
+  TAP(CTL_LIST, PT_REGS);
+  { int first, count, g = 2; pad_reg_group(&pad, g, &first, &count); TAP(CTL_GROUP, g); TAP(CTL_REG, first); }
+  TAP(CTL_TOKEN, 1);
+  CHECK(!strncmp(d.ed.text[d.ed.blk], "4000 C#4 PITCH !", 16), "touch: the editor deck puts words in");
+  char before[BLOCK_SRC_MAX];
+  snprintf(before, sizeof before, "%s", d.ed.text[d.ed.blk]);
+  TAP(CTL_SHIFT, 0);
+  CHECK(!strcmp(before, d.ed.text[d.ed.blk]) && pad.held == 0, "touch: SELECT alone changes nothing");
+  find_ctl(CTL_SHIFT, 0, &x, &y); touch_down(&t, 2, x, y);
+  TAP(CTL_BUTTON, BTN_LEFT);
+  touch_up(&t, 2);
+  CHECK(d.ed.anchor >= 0, "touch: SELECT held with an arrow selects");
+  d.ed.anchor = -1;
+  TAP(CTL_UNDO, 0);
+  CHECK(strcmp(before, d.ed.text[d.ed.blk]), "touch: UNDO takes a change back");
+  TAP(CTL_DROP, 0);
+  CHECK(t.drop, "touch: PAGE opens its list");
+  touch_down(&t, 1, 5, t.top + t.cv.h - 5); touch_up(&t, 1);
+  CHECK(!t.drop, "touch: a touch beside the list closes it");
+  TAP(CTL_DROP, 0); TAP(CTL_SCREEN, TAB_CTRL);
+  CHECK(!t.drop && d.layouts[d.layout].tab[0] == TAB_CTRL, "touch: the PAGE list goes to a screen");
+  /* the menu: a checkbox stays open and ticks; an action closes it; the handheld's own menu never opens */
+  pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
+  TAP(CTL_DROP, 0); TAP(CTL_SCREEN, -1);
+  CHECK(t.drop == DROP_MENU && !pad_overlay(&pad), "touch: MENU opens on the deck");
+  { int box = 0, undo = 0;
+    for (int i = 0; i < pad_menu_count(&pad); i++) {
+      if (strstr(pad_menu_label(&pad, i), "Runs on P2")) box = i;
+      if (!strcmp(pad_menu_label(&pad, i), "Undo")) undo = i;
+    }
+    int bp = s.mem[REG_BP0 + d.ed.blk];
+    TAP(CTL_MENU, box);
+    CHECK(s.mem[REG_BP0 + d.ed.blk] == (bp ^ 4) && t.drop == DROP_MENU, "touch: a menu checkbox ticks and stays");
+    TAP(CTL_MENU, undo);
+    CHECK(t.drop == DROP_NONE && !pad_overlay(&pad), "touch: a menu action closes the menu"); }
+  /* Patches: New blank patch is listed once */
+  pad_goto(&pad, TAB_PATCHES);
+  { int news = 0;
+    for (int i = 0; i < pad_menu_count(&pad); i++) news += !strcmp(pad_menu_label(&pad, i), "New blank patch");
+    CHECK(news == 1, "touch: New blank patch is in the Patches menu once"); }
+  pad_goto(&pad, TAB_EDITOR); touch_tick(&t);
+
+  /* Setup from the menu: the deck drives it; F1 and F2 work from a keyboard */
+  TAP(CTL_DROP, 0); TAP(CTL_SCREEN, -1);
+  for (int i = 0; i < pad_menu_count(&pad); i++) if (!strcmp(pad_menu_label(&pad, i), "Setup")) { TAP(CTL_MENU, i); break; }
+  touch_tick(&t);
+  CHECK(d.setup_open && touch_page(&t) == DECK_EDIT, "touch: the menu opens setup");
+  check_page(DECK_EDIT);
+  { int row = d.setup_row, mono = d.setup.mono;
+    TAP(CTL_BUTTON, BTN_RIGHT);
+    CHECK(d.setup.mono != mono, "touch: Right changes the theme");
+    d.setup.mono = mono;
+    TAP(CTL_BUTTON, BTN_DOWN);
+    CHECK(d.setup_row == row + 3, "touch: setup skips the text size and layout rows");
+    TAP(CTL_BUTTON, BTN_R2);
+    CHECK(d.setup_row > row + 3, "touch: NEXT changes the setup tab");
+    TAP(CTL_BUTTON, BTN_B);
+    CHECK(!d.setup_open, "touch: B closes setup"); }
+  touch_tick(&t);
+  desk_key(&d, KEY_F1, 0);
+  CHECK(d.help && pad_overlay(&pad), "touch: F1 opens help");
+  touch_tick(&t);
+  TAP(CTL_BUTTON, BTN_B);
+  CHECK(!d.help, "touch: B closes help");
+  desk_key(&d, KEY_F2, 0); CHECK(d.setup_open, "touch: F2 opens setup"); desk_key(&d, KEY_F2, 0);
+  touch_tick(&t);
+
+  /* the speed test leaves the menu open, to show its score */
+  TAP(CTL_DROP, 0); TAP(CTL_SCREEN, -1);
+  for (int i = 0; i < pad_menu_count(&pad); i++) if (!strncmp(pad_menu_label(&pad, i), "Speed test", 10)) { TAP(CTL_MENU, i); break; }
+  CHECK(d.bench_req == 1 && t.drop == DROP_MENU, "touch: the speed test keeps the menu open");
+  d.bench_req = 0; TAP(CTL_DROP, 0);
+
+  /* Quit asks first, and the menu has no Button help */
+  TAP(CTL_DROP, 0); TAP(CTL_SCREEN, -1);
+  { int quit = -1;
+    for (int i = 0; i < pad_menu_count(&pad); i++) {
+      CHECK(strcmp(pad_menu_label(&pad, i), "Button help"), "touch: no button help on the tablet");
+      if (pad_menu_is_quit(&pad, i)) quit = i;
+    }
+    CHECK(quit >= 0 && !strcmp(pad_menu_label(&pad, quit), "Quit"), "touch: the menu has Quit");
+    TAP(CTL_MENU, quit);
+    CHECK(!d.quit && t.drop == DROP_QUIT, "touch: Quit asks first");
+    TAP(CTL_QUIT, 0);
+    CHECK(!d.quit && t.drop == DROP_NONE, "touch: NO stays");
+    TAP(CTL_DROP, 0); TAP(CTL_SCREEN, -1); TAP(CTL_MENU, quit); TAP(CTL_QUIT, 1);
+    CHECK(d.quit, "touch: YES quits");
+    d.quit = 0; }
+  t.page = DECK_PLAY; t.list = PT_STACK; touch_tick(&t);
+#undef TAP
+
+  /* STICKS: a finger in the circle plays; lifting lets go */
+  pad_goto(&pad, TAB_STICKS); t.page = DECK_PLAY; touch_tick(&t); desk_draw(&d);
+  CHECK(d.circle_r > 20 && d.circle_y + d.circle_r <= t.top, "touch: the circle is on the screen");
+  { int cx = d.circle_x, cy = d.circle_y, r = d.circle_r;
+    touch_down(&t, 1, cx + r / 2, cy - r / 2);
+    CHECK(d.stick.dir == 1 && s.gate_hold, "touch: up and right plays degree 1");
+    touch_move(&t, 1, cx, cy + 3 * r);
+    CHECK(d.stick.dir == 4 && d.stick.y == -32767, "touch: dragged outside, a full push down");
+    find_ctl(CTL_PULSE, 0, &x, &y);
+    s.vm.pending = 0;
+    touch_down(&t, 2, x, y); touch_up(&t, 2);
+    CHECK((s.vm.pending & 1u) && s.gate_hold, "touch: a pad while the circle is held");
+    touch_up(&t, 1);
+    CHECK(!s.gate_hold && !play_stick_active(&d.stick), "touch: lifting lets the note go");
+    t.page = DECK_EDIT; touch_tick(&t);
+    { int ax, ay, bx, by, cx2, cy2, dx, dy;
+      find_ctl(CTL_BUTTON, BTN_A, &ax, &ay); find_ctl(CTL_BUTTON, BTN_B, &bx, &by);
+      find_ctl(CTL_BUTTON, BTN_X, &cx2, &cy2); find_ctl(CTL_BUTTON, BTN_Y, &dx, &dy);
+      CHECK(ay < by && by < cy2 && bx > ax && ax == cx2 && dx < ax && dy == by, "touch: on STICKS P0..P3 go clockwise from the top"); }
+    int sel = d.dev.sel[DEV_STICK];
+    find_ctl(CTL_BUTTON, BTN_DOWN, &x, &y);
+    touch_down(&t, 1, x, y);
+    CHECK(d.dev.sel[DEV_STICK] == sel + 1 && !s.gate_hold, "touch: on STICKS the D-pad edits the settings and plays nothing");
+    touch_up(&t, 1);
+    t.page = DECK_PLAY; touch_tick(&t); desk_draw(&d);
+    touch_down(&t, 1, cx + r - 1, cy + r - 1);
+    CHECK(!s.gate_hold && !t.finger[0].has, "touch: the corner outside the circle is silent"); touch_up(&t, 1); }
+
+  /* RUN applies the block and runs it once */
+  pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
+  snprintf(d.ed.text[d.ed.blk], BLOCK_SRC_MAX, "123 S0 !");
+  d.ed.cursor = 8; d.ed.anchor = -1;
+  find_ctl(CTL_GO, 0, &x, &y);
+  touch_down(&t, 1, x, y); touch_up(&t, 1);
+  fez_tick(&s, 5);
+  CHECK(fez_reg_read(&s, REG_S0) == 123, "touch: RUN applies and runs the block");
+
+  /* the editor deck's RUNS ON button shows this block's pulsers; its pop-up ticks them */
+  pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
+  s.mem[REG_BP0 + d.ed.blk] = 5;
+  { TouchCtl c = find_ctl(CTL_RUNS, 0, &x, &y);
+    CHECK(!strcmp(touch_label(&t, &c), "RUNS ON\n0-2-"), "touch: the button shows the block's pulsers");
+    touch_down(&t, 1, x, y); touch_up(&t, 1);
+    CHECK(t.drop == DROP_RUNS, "touch: it opens the pop-up");
+    for (t.list = 0; t.list < PAD_PAL_TABS; t.list++) check_page(DECK_EDIT);
+    t.list = PT_STACK;
+    int bx, by; find_ctl(CTL_RUN, 1, &bx, &by);
+    touch_down(&t, 1, bx, by); touch_up(&t, 1);
+    CHECK(s.mem[REG_BP0 + d.ed.blk] == 7 && t.drop == DROP_RUNS, "touch: a box ticks and the pop-up stays");
+    touch_down(&t, 1, x, y); touch_up(&t, 1);
+    CHECK(t.drop == DROP_NONE, "touch: the button closes it again"); }
+
+  /* a keyboard: the editor moves by character and is typed into; a touch goes back to words */
+  pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
+  snprintf(d.ed.text[d.ed.blk], BLOCK_SRC_MAX, "100 CUTOFF !");
+  d.ed.cursor = 10; d.ed.anchor = -1;
+  d.typing = 1;
+  desk_key(&d, KEY_LEFT, 0);
+  CHECK(d.ed.cursor == 9, "touch: with a keyboard Left moves one character");
+  desk_text(&d, 'X');
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "100 CUTOFXF !"), "touch: typing goes in at the cursor");
+  desk_key(&d, KEY_TAB, MOD_CTRL); desk_key(&d, '=', MOD_CTRL);
+  CHECK(d.layout == LAYOUT_HAND && d.scale == 1, "touch: no other layouts or sizes");
+  touch_down(&t, 1, 0, 0); touch_up(&t, 1);
+  CHECK(!d.typing && d.ed.cursor == 11, "touch: a touch snaps the cursor to the word's end");
+
+  /* the DEVICES pages each offer only their own actions */
+  const char *labels[8];
+  pad_goto(&pad, TAB_DEVICES);
+  d.dev.sub = DEV_CELLULAR; CHECK(pad_deck_actions(&pad, labels, 8) == 2, "touch: cellular has two actions");
+  d.dev.sub = DEV_TURING;   CHECK(pad_deck_actions(&pad, labels, 8) == 1, "touch: Turing has one action");
+  d.dev.sub = DEV_LORENZ;   CHECK(pad_deck_actions(&pad, labels, 8) == 0, "touch: Lorenz has none");
+
+  /* a long run of random fingers on both pages leaves nothing held once they all lift */
+  unsigned r = 12345;
+  for (int i = 0; i < 20000; i++) {
+    r = r * 1103515245u + 12345u;
+    int id = (int)(r >> 8) % 12, what = (int)(r >> 16) % 4;
+    if (i % 7 == 0) { desk_tick(&d, 20); pad_tick(&pad); touch_tick(&t); }
+    if (i % 5000 == 2500) { touch_release_all(&t); pad_goto(&pad, TAB_STICKS); t.page = DECK_PLAY; touch_tick(&t); desk_draw(&d); }   /* and on STICKS */
+    if (i % 5000 == 0) { touch_release_all(&t); pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t); }   /* time on the editor's deck too */
+    r = r * 1103515245u + 12345u;
+    x = (int)(r >> 8) % t.cv.w; y = (int)(r >> 20) % 640;
+    if (what == 0) touch_down(&t, id, x, y);
+    else if (what == 1) touch_up(&t, id);
+    else if (what == 2) touch_move(&t, id, x, y);
+    else if (i % 97 == 0) touch_release_all(&t);
+  }
+  for (int id = 0; id < 12; id++) touch_up(&t, id);
+  desk_tick(&d, 20);
+  for (int i = 0; i < TOUCH_FINGERS; i++) CHECK(!t.finger[i].down && !t.finger[i].has, "touch: a finger is still held");
+  CHECK(pad.held == 0, "touch: a button is still held");
+  CHECK(!s.gate_hold, "touch: a note is still sounding");
+  CHECK(!d.stick.dpad, "touch: the D-pad is still playing");
+  for (int i = 0; i < 500; i++) desk_tick(&d, 20);             /* longer than the slowest swell takes to close */
+  CHECK(d.stick.note < 0 && fez_reg_read(&s, REG_LPG) == 0, "touch: the stick is still playing");
+}

@@ -170,10 +170,13 @@ typedef struct Desk {
   char loaded_name[PATCH_NAME_MAX]; int loaded_user;   /* the patch last loaded or saved, and whether it is a user patch (not an example) */
   PlayKeys keys;                  /* the keyboard device's computer keys (core/play.h), named by their lower-case ASCII code */
   PlayStick stick;                /* the STICKS tab's left stick and D-pad (core/play.h) */
+  int circle_x, circle_y, circle_r;   /* the STICKS circle as last drawn, in canvas pixels (r 0: not on screen), so a touch can play it */
   int quit;                      /* set when the user asks to quit */
   int quit_ask;                  /* 1 while the "quit?" dialog is open (Ctrl+Q asks first); Enter or Ctrl+Q again quits, anything else cancels */
   int has_switch;                /* 1 when the launch script found the Brick's slide switch (FEZ_SWITCH; KNULLI only): only then does the Menu show its checkbox */
   int handheld;                  /* 1 on the small screen (256x192): one tile, a shorter status bar, hints supplied by pad.c */
+  int tablet;                    /* the handheld UI with a touch deck: unlike the Brick it has the help (F1) and setup (F2) pages */
+  int typing;                    /* the tablet: a real keyboard was used last, so the editor and hints behave as on the desktop */
   const char *hint_override;     /* if set, the status bar shows this instead of the tab's own key hint (the handheld's button hints) */
 
   /* the audio thread's copy of the output, for the scope */
@@ -260,6 +263,9 @@ void desk_key(Desk *d, int key, int mods);
 void desk_text(Desk *d, int ch);                                  /* a typed printable character */
 void desk_tick(Desk *d, double dt_ms);
 void desk_draw(Desk *d);
+/* Driven by buttons (the handheld, or the tablet's deck): the editor's word cursor, and hints that name buttons. */
+int  desk_buttons(const Desk *d);
+void desk_editor_snap(Desk *d);   /* back to buttons: move the editor's cursor to where the word cursor may stand */
 void desk_say(Desk *d, const char *msg);
 void desk_bench_ask(Desk *d);                           /* start the speed test (main.c runs it a frame later, so the message shows first) */
 const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (only once it has run) */

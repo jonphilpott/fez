@@ -486,6 +486,7 @@ static void draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int s
   FezSynth *s = d->synth;
   int sc = d->scale, R = side / 2, cx = x0 + R, cy = y0 + R;       /* a circle: its box is square, side pixels each way */
   int tr = R - v->rh;                                               /* the note names sit on a ring just inside the edge */
+  d->circle_x = cx; d->circle_y = cy; d->circle_r = R;              /* where a finger may play it (touch.c) */
   uint32_t edge = gfx_colour(d->stick.dir >= 0 ? COL_AMB : COL_LINE);
   for (int k = 0; k < 64; k++) {                                    /* the outline: 64 short straight lines make a smooth circle */
     double a0 = k * 2 * FEZ_PI / 64, a1 = (k + 1) * 2 * FEZ_PI / 64;

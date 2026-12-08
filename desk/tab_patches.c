@@ -194,7 +194,7 @@ void tab_patches_draw(Desk *d, View *v) {
   view_text(v, 0, 0, hdr, sub == SUB_MINE ? COL_AMB : COL_DIM);
   view_text(v, 15, 0, "EXAMPLES", sub == SUB_EXAMPLES ? COL_AMB : COL_DIM);
   if (d->pat.flen) { snprintf(hdr, sizeof hdr, "filter: %s_", d->pat.filter); view_text(v, 0, 1, hdr, COL_CYN); }
-  else if (!d->handheld) view_text(v, 0, 1, "filter: _", COL_DIM);   /* an empty filter field, dim: plain words here read as a patch name. (no keyboard on the handheld) */
+  else if (!desk_buttons(d)) view_text(v, 0, 1, "filter: _", COL_DIM);   /* an empty filter field, dim: plain words here read as a patch name. (no keyboard on the handheld) */
 
   for (int r = 0; r < vis; r++) {
     int i = rows[top + r], is_sel = top + r == *sel;
@@ -215,7 +215,7 @@ void tab_patches_draw(Desk *d, View *v) {
     }
   }
   if (n > vis) view_scrollbar(v, top, vis, n, top_rows, vis);
-  if (n == 0) view_text(v, 0, top_rows, sub == SUB_MINE && !d->pat.nuser ? d->handheld ? "none yet: X saves one" : "none yet: Ctrl+S saves one" : "no match", COL_DIM);
+  if (n == 0) view_text(v, 0, top_rows, sub == SUB_MINE && !d->pat.nuser ? desk_buttons(d) ? "none yet: X saves one" : "none yet: Ctrl+S saves one" : "no match", COL_DIM);
 
   /* the selected patch's text */
   const char *name = ""; const char *desc = ""; const char *listen = "";
@@ -223,7 +223,7 @@ void tab_patches_draw(Desk *d, View *v) {
     int i = rows[*sel];
     if (is_new(i)) {
       name = "New blank patch";
-      desc = d->handheld ? "Start from nothing: the default sound, no code, pulsers off. A asks first, then clears the current patch. X saves your patch."
+      desc = desk_buttons(d) ? "Start from nothing: the default sound, no code, pulsers off. A asks first, then clears the current patch. X saves your patch."
                          : "Start from nothing: the default sound, no code, pulsers off. Enter asks first, then clears the current patch. Ctrl+N does the same from any tab; Ctrl+S saves your patch.";
     }
     else if (sub == SUB_EXAMPLES) { name = PATCH_TABLE[i].name; desc = PATCH_TABLE[i].desc; listen = PATCH_TABLE[i].listen; }

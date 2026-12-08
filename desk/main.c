@@ -10,7 +10,9 @@
 
    `fez --brick` runs the handheld version: a picture of at least 256x192 scaled up by a whole number (desk_hand_size), the same screens, and the controls of the
    TrimUI Brick (see pad.c). A game controller works; so does the keyboard, standing in for the buttons (see key_to_button).
-   Ctrl+F and --fullscreen work in both, so the handheld can be shown on a projector with a gamepad. */
+   Ctrl+F and --fullscreen work in both, so the handheld can be shown on a projector with a gamepad.
+
+   `fez --tablet` is the handheld UI held upright with a touch deck below it (desk/touch.c), for Linux tablets. */
 #include <SDL.h>
 #include <math.h>
 #include <stdio.h>
@@ -18,6 +20,7 @@
 #include <string.h>
 #include "desk.h"
 #include "pad.h"
+#include "touch.h"
 #include "userpatch.h"
 #include "wavrec.h"
 #include "midi.h"
@@ -36,6 +39,8 @@ static FezSynth synth;                   /* about 8 MB (the buffer device is 5.8
 static Desk desk;
 static Pad pad;
 static int brick_mode;                    /* --brick: the handheld UI (256x192 or a little more), driven by buttons */
+static int tablet_mode;                   /* --tablet: the handheld UI with a touch deck under it (brick_mode is set too) */
+static Touch touch;
 static SDL_AudioDeviceID dev;
 static float scope_ring[2 * SCOPE_RING];  /* the last SCOPE_RING output frames, interleaved left and right, for the scope tab */
 static volatile unsigned scope_head;      /* total frames written; the newest is at (scope_head - 1) % SCOPE_RING */
@@ -143,7 +148,7 @@ static void rec_start(void) {
   desk.recording = 1; desk.rec_secs = 0;
   snprintf(rec_file, sizeof rec_file, "%s_%s.wav", stamp, name);
   char m[256];
-  snprintf(m, sizeof m, "RECORDING to %s (%s stops)", rec_file, desk.handheld ? "Menu" : "Ctrl+T");
+  snprintf(m, sizeof m, "RECORDING to %s (%s stops)", rec_file, desk_buttons(&desk) ? "Menu" : "Ctrl+T");
   desk_say(&desk, m); desk.msg_until = desk.now_ms + 3000;
 }
 
@@ -495,6 +500,62 @@ static void touch_event(SDL_Window *win, const SDL_TouchFingerEvent *f, Uint32 t
   SDL_UnlockAudioDevice(dev);
 }
 
+/* ---- the tablet (--tablet): fingers and the mouse go to the touch deck (desk/touch.c) */
+
+/* Where an event happened, in pixels of our w x h picture. This is the one place that knows how SDL reports positions
+   once a logical size is set (checked with SDL 2.32): the black bars around the picture are already taken off, mouse
+   positions are in picture pixels, and finger positions are 0..1 of the picture. */
+static void picture_pos(const SDL_Event *ev, int w, int h, int *x, int *y) {
+  if (ev->type == SDL_FINGERDOWN || ev->type == SDL_FINGERMOTION || ev->type == SDL_FINGERUP) {
+    *x = (int)(ev->tfinger.x * w); *y = (int)(ev->tfinger.y * h);
+  } else if (ev->type == SDL_MOUSEMOTION) {
+    *x = ev->motion.x; *y = ev->motion.y;
+  } else {
+    *x = ev->button.x; *y = ev->button.y;
+  }
+}
+
+#define MOUSE_FINGER -1        /* the mouse's finger number (SDL's finger ids are not negative in practice) */
+
+/* Returns 1 if the event was a finger's or the mouse's (or one that ends them). FEZ_TOUCH_LOG=1 prints each. */
+static int deck_event(const SDL_Event *ev, int w, int h) {
+  const char *what;
+  long long id;
+  switch (ev->type) {
+    case SDL_FINGERDOWN: case SDL_FINGERMOTION: case SDL_FINGERUP:
+      if (SDL_GetTouchDeviceType(ev->tfinger.touchId) != SDL_TOUCH_DEVICE_DIRECT) {   /* a trackpad is not a screen */
+        if (getenv("FEZ_TOUCH_LOG") && ev->type == SDL_FINGERDOWN) fprintf(stderr, "ignored a finger: its device is not a touch screen\n");
+        return 1;
+      }
+      id = (long long)ev->tfinger.fingerId;
+      what = ev->type == SDL_FINGERDOWN ? "down" : ev->type == SDL_FINGERUP ? "up" : "move";
+      break;
+    case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP:
+      /* SDL also sends a touch as a mouse click; the finger event has dealt with it */
+      if (ev->button.which == SDL_TOUCH_MOUSEID || ev->button.button != SDL_BUTTON_LEFT) return 1;
+      id = MOUSE_FINGER; what = ev->type == SDL_MOUSEBUTTONDOWN ? "down" : "up";
+      break;
+    case SDL_MOUSEMOTION:
+      if (ev->motion.which == SDL_TOUCH_MOUSEID || !(ev->motion.state & SDL_BUTTON_LMASK)) return 1;
+      id = MOUSE_FINGER; what = "move";
+      break;
+    case SDL_WINDOWEVENT:
+      if (ev->window.event != SDL_WINDOWEVENT_FOCUS_LOST) return 0;
+      SDL_LockAudioDevice(dev); touch_release_all(&touch); desk_all_notes_off(&desk); SDL_UnlockAudioDevice(dev);
+      return 1;
+    default: return 0;
+  }
+  int x, y;
+  picture_pos(ev, w, h, &x, &y);
+  if (getenv("FEZ_TOUCH_LOG")) fprintf(stderr, "finger %lld %s %d %d (picture %dx%d)\n", id, what, x, y, w, h);
+  SDL_LockAudioDevice(dev);
+  if (what[0] == 'd') touch_down(&touch, id, x, y);
+  else if (what[0] == 'u') touch_up(&touch, id);
+  else touch_move(&touch, id, x, y);
+  SDL_UnlockAudioDevice(dev);
+  return 1;
+}
+
 /* Ctrl+F: full screen on the desktop the window is on, or back to a window. (The handheld's picture then grows to the
    largest whole-number scale that fits: desk_hand_size, worked out every frame from the window's size.) */
 static void toggle_fullscreen(SDL_Window *win) {
@@ -508,6 +569,7 @@ int main(int argc, char **argv) {
   int start_fullscreen = 0;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--brick")) brick_mode = 1;
+    else if (!strcmp(argv[i], "--tablet")) brick_mode = tablet_mode = 1;   /* the handheld UI, with a touch deck under it */
     else if (!strcmp(argv[i], "--fullscreen")) start_fullscreen = 1;
     else if (argv[i][0] != '-') patch_arg = argv[i];
     /* other "-" options (macOS adds -psn_... when launched from Finder) are ignored */
@@ -523,9 +585,14 @@ int main(int argc, char **argv) {
      (with UIBackgroundModes audio in the app's Info.plist). It must be set before the audio opens. */
   SDL_SetHint(SDL_HINT_AUDIO_CATEGORY, "playback");
 #endif
+  /* the tablet: the mouse is handled as a finger by our own code, so SDL must not also invent finger events from it */
+  if (tablet_mode) SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+  /* ... and typing is for a real keyboard only: never raise an on-screen one (the name, since older SDLs lack the constant) */
+  if (tablet_mode) SDL_SetHint("SDL_ENABLE_SCREEN_KEYBOARD", "0");
   /* 1024x600 is the Raspberry Pi LCD; the window can be resized, or taken full screen with Ctrl+F */
   SDL_Window *win = NULL;
   int win_w = 1024, win_h = brick_mode ? 768 : 600;          /* the handheld's is 4 x 256x192; 1024x600 is the Pi LCD */
+  if (tablet_mode) { win_w = 600; win_h = 900; }             /* a tablet held upright */
   Uint32 win_flags = SDL_WINDOW_RESIZABLE;
 #ifdef __linux__
   SDL_Rect screen;
@@ -549,13 +616,14 @@ int main(int argc, char **argv) {
   SDL_Surface *icon = SDL_CreateRGBSurfaceWithFormatFrom((void *)FEZ_ICON, FEZ_ICON_SIZE, FEZ_ICON_SIZE, 32, FEZ_ICON_SIZE * 4, SDL_PIXELFORMAT_RGBA32);
   if (icon) { SDL_SetWindowIcon(win, icon); SDL_FreeSurface(icon); }   /* SDL keeps its own copy */
 #endif
-  if (brick_mode) SDL_RenderSetIntegerScale(ren, SDL_TRUE);  /* the handheld's picture is scaled by whole numbers only (desk_hand_size) */
+  if (brick_mode && !tablet_mode) SDL_RenderSetIntegerScale(ren, SDL_TRUE);  /* the handheld's picture is scaled by whole numbers only (desk_hand_size) */
 
   fez_init(&synth, (uint32_t)SDL_GetTicks() | 1);            /* seed the random generator from the clock */
   desk_init(&desk, &synth);
   desk.has_switch = getenv("FEZ_SWITCH") != NULL;              /* set by the KNULLI launch script only (see read_switch) */
   if (brick_mode) { desk_set_handheld(&desk); pad_init(&pad, &desk); }
   else pad_palette_init(&pad, &desk);                        /* the desktop uses only the pad's palette of words (F3 in the editor) */
+  if (tablet_mode) touch_init(&touch, &desk, &pad);
   desk.scope = scope_ring; desk.scope_head = &scope_head;
   desk.clip_set = clip_set; desk.clip_get = clip_get;
   desk.audio_unlock = audio_unlock; desk.audio_lock = audio_lock;
@@ -591,6 +659,7 @@ int main(int argc, char **argv) {
   /* The saved setup: the F2 page's choices (the page is desktop only) and the handheld's pad swap, then the devices they name.
      The handheld saves through setup_apply too (SETUP_SAVE, from its Menu). FEZ_PAD_SWAP, if set, overrides the saved swap. */
   desk.setup_apply = setup_apply; setup_load();
+  if (tablet_mode) desk.setup_scan = setup_scan;             /* the tablet has the setup page too */
   if (!brick_mode) {
     desk.setup_scan = setup_scan;
     desk_set_scale(&desk, desk.setup.scale);                 /* the saved text size and layout to start with (the F2 page) */
@@ -610,7 +679,7 @@ int main(int argc, char **argv) {
   osc_start();                                               /* OSC from programs on this machine, on the saved port */
   double lock_peak = 0, lock_left = 0;                       /* the longest the per-frame tick held the audio lock lately, and how long to keep it */
   uint32_t *pixels = NULL; SDL_Texture *tex = NULL; int pw = 0, ph = 0;
-  if (!brick_mode) SDL_StartTextInput();                     /* printable characters arrive as SDL_TEXTINPUT (the handheld has no typing) */
+  if (!brick_mode || tablet_mode) SDL_StartTextInput();      /* printable characters arrive as SDL_TEXTINPUT (the handheld has no typing) */
   if (brick_mode) for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
   /* (the desktop opens and counts gamepads as their SDL_CONTROLLERDEVICEADDED events arrive: SDL sends one for each pad
      already plugged in at start too) */
@@ -644,12 +713,17 @@ int main(int argc, char **argv) {
         SDL_StopTextInput(); SDL_StartTextInput();
       }
 #endif
+      /* the tablet with a keyboard attached: from the first key the editor and hints are the desktop's, until a touch.
+         (Keys FEZ has no use for, such as the volume buttons, do not count.) */
+      if (tablet_mode && ev.type == SDL_KEYDOWN && translate_key(ev.key.keysym.sym) != KEY_NONE) {
+        SDL_LockAudioDevice(dev); desk.typing = 1; SDL_UnlockAudioDevice(dev);
+      }
       if (ev.type == SDL_QUIT) desk.quit = 1;
       else if (ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_m) {
         if (!ev.key.repeat) { desk.setup.mono = (desk.setup.mono + 1) % GFX_MONO_MODES; setup_apply(&desk, SETUP_SAVE); }   /* Ctrl+M: colour, white, amber, green */
       } else if (brick_mode && ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_f) {
         if (!ev.key.repeat) toggle_fullscreen(win);             /* Ctrl+F, as on the desktop (F is not a button, so nothing else is lost) */
-      } else if (brick_mode && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP)) {          /* the keyboard standing in for the buttons */
+      } else if (brick_mode && !tablet_mode && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP)) {          /* the keyboard standing in for the buttons */
         Button b = key_to_button(ev.key.keysym.sym);
         if (b != BTN_COUNT) { SDL_LockAudioDevice(dev); pad_button(&pad, b, ev.type == SDL_KEYDOWN); SDL_UnlockAudioDevice(dev); }
       } else if (brick_mode && (ev.type == SDL_CONTROLLERBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONUP)) {
@@ -670,12 +744,15 @@ int main(int argc, char **argv) {
         SDL_LockAudioDevice(dev);
         pad_stick(&pad, ev.caxis.axis, ev.caxis.value);
         SDL_UnlockAudioDevice(dev);
-      } else if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERMOTION || ev.type == SDL_FINGERUP) {   /* both UIs: fingers are sticks */
-        touch_event(win, &ev.tfinger, ev.type);
+      } else if (tablet_mode && deck_event(&ev, pw, ph)) {
+        /* a finger or the mouse on the tablet */
+      } else if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERMOTION || ev.type == SDL_FINGERUP) {   /* the desktop: fingers are sticks */
+        if (!brick_mode) touch_event(win, &ev.tfinger, ev.type);
       } else if (brick_mode && ev.type == SDL_CONTROLLERDEVICEADDED) {
         SDL_GameControllerOpen(ev.cdevice.which);
-      } else if (brick_mode) {
-        /* the other events (mouse, text) mean nothing on the handheld */
+      } else if (brick_mode && !(tablet_mode && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP || ev.type == SDL_TEXTINPUT || ev.type == SDL_DROPFILE))) {
+        /* (the tablet's keyboard goes on to the desktop's handling below)
+           the other events (mouse, text) mean nothing on the handheld */
       } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {       /* the desktop: a gamepad plugged in shows the STICKS tab */
         if (SDL_GameControllerOpen(ev.cdevice.which)) desk.gamepads++;
       } else if (ev.type == SDL_CONTROLLERDEVICEREMOVED) {
@@ -812,7 +889,8 @@ int main(int argc, char **argv) {
     if (brick_mode) {                                        /* the handheld: a picture sized for the screen's real pixels, which SDL scales up */
       int ow, oh, k;
       SDL_GetRendererOutputSize(ren, &ow, &oh);
-      desk_hand_size(ow, oh, &w, &h, &k);
+      if (tablet_mode) touch_size(ow, oh, &w, &h);
+      else desk_hand_size(ow, oh, &w, &h, &k);
       if (w != pw || h != ph) SDL_RenderSetLogicalSize(ren, w, h);
     }
     if (w != pw || h != ph) {                                /* new window size: new picture, new texture */
@@ -821,7 +899,8 @@ int main(int argc, char **argv) {
       pixels = malloc((size_t)pw * (size_t)ph * sizeof *pixels);
       tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, pw, ph);
       if (!pixels || !tex) { fprintf(stderr, "out of memory for a %dx%d picture\n", pw, ph); break; }
-      desk_set_canvas(&desk, pixels, pw, ph);
+      if (tablet_mode) touch_set_canvas(&touch, pixels, pw, ph);   /* the screen on top, the deck below */
+      else desk_set_canvas(&desk, pixels, pw, ph);
     }
     /* 1) Under the lock: only what changes the synth (the UI's per-frame tick: key repeats, the handheld's sticks). While the
        lock is held the audio callback has to wait, so the meter's worst-case marker adds the longest recent lock to the
@@ -831,6 +910,7 @@ int main(int argc, char **argv) {
     desk.peak = out_peak; desk.cpu = cpu_avg; desk.cpu_peak = cpu_peak + lock_peak / buffer_secs; desk.clip = clip_left > 0;
     desk_tick(&desk, (double)(now - last_frame));
     if (brick_mode) pad_tick(&pad);
+    if (tablet_mode) touch_tick(&touch);
     /* OSC output: copy out what blocks wrote to OSC0..OSC15 since the last frame. It shares this lock rather than taking
        one of its own, which could mean waiting for the audio callback a second time every frame. */
     static struct { int n, value; } osc_msg[OSC_QUEUE];
@@ -851,7 +931,9 @@ int main(int argc, char **argv) {
     desk_draw(&desk);
     if (brick_mode) pad_draw(&pad);
     else pad_desk_draw(&pad);
-    gfx_mono_pass(&desk.cv);
+    if (tablet_mode) touch_draw(&touch);
+    Canvas whole = { pixels, pw, ph, 0, 0, pw, ph };         /* (on the tablet the desk has only the top of the picture) */
+    gfx_mono_pass(&whole);
     double draw_secs = (double)(SDL_GetPerformanceCounter() - draw_t0) / (double)SDL_GetPerformanceFrequency();
     {                                                        /* the lock just held, kept as the worst for CPU_PEAK_HOLD seconds */
       double held = (double)(lock_t1 - lock_t0) / (double)SDL_GetPerformanceFrequency();
@@ -870,8 +952,7 @@ int main(int argc, char **argv) {
     SDL_RenderClear(ren);
     SDL_Rect dst = { INSET, INSET, pw, ph };                 /* (brick mode: INSET is 0 there, and the logical size does the placing) */
     SDL_RenderCopy(ren, tex, NULL, brick_mode ? NULL : &dst);
-    if (brick_mode) trail_draw(ren, pw, ph, now);            /* touch positions cover the whole screen: the logical picture there */
-    else { int ww, wh; SDL_GetWindowSize(win, &ww, &wh); trail_draw(ren, ww, wh, now); }   /* and the whole window here, inset included */
+    if (!brick_mode) { int ww, wh; SDL_GetWindowSize(win, &ww, &wh); trail_draw(ren, ww, wh, now); }   /* and the whole window here, inset included */
     SDL_RenderPresent(ren);
     if (desk.bench_req == 1) desk.bench_req = 2;             /* the message is on screen now: run the test on the next pass */
   }

@@ -22,6 +22,8 @@ typedef enum {
 } Button;
 
 #define PAD_PAL_TABS 10                /* tabs in the editor's palette of words */
+enum { PT_STACK, PT_MATHS, PT_CHANCE, PT_LOGIC, PT_MEMORY, PT_FLOW, PT_NOTES, PT_NUMS, PT_REGS, PT_SCRATCH };   /* in that order */
+#define PAD_PRESETS 12                 /* the common numbers beside the number dial: three columns of four */
 
 typedef struct Pad {
   Desk *d;
@@ -38,6 +40,7 @@ typedef struct Pad {
   int num_val, num_digit, num_row;     /* the palette's number dial (NUMS): its number, the digit being turned (0 the ones .. 4 the ten-thousands;
                                           5 to 7 the three columns of common numbers and fractions to its left), and the row in those columns */
   int num_replace;                     /* the palette was opened on a lit number: A on the dial puts the number in its place */
+  int dpad_edits;                      /* the tablet (its STICKS circle plays): on STICKS the D-pad moves and changes the settings */
   int y_alone;                         /* Y is down and nothing else has been pressed since: letting go of it is a tap (a new line in the editor) */
   /* The palette's REGS tab lists registers under the same group headings as the CTRL screen, laid out on a grid PAL_COLS wide:
      each register has a row and a column, and each heading takes a row of its own. Built once from CTRL's own list. */
@@ -54,6 +57,28 @@ void pad_button(Pad *p, Button b, int down);   /* a button went down (1) or up (
 void pad_stick(Pad *p, int axis, int raw);
 void pad_tick(Pad *p);                         /* key repeat for held buttons; call once a frame, after desk_tick */
 void pad_draw(Pad *p);                         /* after desk_draw: the menu, palette, picker and help page, and the status hint */
+
+/* For the tablet's touch deck (touch.c), which presses the buttons above and also needs to know what they do. */
+int pad_overlay(const Pad *p);                 /* the menu, help page, a question or the name picker is open */
+const char *pad_caption(const Pad *p, Button b);   /* BTN_A..BTN_Y: what it does now, or NULL */
+int pad_deck_actions(const Pad *p, const char **labels, int max);   /* this screen's extra actions: how many, and their labels */
+void pad_deck_action(Pad *p, int n);           /* do one of them */
+void pad_goto(Pad *p, int tab);                /* show a screen */
+const char *pad_caps(const char *s);           /* a menu row as it is drawn (a shared buffer: use it at once) */
+int pad_menu_count(const Pad *p);              /* the menu as one list: this screen's actions, then the general ones */
+const char *pad_menu_label(const Pad *p, int i);
+int pad_menu_is_quit(const Pad *p, int i);     /* that row is Quit, so a touch screen can ask first */
+int pad_menu_choose(Pad *p, int i);            /* do it; 1: a checkbox or setting, so a menu should stay open */
+void pad_shift(Pad *p, int down);              /* Y held as Shift: unlike pad_button, letting go never starts a new line */
+/* The palette's lists, for the deck's own word buttons. */
+const char *pad_list_name(int list);           /* PT_STACK .. PT_SCRATCH */
+int pad_list_count(const Pad *p, int list);    /* NUMS has none: see pad_preset */
+const char *pad_list_word(const Pad *p, int list, int i);
+const char *pad_preset(int i);                 /* the i-th common number, column by column */
+int pad_reg_groups(const Pad *p);              /* the REGS list is in groups, under CTRL's headings: how many */
+const char *pad_reg_group_name(const Pad *p, int group);
+void pad_reg_group(const Pad *p, int group, int *first, int *count);   /* a group's words: which of the PT_REGS list */
+void pad_insert(Pad *p, const char *word);     /* put a word into the block at the cursor, as the palette does */
 
 /* The same palette of words on the desktop: F3 in the editor opens it over the window. pad_palette_init builds the lists
    (pad_init does it too, for the handheld); the desktop calls nothing else of the pad. pad_desk_key and pad_desk_text take

@@ -196,7 +196,7 @@ static int current_word(Desk *d, char *prefix, int *start, int *cur_len) {
 /* The candidates the popup is showing, or 0 if it is hidden. Desktop only: the handheld's word cursor always sits after
    a word, so a popup there would show constantly. With one choice left after a Tab, accepting it has closed the popup. */
 static int popup_cands(Desk *d, char *prefix, int *start, int *cur_len, const char **cand) {
-  if (d->handheld || ed(d)->popup_off || !current_word(d, prefix, start, cur_len)) return 0;
+  if (desk_buttons(d) || ed(d)->popup_off || !current_word(d, prefix, start, cur_len)) return 0;
   int n = build_candidates(prefix, cand);
   return ed(d)->cycle && n == 1 ? 0 : n;
 }
@@ -266,7 +266,7 @@ static void paste(Desk *d) {
   }
   if (!n) return;
   begin_edit(d, 0);
-  if (!d->handheld) { insert_raw(d, clean, n); return; }                 /* the desktop pastes exactly what is on the clipboard */
+  if (!desk_buttons(d)) { insert_raw(d, clean, n); return; }                 /* the desktop pastes exactly what is on the clipboard */
   /* The handheld edits a list of words, so keep the pasted text apart from its neighbours (as inserting a word from the palette
      does), and leave the cursor right after its last word (a stop of the word cursor, below). A selection of words made
      with the word cursor starts with a space, so blanks at either end of the clipboard are dropped first. */
@@ -404,9 +404,18 @@ static void delete_word(Desk *d) {
   e->want_col = e->cursor - line_start(txt(d), e->cursor);
 }
 
+void desk_editor_snap(Desk *d) {
+  Editor *e = ed(d);
+  const char *t = txt(d);
+  int c = e->cursor;
+  if (c > 0 && !blank_ch(t[c - 1])) while (!is_stop(t, c)) c++;   /* inside a word: to its end */
+  else while (!is_stop(t, c)) c--;                                /* among spaces: back to the word before */
+  e->cursor = c; e->anchor = -1;
+}
+
 static void newline(Desk *d) {
   const char *t = txt(d);
-  if (d->handheld) {
+  if (desk_buttons(d)) {
     /* The handheld has no typing, so a line break is made by standing on the gap between two words (D-pad) and choosing New line.
        The gap IS the break: the spaces around the cursor go, so the next line does not start with a stray space. */
     begin_edit(d, 0);
@@ -489,10 +498,10 @@ void tab_editor_key(Desk *d, int key, int mods) {
 
   int c = e->cursor, len = txt_len(d);
   switch (key) {
-    case KEY_LEFT:  if (d->handheld) word_move(d, -1, mods); else move_to(d, c > 0 ? c - 1 : 0, mods, 0); break;
-    case KEY_RIGHT: if (d->handheld) word_move(d, 1, mods); else move_to(d, c < len ? c + 1 : len, mods, 0); break;
-    case KEY_UP:    if (d->handheld) word_vertical(d, -1, mods); else move_vertical(d, -1, mods); break;
-    case KEY_DOWN:  if (d->handheld) word_vertical(d, 1, mods); else move_vertical(d, 1, mods); break;
+    case KEY_LEFT:  if (desk_buttons(d)) word_move(d, -1, mods); else move_to(d, c > 0 ? c - 1 : 0, mods, 0); break;
+    case KEY_RIGHT: if (desk_buttons(d)) word_move(d, 1, mods); else move_to(d, c < len ? c + 1 : len, mods, 0); break;
+    case KEY_UP:    if (desk_buttons(d)) word_vertical(d, -1, mods); else move_vertical(d, -1, mods); break;
+    case KEY_DOWN:  if (desk_buttons(d)) word_vertical(d, 1, mods); else move_vertical(d, 1, mods); break;
     case KEY_ENTER: newline(d); break;
     case KEY_BACKSPACE:
       begin_edit(d, 0);
@@ -644,7 +653,7 @@ void tab_editor_draw(Desk *d, View *v) {
   if (bad_s >= 0) { bad_e = bad_s; while (t[bad_e] && !isspace((unsigned char)t[bad_e]) && t[bad_e] != '\\') bad_e++; }
   int sa = 0, sb = 0, has_sel = selection(d, &sa, &sb);
   /* the handheld lights the word just before the cursor (see the word cursor): [lit_s, lit_e) */
-  int lit_e = d->handheld && e->cursor > 0 && !blank_ch(t[e->cursor - 1]) ? e->cursor : -1, lit_s = lit_e;
+  int lit_e = desk_buttons(d) && e->cursor > 0 && !blank_ch(t[e->cursor - 1]) ? e->cursor : -1, lit_s = lit_e;
   while (lit_s > 0 && !blank_ch(t[lit_s - 1])) lit_s--;
   /* while Tab or Up/Down is cycling through the popup, the word it put in the text is still a choice, not settled text:
      draw it the way the popup draws its highlighted row (dark amber, amber letters) until Enter or another key settles it */
@@ -693,7 +702,7 @@ void tab_editor_draw(Desk *d, View *v) {
   e->cur_y = cy >= 0 && cy < vis_rows ? v->y + (HEADER_ROWS + cy) * v->rh : -1;
   if (cy >= 0 && cy < vis_rows && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0)) {
     int x = v->x + cx * v->cw, y = v->y + (HEADER_ROWS + cy) * v->rh;
-    if (d->handheld && v->focused) { if (lit_e < 0) gfx_fill(&d->cv, x, y, imax(1, v->cw / 4), v->rh, gfx_colour(COL_AMB)); }
+    if (desk_buttons(d) && v->focused) { if (lit_e < 0) gfx_fill(&d->cv, x, y, imax(1, v->cw / 4), v->rh, gfx_colour(COL_AMB)); }
     else if (v->focused) {
       gfx_fill(&d->cv, x, y, v->cw, v->rh, gfx_colour(COL_AMB));
       if (t[e->cursor] && t[e->cursor] != '\n') {             /* draw the character under the block in the background colour */
@@ -776,5 +785,5 @@ void tab_editor_draw(Desk *d, View *v) {
     for (int i = 0; i < n; i++) cols[i] = COL_CYN;
     view_lines_scroll(v, col, row, 1, lines, cols, n, e->help_since);
   }
-  else view_text(v, 0, v->rows - 1, d->handheld ? (dirty ? "X applies this block" : "Menu: apply and run") : dirty ? "Ctrl+Enter applies, Ctrl+R applies and runs" : "Ctrl+R runs it once", COL_DIM);
+  else view_text(v, 0, v->rows - 1, desk_buttons(d) ? (dirty ? "X applies this block" : "Menu: apply and run") : dirty ? "Ctrl+Enter applies, Ctrl+R applies and runs" : "Ctrl+R runs it once", COL_DIM);
 }

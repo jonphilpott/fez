@@ -126,6 +126,8 @@ void desk_tick(Desk *d, double dt_ms) {
 /* The tab's name as the tab bar shows it ("EDITOR", "SEQ", ...). */
 const char *desk_tab_name(int tab) { return TABS[tab].name; }
 
+int desk_buttons(const Desk *d) { return d->handheld && !d->typing; }
+
 void desk_fire_gate(Desk *d) { fez_reg_write(d->synth, REG_GATE, 1); }
 
 int desk_pulsers_running(const Desk *d) {
@@ -314,7 +316,7 @@ static void draw_status(Desk *d) {
   if (d->synth->audio.nan_count != d->nan_seen) { d->nan_seen = d->synth->audio.nan_count; d->nan_until = d->now_ms + 3000; }
   int nan = d->nan_until > d->now_ms;
   int flags_w = (nan && d->clip ? 2 : 1) * (clip_w + 4);                    /* room for CLIP; for NAN too only while both show (the handheld is narrow) */
-  const char *text = d->msg_until > d->now_ms ? d->msg : d->setup_open ? "Up/Down pick  Enter use device  Left/Right or type CC  Space mode  F2 close"
+  const char *text = d->msg_until > d->now_ms ? d->msg : d->setup_open ? (desk_buttons(d) ? "A use  X mode  NEXT/PREV tab  B close" : "Up/Down pick  Enter use device  Left/Right or type CC  Space mode  F2 close")
                    : d->hint_override ? d->hint_override : TABS[d->layouts[d->layout].tab[d->focus]].hint;
 
   /* The head: layout, patch name, pulsers. The tab's key hints matter more (they are the only reminder of a tab's letter
@@ -411,6 +413,7 @@ static void draw_quit_dialog(Desk *d) {
 
 void desk_draw(Desk *d) {
   gfx_unclip(&d->cv);
+  d->circle_r = 0;                                        /* set again below if the STICKS circle is drawn */
   gfx_fill(&d->cv, 0, 0, d->cv.w, d->cv.h, gfx_colour(COL_BG));
   const Layout *l = &d->layouts[d->layout];
   if (d->focus >= l->ntiles) d->focus = 0;
@@ -479,9 +482,9 @@ void desk_key(Desk *d, int key, int mods) {
     d->quit_ask = 0;
     return;
   }
-  if (key == KEY_F2 && !d->help && !d->handheld && !d->setup_open) { desk_setup_open(d); return; }   /* F2 opens the setup page ... */
+  if (key == KEY_F2 && !d->help && (!d->handheld || d->tablet) && !d->setup_open) { desk_setup_open(d); return; }   /* F2 opens the setup page ... */
   if (d->setup_open) { desk_setup_key(d, key, mods); return; }                  /* ... which takes every key until F2 or Esc closes it */
-  if (key == KEY_F1 && !d->help) { d->help = 1; d->help_top = 0; return; }       /* F1 opens the help page ... */
+  if (key == KEY_F1 && !d->help && (!d->handheld || d->tablet)) { d->help = 1; d->help_top = 0; return; }       /* F1 opens the help page ... */
   if (d->help) { desk_help_key(d, key); return; }                               /* ... which takes every key until F1 or Esc closes it */
   switch (key) {                                                                 /* F5 to F9 jump the focused tile straight to a tab */
     case KEY_F5: *tab = TAB_EDITOR;  return;
@@ -500,11 +503,12 @@ void desk_key(Desk *d, int key, int mods) {
       case '[': do *tab = (*tab + TAB_COUNT - 1) % TAB_COUNT; while (!desk_tab_shown(d, *tab)); return;
       case ']': do *tab = (*tab + 1) % TAB_COUNT; while (!desk_tab_shown(d, *tab)); return;
       case KEY_TAB:
+        if (d->handheld) return;                                  /* one screen: no other layouts (a tablet has a keyboard) */
         desk_set_layout(d, (d->layout + 1) % DESK_LAYOUTS);
         desk_say(d, d->layouts[d->layout].name);
         return;
-      case '=': case '+': desk_set_scale(d, d->scale + 1); return;
-      case '-': desk_set_scale(d, d->scale > 1 ? d->scale - 1 : 1); return;     /* never 0: desk_set_scale reads 0 as "automatic" */
+      case '=': case '+': if (!d->handheld) desk_set_scale(d, d->scale + 1); return;   /* the small screens are laid out for 1 */
+      case '-': if (!d->handheld) desk_set_scale(d, d->scale > 1 ? d->scale - 1 : 1); return;     /* never 0: desk_set_scale reads 0 as "automatic" */
       case 't': d->rec_toggle = 1; return;                      /* record a take of the output: main.c does the work (Ctrl+R is the editor's run) */
       case 'g': desk_fire_gate(d); return;
       case 'p': desk_toggle_pulsers(d); return;

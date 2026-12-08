@@ -259,7 +259,7 @@ void tab_buffer_key(Desk *d, int key, int mods) {
       int addr, lo, hi, step, big;
       if (d->bf.mode == BFM_TYPE && current_target(d, &addr, &lo, &hi, &step, &big)) { fez_reg_write(s, addr, fez_clamp(atoi(d->bf.in.buf), lo, hi)); stop_entry(d); }
       else if (!tape && d->bf.cell >= 4) toggle_flag(d);
-      else if (!tape) { d->bf.mode = d->bf.mode == BFM_ADJUST ? BFM_NORMAL : BFM_ADJUST; desk_say(d, d->bf.mode == BFM_ADJUST ? (d->handheld ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right, Enter when done") : "RELEASED"); }
+      else if (!tape) { d->bf.mode = d->bf.mode == BFM_ADJUST ? BFM_NORMAL : BFM_ADJUST; desk_say(d, d->bf.mode == BFM_ADJUST ? (desk_buttons(d) ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right, Enter when done") : "RELEASED"); }
       break;
     }
     case KEY_ESC: stop_entry(d); break;

@@ -83,7 +83,7 @@ static void draw_pick(Desk *d, View *v) {
   FezSynth *s = d->synth;
   int list[LIST_MAX], n = pick_filtered(d, list);
   if (d->mtx.psel >= n) d->mtx.psel = n ? n - 1 : 0;
-  int first = d->handheld ? 1 : 2;                           /* the list's first row: under the title and (desktop) the filter line */
+  int first = desk_buttons(d) ? 1 : 2;                           /* the list's first row: under the title and (desktop) the filter line */
   int vis = v->rows - 3 - first;                             /* below it: a rule, two help lines and the keys */
   if (vis < 1) return;
 
@@ -100,8 +100,8 @@ static void draw_pick(Desk *d, View *v) {
   /* 2) title and filter */
   char buf[64];
   view_text(v, 0, 0, d->mtx.mode == MTX_PICK_SRC ? "PICK A SOURCE" : "PICK A DESTINATION", COL_AMB);
-  snprintf(buf, sizeof buf, d->mtx.flen ? "filter: %s_" : d->handheld ? "%s" : "filter: _", d->mtx.filter);   /* the empty field looks like one, not like a list entry */
-  if (!d->handheld) view_text(v, 0, 1, buf, d->mtx.flen ? COL_CYN : COL_DIM);   /* (the handheld cannot type) */
+  snprintf(buf, sizeof buf, d->mtx.flen ? "filter: %s_" : desk_buttons(d) ? "%s" : "filter: _", d->mtx.filter);   /* the empty field looks like one, not like a list entry */
+  if (!desk_buttons(d)) view_text(v, 0, 1, buf, d->mtx.flen ? COL_CYN : COL_DIM);   /* (the handheld cannot type) */
 
   /* 3) the list */
   const int VAL_COL = 11;
@@ -141,7 +141,7 @@ static void draw_pick(Desk *d, View *v) {
     for (int i = 0; i < nl; i++) colours[i] = COL_FG;
     view_lines_scroll(v, 0, v->rows - 3, 2, lines, colours, nl, d->mtx.help_since);
   }
-  view_text(v, 0, v->rows - 1, d->handheld ? "Up/Down  A choose  B cancel" : "Up/Down  type to filter  Enter choose  Esc cancel", COL_DIM);
+  view_text(v, 0, v->rows - 1, desk_buttons(d) ? "Up/Down  A choose  B cancel" : "Up/Down  type to filter  Enter choose  Esc cancel", COL_DIM);
 }
 
 /* A weight bar centred on zero: it fills right (magenta, when live) for positive, left (red) for negative. */
@@ -208,9 +208,9 @@ void tab_matrix_draw(Desk *d, View *v) {
                                               "Enter adjusts, or type a number. 32768 = full swing" };
     static const char *const PAD_HELP[3] = { "A: pick a source (what moves the target)", "A: pick the parameter it moves",
                                              "A adjusts. 32768 = full swing" };
-    view_text(v, 0, v->rows - 1, d->mtx.mode == MTX_ADJUST ? (d->handheld ? "ADJUSTING: Left/Right, Y coarse, A done" : "ADJUSTING: Left/Right, Shift coarse, Enter done")
-                                                           : (d->handheld ? PAD_HELP : CELL_HELP)[d->mtx.cell], COL_DIM);
-  } else if (v->rows >= 6) view_text(v, 0, v->rows - 1, d->handheld ? "A adds a route" : "Enter adds a route", COL_DIM);
+    view_text(v, 0, v->rows - 1, d->mtx.mode == MTX_ADJUST ? (desk_buttons(d) ? "ADJUSTING: Left/Right, Y coarse, A done" : "ADJUSTING: Left/Right, Shift coarse, Enter done")
+                                                           : (desk_buttons(d) ? PAD_HELP : CELL_HELP)[d->mtx.cell], COL_DIM);
+  } else if (v->rows >= 6) view_text(v, 0, v->rows - 1, desk_buttons(d) ? "A adds a route" : "Enter adds a route", COL_DIM);
 }
 
 /* ---------------------------------------------------------------- keys */
@@ -292,7 +292,7 @@ void tab_matrix_key(Desk *d, int key, int mods) {
       else if (d->mtx.cell == 1) open_pick(d, MTX_PICK_DST);
       else {                                                            /* weight: start or stop adjusting */
         d->mtx.mode = d->mtx.mode == MTX_ADJUST ? MTX_NORMAL : MTX_ADJUST;
-        desk_say(d, d->mtx.mode == MTX_ADJUST ? (d->handheld ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right change, Enter when done") : "WEIGHT RELEASED");
+        desk_say(d, d->mtx.mode == MTX_ADJUST ? (desk_buttons(d) ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right change, Enter when done") : "WEIGHT RELEASED");
       }
       break;
     case KEY_ESC: stop_entry(d); break;

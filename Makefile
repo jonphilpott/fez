@@ -90,7 +90,7 @@ uninstall-lib:
 	rm -rf $(DESTDIR)$(PREFIX)/lib/libfez.a $(DESTDIR)$(PREFIX)/lib/pkgconfig/fez.pc $(DESTDIR)$(PREFIX)/include/fez
 
 clean:
-	rm -rf fez fez_mac demo deskshot padshot test_core render tools/manual_gen dist *.dSYM *.ppm obj libfez.a
+	rm -rf fez fez_mac demo deskshot padshot tabshot test_core render tools/manual_gen dist *.dSYM *.ppm obj libfez.a
 
 # Cross-build for the TrimUI Brick: run inside the toolchain container (brick/build.sh does that). The container's environment
 # supplies CC (an aarch64 compiler) and pkg-config pointing at the Brick's own SDL2. Output goes to dist/, so it never overwrites
@@ -202,6 +202,10 @@ win-zip: dist/FEZ.exe
 # Draws every handheld screen to a picture file without a window (see tools/padshot.c).
 padshot: $(CORE) $(DESK) tools/padshot.c core/*.h desk/*.h
 	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) $(UI) tools/padshot.c -o $@ -lm
+
+# Draws the tablet UI (fez --tablet) to picture files without a window (see tools/tabshot.c).
+tabshot: $(CORE) $(DESK) tools/tabshot.c core/*.h desk/*.h
+	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) $(UI) tools/tabshot.c -o $@ -lm
 
 # The 30 second portrait demo video: ./demo OUT_DIR   (needs ffmpeg; see tools/demo.c)
 demo: $(CORE) $(DESK) tools/demo.c core/*.h desk/*.h
