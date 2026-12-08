@@ -128,13 +128,24 @@ const char *desk_tab_name(int tab) { return TABS[tab].name; }
 
 void desk_fire_gate(Desk *d) { fez_reg_write(d->synth, REG_GATE, 1); }
 
+int desk_pulsers_running(const Desk *d) {
+  int any = 0;
+  for (int i = 0; i < NUM_PULSERS; i++) any |= d->synth->pulsers[i].on;
+  return any;
+}
+
+/* Ctrl+P. Anything running: switch it all off, remembering which. Nothing running: bring those back, or switch all four
+   on if there is nothing to bring back (a blank patch). pulsers_on is 0 only while there is something remembered. */
 void desk_toggle_pulsers(Desk *d) {
-  d->pulsers_on = !d->pulsers_on;
-  for (int i = 0; i < NUM_PULSERS; i++) {                     /* going off, remember each pulser's own state; coming back, restore it */
-    if (!d->pulsers_on) d->pul_was[i] = (unsigned char)d->synth->pulsers[i].on;
-    d->synth->pulsers[i].on = d->pulsers_on && d->pul_was[i];
+  int stop = desk_pulsers_running(d), remembered = 0;
+  for (int i = 0; i < NUM_PULSERS; i++) {
+    if (d->pulsers_on) d->pul_was[i] = 0;                     /* forget what is left over from an earlier stop */
+    if (stop) d->pul_was[i] |= (unsigned char)d->synth->pulsers[i].on;
+    remembered |= d->pul_was[i];
   }
-  desk_say(d, d->pulsers_on ? "PULSERS ON" : "PULSERS OFF");
+  for (int i = 0; i < NUM_PULSERS; i++) d->synth->pulsers[i].on = !stop && (!remembered || d->pul_was[i]);
+  d->pulsers_on = !stop;
+  desk_say(d, stop ? "PULSERS OFF" : "PULSERS ON");
 }
 
 /* ---------------------------------------------------------------- drawing helpers (character cells) */
@@ -310,7 +321,7 @@ static void draw_status(Desk *d) {
      keys), so when both do not fit, the head goes and the hint gets the whole bar. */
   char head[96];
   if (d->handheld) snprintf(head, sizeof head, " ");                           /* 256 pixels leave no room for the name: the button hints get the space (the Patches and Play screens show the rest) */
-  else snprintf(head, sizeof head, " %s  %s  pulsers %s ", d->layouts[d->layout].name, d->loaded_name, d->pulsers_on ? "on" : "off");
+  else snprintf(head, sizeof head, " %s  %s  pulsers %s ", d->layouts[d->layout].name, d->loaded_name, desk_pulsers_running(d) ? "on" : "off");
   int markers = (d->muted ? 8 : 0) + (d->recording ? 11 : 0);                 /* cells the MUTED and REC markers take */
   if ((int)(strlen(head) + strlen(text) + markers) * GFX_CELL_W * s > cv->w - meter_w - flags_w - 4) snprintf(head, sizeof head, " ");
   int hx = (int)strlen(head) * GFX_CELL_W * s;

@@ -143,7 +143,7 @@ static const char *main_label(const Pad *p, int row) {
     case MM_GOTO: return "Go to screen";
     case MM_NEW: return "New blank patch";
     case MM_RECORD: return p->d->recording ? "Stop recording" : "Record to WAV";
-    case MM_PULSERS: return p->d->pulsers_on ? "Pulsers: switch off" : "Pulsers: switch on";
+    case MM_PULSERS: return desk_pulsers_running(p->d) ? "Pulsers: switch off" : "Pulsers: switch on";
     case MM_SWAP: return p->d->setup.pad_swap ? "[x] Swap A/B and X/Y" : "[ ] Swap A/B and X/Y";
     case MM_SCREEN: { static char b[32]; snprintf(b, sizeof b, "Screen: %s", GFX_MONO_NAMES[p->d->setup.mono]); return b; }
     case MM_SWITCH: return p->d->setup.switch_p3 ? "[x] Switch fires P3" : "[ ] Switch fires P3";

@@ -147,7 +147,7 @@ typedef struct Desk {
   int clip;                      /* 1 while the output has recently reached full scale */
   unsigned long nan_seen;        /* the core's NaN count when last looked at; a rise lights the NAN flag until nan_until */
   double nan_until;
-  int pulsers_on;                /* whether the pulsers run (Ctrl+P) */
+  int pulsers_on;                /* 0 after Ctrl+P switched them off (pul_was holds which) */
   int help, help_top;            /* the F1 help page is open; how far it is scrolled (narrow windows only) */
   int setup_open, setup_row;     /* the F2 setup page is open; the row under the cursor */
   int setup_learn;               /* MIDI learn on the MIDI MAP tab: the pot number + 1 waiting for a CC, 0 when not learning */
@@ -225,7 +225,7 @@ typedef struct Desk {
     int help_key; double help_since;         /* pick lists: which entry's help is showing, and since when (a long one scrolls) */
     Entry in;                                /* a weight being typed */
   } mtx;
-  struct { int row, field; Entry in; int adjusting; } pul;   /* PULSERS: the cell under the cursor, and a rate being typed */
+  struct { int row, field, keep[2]; Entry in; int adjusting; } pul;   /* PULSERS: the cell under the cursor, and a rate being typed */
 
   /* the system clipboard, supplied by the platform layer (may be NULL) */
   void (*setup_scan)(struct Desk *d);               /* the platform layer lists the audio and MIDI devices (NULL: none, e.g. tests) */
@@ -264,6 +264,7 @@ void desk_say(Desk *d, const char *msg);
 void desk_bench_ask(Desk *d);                           /* start the speed test (main.c runs it a frame later, so the message shows first) */
 const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (only once it has run) */
 void desk_fire_gate(Desk *d);
+int  desk_pulsers_running(const Desk *d);   /* is any pulser on? */
 void desk_toggle_pulsers(Desk *d);
 void desk_reload_editor(Desk *d);            /* after a patch load: take every block's source from the synth */
 int desk_unapplied(const Desk *d, char *out, int cap);   /* blocks whose text differs from the code that runs: how many, and "B3 B5" in out */

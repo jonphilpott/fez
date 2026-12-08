@@ -7,7 +7,8 @@
      blocks 0 1 2 3 4 5 6 7 8 9 A B C D E F       <- the blocks it runs (lit = runs)
      running  every 0.50 s                         <- a summary
 
-   A cursor sits on one cell. Up/Down change pulser; Left/Right and Tab/Shift+Tab move between cells.
+   A cursor sits on one cell. Up/Down step through the rows as drawn (controls, blocks, next pulser's controls, ...),
+   returning to the cell last used in that kind of row; Left/Right and Tab/Shift+Tab move between cells.
      Space or Enter   toggle the cell (on/off, SEQ, GRN, or a block)
      Enter on the rate slider   adjust it: Left/Right then change the rate by 5 BPM (Shift: 40), so the cursor
                       cannot get stuck on the slider. Enter or Esc stops adjusting, as does Up/Down or Tab.
@@ -29,6 +30,15 @@ static void set_rate(Desk *d, int row, int rate) { fez_reg_write(d->synth, REG_P
 
 /* ---------------------------------------------------------------- drawing */
 
+/* What the cell under the cursor does. Kept to 40 characters so it fits one line of the handheld's screen. */
+static void cell_help(char *buf, size_t size, int p, int field) {
+  if      (field == F_ON)   snprintf(buf, size, "Start or stop pulser %d", p);
+  else if (field == F_RATE) snprintf(buf, size, "Pulses per minute, %d to %d", RATE_MIN, RATE_MAX);
+  else if (field == F_SEQ)  snprintf(buf, size, "P%d steps the sequencer", p);
+  else if (field == F_GRN)  snprintf(buf, size, "P%d starts a grain from the buffer", p);
+  else                      snprintf(buf, size, "P%d runs block %X each time it fires", p, field - F_BLOCK0);
+}
+
 /* One row of the tab as a View of its own, `h` pixels tall at pixel `y`, so a row can be taller than a text row. */
 static View row_at(const View *v, int y, int h) { View r = *v; r.y = y; r.rh = h; r.rows = 1; return r; }
 
@@ -40,15 +50,23 @@ void tab_pulsers_draw(Desk *d, View *v) {
         text; otherwise the cards are three plain text rows and as many as fit are shown. */
   int th, card, visible;                                      /* th: height of a row of boxes; card: one card's height */
   if (v->h - v->rh >= NUM_PULSERS * (3 * v->rh + 11 * sc)) {  /* two rows of rh + 5 pixels, the summary, 1 pixel apart */
-    th = v->rh + 5 * sc; card = (v->h - v->rh) / NUM_PULSERS; visible = NUM_PULSERS;
+    th = v->rh + 5 * sc; visible = NUM_PULSERS;
+    card = (v->h - v->rh) / NUM_PULSERS;                      /* share out a small tile ... */
+    if (card > 2 * th + v->rh + 7 * sc) card = 2 * th + v->rh + 7 * sc;   /* ... but never more than 7 pixels between cards */
   } else {
     th = v->rh; card = 3 * v->rh; visible = fez_clamp((v->rows - 2) / 3, 0, NUM_PULSERS);
   }
   if (visible < 1) return;
+  /* the cell's help goes on the bottom row; a tile with no room under the cards puts it in the selected card's summary */
+  int help_below = (v->rows - 1) * v->rh >= v->rh + visible * card;
+  char help[64];
+  cell_help(help, sizeof help, d->pul.row, d->pul.field);
+  if (help_below) view_text(v, 0, v->rows - 1, help, COL_DIM);
   int first = fez_clamp(d->pul.row - visible / 2, 0, NUM_PULSERS - visible);
 
   view_text(v, 0, 0, "PULSERS", COL_AMB);
-  view_text_right(v, 10, v->cols - 10, 0, d->handheld ? (d->pulsers_on ? "all on" : "all OFF") : d->pulsers_on ? "all on (Ctrl+P)" : "all OFF (Ctrl+P)", d->pulsers_on ? COL_DIM : COL_RED);
+  int running = desk_pulsers_running(d);
+  view_text_right(v, 10, v->cols - 10, 0, d->handheld ? (running ? "on" : "all OFF") : running ? "on (Ctrl+P)" : "all OFF (Ctrl+P)", running ? COL_DIM : COL_RED);
 
   for (int k = 0; k < visible; k++) {
     int p = first + k, sel = p == d->pul.row;
@@ -98,7 +116,7 @@ void tab_pulsers_draw(Desk *d, View *v) {
 
     /* 4) summary row: running or not, and the rate as a period (what it runs is lit in the cells above) */
     snprintf(buf, sizeof buf, "%s  every %.2f s", on ? "running" : "stopped", 60.0 / s->mem[REG_PRATE0 + p]);
-    view_text(&text2, 0, 0, buf, COL_DIM);
+    view_text(&text2, 0, 0, sel && !help_below ? help : buf, COL_DIM);
     /* a rule between cards, in the space under the summary (or along its bottom edge when there is none) */
     int gap = card - 2 * th - v->rh;
     if (k < visible - 1 || !gap) gfx_fill(&d->cv, v->x, gap ? y2 + v->rh + (gap - 1) / 2 : y2 + v->rh - 2, v->w, 1, gfx_colour(COL_LINE));
@@ -128,11 +146,21 @@ static void move_field(Desk *d, int dir) {
   stop_entry(d);
 }
 
+/* Up/Down. Count the screen's rows as one list, two to a pulser: even rows hold the controls, odd rows the blocks. */
+static void move_row(Desk *d, int dir) {
+  int kind = d->pul.field >= F_BLOCK0;                                        /* 0 controls, 1 blocks */
+  int line = (d->pul.row * 2 + kind + dir + NUM_PULSERS * 2) % (NUM_PULSERS * 2);
+  d->pul.keep[kind] = d->pul.field;                                           /* remember the cell we are leaving */
+  d->pul.row = line / 2;
+  d->pul.field = line % 2 ? (d->pul.keep[1] < F_BLOCK0 ? F_BLOCK0 : d->pul.keep[1]) : d->pul.keep[0];   /* keep[1] starts at 0 */
+  stop_entry(d);
+}
+
 void tab_pulsers_key(Desk *d, int key, int mods) {
   int p = d->pul.row;
   switch (key) {
-    case KEY_UP:    d->pul.row = (p + NUM_PULSERS - 1) % NUM_PULSERS; stop_entry(d); break;
-    case KEY_DOWN:  d->pul.row = (p + 1) % NUM_PULSERS; stop_entry(d); break;
+    case KEY_UP:    move_row(d, -1); break;
+    case KEY_DOWN:  move_row(d, 1); break;
     case KEY_LEFT: case KEY_RIGHT: {
       int dir = key == KEY_RIGHT ? 1 : -1;
       if (d->pul.adjusting) step_rate(d, dir, mods & MOD_SHIFT);       /* only while the slider is being adjusted */
