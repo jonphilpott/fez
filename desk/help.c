@@ -123,7 +123,9 @@ void desk_help_draw(Desk *d) {
   view_text(&v, 0, 0, "FEZ HELP", COL_AMB);
   view_text(&v, 9, 0, "version " FEZ_VERSION, COL_DIM);
   view_text_right(&v, 10, v.cols - 10, 0, "F1 or Esc: close", COL_DIM);
-  gfx_fill(cv, v.x, v.y + v.rh - 2 * s, v.w, 1, gfx_colour(COL_LINE));
+  gfx_fill(cv, v.x, v.y + v.rh + s, v.w, 1, gfx_colour(COL_LINE));             /* a pixel clear of the title's letters */
+  View title = v;
+  v.y += 4 * s; v.h -= 4 * s; v.rows = v.h / v.rh;                             /* move everything below down, clear of the rule */
 
   int top = 2, avail = v.rows - top;                                          /* rows under the title */
   int nl = COUNT(LEFT), nr = COUNT(RIGHT);
@@ -137,7 +139,7 @@ void desk_help_draw(Desk *d) {
       if (i < nr) draw_line(&v, &RIGHT[i], COL_WIDTH + 2, top + r);
     }
     if (max_top > 0) {
-      view_text(&v, 32, 0, "Up / Down: scroll", COL_DIM);                    /* in the title row, so it covers no help line */
+      view_text(&title, 32, 0, "Up / Down: scroll", COL_DIM);                    /* in the title row, so it covers no help line */
       view_scrollbar(&v, d->help_top, avail, longest, top, avail);
     }
   } else {                                                                    /* narrow: one long page, scrolled with Up/Down */
@@ -151,7 +153,7 @@ void desk_help_draw(Desk *d) {
       else if (i > nl) draw_line(&v, &RIGHT[i - nl - 1], 0, top + r);
     }
     if (max_top > 0) {
-      view_text(&v, 32, 0, "Up / Down: scroll", COL_DIM);
+      view_text(&title, 32, 0, "Up / Down: scroll", COL_DIM);
       view_scrollbar(&v, d->help_top, avail, total, top, avail);
     }
   }

@@ -530,7 +530,8 @@ void desk_setup_draw(Desk *d) {
   gfx_clip(cv, 0, 0, cv->w, cv->h - status);
   view_text(&v, 0, 0, "FEZ SETUP", COL_AMB);
   view_text_right(&v, 10, v.cols - 10, 0, "[ ] tab   F2 or Esc: close", COL_DIM);
-  gfx_fill(cv, v.x, v.y + v.rh - 2 * s, v.w, 1, gfx_colour(COL_LINE));
+  gfx_fill(cv, v.x, v.y + v.rh + s, v.w, 1, gfx_colour(COL_LINE));             /* a pixel clear of the title's letters */
+  v.y += 4 * s; v.h -= 4 * s; v.rows = v.h / v.rh;                             /* move everything below down, clear of the rule */
 
   /* 1. the tab bar. The footer (help, last message) is drawn after the rows (draw_foot). */
   int tab = tab_of(d, d->setup_row), tx = 0;
