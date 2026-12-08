@@ -7,7 +7,7 @@
    The button map, in short:
      L1 / R1    previous / next screen            L2 / R2   previous / next page inside a screen
      D-pad      move                              Y held    coarse steps, or select (Shift)
-     A / B / X  per screen: see tab_hint() in pad.c, and the menu's Help page
+     A / B / X  per screen: see SCREEN_RULES in pad.c, and the menu's Help page
      Start      fire the gate                     Select    mute
      Menu       the menu                          Vol +/-   master volume
    Call every function with the audio callback locked out, like the desk's own. */

@@ -437,6 +437,98 @@ static void say_volume(Pad *p) {
 }
 
 /* A, B and X are the three buttons whose job depends on the screen; the others do the same everywhere. */
+/* ---------------------------------------------------------------- what A, B, X and Y do on each screen
+
+   One table, read three ways: screen_key does what a row says, pad_caption gives the tablet's buttons their labels, and
+   tab_hint builds the status bar's hint from the hint words. To change what a button does, change its row: its label
+   and its hint are beside it, so they cannot be forgotten. */
+
+typedef enum {
+  DO_NOTHING,       /* the button is not used here */
+  DO_KEY,           /* press the desktop key `key` with the modifiers `mods`, as a keyboard would */
+  DO_TEXT,          /* type the character `key` (Space, for example) */
+  DO_HELD,          /* Y: held, it makes the D-pad take big steps or select (screen_key's first lines); a tap does nothing */
+  DO_WORDS,         /* the editor: open the palette of words, on the number dial if a number is lit */
+  DO_DELETE_WORD,   /* the editor: delete the lit word */
+  DO_STEP_UP,       /* CTRL: one step up (a big one with Y held); on a write-only register it also fires it */
+  DO_STEP_DOWN,     /* CTRL: one step down */
+  DO_PULSER         /* STICKS: fire pulser number `key` */
+} Does;
+
+typedef struct {
+  const char *caption;   /* the label on the tablet's button; NULL: the button does nothing here */
+  const char *hint;      /* the word after the button's letter in the status bar; NULL: left out of the hint */
+  Does does;
+  int key, mods;
+} Rule;
+
+typedef struct {
+  int tab, page;         /* the screen, and for DEVICES the page (-1: any) */
+  Rule abxy[4];          /* A, B, X, Y */
+  const char *more;      /* the end of the hint: what the buttons above do not say (pages, for example) */
+} ScreenRules;
+
+#define NONE        { NULL, NULL, DO_NOTHING, 0, 0 }
+#define COARSE      { "COARSE", "coarse", DO_HELD, 0, 0 }
+#define BACK        { "BACK", NULL, DO_KEY, KEY_ESC, 0 }
+/* on the DEVICES pages and DELAY, A does the same as X (the hint names only X) */
+#define MAIN(cap, word) { cap, NULL, DO_KEY, KEY_ENTER, 0 }, NONE, { cap, word, DO_TEXT, ' ', 0 }, COARSE
+
+static const ScreenRules SCREEN_RULES[] = {
+  { TAB_EDITOR, -1, { { "WORDS", "words", DO_WORDS, 0, 0 }, { "DELETE", "del", DO_DELETE_WORD, 0, 0 },
+                      { "APPLY", "apply", DO_KEY, KEY_ENTER, MOD_CTRL }, { "LINE/SEL", "line", DO_HELD, 0, 0 } }, NULL },
+  { TAB_PATCHES, -1, { { "LOAD", "load", DO_KEY, KEY_ENTER, 0 }, { "DELETE", "delete", DO_KEY, 'd', MOD_CTRL },
+                       { "SAVE", "save", DO_KEY, 's', MOD_CTRL }, { "COARSE", NULL, DO_HELD, 0, 0 } }, "L2 list" },
+  { TAB_CTRL, -1, { { "STEP UP", "+", DO_STEP_UP, 0, 0 }, { "STEP DOWN", "-", DO_STEP_DOWN, 0, 0 },
+                    { "UNITS/RAW", "units", DO_KEY, KEY_TAB, 0 }, COARSE }, NULL },
+  { TAB_DEVICES, DEV_LORENZ,    { MAIN("RESTART", "restart") }, "L2/R2 page" },
+  { TAB_DEVICES, DEV_CELLULAR,  { MAIN("STEP", "step") }, "L2/R2 page" },
+  { TAB_DEVICES, DEV_TURING,    { MAIN("STEP", "step") }, "L2/R2 page" },
+  { TAB_DEVICES, DEV_QUANTISER, { MAIN("ON/OFF", "on/off") }, "L2/R2 page" },
+  { TAB_DELAY, -1,   { MAIN("FREEZE", "freeze") }, NULL },
+  { TAB_BUFFER, -1,  { { "ADJUST", "adjust", DO_KEY, KEY_ENTER, 0 }, BACK, { "TRIGGER", "trigger", DO_TEXT, ' ', 0 },
+                       { "COARSE", NULL, DO_HELD, 0, 0 } }, "L2/R2 page" },
+  { TAB_PULSERS, -1, { { "EDIT", "edit", DO_KEY, KEY_ENTER, 0 }, BACK, { "TOGGLE", "toggle", DO_TEXT, ' ', 0 }, COARSE }, NULL },
+  { TAB_SEQ, -1,     { { "CLOCK", "clock", DO_KEY, KEY_ENTER, 0 }, BACK, { "ON/OFF", "on/off", DO_TEXT, ' ', 0 },
+                       { "SNAP", "snap", DO_HELD, 0, 0 } }, NULL },
+  { TAB_MATRIX, -1,  { { "PICK", "pick", DO_KEY, KEY_ENTER, 0 }, { "BACK", "back", DO_KEY, KEY_ESC, 0 },
+                       { "DELETE", "delete", DO_KEY, KEY_BACKSPACE, 0 }, COARSE }, NULL },
+  { TAB_STICKS, -1,  { { "P0", NULL, DO_PULSER, 0, 0 }, { "P1", NULL, DO_PULSER, 1, 0 }, { "P2", NULL, DO_PULSER, 2, 0 },
+                       { "P3", NULL, DO_PULSER, 3, 0 } }, "Dpad play R2+Dpad set ABXY P0-3" },
+};
+
+/* The Patches screen's questions (overwrite? delete? a new patch?): A says yes, B no. */
+static const ScreenRules QUESTION_RULES = { TAB_PATCHES, -1, { { "YES", "yes", DO_KEY, KEY_ENTER, 0 },
+                                                                { "NO", "no", DO_KEY, KEY_ESC, 0 }, NONE, NONE }, NULL };
+/* Any other screen (SCOPE): the buttons do nothing. */
+static const ScreenRules NO_RULES = { -1, -1, { NONE, NONE, NONE, NONE }, "Menu: more" };
+
+#undef NONE
+#undef COARSE
+#undef BACK
+#undef MAIN
+
+static const ScreenRules *rules_here(const Pad *p) {
+  int tab = cur_tab(p);
+  if (tab == TAB_PATCHES && p->d->pat.mode != PAT_NORMAL) return &QUESTION_RULES;   /* (naming has its own keys: name_key) */
+  for (int i = 0; i < (int)(sizeof SCREEN_RULES / sizeof *SCREEN_RULES); i++)
+    if (SCREEN_RULES[i].tab == tab && (SCREEN_RULES[i].page < 0 || SCREEN_RULES[i].page == p->d->dev.sub)) return &SCREEN_RULES[i];
+  return &NO_RULES;
+}
+
+/* The status bar's hint for the screen: "A load  B delete  X save  L2 list". */
+static const char *screen_hint(const Pad *p) {
+  static char b[64];
+  const ScreenRules *r = rules_here(p);
+  int n = 0;
+  b[0] = '\0';
+  for (int i = 0; i < 4; i++)
+    if (r->abxy[i].hint) n += snprintf(b + n, sizeof b - (size_t)n, "%s%c %s", n ? "  " : "", "ABXY"[i], r->abxy[i].hint);
+  if (r->more) snprintf(b + n, sizeof b - (size_t)n, "%s%s", n ? "  " : "", r->more);
+  return b;
+}
+
+/* The buttons on an ordinary screen: the D-pad and L2 / R2 mean the same everywhere, A B X Y follow the table. */
 static void screen_key(Pad *p, Button b) {
   Desk *d = p->d;
   int tab = cur_tab(p), shift = held(p, BTN_Y) && tab != TAB_STICKS ? MOD_SHIFT : 0;   /* on STICKS, Y is a pulser */
@@ -450,41 +542,22 @@ static void screen_key(Pad *p, Button b) {
     case BTN_R2:    if (tab != TAB_STICKS) desk_text(d, ']'); return;
     default: break;
   }
-  int overlay_q = tab == TAB_PATCHES && d->pat.mode != PAT_NORMAL;   /* a question (overwrite? delete?) is open: A says yes, B no */
-  switch (tab) {
-    case TAB_EDITOR:
-      if (b == BTN_A) {
-        int v;
-        p->pal = 1; p->ref = 0; p->psel = 0; p->num_replace = 0;
-        if (lit_number(d, &v) >= 0) { p->ptab = PT_NUMS; p->num_val = v; p->num_digit = 0; p->num_replace = 1; }   /* a lit number: open on the dial, to change it */
-      }
-      else if (b == BTN_B) delete_word(p);
-      else if (b == BTN_X) desk_key(d, KEY_ENTER, MOD_CTRL);
+  if (b < BTN_A || b > BTN_Y) return;
+  const Rule *r = &rules_here(p)->abxy[b - BTN_A];
+  switch (r->does) {
+    case DO_NOTHING: case DO_HELD: break;
+    case DO_KEY:  desk_key(d, r->key, r->mods); break;
+    case DO_TEXT: desk_text(d, r->key); break;
+    case DO_WORDS: {
+      int v;
+      p->pal = 1; p->ref = 0; p->psel = 0; p->num_replace = 0;
+      if (lit_number(d, &v) >= 0) { p->ptab = PT_NUMS; p->num_val = v; p->num_digit = 0; p->num_replace = 1; }   /* a lit number: open on the dial, to change it */
       break;
-    case TAB_PATCHES:
-      if (b == BTN_A) desk_key(d, KEY_ENTER, 0);
-      else if (b == BTN_B) desk_key(d, overlay_q ? KEY_ESC : 'd', overlay_q ? 0 : MOD_CTRL);
-      else if (b == BTN_X) desk_key(d, 's', MOD_CTRL);
-      break;
-    case TAB_CTRL:
-      if (b == BTN_A) { desk_key(d, KEY_RIGHT, shift | rep); desk_key(d, KEY_ENTER, 0); }   /* step up; on a write-only register Enter fires it */
-      else if (b == BTN_B) desk_key(d, KEY_LEFT, shift | rep);
-      else if (b == BTN_X) desk_key(d, KEY_TAB, 0);
-      break;
-    case TAB_MATRIX:
-      if (b == BTN_A) desk_key(d, KEY_ENTER, 0);
-      else if (b == BTN_B) desk_key(d, KEY_ESC, 0);
-      else if (b == BTN_X) desk_key(d, KEY_BACKSPACE, 0);
-      break;
-    case TAB_STICKS:
-      if (b >= BTN_A && b <= BTN_Y) fez_pulse(d->synth, b - BTN_A);  /* A B X Y: pulsers 0 to 3 */
-      break;
-    case TAB_SCOPE: break;
-    default:                                                                     /* devices, buffer, pulsers, sequencer */
-      if (b == BTN_A) desk_key(d, KEY_ENTER, 0);
-      else if (b == BTN_B) desk_key(d, KEY_ESC, 0);
-      else if (b == BTN_X) desk_text(d, ' ');
-      break;
+    }
+    case DO_DELETE_WORD: delete_word(p); break;
+    case DO_STEP_UP:   desk_key(d, KEY_RIGHT, shift | rep); desk_key(d, KEY_ENTER, 0); break;   /* Enter fires a write-only register */
+    case DO_STEP_DOWN: desk_key(d, KEY_LEFT, shift | rep); break;
+    case DO_PULSER:    fez_pulse(d->synth, r->key); break;
   }
 }
 
@@ -540,8 +613,9 @@ int pad_overlay(const Pad *p) {
   return desk_page(p) || p->help || p->menu != MENU_CLOSED || (cur_tab(p) == TAB_PATCHES && p->d->pat.mode != PAT_NORMAL);
 }
 
-/* What A, B, X or Y does now, in a word or two, or NULL if nothing. This is screen_key and the overlays' key functions
-   said in words: change one and change the other. */
+/* What A, B, X or Y does now, in a word or two, or NULL if nothing. On an ordinary screen it is the button's row in
+   SCREEN_RULES; the overlays (menus, palette, letter picker, pages) are their key functions said in words: change one and
+   change the other. */
 const char *pad_caption(const Pad *p, Button b) {
   const Desk *d = p->d;
   int i = (int)b - BTN_A;                                       /* 0 to 3: A B X Y */
@@ -552,27 +626,9 @@ const char *pad_caption(const Pad *p, Button b) {
   if (p->menu == MENU_GOTO) CAPS("CHOOSE", "BACK", NULL, NULL);
   if (p->menu != MENU_CLOSED) CAPS("CHOOSE", "CLOSE", NULL, NULL);
   if (cur_tab(p) == TAB_PATCHES && d->pat.mode == PAT_NAMING) CAPS("ADD", "DELETE", "SAVE", "CANCEL");
-  if (cur_tab(p) == TAB_PATCHES && d->pat.mode != PAT_NORMAL) CAPS("YES", "NO", NULL, NULL);
   if (p->pal && cur_tab(p) == TAB_EDITOR) CAPS("INSERT", "CLOSE", "APPLY", "DELETE");
-  switch (cur_tab(p)) {
-    case TAB_EDITOR:  CAPS("WORDS", "DELETE", "APPLY", "LINE/SEL");
-    case TAB_PATCHES: CAPS("LOAD", "DELETE", "SAVE", "COARSE");
-    case TAB_CTRL:    CAPS("STEP UP", "STEP DOWN", "UNITS/RAW", "COARSE");
-    case TAB_DEVICES:
-      switch (d->dev.sub) {
-        case DEV_CELLULAR: case DEV_TURING: CAPS("STEP", NULL, "STEP", "COARSE");
-        case DEV_QUANTISER:                 CAPS("ON/OFF", NULL, "ON/OFF", "COARSE");
-        default:                            CAPS("RESTART", NULL, "RESTART", "COARSE");
-      }
-    case TAB_DELAY:   CAPS("FREEZE", NULL, "FREEZE", "COARSE");
-    case TAB_BUFFER:  CAPS("ADJUST", "BACK", "TRIGGER", "COARSE");
-    case TAB_PULSERS: CAPS("EDIT", "BACK", "TOGGLE", "COARSE");
-    case TAB_SEQ:     CAPS("CLOCK", "BACK", "ON/OFF", "SNAP");
-    case TAB_MATRIX:  CAPS("PICK", "BACK", "DELETE", "COARSE");
-    case TAB_STICKS:  CAPS("P0", "P1", "P2", "P3");
-    default:          return NULL;
-  }
 #undef CAPS
+  return i >= 0 && i < 4 ? rules_here(p)->abxy[i].caption : NULL;   /* an ordinary screen: its row in SCREEN_RULES */
 }
 
 /* The current screen's deck buttons: their labels, and how many. */
@@ -715,7 +771,9 @@ static int dpad_plays(const Pad *p, Button b) {
 static int repeatable(const Pad *p, Button b) {
   if (p->menu != MENU_CLOSED || p->help || p->pal || desk_page(p)) return b == BTN_UP || b == BTN_DOWN || b == BTN_LEFT || b == BTN_RIGHT;
   if (b == BTN_UP || b == BTN_DOWN || b == BTN_LEFT || b == BTN_RIGHT) return !dpad_plays(p, b);   /* a held note does not repeat */
-  return cur_tab(p) == TAB_CTRL && (b == BTN_A || b == BTN_B);
+  if (b < BTN_A || b > BTN_Y) return 0;
+  Does does = rules_here(p)->abxy[b - BTN_A].does;
+  return does == DO_STEP_UP || does == DO_STEP_DOWN;                 /* CTRL's A and B, held, keep stepping */
 }
 
 void pad_button(Pad *p, Button b, int down) {
@@ -757,27 +815,9 @@ static const char *tab_hint(const Pad *p) {
   if (p->menu == MENU_GOTO) return "Up/Down  A choose  B back";
   if (p->menu != MENU_CLOSED) return "L/R tab  A choose  B close";
   if (cur_tab(p) == TAB_PATCHES && d->pat.mode == PAT_NAMING) return "L/R A add B del X ok Y no";
-  if (cur_tab(p) == TAB_PATCHES && d->pat.mode != PAT_NORMAL) return "A yes  B no";
   if (p->pal && cur_tab(p) == TAB_EDITOR && p->ptab == PT_NUMS) return p->num_digit >= 5 ? (p->num_replace ? "U/D pick  A replace  R dial" : "U/D pick  A put in  R dial") : p->num_replace ? "L/R digit U/D turn A replace" : "L/R digit U/D turn A put in";
   if (p->pal && cur_tab(p) == TAB_EDITOR) return "A insert B close X apply Y del";
-  switch (cur_tab(p)) {
-    case TAB_EDITOR:  return "A words B del X apply Y line";
-    case TAB_PATCHES: return "A load  X save  B delete  L2 list";
-    case TAB_CTRL:    return "A/B +/-  Y coarse  X units";
-    case TAB_DEVICES:                       /* X is the page's main action (action() in tab_devices.c); A does the same, so the hint leaves it out */
-      switch (d->dev.sub) {
-        case DEV_CELLULAR: case DEV_TURING: return "X step  Y coarse  L2/R2 page";
-        case DEV_QUANTISER:                 return "X on/off  Y coarse  L2/R2 page";
-        default:                            return "X restart  Y coarse  L2/R2 page";   /* Lorenz */
-      }
-    case TAB_DELAY:   return "X freeze  Y coarse";
-    case TAB_BUFFER:  return "A adjust  X trigger  L2/R2 page";
-    case TAB_PULSERS: return "A edit  X toggle  Y coarse";
-    case TAB_SEQ:     return "A clock  X on/off  Y snap";
-    case TAB_MATRIX:  return "A pick  B back  X delete  Y coarse";
-    case TAB_STICKS:  return "Dpad play R2+Dpad set ABXY P0-3";
-    default:          return "Menu: more";
-  }
+  return screen_hint(p);
 }
 
 /* A framed panel on the dark background. */

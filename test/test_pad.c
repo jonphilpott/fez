@@ -466,4 +466,29 @@ void test_pad(void) {
     tap(BTN_A); CHECK(pad.pal && !pad.ref, "A in the editor still opens the plain palette");
     tap(BTN_B);
   }
+
+  /* SCREEN_RULES (pad.c) is read three ways. On every screen: a button with no caption does nothing at all, and the
+     status bar's hint is no longer than the longest one written by hand before the table (34 characters). */
+  { static Desk before; static FezSynth synth_before;
+    d.pat.mode = PAT_NORMAL; pad.menu = -1; pad.pal = 0; pad.help = 0;
+    for (int t = 0; t < TAB_COUNT; t++) {
+      if (!desk_tab_shown(&d, t)) continue;
+      d.layouts[LAYOUT_HAND].tab[0] = t;
+      for (int page = 0; page < (t == TAB_DEVICES ? 4 : 1); page++) {
+        if (t == TAB_DEVICES) d.dev.sub = page;
+        pad_tick(&pad);
+        CHECK(d.hint_override && strlen(d.hint_override) <= 34, "pad: every screen's hint fits");
+        for (int b = BTN_A; b <= BTN_X; b++) {                   /* (Y is held, as Shift, where it has no caption) */
+          if (pad_caption(&pad, (Button)b)) continue;
+          before = d; synth_before = s;
+          pad_button(&pad, (Button)b, 1); pad_button(&pad, (Button)b, 0);
+          CHECK(!memcmp(&before, &d, sizeof d) && !memcmp(&synth_before, &s, sizeof s), "pad: a button with no caption does nothing");
+        }
+      }
+    }
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_PATCHES; d.pat.mode = PAT_CONFIRM_NEW; pad_tick(&pad);
+    CHECK(!strcmp(pad_caption(&pad, BTN_A), "YES") && !strcmp(d.hint_override, "A yes  B no"), "pad: a question's buttons");
+    tap(BTN_B);
+    CHECK(d.pat.mode == PAT_NORMAL, "pad: B answers no"); }
+
 }
