@@ -89,12 +89,22 @@ static void add(TouchCtl *out, int *n, CtlKind kind, int arg, int x, int y, int 
   if (*n < TOUCH_CTLS) out[(*n)++] = (TouchCtl){ kind, arg, x, y, w, h };
 }
 
-/* The PAGE list: every screen and MENU, in two columns on the right, where a right thumb rests. step: one row's height,
-   from just below the top row. */
-static void add_screens(TouchCtl *out, int *n, int step) {
-  static const int GO[12] = { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, TAB_DEVICES, TAB_DELAY, TAB_BUFFER,
-                              TAB_PULSERS, TAB_SEQ, TAB_MATRIX, TAB_STICKS, TAB_SCOPE, -1 };
-  for (int i = 0; i < 12; i++) add(out, n, CTL_SCREEN, GO[i], 125 + 62 * (i % 2), 23 + step * (i / 2), 60, step - 2);
+/* The PAGE list: every screen and MENU, in two columns on the right, where a right thumb rests. DEVICES is there as its
+   four pages, each its own instrument, so CELLULAR is two taps from anywhere. height: the deck's, in table units. */
+#define DEVICE_PAGE(page) (100 + (page))     /* a CTL_SCREEN's arg for a DEVICES page (a screen's is its TAB_, MENU's -1) */
+
+static void add_screens(TouchCtl *out, int *n, int height) {
+  static const int GO[] = { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, DEVICE_PAGE(DEV_LORENZ), DEVICE_PAGE(DEV_CELLULAR),
+                            DEVICE_PAGE(DEV_TURING), DEVICE_PAGE(DEV_QUANTISER), TAB_DELAY, TAB_BUFFER, TAB_PULSERS,
+                            TAB_SEQ, TAB_MATRIX, TAB_STICKS, TAB_SCOPE, -1 };
+  int count = (int)(sizeof GO / sizeof *GO), step = (height - 23) / ((count + 1) / 2);
+  for (int i = 0; i < count; i++) add(out, n, CTL_SCREEN, GO[i], 125 + 62 * (i % 2), 23 + step * (i / 2), 60, step - 2);
+}
+
+/* Is a PAGE list entry the screen (and page) showing now? */
+static int screen_here(const Touch *t, int arg) {
+  if (arg >= DEVICE_PAGE(0)) return cur_screen(t) == TAB_DEVICES && t->d->dev.sub == arg - DEVICE_PAGE(0);
+  return arg == cur_screen(t);
 }
 
 /* The menu, laid out like the PAGE list: two columns on the right while they are enough, three across the deck when
@@ -140,7 +150,7 @@ static int page_layout(const Touch *t, int page, TouchCtl *out) {
       if (n < TOUCH_CTLS) out[n++] = o;
     }
   }
-  if (page == DECK_EDIT && t->drop == DROP_PAGES) add_screens(out, &n, 20);
+  if (page == DECK_EDIT && t->drop == DROP_PAGES) add_screens(out, &n, DECK_H);
   if (page == DECK_EDIT && t->drop == DROP_MENU) add_menu(t, out, &n, DECK_H);
   if (page == DECK_EDIT && t->drop == DROP_QUIT) add_quit(out, &n);
   return n;
@@ -172,7 +182,7 @@ static int code_layout(const Touch *t, TouchCtl *out) {
   add(out, &n, CTL_UNDO, 0, 159, 4, 30, 15);            add(out, &n, CTL_BUTTON, BTN_START, 191, 4, 29, 15);
   add(out, &n, CTL_DROP, 0, 222, 4, 25, 15);
   /* the PAGE list or the menu takes the place of everything below */
-  if (t->drop == DROP_PAGES) { add_screens(out, &n, 26); return n; }
+  if (t->drop == DROP_PAGES) { add_screens(out, &n, CODE_H); return n; }
   if (t->drop == DROP_MENU) { add_menu(t, out, &n, CODE_H); return n; }
   if (t->drop == DROP_QUIT) { add_quit(out, &n); return n; }
   /* 2) the ten word lists */
@@ -282,7 +292,7 @@ const char *touch_label(const Touch *t, const TouchCtl *c) {
       return b;
     }
     case CTL_RUN:     return PADS_NAMES[c->arg];
-    case CTL_SCREEN:  return c->arg < 0 ? "MENU" : desk_tab_name(c->arg);
+    case CTL_SCREEN:  return c->arg < 0 ? "MENU" : c->arg >= DEVICE_PAGE(0) ? desk_device_name(c->arg - DEVICE_PAGE(0)) : desk_tab_name(c->arg);
     case CTL_ACTION: {
       const char *labels[MAX_ROW];
       int n = pad_deck_actions(t->pad, labels, MAX_ROW);
@@ -332,6 +342,7 @@ void touch_init(Touch *t, Desk *d, Pad *pad) {
   t->d = d; t->pad = pad;
   d->tablet = 1;
   pad->dpad_edits = 1;                                         /* the circle plays, so the D-pad is free for the settings */
+  t->page = DECK_EDIT;                                         /* the deck opens on EDIT (Jon, 8 Dec 2026) */
   t->list = PT_STACK; t->octave = 3;
 }
 
@@ -421,7 +432,8 @@ static void press(Touch *t, const TouchCtl *c, int y) {
     case CTL_SCREEN:
       /* anything another finger holds belongs to the screen being left, so let it go first */
       release_others(t, c);
-      if (c->arg >= 0) pad_goto(t->pad, c->arg);
+      if (c->arg >= DEVICE_PAGE(0)) { pad_goto(t->pad, TAB_DEVICES); d->dev.sub = c->arg - DEVICE_PAGE(0); }
+      else if (c->arg >= 0) pad_goto(t->pad, c->arg);
       else t->drop = DROP_MENU;
       break;
     case CTL_MENU:
@@ -562,7 +574,7 @@ static void draw_button(Touch *t, const TouchCtl *c) {
            !(cur_screen(t) == TAB_STICKS && !pad_overlay(t->pad));   /* (no letters there: see page_layout) */
   /* amber fill: the open page, anything under a finger, and mute while it is on. Cyan fill: the screen showing. */
   int lit = held_down(t, c) || (c->kind == CTL_PAGE && c->arg == touch_page(t)) || (c->kind == CTL_MUTE && t->d->muted);
-  int here = c->kind == CTL_SCREEN && c->arg == cur_screen(t);
+  int here = c->kind == CTL_SCREEN && screen_here(t, c->arg);
   if (c->kind == CTL_DROP && t->drop && t->drop != DROP_RUNS) lit = 1;
   if (c->kind == CTL_RUNS && t->drop == DROP_RUNS) lit = 1;
   int fill = lit ? COL_AMB : here ? COL_CYN : COL_PNL;

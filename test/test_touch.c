@@ -80,6 +80,7 @@ void test_touch(void) {
   desk_set_handheld(&d);
   pad_init(&pad, &d);
   touch_init(&t, &d, &pad);
+  CHECK(t.page == DECK_EDIT, "touch: the deck opens on EDIT");
 
   /* the picture's size on the two tablets and in a desktop window */
   int w, h;
@@ -172,6 +173,8 @@ void test_touch(void) {
   CHECK(t.drop, "touch: PAGE opens its list");
   touch_down(&t, 1, 5, t.top + t.cv.h - 5); touch_up(&t, 1);
   CHECK(!t.drop, "touch: a touch beside the list closes it");
+  TAP(CTL_DROP, 0); TAP(CTL_SCREEN, 100 + DEV_CELLULAR);
+  CHECK(d.layouts[d.layout].tab[0] == TAB_DEVICES && d.dev.sub == DEV_CELLULAR, "touch: PAGE goes straight to a DEVICES page");
   TAP(CTL_DROP, 0); TAP(CTL_SCREEN, TAB_CTRL);
   CHECK(!t.drop && d.layouts[d.layout].tab[0] == TAB_CTRL, "touch: the PAGE list goes to a screen");
   /* the menu: a checkbox stays open and ticks; an action closes it; the handheld's own menu never opens */

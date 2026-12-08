@@ -436,6 +436,8 @@ static void draw_lorenz(Desk *d, View *v, int pane_w, int prows, int sx, int sy,
   if (!d->handheld && sy + 8 < v->rows - 1) view_text(v, sx, sy + 8, "Space or r: restart", COL_DIM);
 }
 
+const char *desk_device_name(int page) { return DEVICE_NAMES[page]; }
+
 /* The DEVICES tab turns through its first four pages; DELAY, KEYS and STICK are tabs of their own (see the end of this file). */
 static void turn_page(Desk *d, int step) {                                                /* step +1 or -1, wrapping */
   d->dev.sub = (d->dev.sub + step + DEV_PAGES) % DEV_PAGES;

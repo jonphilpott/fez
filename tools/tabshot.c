@@ -51,7 +51,7 @@ int main(int argc, char **argv) {
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_SCOPE;
   static const int POTS[8] = { 16000, 22000, 8000, 19000, 12000, 26000, 5000, 15000 };   /* so the sliders show something */
   for (int i = 0; i < 8; i++) fez_set_pot(&synth, i, POTS[i]);
-  shot(prefix, "play");
+  touch.page = DECK_PLAY; shot(prefix, "play");
   touch.page = DECK_EDIT;
   static const char *const SCREENS[TAB_COUNT] = { "editor", "patches", "ctrl", "devices", "delay", "buffer", "pulsers", "seq", "matrix", "keys", "sticks", "scope" };
   for (int tab = 0; tab < TAB_COUNT; tab++) {
@@ -70,6 +70,7 @@ int main(int argc, char **argv) {
   static const char *const DEVS[] = { "lorenz", "cellular", "turing", "quantiser" };
   pad_goto(&pad, TAB_DEVICES);
   for (desk.dev.sub = 0; desk.dev.sub < DEV_PAGES; desk.dev.sub++) shot(prefix, DEVS[desk.dev.sub]);
+  desk.dev.sub = DEV_CELLULAR; touch.drop = DROP_PAGES; shot(prefix, "drop_cellular"); touch.drop = 0;
   pad_goto(&pad, TAB_STICKS); shot(prefix, "circle");                 /* (drawn once, so the circle's place is known) */
   touch_down(&touch, 1, desk.circle_x + desk.circle_r / 2, desk.circle_y - desk.circle_r / 2);
   shot(prefix, "circle_played");

@@ -279,6 +279,7 @@ void desk_patches_load_path(Desk *d, const char *path);   /* load a patch file f
 void desk_patches_begin_save(Desk *d);       /* Ctrl+S: ask for a name */
 void desk_patches_begin_new(Desk *d);        /* Ctrl+N: ask whether to throw this patch away and start a blank one */
 const char *desk_tab_name(int tab);
+const char *desk_device_name(int page);   /* a DEVICES page's name as its page bar shows it ("CELLULAR", ...) */
 void desk_patches_loaded_blank(Desk *d);     /* start from a blank patch */
 void desk_patches_loaded_example(Desk *d, int index);   /* load an example patch into the synth and the UI */
 void editor_watch_blocks(Desk *d);           /* once per frame: note which blocks have run since the last frame */
