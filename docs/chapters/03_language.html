@@ -99,6 +99,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 <pre class="fez">CUTOFF @ 100 + CUTOFF !</pre>
 
 <p>Adding or taking away exactly 1 is common enough to have its own words. <code>INC</code> adds 1 to a register and <code>DEC</code> takes 1 away, so <code>CUTOFF INC</code> does the same as <code>CUTOFF @ 1 + CUTOFF !</code>. Both stop at the ends, as <code>+</code> does.</p>
+<p>Some registers are bit masks, where each bit is a switch of its own: a step in <code>SQEN</code>, or a pulser in <code>BP3</code>. <code>BSET</code> turns one bit on, <code>BCLR</code> turns it off and <code>BFLP</code> flips it. Each takes the bit number, counting from 0, and then the register, so <code>2 SQEN BFLP</code> mutes step 2 of the sequencer, or brings it back.</p>
 
 <h4>Scratch registers and private ones</h4>
 

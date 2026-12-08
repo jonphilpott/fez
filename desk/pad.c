@@ -24,7 +24,7 @@ static const char *const P_STK[] = { "DUP", "DROP", "SWAP", "OVER", "ROT", "?" }
 static const char *const P_MTH[] = { "+", "-", "*", "F*", "/", "*/", "NEG", "ABS", "MIN", "MAX", "MOD", "ST", "HZ", "COLOUR", "SCALE" };
 static const char *const P_LOG[] = { "AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<" };
 static const char *const P_CHC[] = { "RND", "P" };
-static const char *const P_MEM[] = { "@", "!", "INC", "DEC", "TRIG", "ROUTE" };
+static const char *const P_MEM[] = { "@", "!", "INC", "DEC", "BSET", "BCLR", "BFLP", "TRIG", "ROUTE" };
 static const char *const P_FLW[] = { "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD" };
 /* S0..S15 are scratch registers every block shares; P0..P15 are private: each block has its own (the list was once
    called PULSERS, wrongly: P0 is a register, not pulser 0) */

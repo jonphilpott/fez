@@ -193,6 +193,13 @@ void test_vm(void) {
   CHECK(run_and_read("0x1234 16 ROR S0 !", REG_S0) == 0x1234, "ROL and ROR use the low four bits of n: 16 is 0");
   CHECK(run_and_read("0x1234 5 ROL 5 ROR S0 !", REG_S0) == 0x1234, "ROR undoes ROL");
   CHECK(run_and_read("0x1234 3 ROL S1 ! 0x1234 13 ROR S0 !", REG_S0) == run_and_read("0x1234 3 ROL S0 !", REG_S0), "ROL n is ROR 16-n");
+  /* BSET, BCLR, BFLP: one bit of a register, the rest untouched, bit 15 included */
+  CHECK(run_and_read("5 S0 ! 1 S0 BSET", REG_S0) == 7, "BSET sets one bit");
+  CHECK(run_and_read("7 S0 ! 1 S0 BCLR", REG_S0) == 5, "BCLR clears one bit");
+  CHECK(run_and_read("5 S0 ! 0 S0 BFLP 3 S0 BFLP", REG_S0) == 12, "BFLP flips a bit both ways");
+  CHECK(run_and_read("15 S0 BSET", REG_S0) == -32768, "BSET reaches bit 15");
+  CHECK(run_and_read("15 S0 BSET 0 S0 BSET 15 S0 BCLR", REG_S0) == 1, "BCLR of bit 15 keeps the others");
+
   /* INC and DEC: read, add or take 1, write back; saturating like + and -, and the register's own limits apply */
   CHECK(run_and_read("5 S0 ! S0 INC S0 INC", REG_S0) == 7, "INC adds 1 to a register");
   CHECK(run_and_read("0 S0 ! S0 DEC", REG_S0) == -1, "DEC takes 1, and a scratch register goes below 0");

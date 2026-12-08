@@ -13,7 +13,7 @@ const char *const OP_NAMES[OP_COUNT] = {
   "DUP", "DROP", "SWAP", "OVER", "ROT", "+", "-", "*", "F*", "/", "*/", "NEG", "ABS", "MIN",
   "MAX", "MOD", "AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<", "@", "!",
   "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD", "TRIG", "ROUTE", "RND", "ST", "HZ",
-  "COLOUR", "?", "SCALE", "P", "INC", "DEC"
+  "COLOUR", "?", "SCALE", "P", "INC", "DEC", "BSET", "BCLR", "BFLP"
 };
 
 /* ---------------------------------------------------------------- small integer helpers */
@@ -291,6 +291,18 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
         POP(a);
         x = vm->host.read(vm->host.ctx, a, b, vm->fault);
         if (*vm->fault == f0) vm->host.write(vm->host.ctx, a, sat(x + (op == OP_INC ? 1 : -1)), b, vm->fault);   /* no write if the read failed */
+        break;
+      }
+      case OP_BSET:                                   /* ( n addr -- ): set, clear or flip bit n of a register */
+      case OP_BCLR:
+      case OP_BFLP: {
+        POP(a); POP(d);
+        unsigned bit = 1u << (d & 15);                /* only the low four bits of n count, as in SHL */
+        x = vm->host.read(vm->host.ctx, a, b, vm->fault);
+        if (*vm->fault != f0) break;                  /* no write if the read failed */
+        unsigned u = (unsigned)x & 0xffff;            /* work on the 16 bits as they are, with no sign */
+        u = op == OP_BSET ? u | bit : op == OP_BCLR ? u & ~bit : u ^ bit;     /* ~bit is every bit except ours */
+        vm->host.write(vm->host.ctx, a, fez_i16(u), b, vm->fault);            /* back to signed, so bit 15 survives */
         break;
       }
       case OP_RND:  POP(a); PUSH(a > 0 ? (int)floor(vm->host.rnd(vm->host.ctx) * a) : 0); break;

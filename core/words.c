@@ -71,6 +71,9 @@ const WordDef WORD_TABLE[] = {
   { "P",     "( percent -- flag )", "Chance: 1 that many times in a hundred, otherwise 0. 50 P is a coin toss, 10 P is rare, 100 P always. The same as 100 RND percent <." },
   { "INC",   "( addr -- )",         "Add 1 to a register: P0 INC is P0 @ 1 + P0 !. It sticks at 32767, as + does. To count a block's runs, read CTR instead: it rolls over." },
   { "DEC",   "( addr -- )",         "Take 1 from a register: P0 DEC is P0 @ 1 - P0 !. It sticks at -32768. Each register keeps its own limits, so CUTOFF DEC stops at 0, while S0 and P0 go below it." },
+  { "BSET",  "( n addr -- )",       "Set bit n of a register to 1 and leave the other bits alone: 2 SQEN BSET turns step 2 on. Bits count from 0 to 15; only the low four bits of n count." },
+  { "BCLR",  "( n addr -- )",       "Clear bit n of a register to 0 and leave the other bits alone: 2 SQEN BCLR turns step 2 off." },
+  { "BFLP",  "( n addr -- )",       "Flip bit n of a register, 0 to 1 or 1 to 0: 0 BP3 BFLP puts block 3 on pulser 0, or takes it off." },
 };
 
 const int WORD_COUNT = (int)(sizeof WORD_TABLE / sizeof WORD_TABLE[0]);
