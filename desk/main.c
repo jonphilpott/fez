@@ -549,7 +549,10 @@ static int deck_event(const SDL_Event *ev, int w, int h) {
   picture_pos(ev, w, h, &x, &y);
   if (getenv("FEZ_TOUCH_LOG")) fprintf(stderr, "finger %lld %s %d %d (picture %dx%d)\n", id, what, x, y, w, h);
   SDL_LockAudioDevice(dev);
-  if (what[0] == 'd') touch_down(&touch, id, x, y);
+  if (what[0] == 'd') {
+    touch_down(&touch, id, x, y);                              /* (a touch ends typing: desk.typing is cleared) */
+    if (!desk.typing && SDL_IsTextInputActive()) SDL_StopTextInput();
+  }
   else if (what[0] == 'u') touch_up(&touch, id);
   else touch_move(&touch, id, x, y);
   SDL_UnlockAudioDevice(dev);
@@ -679,7 +682,10 @@ int main(int argc, char **argv) {
   osc_start();                                               /* OSC from programs on this machine, on the saved port */
   double lock_peak = 0, lock_left = 0;                       /* the longest the per-frame tick held the audio lock lately, and how long to keep it */
   uint32_t *pixels = NULL; SDL_Texture *tex = NULL; int pw = 0, ph = 0;
-  if (!brick_mode || tablet_mode) SDL_StartTextInput();      /* printable characters arrive as SDL_TEXTINPUT (the handheld has no typing) */
+  if (!brick_mode) SDL_StartTextInput();                     /* printable characters arrive as SDL_TEXTINPUT (the handheld has no typing) */
+  /* The tablet turns typing on only once a real key is pressed, and off at the next touch: while it is on, the system may
+     offer its on-screen keyboard, which the tablet never wants. SDL starts it by itself, so it is stopped here first. */
+  if (tablet_mode) SDL_StopTextInput();
   if (brick_mode) for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
   /* (the desktop opens and counts gamepads as their SDL_CONTROLLERDEVICEADDED events arrive: SDL sends one for each pad
      already plugged in at start too) */
@@ -717,6 +723,9 @@ int main(int argc, char **argv) {
          (Keys FEZ has no use for, such as the volume buttons, do not count.) */
       if (tablet_mode && ev.type == SDL_KEYDOWN && translate_key(ev.key.keysym.sym) != KEY_NONE) {
         SDL_LockAudioDevice(dev); desk.typing = 1; SDL_UnlockAudioDevice(dev);
+        /* (the key that turns typing on gives no text itself: its letter was not taken as text. Arrows, Ctrl and F-keys
+           work at once) */
+        if (!SDL_IsTextInputActive()) SDL_StartTextInput();
       }
       if (ev.type == SDL_QUIT) desk.quit = 1;
       else if (ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_m) {

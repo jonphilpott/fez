@@ -56,6 +56,14 @@ static void check_layouts(int w) {
   /* the editor's deck with every word list, register group and octave */
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
   CHECK(touch_coding(&t), "touch: the editor has its own deck");
+  /* the last controls added (APPLY and RUN) are there on every list and group: none fell off the end of the table */
+  for (t.list = 0; t.list < PAD_PAL_TABS; t.list++)
+    for (t.group = 0; t.group < (t.list == PT_REGS ? pad_reg_groups(&pad) : 1); t.group++) {
+      TouchCtl c[TOUCH_CTLS];
+      int n = touch_layout(&t, DECK_EDIT, c), apply = 0, run = 0;
+      for (int i = 0; i < n; i++) { apply |= c[i].kind == CTL_BUTTON && c[i].arg == BTN_X; run |= c[i].kind == CTL_GO; }
+      CHECK(apply && run && n < TOUCH_CTLS, "touch: the editor deck has room for every control");
+    }
   for (t.list = 0; t.list < PAD_PAL_TABS; t.list++)
     for (t.group = 0; t.group < (t.list == PT_REGS ? pad_reg_groups(&pad) : 1); t.group++)
       for (t.octave = 1; t.octave <= (t.list == PT_NOTES ? 5 : 1); t.octave++) check_page(DECK_EDIT);
@@ -139,6 +147,11 @@ void test_touch(void) {
   TAP(CTL_KEY, 4); TAP(CTL_KEY, 0); TAP(CTL_KEY, 0); TAP(CTL_KEY, 0); TAP(CTL_KEY, KEY_PUT);
   TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9);
   CHECK(t.number == 32767, "touch: a keyed number stops at 32767");
+  TAP(CTL_KEY, 9); TAP(CTL_KEY, KEY_RUB);
+  CHECK(t.number == 3276, "touch: one RUB OUT takes off a digit, however many keys went past 32767");
+  TAP(CTL_KEY, KEY_RUB); TAP(CTL_KEY, KEY_RUB); TAP(CTL_KEY, KEY_RUB); TAP(CTL_KEY, KEY_RUB);
+  CHECK(!t.keyed && t.number == 0, "touch: rubbed out to nothing");
+  TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9);
   TAP(CTL_LIST, PT_NOTES); TAP(CTL_OCTAVE, 4); TAP(CTL_NOTE, 1);
   TAP(CTL_LIST, PT_REGS);
   { int first, count, g = 2; pad_reg_group(&pad, g, &first, &count); TAP(CTL_GROUP, g); TAP(CTL_REG, first); }
@@ -245,6 +258,12 @@ void test_touch(void) {
     CHECK((s.vm.pending & 1u) && s.gate_hold, "touch: a pad while the circle is held");
     touch_up(&t, 1);
     CHECK(!s.gate_hold && !play_stick_active(&d.stick), "touch: lifting lets the note go");
+    touch_down(&t, 1, cx, cy - r / 2);                         /* the screen changes under the finger (a gamepad's R1) */
+    d.layouts[d.layout].tab[0] = TAB_CTRL; desk_tick(&d, 20); touch_tick(&t);
+    touch_move(&t, 1, cx + r / 2, cy);
+    CHECK(!s.gate_hold && !t.finger[0].has, "touch: the circle's finger lets go when STICKS goes");
+    touch_up(&t, 1);
+    d.layouts[d.layout].tab[0] = TAB_STICKS; touch_tick(&t); desk_draw(&d);
     t.page = DECK_EDIT; touch_tick(&t);
     { int ax, ay, bx, by, cx2, cy2, dx, dy;
       find_ctl(CTL_BUTTON, BTN_A, &ax, &ay); find_ctl(CTL_BUTTON, BTN_B, &bx, &by);

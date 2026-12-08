@@ -27,7 +27,7 @@ enum { DROP_NONE, DROP_PAGES, DROP_MENU, DROP_QUIT, DROP_RUNS };   /* RUNS: the 
 
 typedef struct { CtlKind kind; int arg, x, y, w, h; } TouchCtl;   /* x, y: from the deck's top left corner */
 
-#define TOUCH_CTLS    96       /* the most controls a deck page may have */
+#define TOUCH_CTLS   128       /* the most controls a deck page may have */
 #define TOUCH_FINGERS 10
 
 typedef struct {
@@ -45,7 +45,7 @@ typedef struct {
   int page, bank;              /* DECK_PLAY or DECK_EDIT; bank 0: sliders are MP0..7, bank 1: MP8..15 */
   uint32_t *pixels; int w, h;  /* the whole picture */
   int list, group, octave;     /* the editor's deck: the word list showing, the register group and the octave chosen */
-  int number, digits;          /* the keypad: the number so far and how many keys made it (0: none) */
+  int number, keyed;           /* the keypad: the number so far, and whether any key has made it (0: the display is empty) */
   int drop;                    /* what is open over the EDIT deck: one of the DROP_ values */
   TouchFinger finger[TOUCH_FINGERS];
 } Touch;

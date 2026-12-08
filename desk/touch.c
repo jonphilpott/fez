@@ -24,6 +24,7 @@ void touch_size(int screen_w, int screen_h, int *w, int *h) {
 static int cur_screen(const Touch *t) { return t->d->layouts[t->d->layout].tab[t->d->focus]; }
 
 int touch_page(const Touch *t) { return pad_overlay(t->pad) ? DECK_EDIT : t->page; }
+static int circle_live(const Touch *t);
 
 int touch_coding(const Touch *t) { return touch_page(t) == DECK_EDIT && !pad_overlay(t->pad) && cur_screen(t) == TAB_EDITOR && !t->pad->pal; }
 
@@ -41,6 +42,8 @@ static void fit(Touch *t) {
 
 void touch_tick(Touch *t) {
   fit(t);
+  if (!circle_live(t))                                          /* the screen changed under a finger on the circle */
+    for (int i = 0; i < TOUCH_FINGERS; i++) if (t->finger[i].has && t->finger[i].ctl.kind == CTL_CIRCLE) t->finger[i].has = 0;
   if (touch_page(t) != DECK_EDIT || pad_overlay(t->pad)) t->drop = 0;   /* e.g. a gamepad opened the menu */
   if (t->drop == DROP_RUNS && !touch_coding(t)) t->drop = DROP_NONE;
   if (t->d->typing) { t->d->hint_override = NULL; return; }     /* typing: the screen's own key hints */
@@ -134,7 +137,7 @@ static int page_layout(const Touch *t, int page, TouchCtl *out) {
         o.arg = parts ? k : -1;
         if (parts) { o.x = c.x + k * (c.w + 2) / parts; o.w = c.x + (k + 1) * (c.w + 2) / parts - 2 - o.x; }
       }
-      out[n++] = o;
+      if (n < TOUCH_CTLS) out[n++] = o;
     }
   }
   if (page == DECK_EDIT && t->drop == DROP_PAGES) add_screens(out, &n, 20);
@@ -240,7 +243,7 @@ static int enabled(const Touch *t, const TouchCtl *c) {
     case CTL_QUIT:   return c->arg != 2 && !overlay;
     case CTL_DROP:   return !overlay;                            /* B closes the menu, the help page and questions */
     case CTL_ACTION: return c->arg >= 0 && !overlay;
-    case CTL_KEY:    return c->arg != KEY_PUT || t->digits > 0;
+    case CTL_KEY:    return c->arg != KEY_PUT || t->keyed > 0;
     case CTL_BUTTON:
       if (touch_coding(t)) return 1;
       if (c->arg >= BTN_A && c->arg <= BTN_Y) return pad_caption(t->pad, (Button)c->arg) != NULL;
@@ -302,7 +305,7 @@ const char *touch_label(const Touch *t, const TouchCtl *c) {
     case CTL_NOTE:    return pad_list_word(t->pad, PT_NOTES, (t->octave - 1) * 12 + c->arg);
     case CTL_PRESET:  return pad_preset(c->arg);
     case CTL_KEY:     { static const char *const K[12] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "RUB OUT", "PUT IN" }; return K[c->arg]; }
-    case CTL_NUMBER:  { static char b[8]; if (!t->digits) return ""; snprintf(b, sizeof b, "%d", t->number); return b; }
+    case CTL_NUMBER:  { static char b[8]; if (!t->keyed) return ""; snprintf(b, sizeof b, "%d", t->number); return b; }
     case CTL_SHIFT:   return "SELECT\n(hold)";
     case CTL_NEWLINE: return "NEW LINE";
     case CTL_TOKEN:   return c->arg ? "!" : "@";
@@ -358,7 +361,7 @@ static void let_go(Touch *t, TouchFinger *f) {
   if (held_down(t, &f->ctl)) return;
   if (f->ctl.kind == CTL_BUTTON) pad_button(t->pad, (Button)f->ctl.arg, 0);
   if (f->ctl.kind == CTL_SHIFT) pad_shift(t->pad, 0);
-  if (f->ctl.kind == CTL_CIRCLE) tab_devices_stick(t->d, 0, 0);   /* lifting sends the centre */
+  if (f->ctl.kind == CTL_CIRCLE && circle_live(t)) tab_devices_stick(t->d, 0, 0);   /* lifting sends the centre (elsewhere desk_tick has let go already) */
 }
 
 /* Every finger but the one on `c` leaves its control (it stays on the glass, holding nothing). */
@@ -377,10 +380,14 @@ static void push_stick(Touch *t, const TouchCtl *c, int x, int y) {
   tab_devices_stick(t->d, (int)(dx * 32767 / far), (int)(dy * 32767 / far));
 }
 
+/* The circle can be played only while STICKS shows with nothing over it. A gamepad or keyboard can change the screen
+   under a finger that holds it: that finger then lets go (touch_tick), and until it does it plays nothing (touch_move). */
+static int circle_live(const Touch *t) { return cur_screen(t) == TAB_STICKS && !pad_overlay(t->pad); }
+
 /* A finger landed on the screen: if it is on the circle, and no other finger has it, it plays. */
 static void touch_circle(Touch *t, TouchFinger *f, int x, int y) {
   const Desk *d = t->d;
-  if (cur_screen(t) != TAB_STICKS || pad_overlay(t->pad) || !d->circle_r) return;
+  if (!circle_live(t) || !d->circle_r) return;
   for (int i = 0; i < TOUCH_FINGERS; i++) if (t->finger[i].has && t->finger[i].ctl.kind == CTL_CIRCLE) return;
   long dx = x - d->circle_x, dy = y - d->circle_y, r = d->circle_r;
   if (dx * dx + dy * dy > r * r) return;
@@ -449,14 +456,13 @@ static void press(Touch *t, const TouchCtl *c, int y) {
       if (c->arg == KEY_PUT) {
         char b[8]; snprintf(b, sizeof b, "%d", t->number);
         pad_insert(t->pad, b);
-        t->number = t->digits = 0;
+        t->number = t->keyed = 0;
       } else if (c->arg == KEY_RUB) {
         t->number /= 10;
-        if (t->digits) t->digits--;
-        if (!t->number) t->digits = 0;
+        if (!t->number) t->keyed = 0;                            /* rubbed out to nothing: the display is empty again */
       } else {
         t->number = fez_clamp(t->number * 10 + c->arg, 0, 32767);   /* past 32767 it stops there */
-        t->digits++;
+        t->keyed = 1;
       }
       break;
   }
@@ -497,7 +503,7 @@ void touch_move(Touch *t, long long id, int x, int y) {
   TouchFinger *f = find(t, id);                               /* only sliders and the circle follow a moving finger */
   if (!f || !f->has) return;
   if (f->ctl.kind == CTL_SLIDER) slide(t, &f->ctl, y);
-  if (f->ctl.kind == CTL_CIRCLE) push_stick(t, &f->ctl, x, y);
+  if (f->ctl.kind == CTL_CIRCLE && circle_live(t)) push_stick(t, &f->ctl, x, y);
 }
 
 void touch_up(Touch *t, long long id) {
