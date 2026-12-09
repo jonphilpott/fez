@@ -28,7 +28,7 @@
           Space or Enter    CELLULAR: one generation     LORENZ: restart from a new point
                             QUANTISER: switch on/off     TURING: one step
           CELLULAR n: random row, c: one cell in the middle     LORENZ r: restart     TURING n: random bits
-          KEYS: Space or Enter lets go of every key
+          KEYS: Space or Enter lets go of every key     K L ; '  fire pulsers P0 to P3
 
    The pictures are recorded here, not in the core: once a frame we note what the devices look like now. If the
    automaton takes several steps within one frame, each is drawn (the core keeps the last FEZ_RING = 16 rows; if more run
@@ -368,8 +368,6 @@ static void draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy, i
     gfx_fill(&d->cv, bx, y - sc, bw, 2 * sc, gfx_colour(k == d->dev.kb_n - 1 ? COL_AMB : COL_MAG));
   }
   gfx_frame(&d->cv, x0, y0, w, h, gfx_colour(s->mem[REG_KBGATE] ? COL_AMB : COL_LINE));
-  view_text(v, 0, 2 + prows, "older", COL_DIM);
-  view_text_right(v, 0, v->cols - 1, 2 + prows, "now", COL_DIM);
   draw_settings(d, v, DEV_KEYS, sx, sy, swidth);
   int nset; settings_of(DEV_KEYS, &nset);
   /* In swell mode the keys play no notes, so the trace shows only which pitch; how far the swell has opened the gate is this
@@ -399,7 +397,24 @@ static void draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy, i
     char name[24]; int oct = fez_reg_read(s, REG_KBOCT) + row;
     if (fez_reg_read(s, REG_KBTYPE)) snprintf(name, sizeof name, "degrees %d to %d", 7 * row, 7 * row + 6);   /* colour mode: steps, not octaves */
     else snprintf(name, sizeof name, "C%d to B%d", oct, oct);
-    view_text(v, lx + 16, top + 1, name, COL_DIM);
+    if (v->cols - (lx + 16 + 5 * NUM_PULSERS) >= (int)strlen(name) + 1) view_text(v, lx + 17 + 5 * NUM_PULSERS, top + 1, name, COL_DIM);   /* after the pads, if there is room (OCTAVE's row says the range too) */
+  }
+
+  /* The pulser keys K L ; ' as four pads to the right of the piano, drawn as the STICKS tab draws its A B X Y pads: each lights
+     magenta for 200 ms (40 ticks) after its pulser fires, from a key or from its own clock, then fades. The label is on the
+     pad's first line and the key under it. They need about 6 columns each; on a narrow view they shrink, and below 4 are left out. */
+  int px0 = lx + 16, pw = (v->cols - px0 - 1) / NUM_PULSERS;                 /* right against the piano, 5 columns a pad at most */
+  if (pw > 5) pw = 5;
+  if (pw >= 3) for (int p = 0; p < NUM_PULSERS; p++) {
+    unsigned long since = s->tick_count - s->pulsers[p].last_fire;
+    double light = s->pulsers[p].last_fire && since < 40 ? 1.0 - since / 40.0 : 0.0;
+    int x = v->x + (px0 + p * pw) * v->cw, y = v->y + ly * v->rh;
+    gfx_fill(&d->cv, x, y, (pw - 1) * v->cw, 4 * v->rh, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light));
+    char lab[4], key[2] = { KB_KEYS_PULSE[p], 0 };
+    snprintf(lab, sizeof lab, "P%d", p);
+    view_text(v, px0 + p * pw + 1, ly + 1, lab, light > 0.5 ? COL_BG : COL_FG);
+    view_text(v, px0 + p * pw + 1, ly + 2, key, light > 0.5 ? COL_BG : COL_DIM);
+    gfx_frame(&d->cv, x, y, (pw - 1) * v->cw, 4 * v->rh, gfx_colour(COL_LINE));   /* the box, so an unlit pad still shows */
   }
 }
 
@@ -539,8 +554,8 @@ static void draw_setting_help(Desk *d, View *v, int sub, int room, int compact, 
   if (compact) {
     char lines[4][64];
     int k = wrap_text(help, swidth, lines, 4);
-    for (int i = 0; i < k && sy + n + 1 + i < v->rows - 3; i++) view_text(v, sx, sy + n + 1 + i, lines[i], COL_DIM);
-  } else view_text(v, 0, v->rows - 1, help, COL_DIM);
+    for (int i = 0; i < k && sy + n + 1 + i < v->rows - 3; i++) view_text(v, sx, sy + n + 1 + i, lines[i], COL_HELP);
+  } else view_help_foot(v, help);
 }
 
 static void page_draw(Desk *d, View *v, int sub) {

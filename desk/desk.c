@@ -156,6 +156,15 @@ void view_text(View *v, int col, int row, const char *s, int colour) {
   gfx_text(&v->d->cv, v->x + col * v->cw, v->y + row * v->rh, s, v->d->scale, gfx_colour(colour));
 }
 
+/* A setting's help as a caption on the tile's very last pixel row (leftover pixels, when the tile is not a whole number of text
+   rows tall, go above it, not below), under a rule so it reads apart from the page. One place, so every page does it alike. */
+void view_help_foot(View *v, const char *help) {
+  Desk *d = v->d;
+  int y = v->y + v->h - v->rh;
+  gfx_fill(&d->cv, v->x, y - 2 * d->scale, v->w, 1, gfx_colour(COL_LINE));
+  gfx_text(&d->cv, v->x, y, help, d->scale, gfx_colour(COL_HELP));
+}
+
 void view_text_right(View *v, int col, int width, int row, const char *s, int colour) {
   int len = (int)strlen(s);
   if (len > width) { s += len - width; len = width; }
@@ -452,6 +461,8 @@ static void move_focus(Desk *d, int dx, int dy) {
 const char KB_KEYS_LOW[13]  = "zsxdcvgbhnjm";
 const char KB_KEYS_HIGH[13] = "q2w3er5t6y7u";
 
+const char KB_KEYS_PULSE[4] = { 'k', 'l', ';', '\'' };
+
 static int kb_semitones(int ch) {
   for (int i = 0; i < 12; i++) { if (KB_KEYS_LOW[i] == ch) return i; if (KB_KEYS_HIGH[i] == ch) return 12 + i; }
   return -1;
@@ -461,6 +472,13 @@ static int kb_semitones(int ch) {
    a dialog); what they play is the keyboard device's (play_key in core/play.c). */
 int desk_note_key(Desk *d, int ch, int down) {
   if (ch < 0 || ch >= 128) return 0;
+  for (int p = 0; p < 4; p++) if (ch == KB_KEYS_PULSE[p]) {      /* k l ; ' fire pulser P0..P3, on the KEYS tab only */
+    if (!down) { int was = (d->pulse_held >> p) & 1; d->pulse_held &= (unsigned char)~(1 << p); return was; }
+    if (d->help || d->setup_open || d->quit_ask || d->layouts[d->layout].tab[d->focus] != TAB_KEYS) return 0;
+    if (!((d->pulse_held >> p) & 1)) fez_pulse(d->synth, p);   /* key repeat: already down, fire once */
+    d->pulse_held |= (unsigned char)(1 << p);
+    return 1;
+  }
   if (!down) return play_key(&d->keys, d->synth, ch, 0, 0);    /* a key up is always honoured, even if the page was left meanwhile, or the note would hang */
   if (d->help || d->setup_open || d->quit_ask) return 0;        /* a page or the quit dialog is open: no notes */
   int semi = kb_semitones(ch);
@@ -469,7 +487,7 @@ int desk_note_key(Desk *d, int ch, int down) {
   return play_key(&d->keys, d->synth, ch, semi, 1);
 }
 
-void desk_all_notes_off(Desk *d) { play_keys_off(&d->keys, d->synth); }
+void desk_all_notes_off(Desk *d) { play_keys_off(&d->keys, d->synth); d->pulse_held = 0; }   /* also forget held pulser keys: their key-ups may never come */
 
 void desk_key(Desk *d, int key, int mods) {
   Layout *l = &d->layouts[d->layout];

@@ -308,6 +308,8 @@ static int clip_get(char *buf, int max) {
 static int note_key_char(SDL_Scancode sc) {
   if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z) return 'a' + (int)(sc - SDL_SCANCODE_A);
   if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9) return '1' + (int)(sc - SDL_SCANCODE_1);
+  if (sc == SDL_SCANCODE_SEMICOLON) return ';';             /* K L ; ' fire pulsers on the KEYS tab */
+  if (sc == SDL_SCANCODE_APOSTROPHE) return '\'';
   return 0;
 }
 

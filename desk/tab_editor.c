@@ -782,7 +782,7 @@ void tab_editor_draw(Desk *d, View *v) {
     if (key != e->help_key) { e->help_key = key; e->help_since = d->now_ms; }
     static char lines[8][64]; int cols[8];
     int n = wrap_text(line, imin(v->cols - col, 63), lines, 8);
-    for (int i = 0; i < n; i++) cols[i] = COL_CYN;
+    for (int i = 0; i < n; i++) cols[i] = COL_HELP;
     view_lines_scroll(v, col, row, 1, lines, cols, n, e->help_since);
   }
   else view_text(v, 0, v->rows - 1, desk_buttons(d) ? (dirty ? "X applies this block" : "Menu: apply and run") : dirty ? "Ctrl+Enter applies, Ctrl+R applies and runs" : "Ctrl+R runs it once", COL_DIM);

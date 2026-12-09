@@ -158,7 +158,7 @@ static void draw_tape_page(Desk *d, View *v) {
   }
   const char *name = NULL;
   for (int i = 0; i < NAME_COUNT; i++) if (NAME_TABLE[i].addr == TAPE[d->bf.set].addr) { name = NAME_TABLE[i].name; break; }
-  if (name) view_text(v, 0, v->rows - 1, regview_help(name), COL_DIM);
+  if (name) view_help_foot(v, regview_help(name));
 }
 
 /* ---------------------------------------------------------------- the voice table */
@@ -194,11 +194,11 @@ static void draw_voices_page(Desk *d, View *v) {
   int a = d->bf.cell < 4 ? voice_addr(COLS[d->bf.cell].base, d->bf.voice) : REG_GFLG0 + d->bf.voice;
   const char *name = NULL;
   for (int i = 0; i < NAME_COUNT; i++) if (NAME_TABLE[i].addr == a) { name = NAME_TABLE[i].name; break; }
-  if (name && d->handheld) view_text(v, 0, v->rows - 2, regview_help(name), COL_DIM);          /* no room for "NAME = value" beside the help on 49 columns */
+  if (name && d->handheld) view_text(v, 0, v->rows - 2, regview_help(name), COL_HELP);          /* no room for "NAME = value" beside the help on 49 columns */
   else if (name) {
     snprintf(buf, sizeof buf, "%s = %d", name, fez_reg_read(s, a));
     view_text(v, 0, v->rows - (wide ? 2 : 3), buf, COL_FG);
-    view_text(v, wide ? 16 : 0, v->rows - 2, regview_help(name), COL_DIM);
+    view_text(v, wide ? 16 : 0, v->rows - 2, regview_help(name), COL_HELP);
   }
   static const char LEGEND[] = "R relative to head   V reverse   T follows PITCH   L loops", SHORT[] = "R relative  V reverse  T track pitch  L loop";
   view_text(v, 0, v->rows - 1, v->cols >= (int)sizeof LEGEND - 1 ? LEGEND : SHORT, COL_DIM);   /* the long one only where it fits */

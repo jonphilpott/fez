@@ -138,7 +138,7 @@ static void draw_pick(Desk *d, View *v) {
     if (key != d->mtx.help_key) { d->mtx.help_key = key; d->mtx.help_since = d->now_ms; }
     static char lines[8][64]; int colours[8];
     int nl = wrap_text(pick_item_help(d, list[d->mtx.psel]), v->cols - 2, lines, 8);
-    for (int i = 0; i < nl; i++) colours[i] = COL_FG;
+    for (int i = 0; i < nl; i++) colours[i] = COL_HELP;
     view_lines_scroll(v, 0, v->rows - 3, 2, lines, colours, nl, d->mtx.help_since);
   }
   view_text(v, 0, v->rows - 1, desk_buttons(d) ? "Up/Down  A choose  B cancel" : "Up/Down  type to filter  Enter choose  Esc cancel", COL_DIM);
@@ -203,7 +203,7 @@ void tab_matrix_draw(Desk *d, View *v) {
 
   /* two help lines: what the destination is, and what the cell under the cursor does */
   if (d->mtx.row < s->nroutes && v->rows >= 6) {
-    view_text(v, 0, v->rows - 2, regview_help(dst_name(d, s->routes[d->mtx.row].dst)), COL_DIM);
+    view_text(v, 0, v->rows - 2, regview_help(dst_name(d, s->routes[d->mtx.row].dst)), COL_HELP);
     static const char *const CELL_HELP[3] = { "Enter: pick a source (what moves the target)", "Enter: pick the parameter it moves",
                                               "Enter adjusts, or type a number. 32768 = full swing" };
     static const char *const PAD_HELP[3] = { "A: pick a source (what moves the target)", "A: pick the parameter it moves",

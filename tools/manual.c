@@ -238,7 +238,7 @@ static void register_reference(FILE *out) {
 
 /* The palette as CSS variables, from the one table the screens use. */
 static void palette_css(FILE *out) {
-  static const char *const NAMES[COL_COUNT] = { "bg", "fg", "dim", "amb", "cyn", "red", "grn", "pnl", "sel", "ambd", "line", "mag" };
+  static const char *const NAMES[COL_COUNT] = { "bg", "fg", "dim", "amb", "cyn", "red", "grn", "pnl", "sel", "ambd", "line", "mag", "help" };
   fputs(":root {\n", out);
   for (int i = 0; i < COL_COUNT; i++)
     fprintf(out, "  --%s: #%02x%02x%02x;\n", NAMES[i], FEZ_PALETTE[i][0], FEZ_PALETTE[i][1], FEZ_PALETTE[i][2]);

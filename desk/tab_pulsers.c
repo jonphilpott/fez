@@ -61,7 +61,7 @@ void tab_pulsers_draw(Desk *d, View *v) {
   int help_below = (v->rows - 1) * v->rh >= v->rh + visible * card;
   char help[64];
   cell_help(help, sizeof help, d->pul.row, d->pul.field);
-  if (help_below) view_text(v, 0, v->rows - 1, help, COL_DIM);
+  if (help_below) view_text(v, 0, v->rows - 1, help, COL_HELP);
   int first = fez_clamp(d->pul.row - visible / 2, 0, NUM_PULSERS - visible);
 
   view_text(v, 0, 0, "PULSERS", COL_AMB);
@@ -116,7 +116,7 @@ void tab_pulsers_draw(Desk *d, View *v) {
 
     /* 4) summary row: running or not, and the rate as a period (what it runs is lit in the cells above) */
     snprintf(buf, sizeof buf, "%s  every %.2f s", on ? "running" : "stopped", 60.0 / s->mem[REG_PRATE0 + p]);
-    view_text(&text2, 0, 0, sel && !help_below ? help : buf, COL_DIM);
+    view_text(&text2, 0, 0, sel && !help_below ? help : buf, sel && !help_below ? COL_HELP : COL_DIM);
     /* a rule between cards, in the space under the summary (or along its bottom edge when there is none) */
     int gap = card - 2 * th - v->rh;
     if (k < visible - 1 || !gap) gfx_fill(&d->cv, v->x, gap ? y2 + v->rh + (gap - 1) / 2 : y2 + v->rh - 2, v->w, 1, gfx_colour(COL_LINE));

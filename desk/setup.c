@@ -401,7 +401,7 @@ static void draw_foot(Desk *d, View *v, int tab) {
   };
   int first = v->rows - FOOT_ROWS;
   gfx_fill(&d->cv, v->x, v->y + first * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
-  for (int i = 0; i < FOOT_ROWS; i++) view_text(v, 0, first + i, (desk_buttons(d) ? BUTTON_HELP : HELP)[tab][i], COL_DIM);
+  for (int i = 0; i < FOOT_ROWS; i++) view_text(v, 0, first + i, (desk_buttons(d) ? BUTTON_HELP : HELP)[tab][i], COL_HELP);
   if (tab != T_GENERAL) {
     view_text(v, 0, v->rows - 1, "LAST MESSAGE", COL_MAG);
     view_text(v, 14, v->rows - 1, d->midi_last[0] ? d->midi_last : "(nothing yet)", d->midi_last[0] ? COL_MAG : COL_DIM);

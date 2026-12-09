@@ -34,7 +34,7 @@ static void draw_help(View *v, const char *name) {
   char lines[HELP_ROWS + 1][64];
   int n = wrap_text(regview_help(name), v->cols - 2, lines, HELP_ROWS);
   gfx_fill(&v->d->cv, v->x, v->y + (v->rows - HELP_ROWS) * v->rh - 1, v->w - 6, 1, gfx_colour(COL_LINE));   /* the list's last pixel row, under its text; it stops short of the scrollbar, as the heading rules do */
-  for (int i = 0; i < n && i < HELP_ROWS; i++) view_text(v, 0, v->rows - HELP_ROWS + i, lines[i], COL_FG);
+  for (int i = 0; i < n && i < HELP_ROWS; i++) view_text(v, 0, v->rows - HELP_ROWS + i, lines[i], COL_HELP);
 }
 
 /* Typed characters: digits (and a leading minus, for signed registers) build the entry. */

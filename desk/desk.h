@@ -168,6 +168,7 @@ typedef struct Desk {
   volatile int muted;            /* global mute (Shift+Esc): the app fades the output to silence; the synth keeps running. Read by the audio thread, hence volatile. */
   unsigned char pul_was[NUM_PULSERS];   /* each pulser's own on/off, kept while "all off" is in force */
   char loaded_name[PATCH_NAME_MAX]; int loaded_user;   /* the patch last loaded or saved, and whether it is a user patch (not an example) */
+  unsigned char pulse_held;       /* KEYS tab: bit n is set while the key for pulser Pn is down (so a held key fires once, not at the key repeat rate) */
   PlayKeys keys;                  /* the keyboard device's computer keys (core/play.h), named by their lower-case ASCII code */
   PlayStick stick;                /* the STICKS tab's left stick and D-pad (core/play.h) */
   int circle_x, circle_y, circle_r;   /* the STICKS circle as last drawn, in canvas pixels (r 0: not on screen), so a touch can play it */
@@ -286,6 +287,7 @@ void editor_watch_blocks(Desk *d);           /* once per frame: note which block
 
 /* drawing helpers in character cells (desk.c) */
 void view_text(View *v, int col, int row, const char *s, int colour);
+void view_help_foot(View *v, const char *help);   /* a help caption on the tile's last pixel row, under a rule */
 void view_text_right(View *v, int col, int width, int row, const char *s, int colour);
 void view_cell(View *v, int col, int row, int cols, const char *label, int text_colour, int fill_colour, int cursor);
 void view_pages(View *v, const char *const names[], int n, int showing);   /* the page names along a tab's top row, the showing one lit */
@@ -306,6 +308,7 @@ void tab_devices_draw(Desk *d, View *v);  void tab_devices_key(Desk *d, int key,
 void tab_devices_stick(Desk *d, int x, int y);   /* the STICKS tab: the left stick moved (x right, y up, -32767..32767) */
 void tab_devices_stick_release(Desk *d);         /* let go of the stick's note and LPG (leaving the tab) */
 extern const char KB_KEYS_LOW[13], KB_KEYS_HIGH[13];   /* the keyboard device's two rows of keys, in semitone order */
+extern const char KB_KEYS_PULSE[4];   /* the KEYS tab's pulser keys, P0..P3: k l ; ' (by position, like the piano keys) */
 int  desk_note_key(Desk *d, int ch, int down);   /* a physical key (lower-case US letter or digit) went down or up: 1 if the keyboard device took it */
 void desk_all_notes_off(Desk *d);            /* let go of every key (also when the window loses focus) */
 void devices_watch(Desk *d);                 /* once per frame: record what the devices are doing, for their pictures */

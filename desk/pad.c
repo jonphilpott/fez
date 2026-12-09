@@ -953,7 +953,7 @@ static void draw_palette(Pad *p, int s, int rows) {
     hv.cols = hv.w / hv.cw;
     static char lines[24][64]; int colours[24];
     int nl = wrap_text(text, hv.cols, lines, 24);
-    for (int i = 0; i < nl; i++) colours[i] = i == 0 ? COL_CYN : COL_FG;
+    for (int i = 0; i < nl; i++) colours[i] = i == 0 ? COL_CYN : COL_HELP;
     view_lines_scroll(&hv, 0, 0, help, lines, colours, nl, p->help_since);
   }
   if (p->ptab == PT_NUMS) { draw_dial(p, x, w, y + 16 * s, s); return; }
