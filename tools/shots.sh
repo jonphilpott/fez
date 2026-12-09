@@ -5,7 +5,7 @@
 # ImageMagick's `convert $1 $2` or netpbm's `pnmtopng`.
 set -e
 cd "$(dirname "$0")/.."
-make deskshot padshot
+make deskshot padshot tabshot
 t=$(mktemp -d)
 conv() { sips -s format png "$1" --out "docs/shots/$2.png" >/dev/null; }
 
@@ -43,5 +43,11 @@ conv "$t/dk_layout2.ppm"  desk-layout2
 conv "$t/dkc_layout3.ppm" desk-layout3
 FEZ_SHOT_CLEAN=1 ./deskshot 14 1296 380 "$t/dkw" >/dev/null      # layout 4 is for wide screens, so its picture is twice as wide
 conv "$t/dkw_layout4.ppm" desk-layout4
+
+# the tablet's decks (fez --tablet), at the default 426x640 picture
+./tabshot 1 "$t/tb" >/dev/null
+conv "$t/tb_play.ppm"   tablet-play
+conv "$t/tb_editor.ppm" tablet-editor
+conv "$t/tb_ctrl.ppm"   tablet-ctrl
 rm -rf "$t"
 ls -l docs/shots

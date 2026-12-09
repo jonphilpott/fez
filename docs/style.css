@@ -73,6 +73,7 @@ figure img { display: block; max-width: 100%; image-rendering: pixelated; border
 /* a screenshot of the program: the handheld's 256 px picture is shown at exactly twice its size, so every pixel stays square */
 figure.shot figcaption { margin-top: .5rem; color: var(--dim); font-size: .9em; max-width: 60ch; }
 figure.pad img { width: 512px; }
+figure.tab img { width: 426px; }   /* the tablet's picture is 426 px wide: shown at its own size */
 .shots { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin: 1.5rem 0; }
 .shots figure { margin: 0; }
 figcaption { color: var(--dim); margin-top: .4rem; }

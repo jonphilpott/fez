@@ -198,3 +198,30 @@
   <li>The Brick's A and B arrive swapped, so FEZ swaps them back, and X and Y with them. On an ordinary pad that puts them the wrong way round: untick <b>Swap A/B and X/Y</b> in the menu's MENU tab. (Until you do, the buttons you need are the ones opposite: on an Xbox-style pad, B where the screen says A.) For a script, <code>FEZ_PAD_SWAP=0 fez --brick</code> starts with the swap off.</li>
   <li>macOS keeps the Guide button for itself, so there use a click of the right stick for Menu (or <b>Esc</b> on the keyboard).</li>
 </ul>
+
+<h3 id="tablet">Tablets (experimental)</h3>
+
+<p><b>This part of FEZ is experimental.</b> It is a first version, made for Linux tablets, and the layout of its controls, and what it leaves out, will change. The handheld and the desktop app are the finished ones.</p>
+
+<p>Start FEZ with <code>fez --tablet</code> on a tablet held upright, such as a Surface Go 2 or a Panasonic FZ-G1 running Linux. The handheld's screens fill the top of the picture and a deck of touch controls fills the bottom, so the instrument can be played and programmed with fingers alone. A fix to a handheld screen is a fix here too, since the tablet shows the same screens. The window opens at 800 by 1200 pixels, or at 400 by 600 if the screen is too small for that, and the picture is always enlarged by a whole number, so the letters stay even. <b>Ctrl+F</b> takes the window full screen.</p>
+
+<p>The deck has two pages, chosen by the two wide buttons at its top, <b>PLAY</b> and <b>EDIT</b>. It opens on EDIT.</p>
+
+<ul>
+  <li><b>PLAY</b> is for performing. It has eight sliders for the modulation pots, MP0 to MP7, and a <b>BANK</b> button that swaps them for MP8 to MP15. Under them are four large pads, P0 to P3, that fire the pulsers, and the buttons <b>GATE</b> (play one note), <b>MUTE</b> and <b>PULSERS</b> (all on or off).</li>
+  <li><b>EDIT</b> is for everything else. It has the handheld's D-pad and its four face buttons, A, B, X and Y, each labelled with what it does on the screen in view, and above them any extra actions that screen has. <b>PAGE</b> opens the list of screens (DEVICES appears as its four pages, LORENZ to QUANTISER) and the menu. <b>GATE</b> plays a note from any screen.</li>
+</ul>
+
+<figure class="shot tab"><img src="shots/tablet-play.png" alt="The tablet's PLAY deck"><figcaption>The PLAY deck, under the scope: eight pot sliders, four pulser pads, and the gate, mute and pulsers buttons.</figcaption></figure>
+
+<p>On the editor the EDIT deck turns into a way to write code by touch. A row of lists, STACK, MATHS, CHANCE, LOGIC, MEM, FLOW, NOTES, NUMS, REGS and SCRATCH, holds the words; tap one and it goes into the block at the cursor. REGS is sorted into the same groups as the CTRL screen, and a piano and a number keypad are on the deck too. Along the bottom are the cursor arrows, <b>SELECT</b> (hold it, then move, to select text), <b>DELETE</b>, <b>NEW LINE</b>, <b>RUNS ON</b> (which pulsers run the block), <b>APPLY</b> and <b>RUN</b>. <b>&lt; BLOCK</b> and <b>BLOCK &gt;</b> move between blocks and <b>UNDO</b> takes back the last change.</p>
+
+<figure class="shot tab"><img src="shots/tablet-editor.png" alt="The tablet's EDIT deck on the editor"><figcaption>The EDIT deck on the editor: lists of words to tap, and the buttons for moving, deleting and running.</figcaption></figure>
+
+<p>Elsewhere the EDIT deck presses the same buttons as the handheld, so the chapter above describes each screen. Two things differ. On the STICKS screen a finger dragged inside the circle plays the notes, as the left stick does, and the D-pad edits the screen's settings instead of playing. And the menu is a grid of buttons on the deck; Quit asks first.</p>
+
+<figure class="shot tab"><img src="shots/tablet-ctrl.png" alt="The tablet's EDIT deck on the Control screen"><figcaption>The EDIT deck on the Control screen: the D-pad, and A, B, X and Y labelled for this screen.</figcaption></figure>
+
+<p>A keyboard works too, if one is attached. From the first key pressed, the editor uses the desktop's keys and its character cursor, and the hints name keys, until the next touch puts the buttons back. The on-screen keyboard is never shown. <b>F1</b> opens the help page and <b>F2</b> the setup page (it is also in the menu); the setup page leaves out the text size and the starting layout, which the tablet fixes itself.</p>
+
+<p>What is not there yet: the picture does not turn with the tablet (it is portrait only), the setup page cannot be driven by touch alone, there is no long-press help, and a patch can be named only from a keyboard.</p>
