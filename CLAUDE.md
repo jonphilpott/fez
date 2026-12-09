@@ -57,7 +57,7 @@ The manual describes it at the end of chapter 9 ("Tablets (experimental)", 8 Dec
 
 A physical keyboard (asked for by Jon; the on-screen one stays off: SDL text input is on only from a key press to the next touch, so the key that starts typing gives no letter) works with the desktop's keys, not the Brick stand-in. `Desk.typing` is set by a key and cleared by a touch: while set, the editor has the desktop's character cursor and the hints name keys (`desk_buttons`, true for the handheld or an untyped tablet). Ctrl+Tab, Ctrl+=/- and KEYS do nothing on the small screen. F1 (help, for keyboard users) and F2 (setup, also "Setup" in the tablet menu) work on the tablet, not the Brick (`Desk.tablet`); the deck drives them (`page_button` in pad.c), and setup leaves out TEXT and LAYOUT.
 
-Not done: switching on rotation, F2 setup by touch, long-press help, a touch patch-name keyboard, landscape, iOS.
+Jon's testing (8 Dec 2026): turning the tablet redraws the picture correctly, the F2 setup page works by touch, and a patch can be named by touch (the letter picker, from the deck). Not done: long-press help, iOS. (The first notes here listed rotation, setup by touch, a touch patch-name keyboard and landscape as not done; they were wrong or out of date.)
 
 ## Build and test (from the repo root)
 
