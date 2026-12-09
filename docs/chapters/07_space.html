@@ -58,7 +58,7 @@
 
 <ul>
   <li><code>BWMODE</code>: 0 means the head is frozen (it holds what it has), 1 means it records all the time, and 2 means a one-shot. The default is 1.</li>
-  <li><code>BWSRC</code>: what the head hears. 0 is the mixer (the voice, the mod oscillator and noise, before the gate), 1 is the voice after the gate, 2 is the mod voice, and 3 is both of those together.</li>
+  <li><code>BWSRC</code>: what the head hears. 0 is the voice after the gate, exactly as you hear it. 1 is the complex oscillator raw: after the wavefolder, before <code>MIXCX</code> and the gate, so it is a steady tone with no envelope. 2 is the mod voice before its level <code>MDLVL</code>: out of its ladder filter, before its VCA. 3 is the mixer's sum (the complex oscillator, the mod oscillator and noise at their <code>MIXCX</code>, <code>MIXMD</code> and <code>MIXNZ</code> levels), before the gate. The default is 0. Because 1 and 2 are taken before the levels you hear by, <code>MIXCX</code> 0 or <code>MDLVL</code> 0 silences that sound in your ears but not on the tape: with <code>MIXBF</code> up you hear only the buffer's playback. To record a sound shaped by the gate, use 0.</li>
   <li><code>BIN</code>: the record level.</li>
   <li><code>BWFB</code>: feedback from the read voices back into the head, so that sounds keep going round. It is soft clipped, so 100 percent is safe.</li>
   <li>A <b>one-shot</b> records once from wherever the head is, for the length <code>BWLEN</code> (a proportion of the buffer, full by default), writing over what was there; anything past that length is kept, so takes can be layered. Write any non-zero number to <code>BWTRIG</code> to start one.</li>
@@ -90,7 +90,7 @@
 
 <pre class="fez">\ the buffer records the voice, 30 seconds of it
 30000 BUFMS !
-1 BWSRC !
+0 BWSRC !
 
 \ four taps behind the write head, quieter the further back
 9830 GPOS0 !   1 GFLG0 !   9000 GLVL0 !     \ 9 seconds

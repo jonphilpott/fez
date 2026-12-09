@@ -569,11 +569,18 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
 
   /* ---- mod voice: oscillator and noise through a Moog ladder, its own VCA ---- */
   double md_src = m * ramp_next(&a->md_osc_g) + zraw * ramp_next(&a->md_nz_g);
-  double md = ladder_run(&a->md_ladder, &a->md_c, md_src) * ramp_next(&a->md_vca);
+  double md_rec = ladder_run(&a->md_ladder, &a->md_c, md_src);    /* the mod voice before MDLVL: what the buffer records (BWSRC 2, 3) */
+  double md = md_rec * ramp_next(&a->md_vca);
 
-  /* ---- buffer device. Its input is chosen by BWSRC; its output returns one sample late. ---- */
+  /* ---- buffer device. Its input is chosen by BWSRC; its output returns one sample late.
+       0: the voice after the gate, as you hear it (with MIXBP this loops the buffer back to itself: see buf.c)
+       1: the complex oscillator, raw: after the wavefolder, before MIXCX and the gate
+       2: the mod voice before its level MDLVL (out of the ladder filter, before its VCA)
+       3: the mixer's sum: every source at its MIX* level, before the gate
+     1 and 2 are taken before any level you hear by, like a send before a mixing desk's fader: MIXCX 0 or MDLVL 0
+     silences that sound in your ears but not on the tape. To record something shaped by the gate, use 0. ---- */
   int src = s->mem[REG_BWSRC];
-  double buf_in = src == 0 ? mix : src == 1 ? vca : src == 2 ? md : vca + md;
+  double buf_in = src == 0 ? vca : src == 1 ? folded : src == 2 ? md_rec : mix;
   double buf_out = buf_process(&a->buf, buf_in);
   a->buf_prev = buf_out;
 

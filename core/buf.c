@@ -170,7 +170,7 @@ double buf_process(BufEngine *e, double x) {
        pins it, the tape full of -1s. The input is written untouched, so a recording is exact. */
     double w = x * c->bin + dc_block(&e->dc, sum) * c->fb;
     /* Soft clip every write: above 0.8 the signal bends toward 1.0. Feedback is not only BWFB: the buffer can also loop
-       back to itself through the gate (MIXBP into the gate, and BWSRC taking the gate's output), so the clip must not
+       back to itself through the gate (MIXBP into the gate, and BWSRC 0 taking the gate's output), so the clip must not
        depend on BWFB. Without it that loop grows to infinity, and then NaN, which sticks in the filters. */
     double a = fabs(w);
     if (a > 0.8) w = (w < 0 ? -1 : 1) * (0.8 + 0.2 * fez_tanh((a - 0.8) * 5.0));

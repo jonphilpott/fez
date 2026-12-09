@@ -97,6 +97,19 @@ void test_patchfile(void) {
         && copy.nroutes == 1 && copy.routes[0].w == 2000, "a repeated route line updates the weight, with no copy");
   CHECK(patchfile_read(&copy, "FEZ PATCH 5\nroute LFO GATE 1000\n", &back, err, sizeof err) == 1 && copy.nroutes == 0,
         "a route to GATE is refused, as the ROUTE word refuses it");
+  /* BWSRC was renumbered in version 6 (old 0 mixer, 1 voice, 2 mod voice, 3 both; now 0 voice, 1 raw oscillator, 2 raw mod
+     voice, 3 mixer) */
+  patchfile_read(&copy, "FEZ PATCH 5\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_BWSRC] == 3 && copy.mem[REG_BIN] == 32767, "version 5, no BWSRC line (the old default, the mixer): now 3");
+  patchfile_read(&copy, "FEZ PATCH 5\nreg BWSRC 1\nreg MIXCX 16384\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_BWSRC] == 0 && copy.mem[REG_BIN] == 32767, "version 5, the voice after the gate: now 0, BIN untouched");
+  patchfile_read(&copy, "FEZ PATCH 5\nreg BWSRC 2\nreg MDLVL 8192\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_BWSRC] == 2 && copy.mem[REG_BIN] == 4096,
+        "version 5, the mod voice: still 2, BIN times MDLVL's share on the VCA's curve (a quarter gives an eighth)");
+  patchfile_read(&copy, "FEZ PATCH 5\nreg BWSRC 3\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_BWSRC] == 0, "version 5, both voices: now 0, the voice after the gate");
+  patchfile_read(&copy, "FEZ PATCH 6\nreg BWSRC 1\nreg MDLVL 8192\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_BWSRC] == 1 && copy.mem[REG_BIN] == 32767, "version 6: BWSRC and BIN as written");
   /* FMRATE (gone in version 3): older files keep the mod oscillator's frequency, as MDPITCH */
   int bad0 = patchfile_read(&copy, "FEZ PATCH 1\nreg FMRATE 21300\n", &back, err, sizeof err);
   CHECK(bad0 == 0 && abs(copy.mem[REG_MDPITCH] - 11512) <= 2, "version 1: FMRATE 21300 (109.8 Hz) becomes MDPITCH just under A2, quietly");

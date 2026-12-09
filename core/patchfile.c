@@ -226,7 +226,25 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
     fez_reg_write(s, REG_MDPITCH, (int)lround((69.0 + 12.0 * log2(hz / 440.0)) * 256.0));
   }
 
-  /* 4) state that follows from the registers */
+  /* 4) BWSRC was renumbered in version 6. Before it: 0 the mixer, 1 the voice after the gate, 2 the mod voice after MDLVL,
+        3 those two together. Now: 0 the voice after the gate, 1 the raw oscillator, 2 the mod voice before MDLVL, 3 the
+        mixer. (0 is the default both times, and a file leaves the default out, so a 0 read here is the old mixer.)
+        - old 0, the mixer, is now 3;
+        - old 1, the voice after the gate, is now 0, exactly;
+        - old 2 stays 2, but the mod voice is now taken before MDLVL, at full level: BIN is turned down by MDLVL's share,
+          on the curve the mod voice's VCA uses, x * sqrt(x) (pow15 in audio.c), so it records as loud as it did;
+        - old 3, both voices, has no new number: it becomes 0, the voice after the gate, and the mod voice drops out. */
+  if (version < 6) {
+    static const int NEW_SRC[4] = { 3, 0, 2, 0 };
+    int old = fez_clamp(s->mem[REG_BWSRC], 0, 3);
+    fez_reg_write(s, REG_BWSRC, NEW_SRC[old]);
+    if (old == 2) {
+      double lvl = s->mem[REG_MDLVL] / 32767.0;
+      fez_reg_write(s, REG_BIN, (int)lround(s->mem[REG_BIN] * lvl * sqrt(lvl)));
+    }
+  }
+
+  /* 5) state that follows from the registers */
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
   fez_compute_eff(s);
   if (grains) fez_push_buf_event(s, EV_TRIG, grains);         /* after the load's own "empty the tape", so they restart on the new tape */

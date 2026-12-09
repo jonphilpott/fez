@@ -113,7 +113,7 @@ void test_audio(void) {
      and start from the top) */
   { static float buf[2 * 4800];
     fez_init(&s, 1); fez_load_blank(&s);
-    fez_reg_write(&s, REG_BUFMS, 100); fez_reg_write(&s, REG_BWSRC, 0); fez_reg_write(&s, REG_MIXCX, 32767);   /* the raw drone */
+    fez_reg_write(&s, REG_BUFMS, 100); fez_reg_write(&s, REG_BWSRC, 1);                                    /* the raw oscillator, a drone */
     for (int i = 0; i < 4; i++) fez_render_stereo(&s, buf, 4800);                          /* 0.4 s: the 0.1 s tape (4800 samples) is full of it */
     fez_render_stereo(&s, buf, 1200);                                                      /* then a quarter more, so the head is not near the start */
     const BufEngine *b = &s.audio.buf;
@@ -209,17 +209,33 @@ void test_audio(void) {
   { double quiet = 0; for (int i = 0; i < 2 * 4800; i++) if (fabs(lr[i]) > quiet) quiet = fabs(lr[i]);
     CHECK(quiet < 0.02, "a patch load empties both spring tanks"); }
 
-  /* The buffer looping back to itself through the gate (MIXBP into the gate, BWSRC taking the gate's output) with BWFB at 0:
+  /* The buffer looping back to itself through the gate (MIXBP into the gate, BWSRC 0 taking the gate's output) with BWFB at 0:
      this second feedback path once grew to NaN, which stuck in the gate's filter and silenced the synth until a restart. */
   fez_init(&s, 1);
   fez_load_blank(&s);
   fez_reg_write(&s, REG_MIXCX, 32767); fez_reg_write(&s, REG_LPG, 32767);
-  fez_reg_write(&s, REG_BWSRC, 1); fez_reg_write(&s, REG_BWMODE, 1); fez_reg_write(&s, REG_BIN, 32767); fez_reg_write(&s, REG_BWFB, 0);
+  fez_reg_write(&s, REG_BWSRC, 0); fez_reg_write(&s, REG_BWMODE, 1); fez_reg_write(&s, REG_BIN, 32767); fez_reg_write(&s, REG_BWFB, 0);
   fez_reg_write(&s, REG_MIXBP, 32767);
   fez_reg_write(&s, REG_GLVL0, 32767); fez_reg_write(&s, REG_GPOS0, 300); fez_reg_write(&s, REG_GFLG0, 1);
   fez_reg_write(&s, REG_GLVL1, 32767); fez_reg_write(&s, REG_GPOS1, 500); fez_reg_write(&s, REG_GFLG1, 1);
   for (int b = 0; b < 100; b++) fez_render_stereo(&s, lr, 4800);   /* 10 seconds */
   CHECK(s.audio.nan_count == 0, "the buffer looping through the gate stays finite");
+
+  /* What the tape holds for each BWSRC, with MIXCX 0, MDLVL 0 and the gate shut (no envelope, LPG 0): you hear nothing,
+     but 1 and 2 are taken before those levels and before the gate, so they still record. */
+  for (int src = 0; src <= 3; src++) {
+    fez_init(&s, 1);
+    fez_load_blank(&s);
+    fez_reg_write(&s, REG_MIXCX, 0); fez_reg_write(&s, REG_MDLVL, 0);
+    fez_reg_write(&s, REG_BUFMS, 100); fez_reg_write(&s, REG_BWSRC, src);
+    for (int b = 0; b < 4; b++) fez_render_stereo(&s, lr, 4800);
+    double peak = 0;
+    for (int i = 0; i < s.audio.buf.len; i++) if (fabs(s.audio.buf.buf[i]) > peak) peak = fabs(s.audio.buf.buf[i]);
+    if (src == 0) CHECK(peak < 1e-6, "BWSRC 0, the voice after the gate: the gate is shut, so the tape is silent");
+    if (src == 1) CHECK(peak > 0.5, "BWSRC 1, the raw oscillator: recorded at full level with MIXCX 0 and the gate shut");
+    if (src == 2) CHECK(peak > 0.05, "BWSRC 2, the mod voice before MDLVL: recorded with MDLVL 0");
+    if (src == 3) CHECK(peak < 1e-6, "BWSRC 3, the mixer: MIXCX 0 (and MIXMD, MIXNZ 0) leave it silent, so the tape is");
+  }
 
   /* LPG: the gate is open by this much plus whatever the envelope adds */
   CHECK(gate_peak(0, 0, 12) < 0.001, "LPG 0 and no envelope: the gate is shut and the voice is silent");

@@ -61,7 +61,7 @@ static void fmt_pct(char *out, size_t n, int v) { snprintf(out, n, "%d%%", (int)
 
 static void fmt_tape(char *out, size_t n, const FezSynth *s, int addr, int v) {
   static const char *const MODE[3] = { "frozen", "running", "one-shot" };
-  static const char *const SRC[4] = { "mixer", "voice", "mod voice", "both" };
+  static const char *const SRC[4] = { "post-gate", "raw osc", "raw mod", "mixer" };
   if (addr == REG_BWMODE) snprintf(out, n, "%s", MODE[fez_clamp(v, 0, 2)]);
   else if (addr == REG_BUFMS) snprintf(out, n, "%d ms", v);
   else if (addr == REG_BWSRC) snprintf(out, n, "%s", SRC[fez_clamp(v, 0, 3)]);
