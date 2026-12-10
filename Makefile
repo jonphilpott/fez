@@ -41,7 +41,7 @@ test: test_core
 	./test_core
 
 # Install the desktop app (Linux and macOS): make install, or make install PREFIX=~/.local. DESTDIR is for packagers.
-# The program, and on Linux its menu entry (linux/fez.desktop) and icon, so launchers and docks show FEZ with its icon;
+# The program, and on Linux its menu entries (linux/fez.desktop, and fez-tablet.desktop for `--tablet --fullscreen`) and icon, so launchers and docks show FEZ with its icon;
 # after a PREFIX=~/.local install the menu may need a log out and in. Patches and recordings live in ~/FEZ, made on first run.
 PREFIX ?= /usr/local
 LINUX := $(filter Linux,$(shell uname -s))
@@ -51,14 +51,14 @@ install: fez
 	install -m 755 fez $(DESTDIR)$(PREFIX)/bin/fez
 ifneq ($(LINUX),)
 	install -d $(DESTDIR)$(PREFIX)/share/applications $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps
-	install -m 644 linux/fez.desktop $(DESTDIR)$(PREFIX)/share/applications/fez.desktop
+	install -m 644 linux/fez.desktop linux/fez-tablet.desktop $(DESTDIR)$(PREFIX)/share/applications/
 	install -m 644 mac/icon.png $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps/fez.png
 endif
 
 uninstall:
 	rm -f $(DESTDIR)$(PREFIX)/bin/fez
 ifneq ($(LINUX),)
-	rm -f $(DESTDIR)$(PREFIX)/share/applications/fez.desktop $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps/fez.png
+	rm -f $(DESTDIR)$(PREFIX)/share/applications/fez.desktop $(DESTDIR)$(PREFIX)/share/applications/fez-tablet.desktop $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps/fez.png
 endif
 
 # ---- FEZ as a library, for another program that wants the synth and the screens without FEZ's own window (a VR front

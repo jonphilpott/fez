@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=FEZ Tablet
+GenericName=Synthesizer
+Comment=FEZ with the touch UI, full screen
+Exec=fez --tablet --fullscreen
+Icon=fez
+Terminal=false
+Categories=AudioVideo;Audio;Music;
+StartupWMClass=fez
