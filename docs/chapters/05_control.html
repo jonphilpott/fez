@@ -1,5 +1,17 @@
 <p>A synthesiser that only does what you tell it, when you tell it, is an instrument. One that also acts on its own is closer to a piece of music. This chapter covers the parts that make things happen in time: the pulsers (clocks), the sequencer (a row of notes), the slew generators (smoothing) and the modulation matrix (patch cables that need no cables).</p>
 
+<p>The registers in this chapter come in these families.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>pulsers</td><td><code>PRATE0</code> to <code>PRATE3</code>, <code>BP0</code> to <code>BP15</code>, <code>RUN</code></td><td>each pulser's rate, which pulsers run each block, and a way to run a block now</td></tr>
+<tr><td>SQ</td><td><code>SQ0</code> to <code>SQ7</code>, <code>SQLEN</code>, <code>SQEN</code>, <code>SQSTEP</code>, <code>SQCLK</code>, <code>SQDRV</code>, <code>SQPUL</code>, <code>SQOUT</code></td><td>the step sequencer: its eight pitches and how it moves through them</td></tr>
+<tr><td>slew</td><td><code>CV0</code> to <code>CV3</code>, <code>SLT0</code> to <code>SLT3</code>, <code>SLO0</code> to <code>SLO3</code></td><td>numbers blocks write, their glide times, and the smoothed results</td></tr>
+<tr><td>sources</td><td><code>LFO</code>, <code>LFORATE</code>, <code>LFOWAVE</code>, <code>ENV</code>, <code>AMP</code>, <code>NOISE</code></td><td>things that change by themselves, for the matrix to use</td></tr>
+<tr><td>pots</td><td><code>MP0</code> to <code>MP15</code></td><td>knobs, sticks and MIDI controllers</td></tr>
+</table>
+
+<p>Two endings recur across FEZ. A name ending in <code>PUL</code> is a mask of pulsers. For the sequencer (<code>SQPUL</code>), the Turing machine (<code>TMPUL</code>) and the grains (<code>GRPUL</code>), it holds the pulsers that move it on: each fire steps the sequencer or the Turing machine, or starts the next grain. For the keyboard (<code>KBPUL</code>) it holds the pulsers a key press fires. A device's name ending in <code>TRIG</code>, such as <code>CATRIG</code> or <code>LZTRIG</code>, holds the one pulser that device fires, with 4 for none. <code>GTRIG</code> and <code>BWTRIG</code> are different: writing to them starts something in the buffer.</p>
+
 <h3 id="pulsers">Pulsers</h3>
 
 <p>A <b>pulser</b> is a clock that ticks at a steady rate. There are four, numbered 0 to 3. Each has an on/off switch and a rate in <b>pulses per minute</b>, and both are set on the PULSERS tab. At 60 a pulser fires once a second; at 120, twice. The rate is also a register, <code>PRATE0</code> to <code>PRATE3</code> (10 to 600), so a block can change it as it plays: <code>90 180 50 P ? PRATE1 !</code> sets pulser 1 to 90 or 180, at random, each time the block runs. <b>Ctrl+P</b> switches all four off and on again without losing their settings.</p>
@@ -12,7 +24,9 @@
   <li><b>Devices</b> such as the grains (<code>GRPUL</code>), the cellular automaton and the Turing machine (<code>TMPUL</code>), described in <a href="#devices">Devices</a>.</li>
 </ul>
 
-<p>You can also fire a pulser from code with <code>TRIG</code>: <code>2 TRIG</code> fires pulser 2 at the next tick. On the desktop, <b>F</b> on the PULSERS tab does the same by hand; on the handheld, the STICKS screen's four buttons do. A key on the KEYS page can fire pulsers too, through <code>KBPUL</code>.</p>
+<p>You can also fire a pulser from code with <code>TRIG</code>: <code>2 TRIG</code> fires pulser 2 at the next tick. <b>F</b> on the PULSERS tab does the same by hand. A key on the KEYS page can fire pulsers too, through <code>KBPUL</code>.</p>
+
+<div class="handheld">The STICKS screen's four buttons, <b>A</b>, <b>B</b>, <b>X</b> and <b>Y</b>, fire pulsers 0 to 3 by hand. See <a href="#stick-page">the STICKS screen</a>.</div>
 
 <p>To run a block directly, without a pulser, write its number to <code>RUN</code>: <code>4 RUN !</code> runs block 4 at the next tick. A block that names itself runs every tick until you take the line out. This one, in block 4, sends how loud FEZ is to another program 200 times a second. Run it once to start it.</p>
 
@@ -73,8 +87,9 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
 <table class="regs">
 <tr><th>Source</th><th>What it is</th><th>Range</th><th>Name in <code>ROUTE</code></th></tr>
-<tr><td>LFO</td><td>a slow sine wave, 0.01 Hz to 20 Hz (<code>LFORATE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
+<tr><td>LFO</td><td>a slow wave, 0.01 Hz to 20 Hz (<code>LFORATE</code>): a sine, or a triangle, square or saw (<code>LFOWAVE</code>, in four bands like <code>MDWAVE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
 <tr><td>ENV</td><td>the envelope: rises when the gate fires, falls over REL</td><td>0 to 32767</td><td><code>ENV</code></td></tr>
+<tr><td>NOISE</td><td>white noise, a new random value every tick</td><td>-32768 to 32767</td><td><code>NOISE</code></td></tr>
 <tr><td>AMP</td><td>how loud the output is, before the master level: rises quickly, falls over 150 ms</td><td>0 to 32767</td><td><code>AMP</code></td></tr>
 <tr><td>CV0 to CV3</td><td>numbers written by blocks</td><td>-32768 to 32767</td><td><code>CV0</code> to <code>CV3</code></td></tr>
 <tr><td>MP0 to MP15</td><td>sixteen registers for knobs and controllers, which only the outside world can write (on the Brick, the two sticks are MP0 to MP3)</td><td>0 to 32767</td><td><code>MP0</code> to <code>MP15</code></td></tr>
@@ -89,3 +104,24 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 <p>The devices (CADENS, Lorenz, TM) are explained in <a href="#devices">Devices</a>. The quantiser, which can snap the effective pitch to a scale, acts after the matrix: it sees the pitch with modulation added, never the PITCH register itself.</p>
 
 <p>A good first route is the one that gives a sound life: send the slow LFO to a cutoff with a small weight. It needs no code and nothing to fire, and the sound moves on its own.</p>
+
+<h3 id="control-try">Try it: an arpeggio with a wandering filter</h3>
+
+<p>This patch uses the sequencer, a pulser, a slew and two matrix routes. Type block 0 and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez">C3 SQ0 !  Eb3 SQ1 !  G3 SQ2 !  Bb3 SQ3 !  C4 SQ4 !
+5 SQLEN !                  \ a loop of five
+1 SQPUL !                  \ pulser 0 steps the sequencer
+240 PRATE0 !               \ four steps a second
+2 BP1 !                    \ pulser 1 runs block 1
+15 PRATE1 !                \ every four seconds
+26000 SLT0 !               \ CV0 glides
+6000 CUTOFF !
+SLO0 CUTOFF 16000 ROUTE    \ the glide opens the filter
+LFO FOLD 8000 ROUTE        \ the LFO adds and takes away grit</pre>
+
+<p>Then type block 1 and apply it with <b>Ctrl+Enter</b>:</p>
+
+<pre class="fez">20000 RND CV0 !      \ a new target for the filter</pre>
+
+<p>Switch pulsers 0 and 1 on, on the PULSERS tab. You should hear a five-note C minor arpeggio, four notes a second, round and round. Every four seconds it starts to grow brighter or darker, gliding to its new brightness over two or three seconds instead of jumping. Under that, the wavefolder slowly adds and takes away grit.</p>

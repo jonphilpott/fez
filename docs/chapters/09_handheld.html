@@ -1,5 +1,11 @@
 <p>FEZ runs on the TrimUI Brick, a pocket game console with a 1024 by 768 screen, a d-pad, four face buttons, four shoulder buttons and no keyboard. It is the same program: the buttons stand in for the desktop's keys, so everything in the other chapters is there. This chapter covers how the buttons map, and how to put FEZ on the device.</p>
 
+<p>The handheld has one family of registers of its own, for the STICKS screen.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>STK</td><td><code>STKTYPE</code>, <code>STKSCALE</code>, <code>STKROOT</code>, <code>STKMODE</code>, <code>STKSWELL</code></td><td>which notes the left stick plays, and how they sound</td></tr>
+</table>
+
 <p>The picture is drawn at 256 by 192 and scaled up four times, and shows one screen at a time instead of tiles. On another handheld, FEZ scales by the largest whole number that leaves at least 256 by 192 and uses the rest for more room: 720 by 480 becomes 360 by 240 at twice the size. The face buttons are laid out as on a Nintendo pad: <b>A</b> is the right one, <b>B</b> the bottom, <b>X</b> the top and <b>Y</b> the left.</p>
 
 <h3 id="install">Putting FEZ on the Brick</h3>
@@ -145,7 +151,7 @@
 
 <p>In the editor each word of the block is drawn as a <b>chip</b>, a small box in the word's text colour (operations amber, registers cyan, notes green, numbers white, comments dim). The cursor is either on a chip, which then glows amber, or in a <b>gap</b> between two chips, where it is a thin amber bar. The start of a line is a gap too. <b>Left</b> and <b>Right</b> step chip, gap, chip, gap, so the cursor never falls inside a word; <b>Up</b> and <b>Down</b> go to the nearest chip or gap on the row above or below. The bottom line explains the word under the cursor. In a gap, <b>A</b> opens the palette and the word you pick is added there. On a chip, <b>A</b> opens the palette at that word, and the word you pick replaces it; the palette closes and the cursor waits in the gap after it, ready for the next word. <b>B</b> deletes the chip (all of it, never half a number), or in a gap the chip on its left; at the start of a line it joins the line to the one above. A chip that will not compile is outlined red.</p>
 
-<p>On the <b>NUMS</b> page, <b>Left</b> and <b>Right</b> pick a digit and <b>Up</b> and <b>Down</b> turn it, as the arrows over and under each digit show (hold them to repeat). Each digit turns on its own, like a wheel of a combination lock: 9 goes round to 0 without changing the digit to its left. <b>A</b> puts the number in. On the left are common numbers (0, 1, 2, 100, 1000, 4096, 16384 and 32767) and, furthest left, common fractions (<code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>). <b>Left</b> past the first digit moves into them, <b>Up</b> and <b>Down</b> pick one, and <b>Right</b> goes back. <b>A</b> puts the chosen one in and its value onto the dial, to turn from there. A fraction goes into the code as written, so it reads <code>.5</code>, not 16384. When the selected chip is a number, <b>A</b> in the editor opens the palette straight on this page with that number on the dial; turn it and <b>A</b> puts the new number in place of the old (the status bar says "A replace"). In a gap, <b>A</b> adds a new number instead. To put some other word in place of a number, switch page with <b>L2</b> or <b>R2</b> as usual.</p>
+<p>On the <b>NUMS</b> page, <b>Left</b> and <b>Right</b> pick a digit and <b>Up</b> and <b>Down</b> turn it, as the arrows over and under each digit show (hold them to repeat). Each digit turns on its own, like a wheel of a combination lock: 9 goes round to 0 without changing the digit to its left. <b>A</b> puts the number in. On the left are common numbers (0, 1, 2, 100, 1000, 4096, 16384 and 32767) and, furthest left, common fractions (<code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>). <b>Left</b> past the first digit moves into them, <b>Up</b> and <b>Down</b> pick one, and <b>Right</b> goes back. <b>A</b> puts the chosen one in and its value onto the dial, to turn from there. A fraction goes into the code as written, so it reads <code>.5</code>, not 16384. Any other fraction, and any hexadecimal number, must be entered in decimal: 3277 for <code>.1</code>, and 32597 for <code>0x7F55</code>. A patch written on a computer keeps its hexadecimal and fractions on the handheld. When the selected chip is a number, <b>A</b> in the editor opens the palette straight on this page with that number on the dial; turn it and <b>A</b> puts the new number in place of the old (the status bar says "A replace"). In a gap, <b>A</b> adds a new number instead. To put some other word in place of a number, switch page with <b>L2</b> or <b>R2</b> as usual.</p>
 
 <p>To look a word up, choose <b>Reference</b> in the editor's Menu. It opens the same palette, taller, with the highlighted word's help underneath: its stack picture and what it does, or what a register is for. A long description scrolls by itself. <b>A</b> still puts the word in, and <b>B</b> closes it.</p>
 
@@ -227,3 +233,21 @@
 <p>On a tablet a gamepad's buttons work as labelled, so the tablet's menu has no <b>Swap A/B and X/Y</b> box. A keyboard works too: from the first key pressed until the next touch, the editor uses the desktop's keys and character cursor, and the hints name keys. The on-screen keyboard is never shown. <b>F1</b> opens the help page and <b>F2</b> the setup page. Without a keyboard, open the setup page from the menu and work its tabs, rows and values from the deck. It leaves out the text size and starting layout, which the tablet sets itself. To name a patch, use the letter picker from the deck's buttons.</p>
 
 <p>Long-press help is not there yet, and other gaps will show as people use it.</p>
+
+<h3 id="handheld-try">Try it: swelling notes and a drone on a button</h3>
+
+<p>This patch sets up the STICKS screen and gives button <b>A</b> a job. Build block 0 with the palette, then run it once: open the palette with <b>A</b> and choose run the block once on the editor's own tab.</p>
+
+<pre class="fez">1 STKTYPE !          \ colours
+10 STKSCALE !        \ colour 10, the minor pentatonic
+D3 STKROOT !         \ straight up plays D3
+1 STKMODE !          \ swell: push further for louder
+32767 SPRTYPE !  26000 SPRDEC !  14000 SPRMIX !
+C2 MDPITCH !  6000 MDCUT !
+1 BP1 !              \ button A, pulser 0, runs block 1</pre>
+
+<p>Then build block 1 and press <b>X</b> to apply it:</p>
+
+<pre class="fez">0 16000 MDLVL @ 0 = ? MDLVL !   \ the drone: on if it was off, off if it was on</pre>
+
+<p>Go to the STICKS screen. You should hear nothing until you push the left stick; then a note of D minor pentatonic swells in, louder the further you push, and fades as the stick springs back. Turning the stick while it is pushed glides through the scale. Press <b>A</b> and a low C drone comes in under the notes; press it again and it stops.</p>

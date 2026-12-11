@@ -1,0 +1,57 @@
+<p>This chapter builds one small patch in three steps: a sound, a loop that plays it, and some movement. Each step is a block of a few lines, and each ends with what you should hear. It uses the desktop keys from <a href="#first-sound">First sound</a>. Start from a blank patch. FEZ opens with one, and <b>Ctrl+N</b> starts a new one (it asks first).</p>
+
+<p>The chapters after this one are the reference. They explain every part in full, and you do not need to read them in order. The <a href="#glossary">glossary</a> near the end says in a line or two what each term means.</p>
+
+<h3 id="tutorial-sound">Step 1: a sound</h3>
+
+<p>Go to the EDITOR tab and pick block 0 with <b>[</b> and <b>]</b>. Type this block. The text after a backslash is a comment, which FEZ ignores, so you can leave it out:</p>
+
+<pre class="fez">C3 PITCH !          \ the note: the C below middle C
+.75 CXBLEND !       \ mostly the shaped wave, which is brighter than the sine
+20000 CUTOFF !      \ fairly bright while the note sounds
+26000 REL !         \ a tail of about a second
+1 GATE !            \ play it</pre>
+
+<p>Each line puts a value and a register's name on the stack, and <code>!</code> stores the value in the register. Press <b>Ctrl+R</b> to apply the block and run it once.</p>
+
+<p>You should hear one low note that starts at once and fades over about a second, growing duller as it fades. Press <b>Ctrl+R</b> again to hear it again. Try <code>8000 CUTOFF !</code> for a darker note, or <code>0 CXBLEND !</code> for the plain sine. <a href="#voice">The voice</a> explains every register here.</p>
+
+<h3 id="tutorial-loop">Step 2: a loop</h3>
+
+<p>A block runs only when something starts it. To make a tune, let a pulser, one of FEZ's four clocks, start a block over and over. Move to block 1 and type:</p>
+
+<pre class="fez">8 RND 4 SCALE C3 + PITCH !
+1 GATE !</pre>
+
+<p>The first line answers the question "which note now?". Here is what it does, with what the stack holds after each step:</p>
+
+<ol>
+  <li><code>8 RND</code> picks a whole number from 0 to 7 at random. Stack: <span class="stack">5</span>.</li>
+  <li><code>4 SCALE</code> turns it into a step of scale 4, the major pentatonic, measured up from the root. Step 5 is the octave. Stack: <span class="stack">3072</span>, which is twelve semitones in FEZ's pitch units.</li>
+  <li><code>C3 +</code> adds the root, C3. Stack: <span class="stack">C4</span>.</li>
+  <li><code>PITCH !</code> stores the note. The stack is now empty, and the second line plays it.</li>
+</ol>
+
+<p>Now connect the block to a pulser. With block 1 showing in the editor, press <b>Ctrl+1</b>, so that pulser 0 runs this block. Then press <b>Ctrl+]</b> until you reach the PULSERS tab, pick pulser 0, and press <b>Space</b> to switch it on. Its rate starts at 120 pulses a minute.</p>
+
+<p>You should hear two notes a second, each picked at random from the eight notes C3 to E4 of C major pentatonic. They all fit together, so the tune wanders without a wrong note. Type a new rate on the PULSERS tab to change the speed. <a href="#control">Control</a> covers the pulsers.</p>
+
+<h3 id="tutorial-move">Step 3: movement</h3>
+
+<p>The notes are the same brightness every time. To make the sound move by itself, use the modulation matrix, which adds a changing amount to a register, and an echo. Move to block 2, type this, and press <b>Ctrl+R</b> to run it once:</p>
+
+<pre class="fez">LFO CUTOFF 8000 ROUTE   \ the LFO sways the brightness
+16000 LFORATE !         \ slowly
+1622 DLYTIME !          \ an echo 0.6 seconds later
+16000 DLYFB !           \ a few repeats
+12000 DLYMIX !          \ the echoes under the notes</pre>
+
+<p>The first line is a matrix route. The LFO is a slow wave that swings up and down, and <code>ROUTE</code> adds a share of it to <code>CUTOFF</code>; 8000 is the size of that share. The register keeps the 20000 you gave it, and the sound hears 20000 plus the swing. The other four lines set the tape delay.</p>
+
+<p>You should hear the same tune, now growing brighter and duller in a slow sway about every two and a half seconds, and each note answered by a few echoes that fade. <a href="#matrix">The matrix</a> and <a href="#delay">the tape delay</a> say more.</p>
+
+<h3 id="tutorial-keep">Keep it</h3>
+
+<p>Press <b>Ctrl+S</b> and give the patch a name. It saves the three blocks, the registers, the route and the pulser. <a href="#patches">Patches</a> shows the file it writes, which is this patch.</p>
+
+<p>From here, a good next step is to load the example patches and read their blocks, with <a href="#examples">the example patches</a> beside you. For how all the parts fit together, read <a href="#overview">the overview</a>.</p>

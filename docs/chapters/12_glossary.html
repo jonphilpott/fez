@@ -1,0 +1,129 @@
+<p>Each term is explained in a line or two, with a link to the place in the manual that explains it in full.</p>
+
+<dl class="gloss">
+  <dt>Apply</dt>
+  <dd>To compile a block and swap it in, so that it runs from now on. <b>Ctrl+Enter</b> applies the block in the editor, and <b>Ctrl+R</b> applies it and runs it once. Until you apply, what you type changes nothing. See <a href="#edit">Write a line</a>.</dd>
+
+  <dt>Block</dt>
+  <dd>One of the sixteen short programs a patch holds, each up to 128 slots long. A block does nothing until something runs it, and then it goes once from top to bottom. See <a href="#blocks">Blocks and ticks</a>.</dd>
+
+  <dt>Buffer</dt>
+  <dd>A ring of recorded sound, up to 30 seconds long. A write head records into it, and eight read voices play from it. See <a href="#buffer">the buffer</a>.</dd>
+
+  <dt>Colour</dt>
+  <dd>One of sixteen five-note scales tuned in pure ratios, numbered 0 to 15. The word <code>COLOUR</code> gives their notes, and the keyboard and the handheld's STICKS screen can play them. Colour 10 is the minor pentatonic. See <a href="#words">the word reference</a>.</dd>
+
+  <dt>Device</dt>
+  <dd>A small machine inside FEZ that makes numbers by itself: the cellular automaton, the Lorenz attractor, the quantiser, the Turing machine and the keyboard. Devices write registers and can fire pulsers, but make no sound of their own. See <a href="#devices">Devices</a>.</dd>
+
+  <dt>Effective value</dt>
+  <dd>A register's own value plus whatever the matrix adds to it. The sound reads the effective value, while the register keeps the number you wrote. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Envelope</dt>
+  <dd>The rise and fall of loudness each time the gate fires, set by <code>ATK</code> and <code>REL</code>. It is also a matrix source, <code>ENV</code>. See <a href="#voice-path">the voice</a>.</dd>
+
+  <dt>Fault</dt>
+  <dd>A mistake caught while a block runs, such as taking from an empty stack. Some faults halt the block; others, such as dividing by zero, let it carry on. See <a href="#faults">When something goes wrong</a>.</dd>
+
+  <dt>Feedback</dt>
+  <dd>How much of an effect's output goes back into it. More feedback means echoes that last longer. See <a href="#delay">the tape delay</a>.</dd>
+
+  <dt>Flag</dt>
+  <dd>A number used as true or false: 0 is false, and anything else is true. Comparisons such as <code>&lt;</code> leave 1 or 0, and <code>JZ</code>, <code>JNZ</code>, <code>?</code> and <code>SKIP</code> test one. See <a href="#flow">Making decisions and loops</a>.</dd>
+
+  <dt>Fraction</dt>
+  <dd>A number written with a point, such as <code>.5</code>. It is stored as that share of 32768, so <code>.5</code> is 16384. See <a href="#numbers">Numbers</a>.</dd>
+
+  <dt>Gate</dt>
+  <dd>The on-switch of a note. Writing any number but 0 to <code>GATE</code> lights the lamp of the lowpass gate and starts the envelope. See <a href="#voice-path">the voice</a>.</dd>
+
+  <dt>Grain</dt>
+  <dd>A short snippet of the buffer played by a read voice, faded in and out so that it does not click. Many grains close together make a cloud of sound. See <a href="#buffer">the buffer</a>.</dd>
+
+  <dt>Halt</dt>
+  <dd>What happens to a block after a fault that stops it: it does not run again until you apply it again. The editor shows <code>HALTED</code> in red. See <a href="#faults">When something goes wrong</a>.</dd>
+
+  <dt>Label</dt>
+  <dd>A numbered place in a block that a jump can go to. <code>3 L</code> marks label 3, and <code>3 JMP</code> jumps there. See <a href="#flow">Making decisions and loops</a>.</dd>
+
+  <dt>LFO</dt>
+  <dd>A low-frequency oscillator: a slow wave, from one sway every 100 seconds to 20 a second (<code>LFORATE</code>). It is a matrix source, used to make a setting sway. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Lowpass gate</dt>
+  <dd>A filter and a volume control in one, driven by the same signal, so a note that fades also grows duller. It gives the voice its struck sound. See <a href="#voice-path">the voice</a>.</dd>
+
+  <dt>Mask</dt>
+  <dd>A number whose binary digits are separate on-off switches, bit 0 for the first thing, bit 1 for the second, and so on. <code>BP0</code>, which says which pulsers run block 0, is a mask: 1 is pulser 0, 2 is pulser 1, and 3 is both. See <a href="#pulsers">Pulsers</a>.</dd>
+
+  <dt>Matrix</dt>
+  <dd>The modulation matrix: up to 16 routes, each adding a changing source to a register. It is set on the MATRIX tab or with the word <code>ROUTE</code>. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Mod voice</dt>
+  <dd>FEZ's second sound source: the mod oscillator and noise through a ladder filter. It is never gated, so it suits drones and sweeps, and it is silent until <code>MDLVL</code> is raised. See <a href="#mod-voice">the mod voice</a>.</dd>
+
+  <dt>Patch</dt>
+  <dd>A whole setup of FEZ: its blocks, the registers that differ from the defaults, the routes and the pulsers. A patch is saved as a plain text file ending in <code>.fez</code>. See <a href="#patches">Patches</a>.</dd>
+
+  <dt>Pitch units</dt>
+  <dd>How FEZ writes a note as a number: 256 to a semitone, so an octave is 3072 and middle C (C4) is 15360. See <a href="#pitch">Pitch</a>.</dd>
+
+  <dt>Pot</dt>
+  <dd>One of the sixteen registers <code>MP0</code> to <code>MP15</code>, moved from outside: by a MIDI controller, a gamepad's sticks, the handheld's sticks or another program. They are matrix sources. See <a href="#setup">Sound output, MIDI and OSC</a>.</dd>
+
+  <dt>Pulser</dt>
+  <dd>One of the four clocks, numbered 0 to 3, each firing at its own rate in pulses a minute. A pulser runs the blocks and devices wired to it. See <a href="#pulsers">Pulsers</a>.</dd>
+
+  <dt>Quantise</dt>
+  <dd>To round to the nearest allowed value. The quantiser rounds the pitch the voice plays to the nearest note of a scale. See <a href="#quantiser">the quantiser</a>.</dd>
+
+  <dt>Read voice</dt>
+  <dd>One of the eight players that read the buffer. A read voice plays all the time, or plays short grains. See <a href="#buffer">the buffer</a>.</dd>
+
+  <dt>Register</dt>
+  <dd>A named number that part of FEZ reads, such as <code>CUTOFF</code> or <code>PITCH</code>. <code>@</code> reads one and <code>!</code> writes one. See <a href="#language-registers">Registers</a>, and every register is listed in <a href="#registers">the register reference</a>.</dd>
+
+  <dt>Route</dt>
+  <dd>One connection in the matrix: a source, a destination register and a weight. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Saturating</dt>
+  <dd>Sticking at the ends instead of wrapping round. Every number in FEZ stops at -32768 and 32767, and every register at its own limits. See <a href="#saturation">Numbers stop at the ends</a>.</dd>
+
+  <dt>Scratch register</dt>
+  <dd>A register kept for blocks' own use. <code>S0</code> to <code>S15</code> are shared by every block, and <code>P0</code> to <code>P15</code> are private, one set for each block. See <a href="#language-registers">Registers</a>.</dd>
+
+  <dt>Slew</dt>
+  <dd>Smoothing that turns a jump into a glide. <code>CV0</code> to <code>CV3</code> are slewed into <code>SLO0</code> to <code>SLO3</code>. See <a href="#slew">Slew</a>.</dd>
+
+  <dt>Slot</dt>
+  <dd>One place in a block's memory. Every token takes exactly one, and a block has 128. See <a href="#tokens">Tokens and slots</a>.</dd>
+
+  <dt>Source</dt>
+  <dd>Something that changes over time and that a route can read, such as the LFO, the envelope or a pot. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Stack</dt>
+  <dd>The pile of numbers that words take from and leave their answers on, newest on top. It holds 16. See <a href="#stack">the stack</a>.</dd>
+
+  <dt>Stack picture</dt>
+  <dd>A drawing of what a word does to the stack, such as <span class="stack">( a b -- a-b )</span>: what it takes on the left of the dashes, what it leaves on the right, and the top of the stack on the right. See <a href="#stack">the stack</a>.</dd>
+
+  <dt>Swell</dt>
+  <dd>Holding the lowpass gate open by hand, so a note grows louder and brighter the longer a key is held or the further a stick is pushed. See <a href="#keyboard">the keyboard</a>.</dd>
+
+  <dt>Tap</dt>
+  <dd>A read voice that sits a fixed distance behind the buffer's write head, which makes it a delay. See <a href="#buffer">the buffer</a>.</dd>
+
+  <dt>Tick</dt>
+  <dd>FEZ's step of time, five milliseconds, so 200 a second. In each tick the pulsers that are due fire, their blocks run, and the sound reads the registers. See <a href="#blocks">Blocks and ticks</a>.</dd>
+
+  <dt>Token</dt>
+  <dd>One item of a program, separated from the next by a space: a number, a note name, a register name or a word. See <a href="#tokens">Tokens and slots</a>.</dd>
+
+  <dt>Weight</dt>
+  <dd>How much of a source a route adds. 32767 adds the whole source, 16384 half, and a negative weight turns the source upside down. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Word</dt>
+  <dd>One of the language's 48 commands, such as <code>DUP</code>, <code>+</code> or <code>ROUTE</code>. Each is listed with its stack picture in <a href="#words">the word reference</a>.</dd>
+
+  <dt>Write head</dt>
+  <dd>The point in the buffer where new sound is recorded. When it reaches the end it wraps round and records over the oldest sound. See <a href="#buffer">the buffer</a>.</dd>
+</dl>

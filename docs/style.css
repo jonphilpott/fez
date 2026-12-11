@@ -31,6 +31,8 @@ nav#toc a { display: block; padding: .15rem .6rem; color: var(--dim); text-decor
 nav#toc a:hover { color: var(--fg); }
 nav#toc a.on { background: var(--ambd); color: var(--amb); }
 nav#toc a .n { display: inline-block; width: 2.2em; color: var(--sel); }
+nav#toc p.part { margin: 1rem 0 .25rem; padding: 0 .6rem; color: var(--mag); font-size: .85em; letter-spacing: .08em; text-transform: uppercase; }
+nav#toc p.part:first-of-type { margin-top: 0; }
 nav#toc a.on .n { color: var(--amb); }
 nav#toc input { width: 100%; margin: 0 0 .75rem; padding: .35rem .5rem; background: var(--pnl); color: var(--fg);
                 border: 1px solid var(--line); font: inherit; }
@@ -38,6 +40,8 @@ nav#toc input:focus { outline: 2px solid var(--amb); }
 
 main { flex: 1 1 auto; min-width: 0; max-width: 78ch; padding-top: 1.5rem; }
 section.chapter { margin: 0 0 4rem; }
+/* the name of one of the manual's three parts, above its first chapter */
+main > p.part { margin: 0 0 1rem; color: var(--mag); letter-spacing: .12em; text-transform: uppercase; }
 section.chapter > h2 { margin: 0 0 1.5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); color: var(--amb); --px: 3px; line-height: 1; }
 section.chapter > h2 .num { color: var(--sel); font-size: 1rem; margin-right: .75rem; vertical-align: middle; }
 h3 { color: var(--amb); font-size: 1.05rem; margin: 2.25rem 0 .5rem; }
@@ -67,6 +71,14 @@ pre code { background: none; border: 0; padding: 0; }
 .warn::before { content: "WATCH OUT  "; color: var(--red); font-weight: bold; }
 .note-box { border-left: 4px solid var(--mag); }
 .note-box::before { content: "NOTE  "; color: var(--mag); font-weight: bold; }
+/* a note that only matters on the handheld, kept out of the way of the main text */
+.handheld { margin: 1.25rem 0; padding: .6rem 1rem; background: var(--pnl); border: 1px solid var(--line); border-left: 4px solid var(--grn); }
+.handheld::before { content: "ON THE HANDHELD  "; color: var(--grn); font-weight: bold; }
+/* the register families at the top of a chapter, and the glossary */
+table.fam { margin: 1rem 0 1.5rem; }
+table.fam td:first-child { white-space: nowrap; }
+dl.gloss dt { margin-top: .9rem; color: var(--amb); font-weight: bold; }
+dl.gloss dd { margin: .2rem 0 0 1.5rem; }
 .draft { color: var(--dim); border: 1px dashed var(--line); padding: .6rem 1rem; }
 figure { margin: 1.5rem 0; }
 figure img { display: block; max-width: 100%; image-rendering: pixelated; border: 1px solid var(--line); }
@@ -140,7 +152,9 @@ table.keys.words th { color: var(--cyn); }
   .page { display: block; padding: 0; }
   header.top { padding: 0 0 1rem; }
   section.chapter { break-before: page; }
-  pre, .warn, .ref, table.regs tr { break-inside: avoid; }
+  main > p.part { break-before: page; }
+  main > p.part + section.chapter { break-before: avoid; }
+  pre, .warn, .handheld, .ref, table.regs tr { break-inside: avoid; }
   body.quick { font-size: 9.5pt; line-height: 1.45; }
   body.quick main, body.quick header.top { max-width: none; padding: 0; }
   body.quick h3 { margin: 1.1rem 0 .3rem; break-after: avoid; }

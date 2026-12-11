@@ -1,5 +1,12 @@
 <p>This chapter covers the desktop app: what is on the screen, how to move around it, and which key does what. The handheld has its own chapter. There is no mouse: everything is done from the keyboard, so it works as well on a laptop in a dark room as on a Raspberry Pi's small screen.</p>
 
+<p>Two families of registers belong to this chapter: the ones the outside world writes, and the ones FEZ sends out.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>MP</td><td><code>MP0</code> to <code>MP15</code></td><td>the pots: moved by MIDI controllers, a gamepad's sticks or OSC</td></tr>
+<tr><td>OSC</td><td><code>OSC0</code> to <code>OSC15</code></td><td>writing a number to one sends it to another program</td></tr>
+</table>
+
 <h3 id="window">The window</h3>
 
 <p>The window is cut into <b>tiles</b>, and each tile shows one <b>tab</b>. The tile with the amber frame has the focus: it receives your keys. A <b>layout</b> is one way of cutting the window up; there are five, numbered 1 to 5 like workspaces in a tiling window manager, and <b>Ctrl+Tab</b> moves to the next. Each tile starts on a tab that suits the layout, and you can change any tile's tab:</p>
@@ -145,7 +152,9 @@ for step in range(101):
     time.sleep(0.02)
 out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
 
-<p>OSC works on macOS, Linux and the handheld, which reads the same <code>setup.txt</code> (its line is <code>osc 9000</code>; it has no F2 page, so edit the file to change the port). It does not work on Windows yet.</p>
+<p>OSC works on macOS, Linux and the handheld. It does not work on Windows yet.</p>
+
+<div class="handheld">There is no F2 page. The handheld reads the same <code>setup.txt</code>, so to change the port, edit its line <code>osc 9000</code>.</div>
 
 <h3 id="osc-out">Sending OSC</h3>
 
@@ -174,7 +183,9 @@ while True:
     value = struct.unpack(">i", packet[16:20])[0]
     print(address, value)</pre>
 
-<p>The handheld has no F2 page. To change where it sends, edit the line <code>oscout 127.0.0.1 9001</code> in <code>setup.txt</code>; a port of 0 turns sending off. Like OSC input, sending does not work on Windows yet.</p>
+<p>Like OSC input, sending does not work on Windows yet.</p>
+
+<div class="handheld">To change where FEZ sends, edit the line <code>oscout 127.0.0.1 9001</code> in <code>setup.txt</code>. A port of 0 turns sending off.</div>
 
 <h3 id="recording">Recording a take</h3>
 
@@ -222,3 +233,17 @@ while True:
 <tr><td>F1</td><td>the help page (F1 or Esc closes it)</td></tr>
 <tr><td>F2</td><td>the setup page: audio, MIDI, OSC, pots (F2 or Esc closes it)</td></tr>
 </table>
+
+<h3 id="playing-try">Try it: a drone to play with a controller</h3>
+
+<p>This block makes a drone and lets two pots shape it. With a gamepad plugged in, the left stick moves pots 0 and 1; a MIDI controller works too, once its knobs are mapped to them on the F2 page. Type the block and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez">A2 PITCH !
+32767 LPG !               \ hold the gate open: a drone
+.75 CXBLEND !
+4000 CUTOFF !
+MP0 CUTOFF 20000 ROUTE    \ pot 0 opens the filter
+MP1 FOLD 16000 ROUTE      \ pot 1 adds folding
+8000 DLYMIX !  20000 DLYFB !</pre>
+
+<p>You should hear a dark, steady A that never stops. Move the left stick from side to side, or turn the first knob, and it grows brighter and darker; move it up and down, or turn the second knob, and it grows harsher as the wavefolder bites. Write <code>0 LPG !</code> to stop the drone.</p>

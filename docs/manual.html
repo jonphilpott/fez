@@ -55,6 +55,8 @@ nav#toc a { display: block; padding: .15rem .6rem; color: var(--dim); text-decor
 nav#toc a:hover { color: var(--fg); }
 nav#toc a.on { background: var(--ambd); color: var(--amb); }
 nav#toc a .n { display: inline-block; width: 2.2em; color: var(--sel); }
+nav#toc p.part { margin: 1rem 0 .25rem; padding: 0 .6rem; color: var(--mag); font-size: .85em; letter-spacing: .08em; text-transform: uppercase; }
+nav#toc p.part:first-of-type { margin-top: 0; }
 nav#toc a.on .n { color: var(--amb); }
 nav#toc input { width: 100%; margin: 0 0 .75rem; padding: .35rem .5rem; background: var(--pnl); color: var(--fg);
                 border: 1px solid var(--line); font: inherit; }
@@ -62,6 +64,8 @@ nav#toc input:focus { outline: 2px solid var(--amb); }
 
 main { flex: 1 1 auto; min-width: 0; max-width: 78ch; padding-top: 1.5rem; }
 section.chapter { margin: 0 0 4rem; }
+/* the name of one of the manual's three parts, above its first chapter */
+main > p.part { margin: 0 0 1rem; color: var(--mag); letter-spacing: .12em; text-transform: uppercase; }
 section.chapter > h2 { margin: 0 0 1.5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); color: var(--amb); --px: 3px; line-height: 1; }
 section.chapter > h2 .num { color: var(--sel); font-size: 1rem; margin-right: .75rem; vertical-align: middle; }
 h3 { color: var(--amb); font-size: 1.05rem; margin: 2.25rem 0 .5rem; }
@@ -91,6 +95,14 @@ pre code { background: none; border: 0; padding: 0; }
 .warn::before { content: "WATCH OUT  "; color: var(--red); font-weight: bold; }
 .note-box { border-left: 4px solid var(--mag); }
 .note-box::before { content: "NOTE  "; color: var(--mag); font-weight: bold; }
+/* a note that only matters on the handheld, kept out of the way of the main text */
+.handheld { margin: 1.25rem 0; padding: .6rem 1rem; background: var(--pnl); border: 1px solid var(--line); border-left: 4px solid var(--grn); }
+.handheld::before { content: "ON THE HANDHELD  "; color: var(--grn); font-weight: bold; }
+/* the register families at the top of a chapter, and the glossary */
+table.fam { margin: 1rem 0 1.5rem; }
+table.fam td:first-child { white-space: nowrap; }
+dl.gloss dt { margin-top: .9rem; color: var(--amb); font-weight: bold; }
+dl.gloss dd { margin: .2rem 0 0 1.5rem; }
 .draft { color: var(--dim); border: 1px dashed var(--line); padding: .6rem 1rem; }
 figure { margin: 1.5rem 0; }
 figure img { display: block; max-width: 100%; image-rendering: pixelated; border: 1px solid var(--line); }
@@ -164,7 +176,9 @@ table.keys.words th { color: var(--cyn); }
   .page { display: block; padding: 0; }
   header.top { padding: 0 0 1rem; }
   section.chapter { break-before: page; }
-  pre, .warn, .ref, table.regs tr { break-inside: avoid; }
+  main > p.part { break-before: page; }
+  main > p.part + section.chapter { break-before: avoid; }
+  pre, .warn, .handheld, .ref, table.regs tr { break-inside: avoid; }
   body.quick { font-size: 9.5pt; line-height: 1.45; }
   body.quick main, body.quick header.top { max-width: none; padding: 0; }
   body.quick h3 { margin: 1.1rem 0 .3rem; break-after: avoid; }
@@ -182,22 +196,28 @@ table.keys.words th { color: var(--cyn); }
 <div class="page">
   <nav id="toc" aria-label="Contents">
     <input id="q" type="search" placeholder="Filter the lists" aria-label="Filter the word and register lists">
+    <p class="part">Learn</p>
     <a href="#first-sound"><span class="n">01</span>First sound</a>
-    <a href="#overview"><span class="n">02</span>How it fits together</a>
-    <a href="#language"><span class="n">03</span>The language</a>
-    <a href="#voice"><span class="n">04</span>The voice</a>
-    <a href="#control"><span class="n">05</span>Control</a>
-    <a href="#devices"><span class="n">06</span>Devices</a>
-    <a href="#space"><span class="n">07</span>Space and time</a>
-    <a href="#playing"><span class="n">08</span>Playing it</a>
-    <a href="#handheld"><span class="n">09</span>The handheld</a>
-    <a href="#patches"><span class="n">10</span>Patches</a>
-    <a href="#examples"><span class="n">11</span>The example patches</a>
-    <a href="#words"><span class="n">12</span>Word reference</a>
-    <a href="#registers"><span class="n">13</span>Register reference</a>
+    <a href="#tutorial"><span class="n">02</span>A first patch</a>
+    <p class="part">Reference</p>
+    <a href="#overview"><span class="n">03</span>How it fits together</a>
+    <a href="#language"><span class="n">04</span>The language</a>
+    <a href="#voice"><span class="n">05</span>The voice</a>
+    <a href="#control"><span class="n">06</span>Control</a>
+    <a href="#devices"><span class="n">07</span>Devices</a>
+    <a href="#space"><span class="n">08</span>Space and time</a>
+    <a href="#playing"><span class="n">09</span>Playing it</a>
+    <a href="#handheld"><span class="n">10</span>The handheld</a>
+    <a href="#patches"><span class="n">11</span>Patches</a>
+    <p class="part">Look it up</p>
+    <a href="#examples"><span class="n">12</span>The example patches</a>
+    <a href="#glossary"><span class="n">13</span>Glossary</a>
+    <a href="#words"><span class="n">14</span>Word reference</a>
+    <a href="#registers"><span class="n">15</span>Register reference</a>
 
   </nav>
   <main>
+<p class="part">Learn</p>
 <section class="chapter" id="first-sound">
 <h2 id="first-sound-h"><span class="num">01</span><svg class="px" style="--w:65" viewBox="0 0 65 8" aria-hidden="true" focusable="false"><path d="M0 1h4v1h-4zM0 2h1v1h-1zM0 3h3v1h-3zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h1v1h-1zM7 1h3v1h-3zM8 2h1v1h-1zM8 3h1v1h-1zM8 4h1v1h-1zM8 5h1v1h-1zM7 6h3v1h-3zM12 1h3v1h-3zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h3v1h-3zM12 5h1v1h-1zM15 5h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM19 1h2v1h-2zM18 2h1v1h-1zM21 2h1v1h-1zM19 3h1v1h-1zM20 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM19 6h2v1h-2zM25 1h3v1h-3zM26 2h1v1h-1zM26 3h1v1h-1zM26 4h1v1h-1zM26 5h1v1h-1zM26 6h1v1h-1zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM37 3h1v1h-1zM38 4h1v1h-1zM36 5h1v1h-1zM39 5h1v1h-1zM37 6h2v1h-2zM43 1h2v1h-2zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM42 4h1v1h-1zM45 4h1v1h-1zM42 5h1v1h-1zM45 5h1v1h-1zM43 6h2v1h-2zM48 1h1v1h-1zM51 1h1v1h-1zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM49 6h2v1h-2zM54 1h1v1h-1zM57 1h1v1h-1zM54 2h2v1h-2zM57 2h1v1h-1zM54 3h2v1h-2zM57 3h1v1h-1zM54 4h1v1h-1zM56 4h2v1h-2zM54 5h1v1h-1zM56 5h2v1h-2zM54 6h1v1h-1zM57 6h1v1h-1zM60 1h3v1h-3zM60 2h1v1h-1zM63 2h1v1h-1zM60 3h1v1h-1zM63 3h1v1h-1zM60 4h1v1h-1zM63 4h1v1h-1zM60 5h1v1h-1zM63 5h1v1h-1zM60 6h3v1h-3z"/></svg><span class="sr">First sound</span></h2>
 <p>FEZ is a synthesiser you program. One voice makes the sound; a few lines of a small language, kept in <b>blocks</b>, decide what the voice does and when. You write a line such as <code>C4 PITCH !</code>, press a key, and the note changes. This chapter takes you from switching on to a sound you made yourself.</p>
@@ -209,7 +229,9 @@ table.keys.words th { color: var(--cyn); }
 <pre>make fez
 ./fez</pre>
 
-<p>On the TrimUI Brick, copy the FEZ folder onto the card and start it from the Tools menu; the <a href="#handheld">handheld chapter</a> has the details. The rest of this chapter uses the desktop keys. The Brick's buttons do the same jobs.</p>
+<p>The rest of this chapter uses the desktop keys.</p>
+
+<div class="handheld">On the TrimUI Brick, copy the FEZ folder onto the card and start it from the Tools menu. The Brick's buttons do the same jobs as the keys here, and <a href="#handheld">the handheld chapter</a> says which is which.</div>
 
 <p>The window is cut into three tiles: the <b>editor</b> on the left, a <b>scope</b> (a picture of the sound wave) at top right, and the <b>CTRL</b> list below it. <b>Ctrl+Tab</b> changes the layout, and <b>F1</b> shows every key on one page. The app starts from a blank patch, which is silent until something plays it.</p>
 <figure class="shot"><img src="data:image/png;base64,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" alt="Layout 1 with Tide Pools loaded"><figcaption>Layout 1 with Tide Pools loaded: the editor on the left holds block 0, the scope is at top right and the CTRL list below it. The numbered boxes above the code are the sixteen blocks.</figcaption></figure>
@@ -260,13 +282,75 @@ table.keys.words th { color: var(--cyn); }
 <h3 id="next">Where to go next</h3>
 
 <ul>
+  <li>To build a patch of your own in three short steps, go on to <a href="#tutorial">A first patch</a>.</li>
   <li>For a picture of how the parts fit together, read <a href="#overview">the overview</a>.</li>
   <li>To understand the lines you have just typed, read <a href="#language">the language</a>.</li>
   <li>To see what the other registers do, read <a href="#voice">the voice</a>.</li>
 </ul>
 </section>
+<section class="chapter" id="tutorial">
+<h2 id="tutorial-h"><span class="num">02</span><svg class="px" style="--w:77" viewBox="0 0 77 8" aria-hidden="true" focusable="false"><path d="M1 1h2v1h-2zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h4v1h-4zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h1v1h-1zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM19 6h3v1h-3zM24 1h3v1h-3zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM27 3h1v1h-1zM24 4h3v1h-3zM24 5h1v1h-1zM27 5h1v1h-1zM24 6h1v1h-1zM27 6h1v1h-1zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM31 3h1v1h-1zM32 4h1v1h-1zM30 5h1v1h-1zM33 5h1v1h-1zM31 6h2v1h-2zM37 1h3v1h-3zM38 2h1v1h-1zM38 3h1v1h-1zM38 4h1v1h-1zM38 5h1v1h-1zM38 6h1v1h-1zM48 1h3v1h-3zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h3v1h-3zM48 5h1v1h-1zM48 6h1v1h-1zM55 1h2v1h-2zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h4v1h-4zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM61 1h3v1h-3zM62 2h1v1h-1zM62 3h1v1h-1zM62 4h1v1h-1zM62 5h1v1h-1zM62 6h1v1h-1zM67 1h2v1h-2zM66 2h1v1h-1zM69 2h1v1h-1zM66 3h1v1h-1zM66 4h1v1h-1zM66 5h1v1h-1zM69 5h1v1h-1zM67 6h2v1h-2zM72 1h1v1h-1zM75 1h1v1h-1zM72 2h1v1h-1zM75 2h1v1h-1zM72 3h4v1h-4zM72 4h1v1h-1zM75 4h1v1h-1zM72 5h1v1h-1zM75 5h1v1h-1zM72 6h1v1h-1zM75 6h1v1h-1z"/></svg><span class="sr">A first patch</span></h2>
+<p>This chapter builds one small patch in three steps: a sound, a loop that plays it, and some movement. Each step is a block of a few lines, and each ends with what you should hear. It uses the desktop keys from <a href="#first-sound">First sound</a>. Start from a blank patch. FEZ opens with one, and <b>Ctrl+N</b> starts a new one (it asks first).</p>
+
+<p>The chapters after this one are the reference. They explain every part in full, and you do not need to read them in order. The <a href="#glossary">glossary</a> near the end says in a line or two what each term means.</p>
+
+<h3 id="tutorial-sound">Step 1: a sound</h3>
+
+<p>Go to the EDITOR tab and pick block 0 with <b>[</b> and <b>]</b>. Type this block. The text after a backslash is a comment, which FEZ ignores, so you can leave it out:</p>
+
+<pre class="fez"><code><span class="note">C3</span> <span class="reg">PITCH</span> <span class="op">!</span>          <span class="cmt">\ the note: the C below middle C</span>
+<span class="num">.75</span> <span class="reg">CXBLEND</span> <span class="op">!</span>       <span class="cmt">\ mostly the shaped wave, which is brighter than the sine</span>
+<span class="num">20000</span> <span class="reg">CUTOFF</span> <span class="op">!</span>      <span class="cmt">\ fairly bright while the note sounds</span>
+<span class="num">26000</span> <span class="reg">REL</span> <span class="op">!</span>         <span class="cmt">\ a tail of about a second</span>
+<span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span>            <span class="cmt">\ play it</span></code></pre>
+
+<p>Each line puts a value and a register's name on the stack, and <code>!</code> stores the value in the register. Press <b>Ctrl+R</b> to apply the block and run it once.</p>
+
+<p>You should hear one low note that starts at once and fades over about a second, growing duller as it fades. Press <b>Ctrl+R</b> again to hear it again. Try <code>8000 CUTOFF !</code> for a darker note, or <code>0 CXBLEND !</code> for the plain sine. <a href="#voice">The voice</a> explains every register here.</p>
+
+<h3 id="tutorial-loop">Step 2: a loop</h3>
+
+<p>A block runs only when something starts it. To make a tune, let a pulser, one of FEZ's four clocks, start a block over and over. Move to block 1 and type:</p>
+
+<pre class="fez"><code><span class="num">8</span> <span class="op">RND</span> <span class="num">4</span> <span class="op">SCALE</span> <span class="note">C3</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>
+<span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span></code></pre>
+
+<p>The first line answers the question "which note now?". Here is what it does, with what the stack holds after each step:</p>
+
+<ol>
+  <li><code>8 RND</code> picks a whole number from 0 to 7 at random. Stack: <span class="stack">5</span>.</li>
+  <li><code>4 SCALE</code> turns it into a step of scale 4, the major pentatonic, measured up from the root. Step 5 is the octave. Stack: <span class="stack">3072</span>, which is twelve semitones in FEZ's pitch units.</li>
+  <li><code>C3 +</code> adds the root, C3. Stack: <span class="stack">C4</span>.</li>
+  <li><code>PITCH !</code> stores the note. The stack is now empty, and the second line plays it.</li>
+</ol>
+
+<p>Now connect the block to a pulser. With block 1 showing in the editor, press <b>Ctrl+1</b>, so that pulser 0 runs this block. Then press <b>Ctrl+]</b> until you reach the PULSERS tab, pick pulser 0, and press <b>Space</b> to switch it on. Its rate starts at 120 pulses a minute.</p>
+
+<p>You should hear two notes a second, each picked at random from the eight notes C3 to E4 of C major pentatonic. They all fit together, so the tune wanders without a wrong note. Type a new rate on the PULSERS tab to change the speed. <a href="#control">Control</a> covers the pulsers.</p>
+
+<h3 id="tutorial-move">Step 3: movement</h3>
+
+<p>The notes are the same brightness every time. To make the sound move by itself, use the modulation matrix, which adds a changing amount to a register, and an echo. Move to block 2, type this, and press <b>Ctrl+R</b> to run it once:</p>
+
+<pre class="fez"><code><span class="reg">LFO</span> <span class="reg">CUTOFF</span> <span class="num">8000</span> <span class="op">ROUTE</span>   <span class="cmt">\ the LFO sways the brightness</span>
+<span class="num">16000</span> <span class="reg">LFORATE</span> <span class="op">!</span>         <span class="cmt">\ slowly</span>
+<span class="num">1622</span> <span class="reg">DLYTIME</span> <span class="op">!</span>          <span class="cmt">\ an echo 0.6 seconds later</span>
+<span class="num">16000</span> <span class="reg">DLYFB</span> <span class="op">!</span>           <span class="cmt">\ a few repeats</span>
+<span class="num">12000</span> <span class="reg">DLYMIX</span> <span class="op">!</span>          <span class="cmt">\ the echoes under the notes</span></code></pre>
+
+<p>The first line is a matrix route. The LFO is a slow wave that swings up and down, and <code>ROUTE</code> adds a share of it to <code>CUTOFF</code>; 8000 is the size of that share. The register keeps the 20000 you gave it, and the sound hears 20000 plus the swing. The other four lines set the tape delay.</p>
+
+<p>You should hear the same tune, now growing brighter and duller in a slow sway about every two and a half seconds, and each note answered by a few echoes that fade. <a href="#matrix">The matrix</a> and <a href="#delay">the tape delay</a> say more.</p>
+
+<h3 id="tutorial-keep">Keep it</h3>
+
+<p>Press <b>Ctrl+S</b> and give the patch a name. It saves the three blocks, the registers, the route and the pulser. <a href="#patches">Patches</a> shows the file it writes, which is this patch.</p>
+
+<p>From here, a good next step is to load the example patches and read their blocks, with <a href="#examples">the example patches</a> beside you. For how all the parts fit together, read <a href="#overview">the overview</a>.</p>
+</section>
+<p class="part">Reference</p>
 <section class="chapter" id="overview">
-<h2 id="overview-h"><span class="num">02</span><svg class="px" style="--w:119" viewBox="0 0 119 8" aria-hidden="true" focusable="false"><path d="M0 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h4v1h-4zM0 4h1v1h-1zM3 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM7 6h2v1h-2zM12 1h1v1h-1zM15 1h1v1h-1zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h4v1h-4zM12 5h4v1h-4zM12 6h1v1h-1zM15 6h1v1h-1zM25 1h3v1h-3zM26 2h1v1h-1zM26 3h1v1h-1zM26 4h1v1h-1zM26 5h1v1h-1zM25 6h3v1h-3zM31 1h3v1h-3zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1zM32 5h1v1h-1zM32 6h1v1h-1zM42 1h4v1h-4zM42 2h1v1h-1zM42 3h3v1h-3zM42 4h1v1h-1zM42 5h1v1h-1zM42 6h1v1h-1zM49 1h3v1h-3zM50 2h1v1h-1zM50 3h1v1h-1zM50 4h1v1h-1zM50 5h1v1h-1zM49 6h3v1h-3zM55 1h3v1h-3zM56 2h1v1h-1zM56 3h1v1h-1zM56 4h1v1h-1zM56 5h1v1h-1zM56 6h1v1h-1zM61 1h2v1h-2zM60 2h1v1h-1zM63 2h1v1h-1zM61 3h1v1h-1zM62 4h1v1h-1zM60 5h1v1h-1zM63 5h1v1h-1zM61 6h2v1h-2zM73 1h3v1h-3zM74 2h1v1h-1zM74 3h1v1h-1zM74 4h1v1h-1zM74 5h1v1h-1zM74 6h1v1h-1zM79 1h2v1h-2zM78 2h1v1h-1zM81 2h1v1h-1zM78 3h1v1h-1zM81 3h1v1h-1zM78 4h1v1h-1zM81 4h1v1h-1zM78 5h1v1h-1zM81 5h1v1h-1zM79 6h2v1h-2zM85 1h2v1h-2zM84 2h1v1h-1zM87 2h1v1h-1zM84 3h1v1h-1zM84 4h1v1h-1zM86 4h2v1h-2zM84 5h1v1h-1zM87 5h1v1h-1zM85 6h2v1h-2zM90 1h4v1h-4zM90 2h1v1h-1zM90 3h3v1h-3zM90 4h1v1h-1zM90 5h1v1h-1zM90 6h4v1h-4zM97 1h3v1h-3zM98 2h1v1h-1zM98 3h1v1h-1zM98 4h1v1h-1zM98 5h1v1h-1zM98 6h1v1h-1zM102 1h1v1h-1zM105 1h1v1h-1zM102 2h1v1h-1zM105 2h1v1h-1zM102 3h4v1h-4zM102 4h1v1h-1zM105 4h1v1h-1zM102 5h1v1h-1zM105 5h1v1h-1zM102 6h1v1h-1zM105 6h1v1h-1zM108 1h4v1h-4zM108 2h1v1h-1zM108 3h3v1h-3zM108 4h1v1h-1zM108 5h1v1h-1zM108 6h4v1h-4zM114 1h3v1h-3zM114 2h1v1h-1zM117 2h1v1h-1zM114 3h1v1h-1zM117 3h1v1h-1zM114 4h3v1h-3zM114 5h1v1h-1zM117 5h1v1h-1zM114 6h1v1h-1zM117 6h1v1h-1z"/></svg><span class="sr">How it fits together</span></h2>
+<h2 id="overview-h"><span class="num">03</span><svg class="px" style="--w:119" viewBox="0 0 119 8" aria-hidden="true" focusable="false"><path d="M0 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h4v1h-4zM0 4h1v1h-1zM3 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM7 6h2v1h-2zM12 1h1v1h-1zM15 1h1v1h-1zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h4v1h-4zM12 5h4v1h-4zM12 6h1v1h-1zM15 6h1v1h-1zM25 1h3v1h-3zM26 2h1v1h-1zM26 3h1v1h-1zM26 4h1v1h-1zM26 5h1v1h-1zM25 6h3v1h-3zM31 1h3v1h-3zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1zM32 5h1v1h-1zM32 6h1v1h-1zM42 1h4v1h-4zM42 2h1v1h-1zM42 3h3v1h-3zM42 4h1v1h-1zM42 5h1v1h-1zM42 6h1v1h-1zM49 1h3v1h-3zM50 2h1v1h-1zM50 3h1v1h-1zM50 4h1v1h-1zM50 5h1v1h-1zM49 6h3v1h-3zM55 1h3v1h-3zM56 2h1v1h-1zM56 3h1v1h-1zM56 4h1v1h-1zM56 5h1v1h-1zM56 6h1v1h-1zM61 1h2v1h-2zM60 2h1v1h-1zM63 2h1v1h-1zM61 3h1v1h-1zM62 4h1v1h-1zM60 5h1v1h-1zM63 5h1v1h-1zM61 6h2v1h-2zM73 1h3v1h-3zM74 2h1v1h-1zM74 3h1v1h-1zM74 4h1v1h-1zM74 5h1v1h-1zM74 6h1v1h-1zM79 1h2v1h-2zM78 2h1v1h-1zM81 2h1v1h-1zM78 3h1v1h-1zM81 3h1v1h-1zM78 4h1v1h-1zM81 4h1v1h-1zM78 5h1v1h-1zM81 5h1v1h-1zM79 6h2v1h-2zM85 1h2v1h-2zM84 2h1v1h-1zM87 2h1v1h-1zM84 3h1v1h-1zM84 4h1v1h-1zM86 4h2v1h-2zM84 5h1v1h-1zM87 5h1v1h-1zM85 6h2v1h-2zM90 1h4v1h-4zM90 2h1v1h-1zM90 3h3v1h-3zM90 4h1v1h-1zM90 5h1v1h-1zM90 6h4v1h-4zM97 1h3v1h-3zM98 2h1v1h-1zM98 3h1v1h-1zM98 4h1v1h-1zM98 5h1v1h-1zM98 6h1v1h-1zM102 1h1v1h-1zM105 1h1v1h-1zM102 2h1v1h-1zM105 2h1v1h-1zM102 3h4v1h-4zM102 4h1v1h-1zM105 4h1v1h-1zM102 5h1v1h-1zM105 5h1v1h-1zM102 6h1v1h-1zM105 6h1v1h-1zM108 1h4v1h-4zM108 2h1v1h-1zM108 3h3v1h-3zM108 4h1v1h-1zM108 5h1v1h-1zM108 6h4v1h-4zM114 1h3v1h-3zM114 2h1v1h-1zM117 2h1v1h-1zM114 3h1v1h-1zM117 3h1v1h-1zM114 4h3v1h-3zM114 5h1v1h-1zM117 5h1v1h-1zM114 6h1v1h-1zM117 6h1v1h-1z"/></svg><span class="sr">How it fits together</span></h2>
 <p>FEZ is two machines joined by a set of numbers. One makes sound. The other decides, every five milliseconds, what the sound should do next. The numbers they share are called registers.</p>
 
 <h3>The sound path</h3>
@@ -304,8 +388,16 @@ table.keys.words th { color: var(--cyn); }
 <div class="note-box">A register holds what you wrote. What you hear is that value plus whatever the matrix adds. If a knob seems to have no effect, check the matrix: a route may be adding an opposite amount.</div>
 </section>
 <section class="chapter" id="language">
-<h2 id="language-h"><span class="num">03</span><svg class="px" style="--w:71" viewBox="0 0 71 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h1v1h-1zM24 2h1v1h-1zM24 3h1v1h-1zM24 4h1v1h-1zM24 5h1v1h-1zM24 6h4v1h-4zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h4v1h-4zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h1v1h-1zM39 1h1v1h-1zM36 2h2v1h-2zM39 2h1v1h-1zM36 3h2v1h-2zM39 3h1v1h-1zM36 4h1v1h-1zM38 4h2v1h-2zM36 5h1v1h-1zM38 5h2v1h-2zM36 6h1v1h-1zM39 6h1v1h-1zM43 1h2v1h-2zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM42 4h1v1h-1zM44 4h2v1h-2zM42 5h1v1h-1zM45 5h1v1h-1zM43 6h2v1h-2zM48 1h1v1h-1zM51 1h1v1h-1zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM49 6h2v1h-2zM55 1h2v1h-2zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h4v1h-4zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM61 1h2v1h-2zM60 2h1v1h-1zM63 2h1v1h-1zM60 3h1v1h-1zM60 4h1v1h-1zM62 4h2v1h-2zM60 5h1v1h-1zM63 5h1v1h-1zM61 6h2v1h-2zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h4v1h-4z"/></svg><span class="sr">The language</span></h2>
+<h2 id="language-h"><span class="num">04</span><svg class="px" style="--w:71" viewBox="0 0 71 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h1v1h-1zM24 2h1v1h-1zM24 3h1v1h-1zM24 4h1v1h-1zM24 5h1v1h-1zM24 6h4v1h-4zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h4v1h-4zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h1v1h-1zM39 1h1v1h-1zM36 2h2v1h-2zM39 2h1v1h-1zM36 3h2v1h-2zM39 3h1v1h-1zM36 4h1v1h-1zM38 4h2v1h-2zM36 5h1v1h-1zM38 5h2v1h-2zM36 6h1v1h-1zM39 6h1v1h-1zM43 1h2v1h-2zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM42 4h1v1h-1zM44 4h2v1h-2zM42 5h1v1h-1zM45 5h1v1h-1zM43 6h2v1h-2zM48 1h1v1h-1zM51 1h1v1h-1zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM49 6h2v1h-2zM55 1h2v1h-2zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h4v1h-4zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM61 1h2v1h-2zM60 2h1v1h-1zM63 2h1v1h-1zM60 3h1v1h-1zM60 4h1v1h-1zM62 4h2v1h-2zM60 5h1v1h-1zM63 5h1v1h-1zM61 6h2v1h-2zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h4v1h-4z"/></svg><span class="sr">The language</span></h2>
 <p>The language is small: 48 words, a stack and some registers. It is a cousin of Forth, an old language built on a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
+
+<p>This chapter uses three families of registers, all kept for blocks' own use.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>S</td><td><code>S0</code> to <code>S15</code></td><td>scratch registers that every block shares</td></tr>
+<tr><td>P</td><td><code>P0</code> to <code>P15</code></td><td>private scratch registers: each block has its own set</td></tr>
+<tr><td>CTR</td><td><code>CTR</code></td><td>how many times this block has run (read only)</td></tr>
+</table>
 
 <h3 id="stack">The stack</h3>
 
@@ -347,7 +439,7 @@ table.keys.words th { color: var(--cyn); }
 
 <p>A fraction is a number between 0 and 1 written with a point. It is stored as that fraction of 32768, so <code>.25</code> is 8192 and <code>.99</code> is 32440. Fractions are the natural way to write a register that runs from nothing to full, such as a filter cutoff. A note name is stored as a pitch; see <a href="#pitch">Pitch</a> for what that number means. A note name always includes its octave: <code>C4</code> is middle C.</p>
 
-<p>On the handheld you enter numbers on the palette's number dial: five decimal digits, 0 to 32767. Beside the dial are four common fractions, <code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>, which go in as written. Any other fraction or hexadecimal number must be entered in decimal: 3277 for <code>.1</code>, and 32597 for <code>0x7F55</code>. Note names have a list of their own in the palette (NOTES). A patch written on a computer keeps its hexadecimal and fractions on the handheld.</p>
+<div class="handheld">You enter numbers on the palette's number dial, which takes whole numbers and four common fractions. Note names have a list of their own. <a href="#palette">Writing code without a keyboard</a> explains both.</div>
 
 
 <h3 id="tokens">Tokens and slots</h3>
@@ -501,10 +593,41 @@ table.keys.words th { color: var(--cyn); }
 <p>To go down, make the amount negative: <code>12 ST NEG</code> is an octave below. Registers hold 0 to 32767, so the top of the range is note 127 (G9).</p>
 
 <p>The word <code>COLOUR</code> works on the same scale: it gives the distance above a root note, and you add the root yourself.</p>
+
+<h3 id="language-try">Try it: a rhythm that walks a scale</h3>
+
+<p>This patch uses most of the chapter: a shared scratch register as a rhythm, a private one as a counter, a jump, and a rotated pattern. It has two blocks. Type block 0 and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez"><code>0x5B6D <span class="reg">S0</span> <span class="op">!</span>          <span class="cmt">\ the rhythm: 16 steps, a 1 plays and a 0 rests</span>
+<span class="num">240</span> <span class="reg">PRATE0</span> <span class="op">!</span>         <span class="cmt">\ pulser 0: four steps a second</span>
+<span class="num">1</span> <span class="reg">BP1</span> <span class="op">!</span>              <span class="cmt">\ pulser 0 runs block 1</span></code></pre>
+
+<p>Then type block 1 and apply it with <b>Ctrl+Enter</b>:</p>
+
+<pre class="fez"><code><span class="reg">P0</span> <span class="op">@</span> <span class="num">1</span> <span class="op">+</span> <span class="num">8</span> <span class="op">MOD</span> <span class="reg">P0</span> <span class="op">!</span>          <span class="cmt">\ count 0 to 7 in this block's own P0</span>
+<span class="reg">S0</span> <span class="op">@</span> <span class="num">1</span> <span class="op">AND</span> <span class="num">1</span> <span class="op">JZ</span>              <span class="cmt">\ a rest? jump to label 1</span>
+<span class="reg">P0</span> <span class="op">@</span> <span class="num">4</span> <span class="op">SCALE</span> <span class="note">C3</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>    <span class="cmt">\ step P0 of the major pentatonic, up from C3</span>
+<span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span>
+<span class="num">1</span> <span class="op">L</span>
+<span class="reg">S0</span> <span class="op">@</span> <span class="num">1</span> <span class="op">ROR</span> <span class="reg">S0</span> <span class="op">!</span>              <span class="cmt">\ turn the rhythm one step</span></code></pre>
+
+<p>Switch pulser 0 on, on the PULSERS tab. You should hear short notes climbing the major pentatonic from C3 and starting again every eight steps, with some steps left silent. The rhythm repeats every sixteen steps and the climb every eight, so the gaps fall in a different place each time round. Change a bit of <code>S0</code> while it plays, such as <code>0 S0 BFLP</code>, and the rhythm changes at once.</p>
 </section>
 <section class="chapter" id="voice">
-<h2 id="voice-h"><span class="num">04</span><svg class="px" style="--w:53" viewBox="0 0 53 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h1v1h-1zM27 1h1v1h-1zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM27 3h1v1h-1zM24 4h1v1h-1zM27 4h1v1h-1zM25 5h2v1h-2zM25 6h2v1h-2zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h1v1h-1zM33 4h1v1h-1zM30 5h1v1h-1zM33 5h1v1h-1zM31 6h2v1h-2zM37 1h3v1h-3zM38 2h1v1h-1zM38 3h1v1h-1zM38 4h1v1h-1zM38 5h1v1h-1zM37 6h3v1h-3zM43 1h2v1h-2zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM42 4h1v1h-1zM42 5h1v1h-1zM45 5h1v1h-1zM43 6h2v1h-2zM48 1h4v1h-4zM48 2h1v1h-1zM48 3h3v1h-3zM48 4h1v1h-1zM48 5h1v1h-1zM48 6h4v1h-4z"/></svg><span class="sr">The voice</span></h2>
+<h2 id="voice-h"><span class="num">05</span><svg class="px" style="--w:53" viewBox="0 0 53 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h1v1h-1zM27 1h1v1h-1zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM27 3h1v1h-1zM24 4h1v1h-1zM27 4h1v1h-1zM25 5h2v1h-2zM25 6h2v1h-2zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h1v1h-1zM33 4h1v1h-1zM30 5h1v1h-1zM33 5h1v1h-1zM31 6h2v1h-2zM37 1h3v1h-3zM38 2h1v1h-1zM38 3h1v1h-1zM38 4h1v1h-1zM38 5h1v1h-1zM37 6h3v1h-3zM43 1h2v1h-2zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM42 4h1v1h-1zM42 5h1v1h-1zM45 5h1v1h-1zM43 6h2v1h-2zM48 1h4v1h-4zM48 2h1v1h-1zM48 3h3v1h-3zM48 4h1v1h-1zM48 5h1v1h-1zM48 6h4v1h-4z"/></svg><span class="sr">The voice</span></h2>
 <p>FEZ has two sound sources, and they are not alike. The <b>voice</b> plays notes: it is gated, so it is silent until a note starts, and it fades after. The <b>mod voice</b> is always running, and does the slow, steady work of drones, noise and sweeps. Both feed the effects described in <a href="#space">Space</a>. Both are set by registers, so the editor, the CTRL list, a block and the matrix can all reach every knob below.</p>
+
+<p>The voice's registers come in these families. A name's first letters say which family it belongs to.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>the note and the gate</td><td><code>PITCH</code>, <code>GATE</code>, <code>LPG</code>, <code>ATK</code>, <code>REL</code>, <code>CUTOFF</code></td><td>which note, when it plays, and how the lowpass gate opens and closes</td></tr>
+<tr><td>CX</td><td><code>CXWAVE</code>, <code>CXBLEND</code></td><td>the complex oscillator: its shaped wave, and how much of it is blended with the sine</td></tr>
+<tr><td>MD</td><td><code>MDPITCH</code>, <code>MDWAVE</code>, <code>MDTRACK</code>, <code>MDNZ</code>, <code>MDCUT</code>, <code>MDRES</code>, <code>MDLVL</code></td><td>the mod oscillator and the mod voice</td></tr>
+<tr><td>FM, fold and drive</td><td><code>FMAMT</code>, <code>FOLD</code>, <code>DRIVE</code></td><td>how hard the sound is pushed: FM depth, wavefolding and overdrive</td></tr>
+<tr><td>MIX</td><td><code>MIXCX</code>, <code>MIXMD</code>, <code>MIXNZ</code>, <code>MIXBP</code>, <code>MIXBF</code></td><td>the mixer's levels; the last two are the buffer's</td></tr>
+<tr><td>NZ</td><td><code>NZTONE</code></td><td>the colour of the noise</td></tr>
+<tr><td>the master level</td><td><code>LEVEL</code></td><td>the volume of the finished sound</td></tr>
+</table>
 
 <h3 id="scales">How the knobs are scaled</h3>
 
@@ -590,10 +713,38 @@ table.keys.words th { color: var(--cyn); }
 <h3 id="level">The master level</h3>
 
 <p><code>LEVEL</code> is the master volume, the first row of the CTRL tab. It comes last in the chain, after the effects and the compressor, so it scales the finished sound. If the output reaches full scale, the CLIP light in the status bar shows for a second.</p>
+
+<h3 id="voice-try">Try it: a struck bell</h3>
+
+<p>This block uses FM, the wavefolder and the lowpass gate to make one bell-like note. Type it in any block and press <b>Ctrl+R</b> to play it:</p>
+
+<pre class="fez"><code><span class="note">G3</span> <span class="reg">PITCH</span> <span class="op">!</span>
+<span class="num">32767</span> <span class="reg">MDTRACK</span> <span class="op">!</span>      <span class="cmt">\ the mod oscillator follows the voice</span>
+<span class="note">G5</span> <span class="reg">MDPITCH</span> <span class="op">!</span>         <span class="cmt">\ nineteen semitones above it, about three times as fast</span>
+<span class="num">9000</span> <span class="reg">FMAMT</span> <span class="op">!</span>         <span class="cmt">\ FM deep enough to clang</span>
+<span class="num">6000</span> <span class="reg">FOLD</span> <span class="op">!</span>          <span class="cmt">\ a little folding for grit</span>
+<span class="num">500</span> <span class="reg">ATK</span> <span class="op">!</span>            <span class="cmt">\ struck, not bowed</span>
+<span class="num">27000</span> <span class="reg">REL</span> <span class="op">!</span>          <span class="cmt">\ a tail of about a second and a half</span>
+<span class="num">26000</span> <span class="reg">CUTOFF</span> <span class="op">!</span>
+<span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span></code></pre>
+
+<p>You should hear a bright, clanging G that softens as it fades over about a second and a half: the lowpass gate dulls it as it closes. Press <b>Ctrl+R</b> again to strike it again. Raise <code>FMAMT</code> for a harsher clang, or change <code>G5</code> to <code>C5</code> for a plainer, more hollow tone, since an octave is a simpler ratio.</p>
 </section>
 <section class="chapter" id="control">
-<h2 id="control-h"><span class="num">05</span><svg class="px" style="--w:41" viewBox="0 0 41 8" aria-hidden="true" focusable="false"><path d="M1 1h2v1h-2zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM1 6h2v1h-2zM7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM7 6h2v1h-2zM12 1h1v1h-1zM15 1h1v1h-1zM12 2h2v1h-2zM15 2h1v1h-1zM12 3h2v1h-2zM15 3h1v1h-1zM12 4h1v1h-1zM14 4h2v1h-2zM12 5h1v1h-1zM14 5h2v1h-2zM12 6h1v1h-1zM15 6h1v1h-1zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM24 1h3v1h-3zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM27 3h1v1h-1zM24 4h3v1h-3zM24 5h1v1h-1zM27 5h1v1h-1zM24 6h1v1h-1zM27 6h1v1h-1zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h1v1h-1zM33 4h1v1h-1zM30 5h1v1h-1zM33 5h1v1h-1zM31 6h2v1h-2zM36 1h1v1h-1zM36 2h1v1h-1zM36 3h1v1h-1zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4z"/></svg><span class="sr">Control</span></h2>
+<h2 id="control-h"><span class="num">06</span><svg class="px" style="--w:41" viewBox="0 0 41 8" aria-hidden="true" focusable="false"><path d="M1 1h2v1h-2zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM0 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM1 6h2v1h-2zM7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM7 6h2v1h-2zM12 1h1v1h-1zM15 1h1v1h-1zM12 2h2v1h-2zM15 2h1v1h-1zM12 3h2v1h-2zM15 3h1v1h-1zM12 4h1v1h-1zM14 4h2v1h-2zM12 5h1v1h-1zM14 5h2v1h-2zM12 6h1v1h-1zM15 6h1v1h-1zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM24 1h3v1h-3zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM27 3h1v1h-1zM24 4h3v1h-3zM24 5h1v1h-1zM27 5h1v1h-1zM24 6h1v1h-1zM27 6h1v1h-1zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h1v1h-1zM33 4h1v1h-1zM30 5h1v1h-1zM33 5h1v1h-1zM31 6h2v1h-2zM36 1h1v1h-1zM36 2h1v1h-1zM36 3h1v1h-1zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4z"/></svg><span class="sr">Control</span></h2>
 <p>A synthesiser that only does what you tell it, when you tell it, is an instrument. One that also acts on its own is closer to a piece of music. This chapter covers the parts that make things happen in time: the pulsers (clocks), the sequencer (a row of notes), the slew generators (smoothing) and the modulation matrix (patch cables that need no cables).</p>
+
+<p>The registers in this chapter come in these families.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>pulsers</td><td><code>PRATE0</code> to <code>PRATE3</code>, <code>BP0</code> to <code>BP15</code>, <code>RUN</code></td><td>each pulser's rate, which pulsers run each block, and a way to run a block now</td></tr>
+<tr><td>SQ</td><td><code>SQ0</code> to <code>SQ7</code>, <code>SQLEN</code>, <code>SQEN</code>, <code>SQSTEP</code>, <code>SQCLK</code>, <code>SQDRV</code>, <code>SQPUL</code>, <code>SQOUT</code></td><td>the step sequencer: its eight pitches and how it moves through them</td></tr>
+<tr><td>slew</td><td><code>CV0</code> to <code>CV3</code>, <code>SLT0</code> to <code>SLT3</code>, <code>SLO0</code> to <code>SLO3</code></td><td>numbers blocks write, their glide times, and the smoothed results</td></tr>
+<tr><td>sources</td><td><code>LFO</code>, <code>LFORATE</code>, <code>LFOWAVE</code>, <code>ENV</code>, <code>AMP</code>, <code>NOISE</code></td><td>things that change by themselves, for the matrix to use</td></tr>
+<tr><td>pots</td><td><code>MP0</code> to <code>MP15</code></td><td>knobs, sticks and MIDI controllers</td></tr>
+</table>
+
+<p>Two endings recur across FEZ. A name ending in <code>PUL</code> is a mask of pulsers. For the sequencer (<code>SQPUL</code>), the Turing machine (<code>TMPUL</code>) and the grains (<code>GRPUL</code>), it holds the pulsers that move it on: each fire steps the sequencer or the Turing machine, or starts the next grain. For the keyboard (<code>KBPUL</code>) it holds the pulsers a key press fires. A device's name ending in <code>TRIG</code>, such as <code>CATRIG</code> or <code>LZTRIG</code>, holds the one pulser that device fires, with 4 for none. <code>GTRIG</code> and <code>BWTRIG</code> are different: writing to them starts something in the buffer.</p>
 
 <h3 id="pulsers">Pulsers</h3>
 
@@ -607,7 +758,9 @@ table.keys.words th { color: var(--cyn); }
   <li><b>Devices</b> such as the grains (<code>GRPUL</code>), the cellular automaton and the Turing machine (<code>TMPUL</code>), described in <a href="#devices">Devices</a>.</li>
 </ul>
 
-<p>You can also fire a pulser from code with <code>TRIG</code>: <code>2 TRIG</code> fires pulser 2 at the next tick. On the desktop, <b>F</b> on the PULSERS tab does the same by hand; on the handheld, the STICKS screen's four buttons do. A key on the KEYS page can fire pulsers too, through <code>KBPUL</code>.</p>
+<p>You can also fire a pulser from code with <code>TRIG</code>: <code>2 TRIG</code> fires pulser 2 at the next tick. <b>F</b> on the PULSERS tab does the same by hand. A key on the KEYS page can fire pulsers too, through <code>KBPUL</code>.</p>
+
+<div class="handheld">The STICKS screen's four buttons, <b>A</b>, <b>B</b>, <b>X</b> and <b>Y</b>, fire pulsers 0 to 3 by hand. See <a href="#stick-page">the STICKS screen</a>.</div>
 
 <p>To run a block directly, without a pulser, write its number to <code>RUN</code>: <code>4 RUN !</code> runs block 4 at the next tick. A block that names itself runs every tick until you take the line out. This one, in block 4, sends how loud FEZ is to another program 200 times a second. Run it once to start it.</p>
 
@@ -668,8 +821,9 @@ table.keys.words th { color: var(--cyn); }
 
 <table class="regs">
 <tr><th>Source</th><th>What it is</th><th>Range</th><th>Name in <code>ROUTE</code></th></tr>
-<tr><td>LFO</td><td>a slow sine wave, 0.01 Hz to 20 Hz (<code>LFORATE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
+<tr><td>LFO</td><td>a slow wave, 0.01 Hz to 20 Hz (<code>LFORATE</code>): a sine, or a triangle, square or saw (<code>LFOWAVE</code>, in four bands like <code>MDWAVE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
 <tr><td>ENV</td><td>the envelope: rises when the gate fires, falls over REL</td><td>0 to 32767</td><td><code>ENV</code></td></tr>
+<tr><td>NOISE</td><td>white noise, a new random value every tick</td><td>-32768 to 32767</td><td><code>NOISE</code></td></tr>
 <tr><td>AMP</td><td>how loud the output is, before the master level: rises quickly, falls over 150 ms</td><td>0 to 32767</td><td><code>AMP</code></td></tr>
 <tr><td>CV0 to CV3</td><td>numbers written by blocks</td><td>-32768 to 32767</td><td><code>CV0</code> to <code>CV3</code></td></tr>
 <tr><td>MP0 to MP15</td><td>sixteen registers for knobs and controllers, which only the outside world can write (on the Brick, the two sticks are MP0 to MP3)</td><td>0 to 32767</td><td><code>MP0</code> to <code>MP15</code></td></tr>
@@ -684,10 +838,43 @@ table.keys.words th { color: var(--cyn); }
 <p>The devices (CADENS, Lorenz, TM) are explained in <a href="#devices">Devices</a>. The quantiser, which can snap the effective pitch to a scale, acts after the matrix: it sees the pitch with modulation added, never the PITCH register itself.</p>
 
 <p>A good first route is the one that gives a sound life: send the slow LFO to a cutoff with a small weight. It needs no code and nothing to fire, and the sound moves on its own.</p>
+
+<h3 id="control-try">Try it: an arpeggio with a wandering filter</h3>
+
+<p>This patch uses the sequencer, a pulser, a slew and two matrix routes. Type block 0 and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez"><code><span class="note">C3</span> <span class="reg">SQ0</span> <span class="op">!</span>  <span class="note">Eb3</span> <span class="reg">SQ1</span> <span class="op">!</span>  <span class="note">G3</span> <span class="reg">SQ2</span> <span class="op">!</span>  <span class="note">Bb3</span> <span class="reg">SQ3</span> <span class="op">!</span>  <span class="note">C4</span> <span class="reg">SQ4</span> <span class="op">!</span>
+<span class="num">5</span> <span class="reg">SQLEN</span> <span class="op">!</span>                  <span class="cmt">\ a loop of five</span>
+<span class="num">1</span> <span class="reg">SQPUL</span> <span class="op">!</span>                  <span class="cmt">\ pulser 0 steps the sequencer</span>
+<span class="num">240</span> <span class="reg">PRATE0</span> <span class="op">!</span>               <span class="cmt">\ four steps a second</span>
+<span class="num">2</span> <span class="reg">BP1</span> <span class="op">!</span>                    <span class="cmt">\ pulser 1 runs block 1</span>
+<span class="num">15</span> <span class="reg">PRATE1</span> <span class="op">!</span>                <span class="cmt">\ every four seconds</span>
+<span class="num">26000</span> <span class="reg">SLT0</span> <span class="op">!</span>               <span class="cmt">\ CV0 glides</span>
+<span class="num">6000</span> <span class="reg">CUTOFF</span> <span class="op">!</span>
+<span class="reg">SLO0</span> <span class="reg">CUTOFF</span> <span class="num">16000</span> <span class="op">ROUTE</span>    <span class="cmt">\ the glide opens the filter</span>
+<span class="reg">LFO</span> <span class="reg">FOLD</span> <span class="num">8000</span> <span class="op">ROUTE</span>        <span class="cmt">\ the LFO adds and takes away grit</span></code></pre>
+
+<p>Then type block 1 and apply it with <b>Ctrl+Enter</b>:</p>
+
+<pre class="fez"><code><span class="num">20000</span> <span class="op">RND</span> <span class="reg">CV0</span> <span class="op">!</span>      <span class="cmt">\ a new target for the filter</span></code></pre>
+
+<p>Switch pulsers 0 and 1 on, on the PULSERS tab. You should hear a five-note C minor arpeggio, four notes a second, round and round. Every four seconds it starts to grow brighter or darker, gliding to its new brightness over two or three seconds instead of jumping. Under that, the wavefolder slowly adds and takes away grit.</p>
 </section>
 <section class="chapter" id="devices">
-<h2 id="devices-h"><span class="num">06</span><svg class="px" style="--w:41" viewBox="0 0 41 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h3v1h-3zM6 1h4v1h-4zM6 2h1v1h-1zM6 3h3v1h-3zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM12 1h1v1h-1zM15 1h1v1h-1zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h1v1h-1zM15 4h1v1h-1zM13 5h2v1h-2zM13 6h2v1h-2zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM19 6h3v1h-3zM25 1h2v1h-2zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM24 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM25 6h2v1h-2zM30 1h4v1h-4zM30 2h1v1h-1zM30 3h3v1h-3zM30 4h1v1h-1zM30 5h1v1h-1zM30 6h4v1h-4zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM37 3h1v1h-1zM38 4h1v1h-1zM36 5h1v1h-1zM39 5h1v1h-1zM37 6h2v1h-2z"/></svg><span class="sr">Devices</span></h2>
+<h2 id="devices-h"><span class="num">07</span><svg class="px" style="--w:41" viewBox="0 0 41 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h1v1h-1zM3 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h3v1h-3zM6 1h4v1h-4zM6 2h1v1h-1zM6 3h3v1h-3zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM12 1h1v1h-1zM15 1h1v1h-1zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h1v1h-1zM15 4h1v1h-1zM13 5h2v1h-2zM13 6h2v1h-2zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM19 6h3v1h-3zM25 1h2v1h-2zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM24 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM25 6h2v1h-2zM30 1h4v1h-4zM30 2h1v1h-1zM30 3h3v1h-3zM30 4h1v1h-1zM30 5h1v1h-1zM30 6h4v1h-4zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM37 3h1v1h-1zM38 4h1v1h-1zM36 5h1v1h-1zM39 5h1v1h-1zM37 6h2v1h-2z"/></svg><span class="sr">Devices</span></h2>
 <p>A <b>device</b> is a small machine inside FEZ that produces change by itself. It has no sound of its own. It makes numbers: a row of bits that evolves, a curve that never repeats, a melody that drifts. You use those numbers by routing them through the <a href="#matrix">matrix</a>, reading them in a block, or letting a device fire a pulser when something happens. Each device has a page on the DEVICES tab (move between pages with <b>[</b> and <b>]</b>).</p>
+
+<p>Each device has its own family of registers, named by its first letters.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>CA</td><td><code>CARULE</code>, <code>CAROW</code>, <code>CASTEP</code>, <code>CATAP</code>, <code>CABIT</code>, <code>CATRIG</code>, <code>CACOUNT</code>, <code>CADENS</code></td><td>the cellular automaton</td></tr>
+<tr><td>LZ</td><td><code>LZRATE</code>, <code>LZRHO</code>, <code>LZTRIG</code>, <code>LZSEED</code>, <code>LZX</code>, <code>LZY</code>, <code>LZZ</code></td><td>the Lorenz attractor</td></tr>
+<tr><td>Q</td><td><code>QON</code>, <code>QSCALE</code>, <code>QROOT</code></td><td>the quantiser</td></tr>
+<tr><td>TM</td><td><code>TMLEN</code>, <code>TMCHANCE</code>, <code>TMSTEP</code>, <code>TMPUL</code>, <code>TMBITS</code>, <code>TMOUT</code></td><td>the Turing machine</td></tr>
+<tr><td>KB</td><td><code>KBOCT</code>, <code>KBPUL</code>, <code>KBTYPE</code>, <code>KBCOL</code>, <code>KBROOT</code>, <code>KBMODE</code>, <code>KBSWELL</code>, <code>KBNOTE</code>, <code>KBGATE</code></td><td>the keyboard</td></tr>
+</table>
+
+<p>Writing to <code>CASTEP</code> or <code>TMSTEP</code> moves that device on. <code>SQSTEP</code>, the sequencer's, is different: it holds the step the sequencer is on. <a href="#control">Control</a> explains the endings <code>PUL</code> and <code>TRIG</code>.</p>
 
 <p>Here is the idea behind all of them. A sound that is perfectly steady is dull, and one that is perfectly random is noise. Music lives in between: patterns that nearly repeat. The devices are different ways of producing that.</p>
 
@@ -776,7 +963,9 @@ table.keys.words th { color: var(--cyn); }
 
 <h3 id="keyboard">Keyboard</h3>
 
-<p>The keyboard device turns key presses into notes. On the desktop, the KEYS tab plays the computer keyboard like a piano: the bottom row (Z S X D C V G B H N J M) is one octave, and the row above (Q 2 W 3 E R 5 T 6 Y 7 U) is the next. It goes by where the keys are, not their letters, so it works on any national layout. The keys play only on that tab, and Space lets go of everything. The handheld has no KEYS tab; its STICKS screen plays the keyboard device from the left stick instead (see <a href="#stick-page">the handheld chapter</a>).</p>
+<p>The keyboard device turns key presses into notes. On the desktop, the KEYS tab plays the computer keyboard like a piano: the bottom row (Z S X D C V G B H N J M) is one octave, and the row above (Q 2 W 3 E R 5 T 6 Y 7 U) is the next. It goes by where the keys are, not their letters, so it works on any national layout. The keys play only on that tab, and Space lets go of everything.</p>
+
+<div class="handheld">There is no KEYS tab. The STICKS screen plays the keyboard device from the left stick instead; see <a href="#stick-page">the STICKS screen</a>.</div>
 
 <p>A key press does four things: it writes the note into <code>PITCH</code> and <code>KBNOTE</code>, fires the gate, fires the pulsers in the mask <code>KBPUL</code>, and holds the gate open until the key is let go, then the release runs. If you press a second key while the first is held, the new one wins, and letting go of it returns to the first without a new attack. <code>KBOCT</code> (0 to 8) is the octave of the bottom key, and <code>KBGATE</code> is 1 while any key is down. <code>KBNOTE</code> and <code>KBGATE</code> are read only; <code>KBNOTE</code> is also a matrix source, so a filter can follow the notes you play.</p>
 
@@ -788,12 +977,43 @@ table.keys.words th { color: var(--cyn); }
 <p><b>Pitch-only mode.</b> With <code>KBMODE</code> at 2, a key only sets <code>PITCH</code>. It fires no envelope and no pulsers, and it does not move <code>LPG</code>, so something else decides when the sound is heard: a knob routed to <code>LPG</code>, a block, or the matrix. The key lights on the piano while it is held, but letting go changes nothing.</p>
 
 <p>The swell is also a matrix source, <b>SWELL</b>: route it to <code>CUTOFF</code>, <code>FOLD</code> or <code>DLYIN</code> and they open with it, so a held key brightens the sound or feeds the echo as well as making it louder. It reads <code>LPG</code>, so it follows the STICKS tab's swell on the handheld too, and anything a block writes there. In code: <code>LPG CUTOFF 8000 ROUTE</code>.</p>
+
+<h3 id="devices-try">Try it: a Turing machine melody</h3>
+
+<p>This patch lets the Turing machine pick the notes, the quantiser keep them in key, and the Lorenz attractor move the filter. Type block 0 and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez"><code><span class="num">1</span> <span class="reg">TMPUL</span> <span class="op">!</span>                      <span class="cmt">\ pulser 0 steps the Turing machine</span>
+<span class="num">8</span> <span class="reg">TMLEN</span> <span class="op">!</span>                      <span class="cmt">\ a phrase of eight notes</span>
+<span class="num">2500</span> <span class="reg">TMCHANCE</span> <span class="op">!</span>                <span class="cmt">\ it changes a little each time round</span>
+<span class="num">300</span> <span class="reg">PRATE0</span> <span class="op">!</span>
+<span class="note">C3</span> <span class="reg">PITCH</span> <span class="op">!</span>
+<span class="reg">TMOUT</span> <span class="reg">PITCH</span> <span class="num">6000</span> <span class="op">ROUTE</span>         <span class="cmt">\ the machine's bits move the pitch</span>
+<span class="num">1</span> <span class="reg">QON</span> <span class="op">!</span>  <span class="num">5</span> <span class="reg">QSCALE</span> <span class="op">!</span>  <span class="note">C3</span> <span class="reg">QROOT</span> <span class="op">!</span> <span class="cmt">\ round it to C minor pentatonic</span>
+<span class="reg">LZX</span> <span class="reg">CUTOFF</span> <span class="num">8000</span> <span class="op">ROUTE</span>          <span class="cmt">\ the brightness wanders</span>
+<span class="num">1</span> <span class="reg">BP1</span> <span class="op">!</span>                        <span class="cmt">\ pulser 0 also runs block 1</span></code></pre>
+
+<p>Then type block 1, which plays each note, and apply it with <b>Ctrl+Enter</b>:</p>
+
+<pre class="fez"><code><span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span></code></pre>
+
+<p>Switch pulser 0 on. You should hear a phrase of eight notes, five a second, all from C minor pentatonic, across nearly two octaves. It nearly repeats, but now and then a note changes, so the phrase drifts. The brightness wanders slowly up and down without a pattern. Set <code>0 TMCHANCE !</code> to lock the phrase as it is.</p>
 </section>
 <section class="chapter" id="space">
-<h2 id="space-h"><span class="num">07</span><svg class="px" style="--w:83" viewBox="0 0 83 8" aria-hidden="true" focusable="false"><path d="M1 1h2v1h-2zM0 2h1v1h-1zM3 2h1v1h-1zM1 3h1v1h-1zM2 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM1 6h2v1h-2zM6 1h3v1h-3zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h3v1h-3zM6 5h1v1h-1zM6 6h1v1h-1zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h4v1h-4zM12 5h1v1h-1zM15 5h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM19 1h2v1h-2zM18 2h1v1h-1zM21 2h1v1h-1zM18 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM19 6h2v1h-2zM24 1h4v1h-4zM24 2h1v1h-1zM24 3h3v1h-3zM24 4h1v1h-1zM24 5h1v1h-1zM24 6h4v1h-4zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM36 3h1v1h-1zM39 3h1v1h-1zM36 4h4v1h-4zM36 5h1v1h-1zM39 5h1v1h-1zM36 6h1v1h-1zM39 6h1v1h-1zM42 1h1v1h-1zM45 1h1v1h-1zM42 2h2v1h-2zM45 2h1v1h-1zM42 3h2v1h-2zM45 3h1v1h-1zM42 4h1v1h-1zM44 4h2v1h-2zM42 5h1v1h-1zM44 5h2v1h-2zM42 6h1v1h-1zM45 6h1v1h-1zM48 1h3v1h-3zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM48 6h3v1h-3zM61 1h3v1h-3zM62 2h1v1h-1zM62 3h1v1h-1zM62 4h1v1h-1zM62 5h1v1h-1zM62 6h1v1h-1zM67 1h3v1h-3zM68 2h1v1h-1zM68 3h1v1h-1zM68 4h1v1h-1zM68 5h1v1h-1zM67 6h3v1h-3zM72 1h1v1h-1zM75 1h1v1h-1zM72 2h4v1h-4zM72 3h4v1h-4zM72 4h1v1h-1zM75 4h1v1h-1zM72 5h1v1h-1zM75 5h1v1h-1zM72 6h1v1h-1zM75 6h1v1h-1zM78 1h4v1h-4zM78 2h1v1h-1zM78 3h3v1h-3zM78 4h1v1h-1zM78 5h1v1h-1zM78 6h4v1h-4z"/></svg><span class="sr">Space and time</span></h2>
+<h2 id="space-h"><span class="num">08</span><svg class="px" style="--w:83" viewBox="0 0 83 8" aria-hidden="true" focusable="false"><path d="M1 1h2v1h-2zM0 2h1v1h-1zM3 2h1v1h-1zM1 3h1v1h-1zM2 4h1v1h-1zM0 5h1v1h-1zM3 5h1v1h-1zM1 6h2v1h-2zM6 1h3v1h-3zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h3v1h-3zM6 5h1v1h-1zM6 6h1v1h-1zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h4v1h-4zM12 5h1v1h-1zM15 5h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM19 1h2v1h-2zM18 2h1v1h-1zM21 2h1v1h-1zM18 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM19 6h2v1h-2zM24 1h4v1h-4zM24 2h1v1h-1zM24 3h3v1h-3zM24 4h1v1h-1zM24 5h1v1h-1zM24 6h4v1h-4zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM36 3h1v1h-1zM39 3h1v1h-1zM36 4h4v1h-4zM36 5h1v1h-1zM39 5h1v1h-1zM36 6h1v1h-1zM39 6h1v1h-1zM42 1h1v1h-1zM45 1h1v1h-1zM42 2h2v1h-2zM45 2h1v1h-1zM42 3h2v1h-2zM45 3h1v1h-1zM42 4h1v1h-1zM44 4h2v1h-2zM42 5h1v1h-1zM44 5h2v1h-2zM42 6h1v1h-1zM45 6h1v1h-1zM48 1h3v1h-3zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM48 6h3v1h-3zM61 1h3v1h-3zM62 2h1v1h-1zM62 3h1v1h-1zM62 4h1v1h-1zM62 5h1v1h-1zM62 6h1v1h-1zM67 1h3v1h-3zM68 2h1v1h-1zM68 3h1v1h-1zM68 4h1v1h-1zM68 5h1v1h-1zM67 6h3v1h-3zM72 1h1v1h-1zM75 1h1v1h-1zM72 2h4v1h-4zM72 3h4v1h-4zM72 4h1v1h-1zM75 4h1v1h-1zM72 5h1v1h-1zM75 5h1v1h-1zM72 6h1v1h-1zM75 6h1v1h-1zM78 1h4v1h-4zM78 2h1v1h-1zM78 3h3v1h-3zM78 4h1v1h-1zM78 5h1v1h-1zM78 6h4v1h-4z"/></svg><span class="sr">Space and time</span></h2>
 <p>This chapter is about the end of the signal path: the effects that make a sound last, and the buffer that records it. FEZ is built for slow music in the manner of Fripp and Eno, where a few notes are played into a tape loop and come round again, quieter and darker, for minutes. The effects and the buffer are the instruments for that.</p>
 
 <p>The order matters. The voice, the mod voice and whatever the buffer plays back all go into the <b>tape delay</b>. Its output goes into the <b>spring reverb</b>, then a <b>compressor</b>, then the master <code>LEVEL</code>. The figure in <a href="#overview">the overview</a> shows it.</p>
+
+<p>The registers in this chapter come in these families.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>DLY</td><td><code>DLYTIME</code>, <code>DLYFB</code>, <code>DLYMIX</code>, <code>DLYIN</code>, <code>DLYLP</code>, <code>DLYWOB</code>, <code>DLYNZ</code>, <code>DLYFRZ</code></td><td>the tape delay</td></tr>
+<tr><td>SPR</td><td><code>SPRMIX</code>, <code>SPRDEC</code>, <code>SPRWID</code>, <code>SPRTONE</code>, <code>SPRTYPE</code></td><td>the spring reverb, and Fezverb</td></tr>
+<tr><td>BW and BUF</td><td><code>BUFMS</code>, <code>BIN</code>, <code>BWMODE</code>, <code>BWSRC</code>, <code>BWFB</code>, <code>BWLEN</code>, <code>BWTRIG</code>, <code>BWPOS</code>, <code>BWSTAT</code></td><td>the buffer's length and its write head: what it records and how</td></tr>
+<tr><td>G, with a voice number</td><td><code>GPOS0</code>, <code>GRATE0</code>, <code>GLEN0</code>, <code>GLVL0</code>, <code>GFLG0</code>, and the same for voices 1 to 7</td><td>each of the eight read voices</td></tr>
+<tr><td>G, for all voices</td><td><code>GTRIG</code>, <code>GSTOP</code>, <code>GWIN</code>, <code>GRPUL</code></td><td>starting and stopping grains, and their fade</td></tr>
+<tr><td>MIXB</td><td><code>MIXBF</code>, <code>MIXBP</code></td><td>where the buffer's playback goes</td></tr>
+</table>
 
 <h3 id="delay">The tape delay</h3>
 
@@ -896,10 +1116,42 @@ table.keys.words th { color: var(--cyn); }
 <span class="num">19930</span> <span class="reg">DLYTIME</span> <span class="op">!</span>  <span class="num">29000</span> <span class="reg">DLYFB</span> <span class="op">!</span>  <span class="num">18000</span> <span class="reg">DLYLP</span> <span class="op">!</span>  <span class="num">22000</span> <span class="reg">DLYIN</span> <span class="op">!</span></code></pre>
 
 <p>The voice has a long attack and release and a soft sine. Two pulsers a few seconds apart play it, each running a block that acts one time in three or four. Start from the example, and change one number at a time: <code>DLYIN</code> for how thickly the loop layers, <code>DLYFB</code> for how long it lasts, <code>DLYLP</code> for how dark it gets.</p>
+
+<h3 id="space-try">Try it: sparse notes in a long echo</h3>
+
+<p>This patch puts a few notes into the tape delay and Fezverb. Type block 0 and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez"><code><span class="num">2731</span> <span class="reg">DLYTIME</span> <span class="op">!</span>       <span class="cmt">\ an echo one second later</span>
+<span class="num">26000</span> <span class="reg">DLYFB</span> <span class="op">!</span>        <span class="cmt">\ about 80 percent fed back: a long trail</span>
+<span class="num">14000</span> <span class="reg">DLYMIX</span> <span class="op">!</span>
+<span class="num">16000</span> <span class="reg">DLYLP</span> <span class="op">!</span>        <span class="cmt">\ each repeat a little darker</span>
+<span class="num">4000</span> <span class="reg">DLYWOB</span> <span class="op">!</span>        <span class="cmt">\ and a little unsteady</span>
+<span class="num">32767</span> <span class="reg">SPRTYPE</span> <span class="op">!</span>      <span class="cmt">\ Fezverb, the room</span>
+<span class="num">24000</span> <span class="reg">SPRDEC</span> <span class="op">!</span>
+<span class="num">12000</span> <span class="reg">SPRMIX</span> <span class="op">!</span>
+<span class="num">26000</span> <span class="reg">REL</span> <span class="op">!</span>
+<span class="num">40</span> <span class="reg">PRATE0</span> <span class="op">!</span>          <span class="cmt">\ pulser 0: every second and a half</span>
+<span class="num">1</span> <span class="reg">BP1</span> <span class="op">!</span>              <span class="cmt">\ pulser 0 runs block 1</span></code></pre>
+
+<p>Then type block 1 and apply it with <b>Ctrl+Enter</b>:</p>
+
+<pre class="fez"><code><span class="num">50</span> <span class="op">P</span> <span class="num">1</span> <span class="op">JZ</span>                    <span class="cmt">\ half the time, play nothing</span>
+<span class="num">8</span> <span class="op">RND</span> <span class="num">5</span> <span class="op">SCALE</span> <span class="note">C4</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>   <span class="cmt">\ a note of C minor pentatonic</span>
+<span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span>
+<span class="num">1</span> <span class="op">L</span></code></pre>
+
+<p>Switch pulser 0 on. You should hear a note now and then, never more than one every second and a half, each echoed once a second for ten seconds or more. Every repeat is a little darker and wavers a little in pitch, and the room gives it a soft tail. Write <code>32767 DLYFRZ !</code> to freeze what is in the loop, and <code>0 DLYFRZ !</code> to let it go.</p>
 </section>
 <section class="chapter" id="playing">
-<h2 id="playing-h"><span class="num">08</span><svg class="px" style="--w:59" viewBox="0 0 59 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM0 6h1v1h-1zM6 1h1v1h-1zM6 2h1v1h-1zM6 3h1v1h-1zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h4v1h-4zM12 5h1v1h-1zM15 5h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 1h1v1h-1zM22 1h1v1h-1zM18 2h1v1h-1zM22 2h1v1h-1zM19 3h1v1h-1zM21 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM25 1h3v1h-3zM26 2h1v1h-1zM26 3h1v1h-1zM26 4h1v1h-1zM26 5h1v1h-1zM25 6h3v1h-3zM30 1h1v1h-1zM33 1h1v1h-1zM30 2h2v1h-2zM33 2h1v1h-1zM30 3h2v1h-2zM33 3h1v1h-1zM30 4h1v1h-1zM32 4h2v1h-2zM30 5h1v1h-1zM32 5h2v1h-2zM30 6h1v1h-1zM33 6h1v1h-1zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM36 3h1v1h-1zM36 4h1v1h-1zM38 4h2v1h-2zM36 5h1v1h-1zM39 5h1v1h-1zM37 6h2v1h-2zM49 1h3v1h-3zM50 2h1v1h-1zM50 3h1v1h-1zM50 4h1v1h-1zM50 5h1v1h-1zM49 6h3v1h-3zM55 1h3v1h-3zM56 2h1v1h-1zM56 3h1v1h-1zM56 4h1v1h-1zM56 5h1v1h-1zM56 6h1v1h-1z"/></svg><span class="sr">Playing it</span></h2>
+<h2 id="playing-h"><span class="num">09</span><svg class="px" style="--w:59" viewBox="0 0 59 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM0 6h1v1h-1zM6 1h1v1h-1zM6 2h1v1h-1zM6 3h1v1h-1zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h4v1h-4zM12 5h1v1h-1zM15 5h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 1h1v1h-1zM22 1h1v1h-1zM18 2h1v1h-1zM22 2h1v1h-1zM19 3h1v1h-1zM21 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM20 6h1v1h-1zM25 1h3v1h-3zM26 2h1v1h-1zM26 3h1v1h-1zM26 4h1v1h-1zM26 5h1v1h-1zM25 6h3v1h-3zM30 1h1v1h-1zM33 1h1v1h-1zM30 2h2v1h-2zM33 2h1v1h-1zM30 3h2v1h-2zM33 3h1v1h-1zM30 4h1v1h-1zM32 4h2v1h-2zM30 5h1v1h-1zM32 5h2v1h-2zM30 6h1v1h-1zM33 6h1v1h-1zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM36 3h1v1h-1zM36 4h1v1h-1zM38 4h2v1h-2zM36 5h1v1h-1zM39 5h1v1h-1zM37 6h2v1h-2zM49 1h3v1h-3zM50 2h1v1h-1zM50 3h1v1h-1zM50 4h1v1h-1zM50 5h1v1h-1zM49 6h3v1h-3zM55 1h3v1h-3zM56 2h1v1h-1zM56 3h1v1h-1zM56 4h1v1h-1zM56 5h1v1h-1zM56 6h1v1h-1z"/></svg><span class="sr">Playing it</span></h2>
 <p>This chapter covers the desktop app: what is on the screen, how to move around it, and which key does what. The handheld has its own chapter. There is no mouse: everything is done from the keyboard, so it works as well on a laptop in a dark room as on a Raspberry Pi's small screen.</p>
+
+<p>Two families of registers belong to this chapter: the ones the outside world writes, and the ones FEZ sends out.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>MP</td><td><code>MP0</code> to <code>MP15</code></td><td>the pots: moved by MIDI controllers, a gamepad's sticks or OSC</td></tr>
+<tr><td>OSC</td><td><code>OSC0</code> to <code>OSC15</code></td><td>writing a number to one sends it to another program</td></tr>
+</table>
 
 <h3 id="window">The window</h3>
 
@@ -1046,7 +1298,9 @@ for step in range(101):
     time.sleep(0.02)
 out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
 
-<p>OSC works on macOS, Linux and the handheld, which reads the same <code>setup.txt</code> (its line is <code>osc 9000</code>; it has no F2 page, so edit the file to change the port). It does not work on Windows yet.</p>
+<p>OSC works on macOS, Linux and the handheld. It does not work on Windows yet.</p>
+
+<div class="handheld">There is no F2 page. The handheld reads the same <code>setup.txt</code>, so to change the port, edit its line <code>osc 9000</code>.</div>
 
 <h3 id="osc-out">Sending OSC</h3>
 
@@ -1075,7 +1329,9 @@ while True:
     value = struct.unpack(">i", packet[16:20])[0]
     print(address, value)</pre>
 
-<p>The handheld has no F2 page. To change where it sends, edit the line <code>oscout 127.0.0.1 9001</code> in <code>setup.txt</code>; a port of 0 turns sending off. Like OSC input, sending does not work on Windows yet.</p>
+<p>Like OSC input, sending does not work on Windows yet.</p>
+
+<div class="handheld">To change where FEZ sends, edit the line <code>oscout 127.0.0.1 9001</code> in <code>setup.txt</code>. A port of 0 turns sending off.</div>
 
 <h3 id="recording">Recording a take</h3>
 
@@ -1123,10 +1379,30 @@ while True:
 <tr><td>F1</td><td>the help page (F1 or Esc closes it)</td></tr>
 <tr><td>F2</td><td>the setup page: audio, MIDI, OSC, pots (F2 or Esc closes it)</td></tr>
 </table>
+
+<h3 id="playing-try">Try it: a drone to play with a controller</h3>
+
+<p>This block makes a drone and lets two pots shape it. With a gamepad plugged in, the left stick moves pots 0 and 1; a MIDI controller works too, once its knobs are mapped to them on the F2 page. Type the block and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez"><code><span class="note">A2</span> <span class="reg">PITCH</span> <span class="op">!</span>
+<span class="num">32767</span> <span class="reg">LPG</span> <span class="op">!</span>               <span class="cmt">\ hold the gate open: a drone</span>
+<span class="num">.75</span> <span class="reg">CXBLEND</span> <span class="op">!</span>
+<span class="num">4000</span> <span class="reg">CUTOFF</span> <span class="op">!</span>
+<span class="reg">MP0</span> <span class="reg">CUTOFF</span> <span class="num">20000</span> <span class="op">ROUTE</span>    <span class="cmt">\ pot 0 opens the filter</span>
+<span class="reg">MP1</span> <span class="reg">FOLD</span> <span class="num">16000</span> <span class="op">ROUTE</span>      <span class="cmt">\ pot 1 adds folding</span>
+<span class="num">8000</span> <span class="reg">DLYMIX</span> <span class="op">!</span>  <span class="num">20000</span> <span class="reg">DLYFB</span> <span class="op">!</span></code></pre>
+
+<p>You should hear a dark, steady A that never stops. Move the left stick from side to side, or turn the first knob, and it grows brighter and darker; move it up and down, or turn the second knob, and it grows harsher as the wavefolder bites. Write <code>0 LPG !</code> to stop the drone.</p>
 </section>
 <section class="chapter" id="handheld">
-<h2 id="handheld-h"><span class="num">09</span><svg class="px" style="--w:71" viewBox="0 0 71 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h1v1h-1zM27 1h1v1h-1zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h4v1h-4zM24 4h1v1h-1zM27 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM24 6h1v1h-1zM27 6h1v1h-1zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h4v1h-4zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h1v1h-1zM39 1h1v1h-1zM36 2h2v1h-2zM39 2h1v1h-1zM36 3h2v1h-2zM39 3h1v1h-1zM36 4h1v1h-1zM38 4h2v1h-2zM36 5h1v1h-1zM38 5h2v1h-2zM36 6h1v1h-1zM39 6h1v1h-1zM42 1h3v1h-3zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM42 4h1v1h-1zM45 4h1v1h-1zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h3v1h-3zM48 1h1v1h-1zM51 1h1v1h-1zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h4v1h-4zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM48 6h1v1h-1zM51 6h1v1h-1zM54 1h4v1h-4zM54 2h1v1h-1zM54 3h3v1h-3zM54 4h1v1h-1zM54 5h1v1h-1zM54 6h4v1h-4zM60 1h1v1h-1zM60 2h1v1h-1zM60 3h1v1h-1zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM66 1h3v1h-3zM66 2h1v1h-1zM69 2h1v1h-1zM66 3h1v1h-1zM69 3h1v1h-1zM66 4h1v1h-1zM69 4h1v1h-1zM66 5h1v1h-1zM69 5h1v1h-1zM66 6h3v1h-3z"/></svg><span class="sr">The handheld</span></h2>
+<h2 id="handheld-h"><span class="num">10</span><svg class="px" style="--w:71" viewBox="0 0 71 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h1v1h-1zM27 1h1v1h-1zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h4v1h-4zM24 4h1v1h-1zM27 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM24 6h1v1h-1zM27 6h1v1h-1zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h4v1h-4zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h1v1h-1zM39 1h1v1h-1zM36 2h2v1h-2zM39 2h1v1h-1zM36 3h2v1h-2zM39 3h1v1h-1zM36 4h1v1h-1zM38 4h2v1h-2zM36 5h1v1h-1zM38 5h2v1h-2zM36 6h1v1h-1zM39 6h1v1h-1zM42 1h3v1h-3zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM42 4h1v1h-1zM45 4h1v1h-1zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h3v1h-3zM48 1h1v1h-1zM51 1h1v1h-1zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h4v1h-4zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM48 6h1v1h-1zM51 6h1v1h-1zM54 1h4v1h-4zM54 2h1v1h-1zM54 3h3v1h-3zM54 4h1v1h-1zM54 5h1v1h-1zM54 6h4v1h-4zM60 1h1v1h-1zM60 2h1v1h-1zM60 3h1v1h-1zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM66 1h3v1h-3zM66 2h1v1h-1zM69 2h1v1h-1zM66 3h1v1h-1zM69 3h1v1h-1zM66 4h1v1h-1zM69 4h1v1h-1zM66 5h1v1h-1zM69 5h1v1h-1zM66 6h3v1h-3z"/></svg><span class="sr">The handheld</span></h2>
 <p>FEZ runs on the TrimUI Brick, a pocket game console with a 1024 by 768 screen, a d-pad, four face buttons, four shoulder buttons and no keyboard. It is the same program: the buttons stand in for the desktop's keys, so everything in the other chapters is there. This chapter covers how the buttons map, and how to put FEZ on the device.</p>
+
+<p>The handheld has one family of registers of its own, for the STICKS screen.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>STK</td><td><code>STKTYPE</code>, <code>STKSCALE</code>, <code>STKROOT</code>, <code>STKMODE</code>, <code>STKSWELL</code></td><td>which notes the left stick plays, and how they sound</td></tr>
+</table>
 
 <p>The picture is drawn at 256 by 192 and scaled up four times, and shows one screen at a time instead of tiles. On another handheld, FEZ scales by the largest whole number that leaves at least 256 by 192 and uses the rest for more room: 720 by 480 becomes 360 by 240 at twice the size. The face buttons are laid out as on a Nintendo pad: <b>A</b> is the right one, <b>B</b> the bottom, <b>X</b> the top and <b>Y</b> the left.</p>
 
@@ -1273,7 +1549,7 @@ while True:
 
 <p>In the editor each word of the block is drawn as a <b>chip</b>, a small box in the word's text colour (operations amber, registers cyan, notes green, numbers white, comments dim). The cursor is either on a chip, which then glows amber, or in a <b>gap</b> between two chips, where it is a thin amber bar. The start of a line is a gap too. <b>Left</b> and <b>Right</b> step chip, gap, chip, gap, so the cursor never falls inside a word; <b>Up</b> and <b>Down</b> go to the nearest chip or gap on the row above or below. The bottom line explains the word under the cursor. In a gap, <b>A</b> opens the palette and the word you pick is added there. On a chip, <b>A</b> opens the palette at that word, and the word you pick replaces it; the palette closes and the cursor waits in the gap after it, ready for the next word. <b>B</b> deletes the chip (all of it, never half a number), or in a gap the chip on its left; at the start of a line it joins the line to the one above. A chip that will not compile is outlined red.</p>
 
-<p>On the <b>NUMS</b> page, <b>Left</b> and <b>Right</b> pick a digit and <b>Up</b> and <b>Down</b> turn it, as the arrows over and under each digit show (hold them to repeat). Each digit turns on its own, like a wheel of a combination lock: 9 goes round to 0 without changing the digit to its left. <b>A</b> puts the number in. On the left are common numbers (0, 1, 2, 100, 1000, 4096, 16384 and 32767) and, furthest left, common fractions (<code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>). <b>Left</b> past the first digit moves into them, <b>Up</b> and <b>Down</b> pick one, and <b>Right</b> goes back. <b>A</b> puts the chosen one in and its value onto the dial, to turn from there. A fraction goes into the code as written, so it reads <code>.5</code>, not 16384. When the selected chip is a number, <b>A</b> in the editor opens the palette straight on this page with that number on the dial; turn it and <b>A</b> puts the new number in place of the old (the status bar says "A replace"). In a gap, <b>A</b> adds a new number instead. To put some other word in place of a number, switch page with <b>L2</b> or <b>R2</b> as usual.</p>
+<p>On the <b>NUMS</b> page, <b>Left</b> and <b>Right</b> pick a digit and <b>Up</b> and <b>Down</b> turn it, as the arrows over and under each digit show (hold them to repeat). Each digit turns on its own, like a wheel of a combination lock: 9 goes round to 0 without changing the digit to its left. <b>A</b> puts the number in. On the left are common numbers (0, 1, 2, 100, 1000, 4096, 16384 and 32767) and, furthest left, common fractions (<code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>). <b>Left</b> past the first digit moves into them, <b>Up</b> and <b>Down</b> pick one, and <b>Right</b> goes back. <b>A</b> puts the chosen one in and its value onto the dial, to turn from there. A fraction goes into the code as written, so it reads <code>.5</code>, not 16384. Any other fraction, and any hexadecimal number, must be entered in decimal: 3277 for <code>.1</code>, and 32597 for <code>0x7F55</code>. A patch written on a computer keeps its hexadecimal and fractions on the handheld. When the selected chip is a number, <b>A</b> in the editor opens the palette straight on this page with that number on the dial; turn it and <b>A</b> puts the new number in place of the old (the status bar says "A replace"). In a gap, <b>A</b> adds a new number instead. To put some other word in place of a number, switch page with <b>L2</b> or <b>R2</b> as usual.</p>
 
 <p>To look a word up, choose <b>Reference</b> in the editor's Menu. It opens the same palette, taller, with the highlighted word's help underneath: its stack picture and what it does, or what a register is for. A long description scrolls by itself. <b>A</b> still puts the word in, and <b>B</b> closes it.</p>
 
@@ -1355,9 +1631,27 @@ while True:
 <p>On a tablet a gamepad's buttons work as labelled, so the tablet's menu has no <b>Swap A/B and X/Y</b> box. A keyboard works too: from the first key pressed until the next touch, the editor uses the desktop's keys and character cursor, and the hints name keys. The on-screen keyboard is never shown. <b>F1</b> opens the help page and <b>F2</b> the setup page. Without a keyboard, open the setup page from the menu and work its tabs, rows and values from the deck. It leaves out the text size and starting layout, which the tablet sets itself. To name a patch, use the letter picker from the deck's buttons.</p>
 
 <p>Long-press help is not there yet, and other gaps will show as people use it.</p>
+
+<h3 id="handheld-try">Try it: swelling notes and a drone on a button</h3>
+
+<p>This patch sets up the STICKS screen and gives button <b>A</b> a job. Build block 0 with the palette, then run it once: open the palette with <b>A</b> and choose run the block once on the editor's own tab.</p>
+
+<pre class="fez"><code><span class="num">1</span> <span class="reg">STKTYPE</span> <span class="op">!</span>          <span class="cmt">\ colours</span>
+<span class="num">10</span> <span class="reg">STKSCALE</span> <span class="op">!</span>        <span class="cmt">\ colour 10, the minor pentatonic</span>
+<span class="note">D3</span> <span class="reg">STKROOT</span> <span class="op">!</span>         <span class="cmt">\ straight up plays D3</span>
+<span class="num">1</span> <span class="reg">STKMODE</span> <span class="op">!</span>          <span class="cmt">\ swell: push further for louder</span>
+<span class="num">32767</span> <span class="reg">SPRTYPE</span> <span class="op">!</span>  <span class="num">26000</span> <span class="reg">SPRDEC</span> <span class="op">!</span>  <span class="num">14000</span> <span class="reg">SPRMIX</span> <span class="op">!</span>
+<span class="note">C2</span> <span class="reg">MDPITCH</span> <span class="op">!</span>  <span class="num">6000</span> <span class="reg">MDCUT</span> <span class="op">!</span>
+<span class="num">1</span> <span class="reg">BP1</span> <span class="op">!</span>              <span class="cmt">\ button A, pulser 0, runs block 1</span></code></pre>
+
+<p>Then build block 1 and press <b>X</b> to apply it:</p>
+
+<pre class="fez"><code><span class="num">0</span> <span class="num">16000</span> <span class="reg">MDLVL</span> <span class="op">@</span> <span class="num">0</span> <span class="op">=</span> <span class="op">?</span> <span class="reg">MDLVL</span> <span class="op">!</span>   <span class="cmt">\ the drone: on if it was off, off if it was on</span></code></pre>
+
+<p>Go to the STICKS screen. You should hear nothing until you push the left stick; then a note of D minor pentatonic swells in, louder the further you push, and fades as the stick springs back. Turning the stick while it is pushed glides through the scale. Press <b>A</b> and a low C drone comes in under the notes; press it again and it stops.</p>
 </section>
 <section class="chapter" id="patches">
-<h2 id="patches-h"><span class="num">10</span><svg class="px" style="--w:41" viewBox="0 0 41 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM0 6h1v1h-1zM7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h4v1h-4zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM13 1h3v1h-3zM14 2h1v1h-1zM14 3h1v1h-1zM14 4h1v1h-1zM14 5h1v1h-1zM14 6h1v1h-1zM19 1h2v1h-2zM18 2h1v1h-1zM21 2h1v1h-1zM18 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM19 6h2v1h-2zM24 1h1v1h-1zM27 1h1v1h-1zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h4v1h-4zM24 4h1v1h-1zM27 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM24 6h1v1h-1zM27 6h1v1h-1zM30 1h4v1h-4zM30 2h1v1h-1zM30 3h3v1h-3zM30 4h1v1h-1zM30 5h1v1h-1zM30 6h4v1h-4zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM37 3h1v1h-1zM38 4h1v1h-1zM36 5h1v1h-1zM39 5h1v1h-1zM37 6h2v1h-2z"/></svg><span class="sr">Patches</span></h2>
+<h2 id="patches-h"><span class="num">11</span><svg class="px" style="--w:41" viewBox="0 0 41 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM0 6h1v1h-1zM7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h4v1h-4zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM13 1h3v1h-3zM14 2h1v1h-1zM14 3h1v1h-1zM14 4h1v1h-1zM14 5h1v1h-1zM14 6h1v1h-1zM19 1h2v1h-2zM18 2h1v1h-1zM21 2h1v1h-1zM18 3h1v1h-1zM18 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM19 6h2v1h-2zM24 1h1v1h-1zM27 1h1v1h-1zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h4v1h-4zM24 4h1v1h-1zM27 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM24 6h1v1h-1zM27 6h1v1h-1zM30 1h4v1h-4zM30 2h1v1h-1zM30 3h3v1h-3zM30 4h1v1h-1zM30 5h1v1h-1zM30 6h4v1h-4zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM37 3h1v1h-1zM38 4h1v1h-1zM36 5h1v1h-1zM39 5h1v1h-1zM37 6h2v1h-2z"/></svg><span class="sr">Patches</span></h2>
 <p>A <b>patch</b> is the whole state of FEZ at one moment: every register, the sixteen blocks, the four pulsers, the matrix routes and the devices' settings. Loading a patch replaces all of it, and empties the buffer, the delay, the spring and the compressor, so that nothing from the last patch rings on.</p>
 
 <h3 id="using">Loading, saving and sharing</h3>
@@ -1372,7 +1666,7 @@ while True:
 
 <p>A patch is a plain text file, named after the patch with the ending <code>.fez</code>. You can read it, edit it in any text editor, keep it in version control or mail it to a friend. Here is its shape, with comments added:</p>
 
-<pre>FEZ PATCH 1
+<pre>FEZ PATCH 6                 the format version
 name Deep Loop
 desc Frippertronics at ambient speed...
 listen Soft notes that return minutes later
@@ -1406,9 +1700,53 @@ block 0                     its code; lines start "> "
 </ol>
 
 <p>For a patch that plays itself for an hour, build it as Deep Loop does: few notes, long envelopes, and the delay doing most of the work.</p>
+
+<h3 id="patches-try">Try it: the tutorial's patch as a file</h3>
+
+<p>Here is the patch from <a href="#tutorial">A first patch</a>, as <b>Ctrl+S</b> writes it. The <code>PITCH</code> line holds whichever note was playing when you saved. Copy it into a file named <code>first.fez</code> in <code>~/FEZ/patches/</code> and it appears under MY PATCHES, or open it with <code>fez first.fez</code>.</p>
+
+<pre>FEZ PATCH 6
+name First Patch
+desc The patch from the tutorial
+listen Notes from C major pentatonic, two a second, with a swaying filter and an echo
+level 16384
+pulser 0 on 1 rate 120
+pulser 1 on 0 rate 120
+pulser 2 on 0 rate 120
+pulser 3 on 0 rate 120
+reg PITCH 12288
+reg CUTOFF 20000
+reg REL 26000
+reg LFORATE 16000
+reg CXBLEND 24576
+reg DLYTIME 1622
+reg DLYFB 16000
+reg DLYMIX 12000
+reg BP1 1
+route LFO CUTOFF 8000
+ca 30 10836 0 4
+lz 8000 15291 4
+block 0
+> C3 PITCH !          \ the note: the C below middle C
+> .75 CXBLEND !       \ mostly the shaped wave, which is brighter than the sine
+> 20000 CUTOFF !      \ fairly bright while the note sounds
+> 26000 REL !         \ a tail of about a second
+> 1 GATE !            \ play it
+block 1
+> 8 RND 4 SCALE C3 + PITCH !
+> 1 GATE !
+block 2
+> LFO CUTOFF 8000 ROUTE   \ the LFO sways the brightness
+> 16000 LFORATE !         \ slowly
+> 1622 DLYTIME !          \ an echo 0.6 seconds later
+> 16000 DLYFB !           \ a few repeats
+> 12000 DLYMIX !          \ the echoes under the notes</pre>
+
+<p>Load it and you should hear the tutorial's tune at once, since pulser 0 is saved switched on. Every register the blocks set is in the file too, so blocks 0 and 2 need not run again. Change a number in the file, such as the rate on the pulser line, and load it again to hear the difference.</p>
 </section>
+<p class="part">Look it up</p>
 <section class="chapter" id="examples">
-<h2 id="examples-h"><span class="num">11</span><svg class="px" style="--w:113" viewBox="0 0 113 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h4v1h-4zM24 2h1v1h-1zM24 3h3v1h-3zM24 4h1v1h-1zM24 5h1v1h-1zM24 6h4v1h-4zM30 1h1v1h-1zM33 1h1v1h-1zM30 2h1v1h-1zM33 2h1v1h-1zM31 3h2v1h-2zM31 4h2v1h-2zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM36 3h1v1h-1zM39 3h1v1h-1zM36 4h4v1h-4zM36 5h1v1h-1zM39 5h1v1h-1zM36 6h1v1h-1zM39 6h1v1h-1zM42 1h1v1h-1zM45 1h1v1h-1zM42 2h4v1h-4zM42 3h4v1h-4zM42 4h1v1h-1zM45 4h1v1h-1zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h1v1h-1zM45 6h1v1h-1zM48 1h3v1h-3zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h3v1h-3zM48 5h1v1h-1zM48 6h1v1h-1zM54 1h1v1h-1zM54 2h1v1h-1zM54 3h1v1h-1zM54 4h1v1h-1zM54 5h1v1h-1zM54 6h4v1h-4zM60 1h4v1h-4zM60 2h1v1h-1zM60 3h3v1h-3zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM72 1h3v1h-3zM72 2h1v1h-1zM75 2h1v1h-1zM72 3h1v1h-1zM75 3h1v1h-1zM72 4h3v1h-3zM72 5h1v1h-1zM72 6h1v1h-1zM79 1h2v1h-2zM78 2h1v1h-1zM81 2h1v1h-1zM78 3h1v1h-1zM81 3h1v1h-1zM78 4h4v1h-4zM78 5h1v1h-1zM81 5h1v1h-1zM78 6h1v1h-1zM81 6h1v1h-1zM85 1h3v1h-3zM86 2h1v1h-1zM86 3h1v1h-1zM86 4h1v1h-1zM86 5h1v1h-1zM86 6h1v1h-1zM91 1h2v1h-2zM90 2h1v1h-1zM93 2h1v1h-1zM90 3h1v1h-1zM90 4h1v1h-1zM90 5h1v1h-1zM93 5h1v1h-1zM91 6h2v1h-2zM96 1h1v1h-1zM99 1h1v1h-1zM96 2h1v1h-1zM99 2h1v1h-1zM96 3h4v1h-4zM96 4h1v1h-1zM99 4h1v1h-1zM96 5h1v1h-1zM99 5h1v1h-1zM96 6h1v1h-1zM99 6h1v1h-1zM102 1h4v1h-4zM102 2h1v1h-1zM102 3h3v1h-3zM102 4h1v1h-1zM102 5h1v1h-1zM102 6h4v1h-4zM109 1h2v1h-2zM108 2h1v1h-1zM111 2h1v1h-1zM109 3h1v1h-1zM110 4h1v1h-1zM108 5h1v1h-1zM111 5h1v1h-1zM109 6h2v1h-2z"/></svg><span class="sr">The example patches</span></h2>
+<h2 id="examples-h"><span class="num">12</span><svg class="px" style="--w:113" viewBox="0 0 113 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h4v1h-4zM24 2h1v1h-1zM24 3h3v1h-3zM24 4h1v1h-1zM24 5h1v1h-1zM24 6h4v1h-4zM30 1h1v1h-1zM33 1h1v1h-1zM30 2h1v1h-1zM33 2h1v1h-1zM31 3h2v1h-2zM31 4h2v1h-2zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM37 1h2v1h-2zM36 2h1v1h-1zM39 2h1v1h-1zM36 3h1v1h-1zM39 3h1v1h-1zM36 4h4v1h-4zM36 5h1v1h-1zM39 5h1v1h-1zM36 6h1v1h-1zM39 6h1v1h-1zM42 1h1v1h-1zM45 1h1v1h-1zM42 2h4v1h-4zM42 3h4v1h-4zM42 4h1v1h-1zM45 4h1v1h-1zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h1v1h-1zM45 6h1v1h-1zM48 1h3v1h-3zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h3v1h-3zM48 5h1v1h-1zM48 6h1v1h-1zM54 1h1v1h-1zM54 2h1v1h-1zM54 3h1v1h-1zM54 4h1v1h-1zM54 5h1v1h-1zM54 6h4v1h-4zM60 1h4v1h-4zM60 2h1v1h-1zM60 3h3v1h-3zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM72 1h3v1h-3zM72 2h1v1h-1zM75 2h1v1h-1zM72 3h1v1h-1zM75 3h1v1h-1zM72 4h3v1h-3zM72 5h1v1h-1zM72 6h1v1h-1zM79 1h2v1h-2zM78 2h1v1h-1zM81 2h1v1h-1zM78 3h1v1h-1zM81 3h1v1h-1zM78 4h4v1h-4zM78 5h1v1h-1zM81 5h1v1h-1zM78 6h1v1h-1zM81 6h1v1h-1zM85 1h3v1h-3zM86 2h1v1h-1zM86 3h1v1h-1zM86 4h1v1h-1zM86 5h1v1h-1zM86 6h1v1h-1zM91 1h2v1h-2zM90 2h1v1h-1zM93 2h1v1h-1zM90 3h1v1h-1zM90 4h1v1h-1zM90 5h1v1h-1zM93 5h1v1h-1zM91 6h2v1h-2zM96 1h1v1h-1zM99 1h1v1h-1zM96 2h1v1h-1zM99 2h1v1h-1zM96 3h4v1h-4zM96 4h1v1h-1zM99 4h1v1h-1zM96 5h1v1h-1zM99 5h1v1h-1zM96 6h1v1h-1zM99 6h1v1h-1zM102 1h4v1h-4zM102 2h1v1h-1zM102 3h3v1h-3zM102 4h1v1h-1zM102 5h1v1h-1zM102 6h4v1h-4zM109 1h2v1h-2zM108 2h1v1h-1zM111 2h1v1h-1zM109 3h1v1h-1zM110 4h1v1h-1zM108 5h1v1h-1zM111 5h1v1h-1zM109 6h2v1h-2z"/></svg><span class="sr">The example patches</span></h2>
 <p>FEZ comes with twelve patches, built in and listed under EXAMPLES on the PATCHES tab. Each one is meant to show something. Load one, listen, then open the editor and read its blocks. This chapter lists them and takes three apart.</p>
 
 <h3 id="the-twelve">The twelve</h3>
@@ -1537,8 +1875,140 @@ block 0                     its code; lines start "> "
 
 <p>One time in four it picks a new input level for the delay, from 6000 to 21999, so the loop slowly swells and thins.</p>
 </section>
+<section class="chapter" id="glossary">
+<h2 id="glossary-h"><span class="num">13</span><svg class="px" style="--w:47" viewBox="0 0 47 8" aria-hidden="true" focusable="false"><path d="M1 1h2v1h-2zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM0 4h1v1h-1zM2 4h2v1h-2zM0 5h1v1h-1zM3 5h1v1h-1zM1 6h2v1h-2zM6 1h1v1h-1zM6 2h1v1h-1zM6 3h1v1h-1zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h1v1h-1zM15 4h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM13 6h2v1h-2zM19 1h2v1h-2zM18 2h1v1h-1zM21 2h1v1h-1zM19 3h1v1h-1zM20 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM19 6h2v1h-2zM25 1h2v1h-2zM24 2h1v1h-1zM27 2h1v1h-1zM25 3h1v1h-1zM26 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM25 6h2v1h-2zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h4v1h-4zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h3v1h-3zM36 2h1v1h-1zM39 2h1v1h-1zM36 3h1v1h-1zM39 3h1v1h-1zM36 4h3v1h-3zM36 5h1v1h-1zM39 5h1v1h-1zM36 6h1v1h-1zM39 6h1v1h-1zM42 1h1v1h-1zM46 1h1v1h-1zM42 2h1v1h-1zM46 2h1v1h-1zM43 3h1v1h-1zM45 3h1v1h-1zM44 4h1v1h-1zM44 5h1v1h-1zM44 6h1v1h-1z"/></svg><span class="sr">Glossary</span></h2>
+<p>Each term is explained in a line or two, with a link to the place in the manual that explains it in full.</p>
+
+<dl class="gloss">
+  <dt>Apply</dt>
+  <dd>To compile a block and swap it in, so that it runs from now on. <b>Ctrl+Enter</b> applies the block in the editor, and <b>Ctrl+R</b> applies it and runs it once. Until you apply, what you type changes nothing. See <a href="#edit">Write a line</a>.</dd>
+
+  <dt>Block</dt>
+  <dd>One of the sixteen short programs a patch holds, each up to 128 slots long. A block does nothing until something runs it, and then it goes once from top to bottom. See <a href="#blocks">Blocks and ticks</a>.</dd>
+
+  <dt>Buffer</dt>
+  <dd>A ring of recorded sound, up to 30 seconds long. A write head records into it, and eight read voices play from it. See <a href="#buffer">the buffer</a>.</dd>
+
+  <dt>Colour</dt>
+  <dd>One of sixteen five-note scales tuned in pure ratios, numbered 0 to 15. The word <code>COLOUR</code> gives their notes, and the keyboard and the handheld's STICKS screen can play them. Colour 10 is the minor pentatonic. See <a href="#words">the word reference</a>.</dd>
+
+  <dt>Device</dt>
+  <dd>A small machine inside FEZ that makes numbers by itself: the cellular automaton, the Lorenz attractor, the quantiser, the Turing machine and the keyboard. Devices write registers and can fire pulsers, but make no sound of their own. See <a href="#devices">Devices</a>.</dd>
+
+  <dt>Effective value</dt>
+  <dd>A register's own value plus whatever the matrix adds to it. The sound reads the effective value, while the register keeps the number you wrote. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Envelope</dt>
+  <dd>The rise and fall of loudness each time the gate fires, set by <code>ATK</code> and <code>REL</code>. It is also a matrix source, <code>ENV</code>. See <a href="#voice-path">the voice</a>.</dd>
+
+  <dt>Fault</dt>
+  <dd>A mistake caught while a block runs, such as taking from an empty stack. Some faults halt the block; others, such as dividing by zero, let it carry on. See <a href="#faults">When something goes wrong</a>.</dd>
+
+  <dt>Feedback</dt>
+  <dd>How much of an effect's output goes back into it. More feedback means echoes that last longer. See <a href="#delay">the tape delay</a>.</dd>
+
+  <dt>Flag</dt>
+  <dd>A number used as true or false: 0 is false, and anything else is true. Comparisons such as <code>&lt;</code> leave 1 or 0, and <code>JZ</code>, <code>JNZ</code>, <code>?</code> and <code>SKIP</code> test one. See <a href="#flow">Making decisions and loops</a>.</dd>
+
+  <dt>Fraction</dt>
+  <dd>A number written with a point, such as <code>.5</code>. It is stored as that share of 32768, so <code>.5</code> is 16384. See <a href="#numbers">Numbers</a>.</dd>
+
+  <dt>Gate</dt>
+  <dd>The on-switch of a note. Writing any number but 0 to <code>GATE</code> lights the lamp of the lowpass gate and starts the envelope. See <a href="#voice-path">the voice</a>.</dd>
+
+  <dt>Grain</dt>
+  <dd>A short snippet of the buffer played by a read voice, faded in and out so that it does not click. Many grains close together make a cloud of sound. See <a href="#buffer">the buffer</a>.</dd>
+
+  <dt>Halt</dt>
+  <dd>What happens to a block after a fault that stops it: it does not run again until you apply it again. The editor shows <code>HALTED</code> in red. See <a href="#faults">When something goes wrong</a>.</dd>
+
+  <dt>Label</dt>
+  <dd>A numbered place in a block that a jump can go to. <code>3 L</code> marks label 3, and <code>3 JMP</code> jumps there. See <a href="#flow">Making decisions and loops</a>.</dd>
+
+  <dt>LFO</dt>
+  <dd>A low-frequency oscillator: a slow wave, from one sway every 100 seconds to 20 a second (<code>LFORATE</code>). It is a matrix source, used to make a setting sway. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Lowpass gate</dt>
+  <dd>A filter and a volume control in one, driven by the same signal, so a note that fades also grows duller. It gives the voice its struck sound. See <a href="#voice-path">the voice</a>.</dd>
+
+  <dt>Mask</dt>
+  <dd>A number whose binary digits are separate on-off switches, bit 0 for the first thing, bit 1 for the second, and so on. <code>BP0</code>, which says which pulsers run block 0, is a mask: 1 is pulser 0, 2 is pulser 1, and 3 is both. See <a href="#pulsers">Pulsers</a>.</dd>
+
+  <dt>Matrix</dt>
+  <dd>The modulation matrix: up to 16 routes, each adding a changing source to a register. It is set on the MATRIX tab or with the word <code>ROUTE</code>. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Mod voice</dt>
+  <dd>FEZ's second sound source: the mod oscillator and noise through a ladder filter. It is never gated, so it suits drones and sweeps, and it is silent until <code>MDLVL</code> is raised. See <a href="#mod-voice">the mod voice</a>.</dd>
+
+  <dt>Patch</dt>
+  <dd>A whole setup of FEZ: its blocks, the registers that differ from the defaults, the routes and the pulsers. A patch is saved as a plain text file ending in <code>.fez</code>. See <a href="#patches">Patches</a>.</dd>
+
+  <dt>Pitch units</dt>
+  <dd>How FEZ writes a note as a number: 256 to a semitone, so an octave is 3072 and middle C (C4) is 15360. See <a href="#pitch">Pitch</a>.</dd>
+
+  <dt>Pot</dt>
+  <dd>One of the sixteen registers <code>MP0</code> to <code>MP15</code>, moved from outside: by a MIDI controller, a gamepad's sticks, the handheld's sticks or another program. They are matrix sources. See <a href="#setup">Sound output, MIDI and OSC</a>.</dd>
+
+  <dt>Pulser</dt>
+  <dd>One of the four clocks, numbered 0 to 3, each firing at its own rate in pulses a minute. A pulser runs the blocks and devices wired to it. See <a href="#pulsers">Pulsers</a>.</dd>
+
+  <dt>Quantise</dt>
+  <dd>To round to the nearest allowed value. The quantiser rounds the pitch the voice plays to the nearest note of a scale. See <a href="#quantiser">the quantiser</a>.</dd>
+
+  <dt>Read voice</dt>
+  <dd>One of the eight players that read the buffer. A read voice plays all the time, or plays short grains. See <a href="#buffer">the buffer</a>.</dd>
+
+  <dt>Register</dt>
+  <dd>A named number that part of FEZ reads, such as <code>CUTOFF</code> or <code>PITCH</code>. <code>@</code> reads one and <code>!</code> writes one. See <a href="#language-registers">Registers</a>, and every register is listed in <a href="#registers">the register reference</a>.</dd>
+
+  <dt>Route</dt>
+  <dd>One connection in the matrix: a source, a destination register and a weight. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Saturating</dt>
+  <dd>Sticking at the ends instead of wrapping round. Every number in FEZ stops at -32768 and 32767, and every register at its own limits. See <a href="#saturation">Numbers stop at the ends</a>.</dd>
+
+  <dt>Scratch register</dt>
+  <dd>A register kept for blocks' own use. <code>S0</code> to <code>S15</code> are shared by every block, and <code>P0</code> to <code>P15</code> are private, one set for each block. See <a href="#language-registers">Registers</a>.</dd>
+
+  <dt>Slew</dt>
+  <dd>Smoothing that turns a jump into a glide. <code>CV0</code> to <code>CV3</code> are slewed into <code>SLO0</code> to <code>SLO3</code>. See <a href="#slew">Slew</a>.</dd>
+
+  <dt>Slot</dt>
+  <dd>One place in a block's memory. Every token takes exactly one, and a block has 128. See <a href="#tokens">Tokens and slots</a>.</dd>
+
+  <dt>Source</dt>
+  <dd>Something that changes over time and that a route can read, such as the LFO, the envelope or a pot. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Stack</dt>
+  <dd>The pile of numbers that words take from and leave their answers on, newest on top. It holds 16. See <a href="#stack">the stack</a>.</dd>
+
+  <dt>Stack picture</dt>
+  <dd>A drawing of what a word does to the stack, such as <span class="stack">( a b -- a-b )</span>: what it takes on the left of the dashes, what it leaves on the right, and the top of the stack on the right. See <a href="#stack">the stack</a>.</dd>
+
+  <dt>Swell</dt>
+  <dd>Holding the lowpass gate open by hand, so a note grows louder and brighter the longer a key is held or the further a stick is pushed. See <a href="#keyboard">the keyboard</a>.</dd>
+
+  <dt>Tap</dt>
+  <dd>A read voice that sits a fixed distance behind the buffer's write head, which makes it a delay. See <a href="#buffer">the buffer</a>.</dd>
+
+  <dt>Tick</dt>
+  <dd>FEZ's step of time, five milliseconds, so 200 a second. In each tick the pulsers that are due fire, their blocks run, and the sound reads the registers. See <a href="#blocks">Blocks and ticks</a>.</dd>
+
+  <dt>Token</dt>
+  <dd>One item of a program, separated from the next by a space: a number, a note name, a register name or a word. See <a href="#tokens">Tokens and slots</a>.</dd>
+
+  <dt>Weight</dt>
+  <dd>How much of a source a route adds. 32767 adds the whole source, 16384 half, and a negative weight turns the source upside down. See <a href="#matrix">the matrix</a>.</dd>
+
+  <dt>Word</dt>
+  <dd>One of the language's 48 commands, such as <code>DUP</code>, <code>+</code> or <code>ROUTE</code>. Each is listed with its stack picture in <a href="#words">the word reference</a>.</dd>
+
+  <dt>Write head</dt>
+  <dd>The point in the buffer where new sound is recorded. When it reaches the end it wraps round and records over the oldest sound. See <a href="#buffer">the buffer</a>.</dd>
+</dl>
+</section>
 <section class="chapter" id="words">
-<h2 id="words-h"><span class="num">12</span><svg class="px" style="--w:83" viewBox="0 0 83 8" aria-hidden="true" focusable="false"><path d="M0 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h4v1h-4zM0 5h4v1h-4zM0 6h1v1h-1zM3 6h1v1h-1zM7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM7 6h2v1h-2zM12 1h3v1h-3zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h3v1h-3zM12 5h1v1h-1zM15 5h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 1h3v1h-3zM18 2h1v1h-1zM21 2h1v1h-1zM18 3h1v1h-1zM21 3h1v1h-1zM18 4h1v1h-1zM21 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM18 6h3v1h-3zM30 1h3v1h-3zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h3v1h-3zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h4v1h-4zM36 2h1v1h-1zM36 3h3v1h-3zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4zM42 1h4v1h-4zM42 2h1v1h-1zM42 3h3v1h-3zM42 4h1v1h-1zM42 5h1v1h-1zM42 6h1v1h-1zM48 1h4v1h-4zM48 2h1v1h-1zM48 3h3v1h-3zM48 4h1v1h-1zM48 5h1v1h-1zM48 6h4v1h-4zM54 1h3v1h-3zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h3v1h-3zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM60 1h4v1h-4zM60 2h1v1h-1zM60 3h3v1h-3zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM66 1h1v1h-1zM69 1h1v1h-1zM66 2h2v1h-2zM69 2h1v1h-1zM66 3h2v1h-2zM69 3h1v1h-1zM66 4h1v1h-1zM68 4h2v1h-2zM66 5h1v1h-1zM68 5h2v1h-2zM66 6h1v1h-1zM69 6h1v1h-1zM73 1h2v1h-2zM72 2h1v1h-1zM75 2h1v1h-1zM72 3h1v1h-1zM72 4h1v1h-1zM72 5h1v1h-1zM75 5h1v1h-1zM73 6h2v1h-2zM78 1h4v1h-4zM78 2h1v1h-1zM78 3h3v1h-3zM78 4h1v1h-1zM78 5h1v1h-1zM78 6h4v1h-4z"/></svg><span class="sr">Word reference</span></h2>
+<h2 id="words-h"><span class="num">14</span><svg class="px" style="--w:83" viewBox="0 0 83 8" aria-hidden="true" focusable="false"><path d="M0 1h1v1h-1zM3 1h1v1h-1zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h4v1h-4zM0 5h4v1h-4zM0 6h1v1h-1zM3 6h1v1h-1zM7 1h2v1h-2zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM7 6h2v1h-2zM12 1h3v1h-3zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h3v1h-3zM12 5h1v1h-1zM15 5h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 1h3v1h-3zM18 2h1v1h-1zM21 2h1v1h-1zM18 3h1v1h-1zM21 3h1v1h-1zM18 4h1v1h-1zM21 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM18 6h3v1h-3zM30 1h3v1h-3zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h3v1h-3zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h4v1h-4zM36 2h1v1h-1zM36 3h3v1h-3zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4zM42 1h4v1h-4zM42 2h1v1h-1zM42 3h3v1h-3zM42 4h1v1h-1zM42 5h1v1h-1zM42 6h1v1h-1zM48 1h4v1h-4zM48 2h1v1h-1zM48 3h3v1h-3zM48 4h1v1h-1zM48 5h1v1h-1zM48 6h4v1h-4zM54 1h3v1h-3zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h3v1h-3zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM60 1h4v1h-4zM60 2h1v1h-1zM60 3h3v1h-3zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM66 1h1v1h-1zM69 1h1v1h-1zM66 2h2v1h-2zM69 2h1v1h-1zM66 3h2v1h-2zM69 3h1v1h-1zM66 4h1v1h-1zM68 4h2v1h-2zM66 5h1v1h-1zM68 5h2v1h-2zM66 6h1v1h-1zM69 6h1v1h-1zM73 1h2v1h-2zM72 2h1v1h-1zM75 2h1v1h-1zM72 3h1v1h-1zM72 4h1v1h-1zM72 5h1v1h-1zM75 5h1v1h-1zM73 6h2v1h-2zM78 1h4v1h-4zM78 2h1v1h-1zM78 3h3v1h-3zM78 4h1v1h-1zM78 5h1v1h-1zM78 6h4v1h-4z"/></svg><span class="sr">Word reference</span></h2>
 <p>Every word of the language, with its stack picture. The top of the stack is on the right: <code>( a b -- c )</code> means <code>b</code> was on top, and <code>c</code> is left in place of both. Numbers are 16 bit and signed, and a result that goes past the ends sticks there instead of wrapping (see <a href="#saturation">Numbers stop at the ends</a>; the bit words are the exception). Pitches are numbers too, 256 to a semitone: see <a href="#pitch">Pitch</a>.</p>
 <div class="ref ref-row" id="w-DUP"><span class="name">DUP</span><span class="stack">( a -- a a )</span><p>Copy the top number.</p></div>
 <div class="ref ref-row" id="w-DROP"><span class="name">DROP</span><span class="stack">( a -- )</span><p>Throw the top number away.</p></div>
@@ -1593,7 +2063,7 @@ block 0                     its code; lines start "> "
 <div class="ref ref-row" id="w-BFLP"><span class="name">BFLP</span><span class="stack">( n addr -- )</span><p>Flip bit n of a register, 0 to 1 or 1 to 0: 0 BP3 BFLP puts block 3 on pulser 0, or takes it off.</p></div>
 </section>
 <section class="chapter" id="registers">
-<h2 id="registers-h"><span class="num">13</span><svg class="px" style="--w:107" viewBox="0 0 107 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM6 1h4v1h-4zM6 2h1v1h-1zM6 3h3v1h-3zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM12 4h1v1h-1zM14 4h2v1h-2zM12 5h1v1h-1zM15 5h1v1h-1zM13 6h2v1h-2zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM19 6h3v1h-3zM25 1h2v1h-2zM24 2h1v1h-1zM27 2h1v1h-1zM25 3h1v1h-1zM26 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM25 6h2v1h-2zM31 1h3v1h-3zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1zM32 5h1v1h-1zM32 6h1v1h-1zM36 1h4v1h-4zM36 2h1v1h-1zM36 3h3v1h-3zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4zM42 1h3v1h-3zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM42 4h3v1h-3zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h1v1h-1zM45 6h1v1h-1zM54 1h3v1h-3zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h3v1h-3zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM60 1h4v1h-4zM60 2h1v1h-1zM60 3h3v1h-3zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h1v1h-1zM72 1h4v1h-4zM72 2h1v1h-1zM72 3h3v1h-3zM72 4h1v1h-1zM72 5h1v1h-1zM72 6h4v1h-4zM78 1h3v1h-3zM78 2h1v1h-1zM81 2h1v1h-1zM78 3h1v1h-1zM81 3h1v1h-1zM78 4h3v1h-3zM78 5h1v1h-1zM81 5h1v1h-1zM78 6h1v1h-1zM81 6h1v1h-1zM84 1h4v1h-4zM84 2h1v1h-1zM84 3h3v1h-3zM84 4h1v1h-1zM84 5h1v1h-1zM84 6h4v1h-4zM90 1h1v1h-1zM93 1h1v1h-1zM90 2h2v1h-2zM93 2h1v1h-1zM90 3h2v1h-2zM93 3h1v1h-1zM90 4h1v1h-1zM92 4h2v1h-2zM90 5h1v1h-1zM92 5h2v1h-2zM90 6h1v1h-1zM93 6h1v1h-1zM97 1h2v1h-2zM96 2h1v1h-1zM99 2h1v1h-1zM96 3h1v1h-1zM96 4h1v1h-1zM96 5h1v1h-1zM99 5h1v1h-1zM97 6h2v1h-2zM102 1h4v1h-4zM102 2h1v1h-1zM102 3h3v1h-3zM102 4h1v1h-1zM102 5h1v1h-1zM102 6h4v1h-4z"/></svg><span class="sr">Register reference</span></h2>
+<h2 id="registers-h"><span class="num">15</span><svg class="px" style="--w:107" viewBox="0 0 107 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM6 1h4v1h-4zM6 2h1v1h-1zM6 3h3v1h-3zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM12 4h1v1h-1zM14 4h2v1h-2zM12 5h1v1h-1zM15 5h1v1h-1zM13 6h2v1h-2zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM19 6h3v1h-3zM25 1h2v1h-2zM24 2h1v1h-1zM27 2h1v1h-1zM25 3h1v1h-1zM26 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM25 6h2v1h-2zM31 1h3v1h-3zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1zM32 5h1v1h-1zM32 6h1v1h-1zM36 1h4v1h-4zM36 2h1v1h-1zM36 3h3v1h-3zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4zM42 1h3v1h-3zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM42 4h3v1h-3zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h1v1h-1zM45 6h1v1h-1zM54 1h3v1h-3zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h3v1h-3zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM60 1h4v1h-4zM60 2h1v1h-1zM60 3h3v1h-3zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h1v1h-1zM72 1h4v1h-4zM72 2h1v1h-1zM72 3h3v1h-3zM72 4h1v1h-1zM72 5h1v1h-1zM72 6h4v1h-4zM78 1h3v1h-3zM78 2h1v1h-1zM81 2h1v1h-1zM78 3h1v1h-1zM81 3h1v1h-1zM78 4h3v1h-3zM78 5h1v1h-1zM81 5h1v1h-1zM78 6h1v1h-1zM81 6h1v1h-1zM84 1h4v1h-4zM84 2h1v1h-1zM84 3h3v1h-3zM84 4h1v1h-1zM84 5h1v1h-1zM84 6h4v1h-4zM90 1h1v1h-1zM93 1h1v1h-1zM90 2h2v1h-2zM93 2h1v1h-1zM90 3h2v1h-2zM93 3h1v1h-1zM90 4h1v1h-1zM92 4h2v1h-2zM90 5h1v1h-1zM92 5h2v1h-2zM90 6h1v1h-1zM93 6h1v1h-1zM97 1h2v1h-2zM96 2h1v1h-1zM99 2h1v1h-1zM96 3h1v1h-1zM96 4h1v1h-1zM96 5h1v1h-1zM99 5h1v1h-1zM97 6h2v1h-2zM102 1h4v1h-4zM102 2h1v1h-1zM102 3h3v1h-3zM102 4h1v1h-1zM102 5h1v1h-1zM102 6h4v1h-4z"/></svg><span class="sr">Register reference</span></h2>
 <p>Every register, in address order under the same headings as the CTRL tab. A register's name is its address, so <code>CUTOFF @</code> reads it and <code>12000 CUTOFF !</code> writes it. Most hold 0 to 32767. (The per-block registers P0 to P15 and CTR are private to each block and are not listed.)</p>
 <table class="regs"><tbody>
 <tr class="grp"><th colspan="5">LFO, ENVELOPE, NOISE</th></tr>

@@ -1,5 +1,17 @@
 <p>FEZ has two sound sources, and they are not alike. The <b>voice</b> plays notes: it is gated, so it is silent until a note starts, and it fades after. The <b>mod voice</b> is always running, and does the slow, steady work of drones, noise and sweeps. Both feed the effects described in <a href="#space">Space</a>. Both are set by registers, so the editor, the CTRL list, a block and the matrix can all reach every knob below.</p>
 
+<p>The voice's registers come in these families. A name's first letters say which family it belongs to.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>the note and the gate</td><td><code>PITCH</code>, <code>GATE</code>, <code>LPG</code>, <code>ATK</code>, <code>REL</code>, <code>CUTOFF</code></td><td>which note, when it plays, and how the lowpass gate opens and closes</td></tr>
+<tr><td>CX</td><td><code>CXWAVE</code>, <code>CXBLEND</code></td><td>the complex oscillator: its shaped wave, and how much of it is blended with the sine</td></tr>
+<tr><td>MD</td><td><code>MDPITCH</code>, <code>MDWAVE</code>, <code>MDTRACK</code>, <code>MDNZ</code>, <code>MDCUT</code>, <code>MDRES</code>, <code>MDLVL</code></td><td>the mod oscillator and the mod voice</td></tr>
+<tr><td>FM, fold and drive</td><td><code>FMAMT</code>, <code>FOLD</code>, <code>DRIVE</code></td><td>how hard the sound is pushed: FM depth, wavefolding and overdrive</td></tr>
+<tr><td>MIX</td><td><code>MIXCX</code>, <code>MIXMD</code>, <code>MIXNZ</code>, <code>MIXBP</code>, <code>MIXBF</code></td><td>the mixer's levels; the last two are the buffer's</td></tr>
+<tr><td>NZ</td><td><code>NZTONE</code></td><td>the colour of the noise</td></tr>
+<tr><td>the master level</td><td><code>LEVEL</code></td><td>the volume of the finished sound</td></tr>
+</table>
+
 <h3 id="scales">How the knobs are scaled</h3>
 
 <p>Every register holds 0 to 32767, but a cutoff is a frequency and an attack is a time. FEZ spreads the 32768 steps <b>exponentially</b>, which is how ears hear: each equal step multiplies the frequency or the time by the same factor, instead of adding the same amount. So the bottom half of a cutoff knob is spent between 40 Hz and about 750 Hz, and the top half between 750 Hz and 14 kHz. Here is where five settings land:</p>
@@ -84,3 +96,19 @@ C5 MDPITCH !        \ an octave above it
 <h3 id="level">The master level</h3>
 
 <p><code>LEVEL</code> is the master volume, the first row of the CTRL tab. It comes last in the chain, after the effects and the compressor, so it scales the finished sound. If the output reaches full scale, the CLIP light in the status bar shows for a second.</p>
+
+<h3 id="voice-try">Try it: a struck bell</h3>
+
+<p>This block uses FM, the wavefolder and the lowpass gate to make one bell-like note. Type it in any block and press <b>Ctrl+R</b> to play it:</p>
+
+<pre class="fez">G3 PITCH !
+32767 MDTRACK !      \ the mod oscillator follows the voice
+G5 MDPITCH !         \ nineteen semitones above it, about three times as fast
+9000 FMAMT !         \ FM deep enough to clang
+6000 FOLD !          \ a little folding for grit
+500 ATK !            \ struck, not bowed
+27000 REL !          \ a tail of about a second and a half
+26000 CUTOFF !
+1 GATE !</pre>
+
+<p>You should hear a bright, clanging G that softens as it fades over about a second and a half: the lowpass gate dulls it as it closes. Press <b>Ctrl+R</b> again to strike it again. Raise <code>FMAMT</code> for a harsher clang, or change <code>G5</code> to <code>C5</code> for a plainer, more hollow tone, since an octave is a simpler ratio.</p>

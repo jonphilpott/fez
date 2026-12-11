@@ -27,11 +27,14 @@
 
 /* ---------------------------------------------------------------- the chapters, in order */
 
-/* file: the hand-written prose. A chapter with no file is generated from the tables, and its id says which. */
-typedef struct { const char *id, *title, *file; } Chapter;
+/* file: the hand-written prose. A chapter with no file is generated from the tables, and its id says which.
+   part: set on the first chapter of each of the manual's three parts (learning it, the reference, and things to look up);
+   the contents list and the page both show it above that chapter. */
+typedef struct { const char *id, *title, *file, *part; } Chapter;
 static const Chapter CHAPTERS[] = {
-  { "first-sound", "First sound",                  "docs/chapters/01_first_sound.html" },
-  { "overview",    "How it fits together",         "docs/chapters/02_overview.html" },
+  { "first-sound", "First sound",                  "docs/chapters/01_first_sound.html", "Learn" },
+  { "tutorial",    "A first patch",                "docs/chapters/01b_first_patch.html" },
+  { "overview",    "How it fits together",         "docs/chapters/02_overview.html", "Reference" },
   { "language",    "The language",                 "docs/chapters/03_language.html" },
   { "voice",       "The voice",                    "docs/chapters/04_voice.html" },
   { "control",     "Control",                      "docs/chapters/05_control.html" },
@@ -40,7 +43,8 @@ static const Chapter CHAPTERS[] = {
   { "playing",     "Playing it",                   "docs/chapters/08_playing.html" },
   { "handheld",    "The handheld",                 "docs/chapters/09_handheld.html" },
   { "patches",     "Patches",                      "docs/chapters/10_patches.html" },
-  { "examples",    "The example patches",          "docs/chapters/11_examples.html" },
+  { "examples",    "The example patches",          "docs/chapters/11_examples.html", "Look it up" },
+  { "glossary",    "Glossary",                     "docs/chapters/12_glossary.html" },
   { "words",       "Word reference",               NULL },
   { "registers",   "Register reference",           NULL },
 };
@@ -247,6 +251,7 @@ static void palette_css(FILE *out) {
 
 static void contents(FILE *out) {
   for (int i = 0; i < NCHAPTERS; i++) {
+    if (CHAPTERS[i].part) { fputs("    <p class=\"part\">", out); esc_str(out, CHAPTERS[i].part); fputs("</p>\n", out); }
     fprintf(out, "    <a href=\"#%s\"><span class=\"n\">%02d</span>", CHAPTERS[i].id, i + 1);
     esc_str(out, CHAPTERS[i].title);
     fputs("</a>\n", out);
@@ -306,6 +311,7 @@ static void all_chapters(FILE *out) {
     const Chapter *c = &CHAPTERS[i];
     char number[8];
     snprintf(number, sizeof number, "%02d", i + 1);
+    if (c->part) { fputs("<p class=\"part\">", out); esc_str(out, c->part); fputs("</p>\n", out); }
     fprintf(out, "<section class=\"chapter\" id=\"%s\">\n", c->id);
     pixel_heading(out, "h2", c->id, number, c->title);
     if (c->file) { char *raw = read_file(c->file), *prose = embed_pictures(raw); chapter_prose(out, prose); free(prose); free(raw); }

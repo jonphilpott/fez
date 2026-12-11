@@ -12,7 +12,7 @@
 
 <p>A patch is a plain text file, named after the patch with the ending <code>.fez</code>. You can read it, edit it in any text editor, keep it in version control or mail it to a friend. Here is its shape, with comments added:</p>
 
-<pre>FEZ PATCH 1
+<pre>FEZ PATCH 6                 the format version
 name Deep Loop
 desc Frippertronics at ambient speed...
 listen Soft notes that return minutes later
@@ -46,3 +46,46 @@ block 0                     its code; lines start "> "
 </ol>
 
 <p>For a patch that plays itself for an hour, build it as Deep Loop does: few notes, long envelopes, and the delay doing most of the work.</p>
+
+<h3 id="patches-try">Try it: the tutorial's patch as a file</h3>
+
+<p>Here is the patch from <a href="#tutorial">A first patch</a>, as <b>Ctrl+S</b> writes it. The <code>PITCH</code> line holds whichever note was playing when you saved. Copy it into a file named <code>first.fez</code> in <code>~/FEZ/patches/</code> and it appears under MY PATCHES, or open it with <code>fez first.fez</code>.</p>
+
+<pre>FEZ PATCH 6
+name First Patch
+desc The patch from the tutorial
+listen Notes from C major pentatonic, two a second, with a swaying filter and an echo
+level 16384
+pulser 0 on 1 rate 120
+pulser 1 on 0 rate 120
+pulser 2 on 0 rate 120
+pulser 3 on 0 rate 120
+reg PITCH 12288
+reg CUTOFF 20000
+reg REL 26000
+reg LFORATE 16000
+reg CXBLEND 24576
+reg DLYTIME 1622
+reg DLYFB 16000
+reg DLYMIX 12000
+reg BP1 1
+route LFO CUTOFF 8000
+ca 30 10836 0 4
+lz 8000 15291 4
+block 0
+> C3 PITCH !          \ the note: the C below middle C
+> .75 CXBLEND !       \ mostly the shaped wave, which is brighter than the sine
+> 20000 CUTOFF !      \ fairly bright while the note sounds
+> 26000 REL !         \ a tail of about a second
+> 1 GATE !            \ play it
+block 1
+> 8 RND 4 SCALE C3 + PITCH !
+> 1 GATE !
+block 2
+> LFO CUTOFF 8000 ROUTE   \ the LFO sways the brightness
+> 16000 LFORATE !         \ slowly
+> 1622 DLYTIME !          \ an echo 0.6 seconds later
+> 16000 DLYFB !           \ a few repeats
+> 12000 DLYMIX !          \ the echoes under the notes</pre>
+
+<p>Load it and you should hear the tutorial's tune at once, since pulser 0 is saved switched on. Every register the blocks set is in the file too, so blocks 0 and 2 need not run again. Change a number in the file, such as the rate on the pulser line, and load it again to hear the difference.</p>

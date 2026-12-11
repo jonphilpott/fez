@@ -2,6 +2,17 @@
 
 <p>The order matters. The voice, the mod voice and whatever the buffer plays back all go into the <b>tape delay</b>. Its output goes into the <b>spring reverb</b>, then a <b>compressor</b>, then the master <code>LEVEL</code>. The figure in <a href="#overview">the overview</a> shows it.</p>
 
+<p>The registers in this chapter come in these families.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>DLY</td><td><code>DLYTIME</code>, <code>DLYFB</code>, <code>DLYMIX</code>, <code>DLYIN</code>, <code>DLYLP</code>, <code>DLYWOB</code>, <code>DLYNZ</code>, <code>DLYFRZ</code></td><td>the tape delay</td></tr>
+<tr><td>SPR</td><td><code>SPRMIX</code>, <code>SPRDEC</code>, <code>SPRWID</code>, <code>SPRTONE</code>, <code>SPRTYPE</code></td><td>the spring reverb, and Fezverb</td></tr>
+<tr><td>BW and BUF</td><td><code>BUFMS</code>, <code>BIN</code>, <code>BWMODE</code>, <code>BWSRC</code>, <code>BWFB</code>, <code>BWLEN</code>, <code>BWTRIG</code>, <code>BWPOS</code>, <code>BWSTAT</code></td><td>the buffer's length and its write head: what it records and how</td></tr>
+<tr><td>G, with a voice number</td><td><code>GPOS0</code>, <code>GRATE0</code>, <code>GLEN0</code>, <code>GLVL0</code>, <code>GFLG0</code>, and the same for voices 1 to 7</td><td>each of the eight read voices</td></tr>
+<tr><td>G, for all voices</td><td><code>GTRIG</code>, <code>GSTOP</code>, <code>GWIN</code>, <code>GRPUL</code></td><td>starting and stopping grains, and their fade</td></tr>
+<tr><td>MIXB</td><td><code>MIXBF</code>, <code>MIXBP</code></td><td>where the buffer's playback goes</td></tr>
+</table>
+
 <h3 id="delay">The tape delay</h3>
 
 <p>A delay repeats a sound after a time. A <b>tape delay</b> does it with a loop of tape: each time round, the sound is copied back, a little duller and a little less steady. FEZ's delay keeps these faults on purpose.</p>
@@ -103,3 +114,28 @@
 19930 DLYTIME !  29000 DLYFB !  18000 DLYLP !  22000 DLYIN !</pre>
 
 <p>The voice has a long attack and release and a soft sine. Two pulsers a few seconds apart play it, each running a block that acts one time in three or four. Start from the example, and change one number at a time: <code>DLYIN</code> for how thickly the loop layers, <code>DLYFB</code> for how long it lasts, <code>DLYLP</code> for how dark it gets.</p>
+
+<h3 id="space-try">Try it: sparse notes in a long echo</h3>
+
+<p>This patch puts a few notes into the tape delay and Fezverb. Type block 0 and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez">2731 DLYTIME !       \ an echo one second later
+26000 DLYFB !        \ about 80 percent fed back: a long trail
+14000 DLYMIX !
+16000 DLYLP !        \ each repeat a little darker
+4000 DLYWOB !        \ and a little unsteady
+32767 SPRTYPE !      \ Fezverb, the room
+24000 SPRDEC !
+12000 SPRMIX !
+26000 REL !
+40 PRATE0 !          \ pulser 0: every second and a half
+1 BP1 !              \ pulser 0 runs block 1</pre>
+
+<p>Then type block 1 and apply it with <b>Ctrl+Enter</b>:</p>
+
+<pre class="fez">50 P 1 JZ                    \ half the time, play nothing
+8 RND 5 SCALE C4 + PITCH !   \ a note of C minor pentatonic
+1 GATE !
+1 L</pre>
+
+<p>Switch pulser 0 on. You should hear a note now and then, never more than one every second and a half, each echoed once a second for ten seconds or more. Every repeat is a little darker and wavers a little in pitch, and the room gives it a soft tail. Write <code>32767 DLYFRZ !</code> to freeze what is in the loop, and <code>0 DLYFRZ !</code> to let it go.</p>

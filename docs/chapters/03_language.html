@@ -1,5 +1,13 @@
 <p>The language is small: 48 words, a stack and some registers. It is a cousin of Forth, an old language built on a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
 
+<p>This chapter uses three families of registers, all kept for blocks' own use.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>S</td><td><code>S0</code> to <code>S15</code></td><td>scratch registers that every block shares</td></tr>
+<tr><td>P</td><td><code>P0</code> to <code>P15</code></td><td>private scratch registers: each block has its own set</td></tr>
+<tr><td>CTR</td><td><code>CTR</code></td><td>how many times this block has run (read only)</td></tr>
+</table>
+
 <h3 id="stack">The stack</h3>
 
 <p>Think of a pile of cards. A number you write goes on top of the pile. A word that needs numbers takes them from the top, and puts its answer back on the pile. That pile is the <b>stack</b>, and it replaces the brackets and variables you may know from other languages.</p>
@@ -40,7 +48,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <p>A fraction is a number between 0 and 1 written with a point. It is stored as that fraction of 32768, so <code>.25</code> is 8192 and <code>.99</code> is 32440. Fractions are the natural way to write a register that runs from nothing to full, such as a filter cutoff. A note name is stored as a pitch; see <a href="#pitch">Pitch</a> for what that number means. A note name always includes its octave: <code>C4</code> is middle C.</p>
 
-<p>On the handheld you enter numbers on the palette's number dial: five decimal digits, 0 to 32767. Beside the dial are four common fractions, <code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>, which go in as written. Any other fraction or hexadecimal number must be entered in decimal: 3277 for <code>.1</code>, and 32597 for <code>0x7F55</code>. Note names have a list of their own in the palette (NOTES). A patch written on a computer keeps its hexadecimal and fractions on the handheld.</p>
+<div class="handheld">You enter numbers on the palette's number dial, which takes whole numbers and four common fractions. Note names have a list of their own. <a href="#palette">Writing code without a keyboard</a> explains both.</div>
 
 
 <h3 id="tokens">Tokens and slots</h3>
@@ -194,3 +202,22 @@ S0 @ 1 ROR S0 !      \ turn the pattern one place right</pre>
 <p>To go down, make the amount negative: <code>12 ST NEG</code> is an octave below. Registers hold 0 to 32767, so the top of the range is note 127 (G9).</p>
 
 <p>The word <code>COLOUR</code> works on the same scale: it gives the distance above a root note, and you add the root yourself.</p>
+
+<h3 id="language-try">Try it: a rhythm that walks a scale</h3>
+
+<p>This patch uses most of the chapter: a shared scratch register as a rhythm, a private one as a counter, a jump, and a rotated pattern. It has two blocks. Type block 0 and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez">0x5B6D S0 !          \ the rhythm: 16 steps, a 1 plays and a 0 rests
+240 PRATE0 !         \ pulser 0: four steps a second
+1 BP1 !              \ pulser 0 runs block 1</pre>
+
+<p>Then type block 1 and apply it with <b>Ctrl+Enter</b>:</p>
+
+<pre class="fez">P0 @ 1 + 8 MOD P0 !          \ count 0 to 7 in this block's own P0
+S0 @ 1 AND 1 JZ              \ a rest? jump to label 1
+P0 @ 4 SCALE C3 + PITCH !    \ step P0 of the major pentatonic, up from C3
+1 GATE !
+1 L
+S0 @ 1 ROR S0 !              \ turn the rhythm one step</pre>
+
+<p>Switch pulser 0 on, on the PULSERS tab. You should hear short notes climbing the major pentatonic from C3 and starting again every eight steps, with some steps left silent. The rhythm repeats every sixteen steps and the climb every eight, so the gaps fall in a different place each time round. Change a bit of <code>S0</code> while it plays, such as <code>0 S0 BFLP</code>, and the rhythm changes at once.</p>

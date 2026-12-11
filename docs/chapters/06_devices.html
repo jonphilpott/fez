@@ -1,5 +1,17 @@
 <p>A <b>device</b> is a small machine inside FEZ that produces change by itself. It has no sound of its own. It makes numbers: a row of bits that evolves, a curve that never repeats, a melody that drifts. You use those numbers by routing them through the <a href="#matrix">matrix</a>, reading them in a block, or letting a device fire a pulser when something happens. Each device has a page on the DEVICES tab (move between pages with <b>[</b> and <b>]</b>).</p>
 
+<p>Each device has its own family of registers, named by its first letters.</p>
+<table class="regs fam">
+<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<tr><td>CA</td><td><code>CARULE</code>, <code>CAROW</code>, <code>CASTEP</code>, <code>CATAP</code>, <code>CABIT</code>, <code>CATRIG</code>, <code>CACOUNT</code>, <code>CADENS</code></td><td>the cellular automaton</td></tr>
+<tr><td>LZ</td><td><code>LZRATE</code>, <code>LZRHO</code>, <code>LZTRIG</code>, <code>LZSEED</code>, <code>LZX</code>, <code>LZY</code>, <code>LZZ</code></td><td>the Lorenz attractor</td></tr>
+<tr><td>Q</td><td><code>QON</code>, <code>QSCALE</code>, <code>QROOT</code></td><td>the quantiser</td></tr>
+<tr><td>TM</td><td><code>TMLEN</code>, <code>TMCHANCE</code>, <code>TMSTEP</code>, <code>TMPUL</code>, <code>TMBITS</code>, <code>TMOUT</code></td><td>the Turing machine</td></tr>
+<tr><td>KB</td><td><code>KBOCT</code>, <code>KBPUL</code>, <code>KBTYPE</code>, <code>KBCOL</code>, <code>KBROOT</code>, <code>KBMODE</code>, <code>KBSWELL</code>, <code>KBNOTE</code>, <code>KBGATE</code></td><td>the keyboard</td></tr>
+</table>
+
+<p>Writing to <code>CASTEP</code> or <code>TMSTEP</code> moves that device on. <code>SQSTEP</code>, the sequencer's, is different: it holds the step the sequencer is on. <a href="#control">Control</a> explains the endings <code>PUL</code> and <code>TRIG</code>.</p>
+
 <p>Here is the idea behind all of them. A sound that is perfectly steady is dull, and one that is perfectly random is noise. Music lives in between: patterns that nearly repeat. The devices are different ways of producing that.</p>
 
 <h3 id="cellular">Cellular automaton</h3>
@@ -87,7 +99,9 @@ TMOUT PITCH 6000 ROUTE       \ the bits pick the pitch
 
 <h3 id="keyboard">Keyboard</h3>
 
-<p>The keyboard device turns key presses into notes. On the desktop, the KEYS tab plays the computer keyboard like a piano: the bottom row (Z S X D C V G B H N J M) is one octave, and the row above (Q 2 W 3 E R 5 T 6 Y 7 U) is the next. It goes by where the keys are, not their letters, so it works on any national layout. The keys play only on that tab, and Space lets go of everything. The handheld has no KEYS tab; its STICKS screen plays the keyboard device from the left stick instead (see <a href="#stick-page">the handheld chapter</a>).</p>
+<p>The keyboard device turns key presses into notes. On the desktop, the KEYS tab plays the computer keyboard like a piano: the bottom row (Z S X D C V G B H N J M) is one octave, and the row above (Q 2 W 3 E R 5 T 6 Y 7 U) is the next. It goes by where the keys are, not their letters, so it works on any national layout. The keys play only on that tab, and Space lets go of everything.</p>
+
+<div class="handheld">There is no KEYS tab. The STICKS screen plays the keyboard device from the left stick instead; see <a href="#stick-page">the STICKS screen</a>.</div>
 
 <p>A key press does four things: it writes the note into <code>PITCH</code> and <code>KBNOTE</code>, fires the gate, fires the pulsers in the mask <code>KBPUL</code>, and holds the gate open until the key is let go, then the release runs. If you press a second key while the first is held, the new one wins, and letting go of it returns to the first without a new attack. <code>KBOCT</code> (0 to 8) is the octave of the bottom key, and <code>KBGATE</code> is 1 while any key is down. <code>KBNOTE</code> and <code>KBGATE</code> are read only; <code>KBNOTE</code> is also a matrix source, so a filter can follow the notes you play.</p>
 
@@ -99,3 +113,23 @@ TMOUT PITCH 6000 ROUTE       \ the bits pick the pitch
 <p><b>Pitch-only mode.</b> With <code>KBMODE</code> at 2, a key only sets <code>PITCH</code>. It fires no envelope and no pulsers, and it does not move <code>LPG</code>, so something else decides when the sound is heard: a knob routed to <code>LPG</code>, a block, or the matrix. The key lights on the piano while it is held, but letting go changes nothing.</p>
 
 <p>The swell is also a matrix source, <b>SWELL</b>: route it to <code>CUTOFF</code>, <code>FOLD</code> or <code>DLYIN</code> and they open with it, so a held key brightens the sound or feeds the echo as well as making it louder. It reads <code>LPG</code>, so it follows the STICKS tab's swell on the handheld too, and anything a block writes there. In code: <code>LPG CUTOFF 8000 ROUTE</code>.</p>
+
+<h3 id="devices-try">Try it: a Turing machine melody</h3>
+
+<p>This patch lets the Turing machine pick the notes, the quantiser keep them in key, and the Lorenz attractor move the filter. Type block 0 and run it once with <b>Ctrl+R</b>:</p>
+
+<pre class="fez">1 TMPUL !                      \ pulser 0 steps the Turing machine
+8 TMLEN !                      \ a phrase of eight notes
+2500 TMCHANCE !                \ it changes a little each time round
+300 PRATE0 !
+C3 PITCH !
+TMOUT PITCH 6000 ROUTE         \ the machine's bits move the pitch
+1 QON !  5 QSCALE !  C3 QROOT ! \ round it to C minor pentatonic
+LZX CUTOFF 8000 ROUTE          \ the brightness wanders
+1 BP1 !                        \ pulser 0 also runs block 1</pre>
+
+<p>Then type block 1, which plays each note, and apply it with <b>Ctrl+Enter</b>:</p>
+
+<pre class="fez">1 GATE !</pre>
+
+<p>Switch pulser 0 on. You should hear a phrase of eight notes, five a second, all from C minor pentatonic, across nearly two octaves. It nearly repeats, but now and then a note changes, so the phrase drifts. The brightness wanders slowly up and down without a pattern. Set <code>0 TMCHANCE !</code> to lock the phrase as it is.</p>
