@@ -7,7 +7,7 @@
 <p>A delay repeats a sound after a time. A <b>tape delay</b> does it with a loop of tape: each time round, the sound is copied back, a little duller and a little less steady. FEZ's delay keeps these faults on purpose.</p>
 
 <ul>
-  <li><code>DLYTIME</code>: the length of the loop, from 0 to 12 seconds. The scale is a straight line, 0.37 ms for each step of the register, so 19930 is 7.3 seconds. The default, 814, is 0.3 seconds.</li>
+  <li><code>DLYTIME</code>: the length of the loop, from 0 to 12 seconds. The scale is linear, 0.37 ms per step, so 19930 is 7.3 seconds. The default, 814, is 0.3 seconds.</li>
   <li><code>DLYFB</code>: <b>feedback</b>, how much of the loop is fed back into itself. 0 gives one echo, and values near the top give echoes that go on for minutes. There is no cap: at the maximum a sound should neither die nor grow. Inside the loop, loud sounds are gently squashed so that it cannot run away.</li>
   <li><code>DLYMIX</code>: the balance of dry and wet. At 0, where a blank patch starts, you hear only the dry sound. As you raise it the dry fades as the echoes rise, and at full you hear only the loop.</li>
   <li><code>DLYIN</code>: how much of the new sound is written onto the loop. Full is the default. Lower values let new notes lie gently over the old ones instead of drowning them, and 0 closes the loop so that nothing new goes in. The scale is squared, so there is plenty of room at the quiet end.</li>
@@ -32,9 +32,9 @@
 <ul>
   <li><code>SPRMIX</code>: how much of the reverb you hear. A blank patch starts at 0, dry.</li>
   <li><code>SPRDEC</code>: how long it takes to die away.</li>
-  <li><code>SPRWID</code>: the stereo width. At 0 both ears hear the same, and at full the two sides are as different as they can be, which makes the room seem wide.</li>
-  <li><code>SPRTONE</code>: how metallic it is. At 0 each loop repeats one clean copy of the sound every few hundredths of a second, which rings like a tin can: the classic, boingy spring. Raising it smears each repeat into a spread of smaller ones, softens the pitches the spring rings at, and lets the loops drift a little so those pitches never settle. At full it is a soft wash. A blank patch starts halfway; patches saved before <code>SPRTONE</code> existed load at 0, the spring they were made with.</li>
-  <li><code>SPRTYPE</code>: which reverb it is, the spring or <b>Fezverb</b> (below). It is a switch: below half is the spring, half and above is Fezverb. A blank patch, and every patch saved before it existed, has the spring.</li>
+  <li><code>SPRWID</code>: the stereo width. At 0 both ears hear the same, and at full they differ as much as they can, which makes the room seem wide.</li>
+  <li><code>SPRTONE</code>: how metallic it is. At 0 each loop repeats one clean copy of the sound every few hundredths of a second, which rings like a tin can: the classic, boingy spring. Raising it smears each repeat into a spread of smaller ones, softens the pitches the spring rings at, and lets the loops drift a little so those pitches never settle. At full it is a soft wash. A blank patch starts halfway; patches saved before <code>SPRTONE</code> existed load at 0, so they keep their old sound.</li>
+  <li><code>SPRTYPE</code>: which reverb it is, the spring or <b>Fezverb</b> (below). It is a switch: below half is the spring, half and above is Fezverb. A blank patch, and any patch older than this register, uses the spring.</li>
 </ul>
 
 <p><b>Fezverb</b> is a room rather than a spring. It began as a reverb patch in Pure Data. The sound first waits 120 milliseconds (the <b>pre-delay</b>, the gap before a big room answers), then passes through four <b>combs</b> side by side. A comb is a delay that feeds its own output back in, so a sound repeats every few tens of milliseconds, a little quieter and duller each time; four of them at nearby lengths blur into one dense tail. Each comb's length drifts slowly, so the tail never rings on fixed pitches. A little of the tail also returns to the start, which thickens it. Each ear has its own four combs, a little longer on the right, so the two sides differ as the spring's two loops do. The same knobs work it, with two that mean something different:</p>
@@ -44,7 +44,7 @@
   <li><code>SPRTONE</code>: the size of the room: the combs' length, from 30 to 110 milliseconds. Small is a boxy, close room; large is a hall.</li>
 </ul>
 
-<p>Only one of the two runs at a time, so choosing Fezverb costs nothing extra; it is in fact a little cheaper than the spring. Switching from one to the other cuts off the tail of the one you leave.</p>
+<p>Only one of the two runs at a time, and Fezverb takes a little less processing than the spring. Switching from one to the other cuts off the tail of the one you leave.</p>
 
 <h3 id="compressor">The compressor</h3>
 
@@ -52,13 +52,13 @@
 
 <h3 id="buffer">The buffer</h3>
 
-<p>The delay is a loop of fixed length. The <b>buffer</b> is a store of recent sound that you can reach into at any point. It is a ring of up to 30 seconds (<code>BUFMS</code> sets the length, 50 ms to 30000 ms; the default is 2 seconds). A <b>write head</b> records into the ring, and when it reaches the end it wraps round and overwrites the oldest sound. Eight <b>read voices</b> play from the ring.</p>
+<p>The delay is a loop of fixed length. The <b>buffer</b> is a store of recent sound that you can reach into at any point. It is a ring of up to 30 seconds: <code>BUFMS</code> sets the length, from 50 to 30000 ms, 2 seconds by default. A <b>write head</b> records into the ring, and when it reaches the end it wraps round and overwrites the oldest sound. Eight <b>read voices</b> play from the ring.</p>
 
 <h4>Recording</h4>
 
 <ul>
   <li><code>BWMODE</code>: 0 means the head is frozen (it holds what it has), 1 means it records all the time, and 2 means a one-shot. The default is 1.</li>
-  <li><code>BWSRC</code>: what the head hears. 0 is the voice after the gate, exactly as you hear it. 1 is the complex oscillator raw: after the wavefolder, before <code>MIXCX</code> and the gate, so it is a steady tone with no envelope. 2 is the mod voice before its level <code>MDLVL</code>: out of its ladder filter, before its VCA. 3 is the mixer's sum (the complex oscillator, the mod oscillator and noise at their <code>MIXCX</code>, <code>MIXMD</code> and <code>MIXNZ</code> levels), before the gate. The default is 0. Because 1 and 2 are taken before the levels you hear by, <code>MIXCX</code> 0 or <code>MDLVL</code> 0 silences that sound in your ears but not on the tape: with <code>MIXBF</code> up you hear only the buffer's playback. To record a sound shaped by the gate, use 0.</li>
+  <li><code>BWSRC</code>: what the head hears. 0, the default, is the voice after the gate, exactly as you hear it. 1 is the raw complex oscillator: after the wavefolder but before <code>MIXCX</code> and the gate, so a steady tone with no envelope. 2 is the mod voice after its ladder filter, before its level <code>MDLVL</code>. 3 is the mixer's sum (the complex oscillator, mod oscillator and noise at their <code>MIXCX</code>, <code>MIXMD</code> and <code>MIXNZ</code> levels), before the gate. Sources 1 and 2 are taken before the levels you hear, so <code>MIXCX</code> 0 or <code>MDLVL</code> 0 silences that sound in your ears but not on the tape; with <code>MIXBF</code> up you hear only the buffer's playback. To record a sound shaped by the gate, use 0.</li>
   <li><code>BIN</code>: the record level.</li>
   <li><code>BWFB</code>: feedback from the read voices back into the head, so that sounds keep going round. It is soft clipped, so 100 percent is safe.</li>
   <li>A <b>one-shot</b> records once from wherever the head is, for the length <code>BWLEN</code> (a proportion of the buffer, full by default), writing over what was there; anything past that length is kept, so takes can be layered. Write any non-zero number to <code>BWTRIG</code> to start one.</li>
@@ -70,7 +70,7 @@
 
 <h4>Read voices</h4>
 
-<p>Each of the eight voices has five registers, numbered 0 to 7: <code>GPOS</code> (position), <code>GRATE</code> (rate), <code>GLEN</code> (length), <code>GLVL</code> (level) and <code>GFLG</code> (flags). A voice with no level is silent. A voice works in one of two ways, decided by its length.</p>
+<p>Each of the eight voices has five registers, numbered 0 to 7: <code>GPOS</code> (position), <code>GRATE</code> (rate), <code>GLEN</code> (length), <code>GLVL</code> (level) and <code>GFLG</code> (flags). A voice with no level is silent. Its length decides which of two ways it works.</p>
 
 <p><b>A continuous voice</b> (<code>GLEN</code> of 0) plays all the time. Its position is a proportion of the buffer, 0 to 32767. If the flag <code>REL</code> is set, it is a <b>tap</b> that sits that far <em>behind</em> the write head, which makes it a delay: <code>9830 GPOS0 !</code> with <code>REL</code> reads sound from nine seconds ago in a 30-second buffer. Without it, the voice is a free-running loop that starts at that position and plays round the ring at the speed <code>GRATE</code> sets.</p>
 
@@ -86,7 +86,7 @@
 
 <h3 id="loop-patch">A tape-loop patch, step by step</h3>
 
-<p>Here is the heart of Deep Loop. The voice plays rarely, softly and slowly. The buffer records the voice, and four read voices play it back from 9, 14, 21 and 27 seconds ago, which means that old phrases are fed back into the delay at distances that never line up.</p>
+<p>Here is the heart of Deep Loop. The voice plays rarely, softly and slowly. The buffer records the voice, and four read voices play it back from 9, 14, 21 and 27 seconds ago, so old phrases return to the delay at distances that never line up.</p>
 
 <pre class="fez">\ the buffer records the voice, 30 seconds of it
 30000 BUFMS !
@@ -102,4 +102,4 @@
 \ the tape loop itself
 19930 DLYTIME !  29000 DLYFB !  18000 DLYLP !  22000 DLYIN !</pre>
 
-<p>The voice, set to a long attack and release with a soft sine, is played by two pulsers a few seconds apart, each running a block that acts one time in three or four. Start from the example, and change one number at a time: <code>DLYIN</code> for how thickly the loop layers, <code>DLYFB</code> for how long it lasts, <code>DLYLP</code> for how dark it gets.</p>
+<p>The voice has a long attack and release and a soft sine. Two pulsers a few seconds apart play it, each running a block that acts one time in three or four. Start from the example, and change one number at a time: <code>DLYIN</code> for how thickly the loop layers, <code>DLYFB</code> for how long it lasts, <code>DLYLP</code> for how dark it gets.</p>

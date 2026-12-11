@@ -4,10 +4,10 @@
 
 <p>A <b>pulser</b> is a clock that ticks at a steady rate. There are four, numbered 0 to 3. Each has an on/off switch and a rate in <b>pulses per minute</b>, and both are set on the PULSERS tab. At 60 a pulser fires once a second; at 120, twice. The rate is also a register, <code>PRATE0</code> to <code>PRATE3</code> (10 to 600), so a block can change it as it plays: <code>90 180 50 P ? PRATE1 !</code> sets pulser 1 to 90 or 180, at random, each time the block runs. <b>Ctrl+P</b> switches all four off and on again without losing their settings.</p>
 
-<p>A pulser does nothing by itself. It <em>fires</em>, and whatever is wired to it responds. Three kinds of thing can be wired:</p>
+<p>A pulser only <em>fires</em>; whatever is wired to it responds. Three kinds of thing can be wired to it:</p>
 
 <ul>
-  <li><b>Blocks.</b> Each block has a register, <code>BP0</code> to <code>BP15</code>, holding a <b>mask</b>: a number whose binary digits say which pulsers run the block. Bit 0 is pulser 0, bit 1 is pulser 1, and so on, so <code>1</code> means pulser 0, <code>2</code> means pulser 1, and <code>3</code> means both. <code>1 BP0 !</code> makes pulser 0 run block 0 every time it fires. A block runs once per tick however many pulsers are wired to it and fire together.</li>
+  <li><b>Blocks.</b> Each block has a register, <code>BP0</code> to <code>BP15</code>, holding a <b>mask</b>: a number whose binary digits say which pulsers run the block. Bit 0 is pulser 0, bit 1 is pulser 1, and so on, so <code>1</code> means pulser 0, <code>2</code> means pulser 1, and <code>3</code> means both. <code>1 BP0 !</code> makes pulser 0 run block 0 every time it fires. A block runs only once per tick, even if several of its pulsers fire together.</li>
   <li><b>The sequencer</b>, through <code>SQPUL</code>: each fire moves it one step on (see below).</li>
   <li><b>Devices</b> such as the grains (<code>GRPUL</code>), the cellular automaton and the Turing machine (<code>TMPUL</code>), described in <a href="#devices">Devices</a>.</li>
 </ul>
@@ -22,7 +22,7 @@
 
 <h3 id="sequencer">The sequencer</h3>
 
-<p>The step sequencer holds eight pitches, <code>SQ0</code> to <code>SQ7</code>, and plays them in a loop. Each time it is <b>clocked</b> it moves to the next step and does one or two things, which you choose in <code>SQDRV</code>: add 1 to write the step's pitch to <code>PITCH</code>, and add 2 to fire the gate. So 3 does both, which is the usual choice.</p>
+<p>The step sequencer holds eight pitches, <code>SQ0</code> to <code>SQ7</code>, and plays them in a loop. Each time it is <b>clocked</b> it moves to the next step. <code>SQDRV</code> says what it does there: 1 writes the step's pitch to <code>PITCH</code>, 2 fires the gate, and 3, the usual choice, does both.</p>
 
 <ul>
   <li><code>SQLEN</code> (1 to 8) is how many steps are in the loop.</li>
@@ -42,9 +42,9 @@
 
 <h3 id="slew">Slew</h3>
 
-<p>Four registers, <code>CV0</code> to <code>CV3</code>, exist for blocks to write numbers into. They hold -32768 to 32767, can be used as matrix sources, and affect nothing until a route sends them somewhere. A jump in a value is audible as a click or a lurch, so each has a <b>slew</b>: a smoother that makes the change glide. <code>SLT0</code> to <code>SLT3</code> set the glide time (1 ms to 5 s; 0 turns the slew off), and the smoothed value appears in <code>SLO0</code> to <code>SLO3</code>, another matrix source.</p>
+<p>Four registers, <code>CV0</code> to <code>CV3</code>, are for blocks to write into. They hold -32768 to 32767, can be matrix sources, and do nothing until a route sends them somewhere. A jump in value can be heard as a click or a lurch, so each has a <b>slew</b>: a smoother that makes the change glide. <code>SLT0</code> to <code>SLT3</code> set the glide time (1 ms to 5 s; 0 turns the slew off), and the smoothed value appears in <code>SLO0</code> to <code>SLO3</code>, another matrix source.</p>
 
-<p>The glide is exponential: each step it covers a fixed share of the remaining distance, so it starts fast and finishes slowly, as a real analogue circuit does. This is the way to get a filter to swoop towards a new value instead of jumping.</p>
+<p>The glide is exponential: each step it covers a fixed share of the remaining distance, so it starts fast and finishes slowly, as a real analogue circuit does. Use it to make a filter swoop to a new value instead of jumping.</p>
 
 <pre class="fez">26000 SLT0 !          \ a glide time of nearly a second
 16000 RND CV0 !       \ a random target; SLO0 follows</pre>
@@ -61,9 +61,9 @@
 ENV FMAMT 8000 ROUTE        \ each note starts bright
 ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
-<p>The word takes the source, the destination and the weight, in that order. Routing the same pair again just changes the weight. Any register that shapes the sound can be a destination, except <code>GATE</code>: the voice, the mixer, the mod voice, the delay and spring, all eight buffer voices' position, speed and level, and three speeds, the LFO's (<code>LFORATE</code>), the Lorenz attractor's (<code>LZRATE</code>) and the pulsers' (<code>PRATE0</code> to <code>PRATE3</code>). The pulser rates are pulses per minute, 10 to 600, so for them the weight is a share of that range: a weight of 32767 on a source at full adds the whole 590. A full matrix, or an unknown source or destination, is a fault.</p>
+<p>The word takes the source, the destination and the weight, in that order. Routing the same pair again just changes the weight. Any register that shapes the sound can be a destination, except <code>GATE</code>. That covers the voice, the mixer, the mod voice, the delay and spring, each buffer voice's position, speed and level, and three speeds: the LFO's (<code>LFORATE</code>), the Lorenz attractor's (<code>LZRATE</code>) and the pulsers' (<code>PRATE0</code> to <code>PRATE3</code>). The pulser rates are pulses per minute, 10 to 600, so for them the weight is a share of that range: a weight of 32767 on a source at full adds the whole 590. A full matrix, or an unknown source or destination, is a fault.</p>
 
-<p>In the MATRIX tab, the lists you pick a source and a destination from are grouped under headings, as on the CTRL tab, with the highlighted entry explained underneath. A destination shows its value now; a source shows what it is doing now, as a bar either side of zero.</p>
+<p>In the MATRIX tab, the source and destination lists are grouped under headings, as on the CTRL tab, and the highlighted entry is explained underneath. A destination shows its current value; a source shows its current output as a bar either side of zero.</p>
 
 <figure class="shot pad"><img src="shots/pad-matrix.png" alt="The matrix on the handheld, one route to a row"><figcaption>The matrix on the handheld, one route to a row: a source, a destination and a weight. These are the routes of Tide Pools.</figcaption></figure>
 
@@ -77,7 +77,7 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 <tr><td>ENV</td><td>the envelope: rises when the gate fires, falls over REL</td><td>0 to 32767</td><td><code>ENV</code></td></tr>
 <tr><td>AMP</td><td>how loud the output is, before the master level: rises quickly, falls over 150 ms</td><td>0 to 32767</td><td><code>AMP</code></td></tr>
 <tr><td>CV0 to CV3</td><td>numbers written by blocks</td><td>-32768 to 32767</td><td><code>CV0</code> to <code>CV3</code></td></tr>
-<tr><td>MP0 to MP15</td><td>sixteen read-only registers for knobs and controllers: the program cannot write them, only the outside world can (on the Brick, the two sticks are MP0 to MP3)</td><td>0 to 32767</td><td><code>MP0</code> to <code>MP15</code></td></tr>
+<tr><td>MP0 to MP15</td><td>sixteen registers for knobs and controllers, which only the outside world can write (on the Brick, the two sticks are MP0 to MP3)</td><td>0 to 32767</td><td><code>MP0</code> to <code>MP15</code></td></tr>
 <tr><td>SLO0 to SLO3</td><td>CV0 to CV3, smoothed</td><td>-32768 to 32767</td><td><code>SLO0</code> to <code>SLO3</code></td></tr>
 <tr><td>CADENS</td><td>how full the cellular automaton row is</td><td>0 to 32767</td><td><code>CADENS</code></td></tr>
 <tr><td>LZX, LZY, LZZ</td><td>the three axes of the Lorenz attractor</td><td>signed</td><td><code>LZX</code>, <code>LZY</code>, <code>LZZ</code></td></tr>
@@ -88,4 +88,4 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
 <p>The devices (CADENS, Lorenz, TM) are explained in <a href="#devices">Devices</a>. The quantiser, which can snap the effective pitch to a scale, acts after the matrix: it sees the pitch with modulation added, never the PITCH register itself.</p>
 
-<p>A good first route is the one that gives a sound life: send the slow LFO to a cutoff with a small weight. Nothing is added to the code and nothing needs to fire. The sound moves on its own.</p>
+<p>A good first route is the one that gives a sound life: send the slow LFO to a cutoff with a small weight. It needs no code and nothing to fire, and the sound moves on its own.</p>

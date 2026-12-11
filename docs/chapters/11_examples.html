@@ -60,11 +60,11 @@ BWLEN @ RND GPOS3 !</pre>
 
 <ol>
   <li><code>C3 F3</code> puts two notes on the stack. Stack: <span class="stack">C3 F3</span>.</li>
-  <li><code>50 P</code> is a coin toss that comes up true 50 times in a hundred, and <code>?</code> keeps F3 when the toss is true and C3 when it is not. Stack: <span class="stack">F3</span>.</li>
+  <li><code>50 P</code> is a coin toss, true 50 times in a hundred, and <code>?</code> keeps F3 when the toss is true and C3 when it is not. Stack: <span class="stack">F3</span>.</li>
   <li><code>S1 !</code> stores it as the new root, so the phrases move between C and F every few seconds.</li>
 </ol>
 
-<p>The sound is set outside the code. The buffer records the voice after the gate and feeds itself back. Fezverb, FEZ's reverb, sits behind it (<code>SPRTYPE</code> at the top of its range), a tape delay with feedback follows it, and two matrix routes (see <a href="#matrix">the matrix</a>) let the attractor move the noise colour and the LFO move the mod voice's level.</p>
+<p>The sound is set outside the code. The buffer records the voice after the gate and feeds itself back. The effects are a tape delay with feedback and Fezverb, FEZ's reverb (<code>SPRTYPE</code> at the top of its range). Two matrix routes (see <a href="#matrix">the matrix</a>) let the attractor move the noise colour and the LFO move the mod voice's level.</p>
 
 <h4>Rule 30 Rain</h4>
 

@@ -2,7 +2,7 @@
 
 <h3 id="scales">How the knobs are scaled</h3>
 
-<p>Every register holds 0 to 32767, but the things it controls are not that. A cutoff is a frequency, an attack is a time. FEZ spreads the 32768 steps <b>exponentially</b>, which is how ears hear: each equal step multiplies the frequency or the time by the same factor, instead of adding the same amount. So the bottom half of a cutoff knob is spent between 40 Hz and about 750 Hz, and the top half between 750 Hz and 14 kHz. Here is where five settings land:</p>
+<p>Every register holds 0 to 32767, but a cutoff is a frequency and an attack is a time. FEZ spreads the 32768 steps <b>exponentially</b>, which is how ears hear: each equal step multiplies the frequency or the time by the same factor, instead of adding the same amount. So the bottom half of a cutoff knob is spent between 40 Hz and about 750 Hz, and the top half between 750 Hz and 14 kHz. Here is where five settings land:</p>
 
 <table class="regs"><tr><th>register value</th><td>0</td><td>8192</td><td>16384</td><td>24576</td><td>32767</td></tr><tr><th>CUTOFF, MDCUT</th><td>40 Hz</td><td>173 Hz</td><td>748 Hz</td><td>3.2 kHz</td><td>14.0 kHz</td></tr><tr><th>ATK</th><td>1 ms</td><td>10 ms</td><td>100 ms</td><td>1.0 s</td><td>10 s</td></tr><tr><th>REL</th><td>10 ms</td><td>45 ms</td><td>200 ms</td><td>895 ms</td><td>4.0 s</td></tr><tr><th>LFORATE</th><td>0.01 Hz</td><td>0.067 Hz</td><td>0.45 Hz</td><td>3.0 Hz</td><td>20 Hz</td></tr><tr><th>NZTONE</th><td>100 Hz</td><td>376 Hz</td><td>1.4 kHz</td><td>5.3 kHz</td><td>20.0 kHz</td></tr><tr><th>FMAMT (depth)</th><td>0 Hz</td><td>125 Hz</td><td>500 Hz</td><td>1125 Hz</td><td>2000 Hz</td></tr></table>
 
@@ -27,27 +27,27 @@
 
 <h4>Frequency modulation</h4>
 
-<p>A second oscillator, the <b>mod oscillator</b>, can push the pitch of the first up and down very fast. This is <b>frequency modulation</b> (FM). At low speed it adds a wobble or vibrato. At audio speed it makes the clanging, bell-like tones FM is known for. Three registers set it: <code>MDPITCH</code> is the speed, written as a pitch like <code>PITCH</code> (so <code>C3 MDPITCH !</code> works; the lowest is about 8 Hz), <code>MDWAVE</code> is its wave shape (the quarters of the register give sine, triangle, square and saw), and <code>FMAMT</code> is the depth. The depth is squared, so the bottom of the register is subtle and the top is up to 2000 Hz of swing. The same oscillator is the sound of the <a href="#mod-voice">mod voice</a>, so retuning one retunes the other.</p>
+<p>A second oscillator, the <b>mod oscillator</b>, can push the pitch of the first up and down very fast. This is <b>frequency modulation</b> (FM). At low speed it adds a wobble or vibrato. At audio speed it makes the clanging, bell-like tones FM is known for. Three registers set it. <code>MDPITCH</code> is the speed, written as a pitch like <code>PITCH</code>, so <code>C3 MDPITCH !</code> works; the lowest is about 8 Hz. <code>MDWAVE</code> is the wave shape: the four quarters of the register give sine, triangle, square and saw. <code>FMAMT</code> is the depth. The depth is squared, so the bottom of the register is subtle and the top is up to 2000 Hz of swing. The same oscillator is the sound of the <a href="#mod-voice">mod voice</a>, so retuning one retunes the other.</p>
 
 <h4>The wavefolder</h4>
 
-<p>A wavefolder takes a wave and, when it gets louder than a limit, bends it back on itself instead of cutting it off. That adds harmonics, and the louder the input the more the wave folds. <code>FOLD</code> sets how hard the oscillator is driven into the folder. Low values leave the sound close to the oscillator; high values make it bright and busy.</p>
+<p>When a wave gets louder than a limit, a wavefolder bends it back on itself instead of cutting it off. That adds harmonics, and the louder the input the more the wave folds. <code>FOLD</code> sets how hard the oscillator is driven into the folder. Low values leave the sound close to the oscillator; high values make it bright and busy.</p>
 
 <h4>The mixer</h4>
 
 <p>Three things go into the mixer: the folded complex oscillator (<code>MIXCX</code>, full by default), the mod oscillator itself (<code>MIXMD</code>) and white noise (<code>MIXNZ</code>). White noise is a hiss with equal energy at every frequency. <code>NZTONE</code> is a lowpass on the noise: at the top it is open, and turning it down gives a softer rumble. The mixer has two more levels for the buffer device's output: <code>MIXBP</code> sends it into the lowpass gate, and <code>MIXBF</code> sends it to the effects, never gated. See <a href="#devices">Devices</a>.</p>
 
-<p><code>DRIVE</code> overdrives the mix on its way into the lowpass gate, as players often overdrive a Moog's mixer into its filter. At 0, the default, the mix is clean. Turning it up rounds the peaks, which adds harmonics, and where two sources are mixed (the oscillator and the mod voice, say) they colour each other, which gives the sound its thickness. The level stays about the same: only loud peaks are squashed. Near the top it is hard overdrive, and a saw starts to sound like a square.</p>
+<p><code>DRIVE</code> overdrives the mix on its way into the lowpass gate, as players often overdrive a Moog's mixer into its filter. At 0, the default, the mix is clean. Turning it up rounds the peaks, which adds harmonics. Where two sources are mixed, such as the oscillator and the mod voice, they colour each other and the sound thickens. The level stays about the same: only loud peaks are squashed. Near the top it is hard overdrive, and a saw starts to sound like a square.</p>
 
 <h4>The lowpass gate</h4>
 
-<p>Next comes the part that gives the voice its character. A <b>lowpass gate</b> is a filter and a volume control in one, and the same signal drives both. When it is open, the sound passes at full level and bright. As it closes, the sound grows quieter <em>and</em> duller at once, as a plucked string or a struck bell does. It is modelled on the vactrol, a small lamp and light-sensitive resistor used in the lowpass gates of west-coast synthesisers. The lamp lights quickly and fades slowly, and the fade slows down the closer to dark it gets. That long tail is the sound.</p>
+<p>Next comes the part that gives the voice its character. A <b>lowpass gate</b> is a filter and a volume control in one, and the same signal drives both. When it is open, the sound passes at full level and bright. As it closes, the sound grows quieter <em>and</em> duller at once, as a plucked string or a struck bell does. It is modelled on the vactrol, a small lamp and light-sensitive resistor used in the lowpass gates of west-coast synthesisers. The lamp lights quickly and fades slowly, and the fade slows as it nears dark. That long tail is the sound.</p>
 
 <p>You control it with five registers:</p>
 
 <ul>
   <li><code>GATE</code>: write any non-zero number and the lamp lights. <code>1 GATE !</code> plays a note.</li>
-  <li><code>LPG</code>: how far the gate stays open all the time. The gate's real opening is <code>LPG</code> plus the lamp (the envelope), limited to fully open. At 0, the default, the gate is shut between notes and each <code>GATE</code> plays a note. At full the gate is always open and the voice drones, with no note needed. In between, the voice sounds softly all the time and each <code>GATE</code> lifts it. It is an ordinary register, so a matrix route (an LFO, say) can sway it, and a block can set it from code: <code>20000 LPG !</code>. It passes through a small vactrol of its own on the way, which opens in about 5 ms and closes in about 50, so a block can jump it to random levels and each jump is heard as a quick swell or a sag, never a click. It is the way to hold a note open, on the handheld too.</li>
+  <li><code>LPG</code>: how far the gate stays open all the time. The gate's opening is <code>LPG</code> plus the lamp (the envelope), up to fully open. At 0, the default, the gate is shut between notes and each <code>GATE</code> plays a note. At full the gate is always open and the voice drones, with no note needed. In between, the voice sounds softly all the time and each <code>GATE</code> lifts it. A matrix route, such as an LFO, can sway it, and a block can set it: <code>20000 LPG !</code>. It has a small vactrol of its own, which opens in about 5 ms and closes in about 50, so a jump to a new level is heard as a quick swell or sag, never a click. Use it to hold a note open, on the handheld too.</li>
   <li><code>ATK</code>: how fast the gate opens, from 1 ms to 10 s.</li>
   <li><code>REL</code>: how long the tail lasts, from 10 ms to 4 s.</li>
   <li><code>CUTOFF</code>: how bright the sound is when the gate is fully open, from 40 Hz to 14 kHz. As the gate closes, the cutoff falls from here down to 40 Hz.</li>
@@ -65,21 +65,21 @@
 
 <h3 id="mod-voice">The mod voice</h3>
 
-<p>The mod voice plays the mod oscillator, the same one that makes the FM, through its own filter and its own volume, and is never gated. <code>MDPITCH</code> tunes it exactly as <code>PITCH</code> tunes the main voice: 256 to a semitone, C4 is 15360, and <code>ST</code>, <code>HZ</code> and note names all work. Its wave is <code>MDWAVE</code>. The oscillator and the noise are blended by <code>MDNZ</code> (0 is all oscillator, full is all noise). The blend goes through a <b>ladder filter</b>: a lowpass of the kind Moog made, whose steep slope gives a thick, warm roll-off. <code>MDCUT</code> sets where it starts to cut (40 Hz to 14 kHz, scaled like <code>CUTOFF</code>), and <code>MDRES</code> adds <b>resonance</b>, a boost at the cutoff that turns a noise sweep from a hush into a whistle. <code>MDLVL</code> is its volume: 0 is silent, which is why the mod voice does nothing until you raise it.</p>
+<p>The mod voice plays the mod oscillator (the one that makes the FM) through its own filter and volume, and is never gated. <code>MDPITCH</code> tunes it exactly as <code>PITCH</code> tunes the main voice: 256 to a semitone, C4 is 15360, and <code>ST</code>, <code>HZ</code> and note names all work. Its wave is <code>MDWAVE</code>. The oscillator and the noise are blended by <code>MDNZ</code> (0 is all oscillator, full is all noise). The blend goes through a <b>ladder filter</b>: a lowpass of the kind Moog made, whose steep slope gives a thick, warm roll-off. <code>MDCUT</code> sets where it starts to cut (40 Hz to 14 kHz, scaled like <code>CUTOFF</code>), and <code>MDRES</code> adds <b>resonance</b>, a boost at the cutoff that turns a noise sweep from a hush into a whistle. <code>MDLVL</code> is its volume: 0 is silent, which is why the mod voice does nothing until you raise it.</p>
 
-<p>Low-passed white noise is quiet, so FEZ lifts the noise as the cutoff falls, up to six times, so a slow sweep keeps a steady loudness.</p>
+<p>Filtered noise gets quieter as the cutoff falls, so FEZ lifts it, up to six times, to keep a slow sweep at a steady loudness.</p>
 
 <pre class="fez">A2 MDPITCH !        \ the mod voice drones on A, under the main voice
 12000 MDCUT !
 20000 MDLVL !       \ bring the mod voice up</pre>
 
-<p>To make the mod oscillator follow the main voice, turn on <code>MDTRACK</code>. <code>MDPITCH</code> then means an interval above <code>PITCH</code> instead of a note of its own: C4 is the same note, G4 a fifth above, C5 an octave above, C3 an octave below, and CTRL shows it in semitones (<code>+7st</code>). It follows whatever the voice actually plays, glide, modulation and quantiser included, so it keeps step with the keys, the sequencer and your blocks. For FM this keeps the ratio between the two oscillators fixed, so the timbre stays the same from the bottom of the keyboard to the top; for the mod voice it is a second voice playing in parallel.</p>
+<p>To make the mod oscillator follow the main voice, turn on <code>MDTRACK</code>. <code>MDPITCH</code> then means an interval above <code>PITCH</code> instead of a note of its own: C4 is the same note, G4 a fifth above, C5 an octave above, C3 an octave below, and CTRL shows it in semitones (<code>+7st</code>). It follows whatever the voice actually plays, including glide, modulation and the quantiser, so it keeps step with the keys, the sequencer and your blocks. For FM this fixes the ratio between the two oscillators, so the timbre stays the same across the keyboard. For the mod voice, it makes a second voice playing in parallel.</p>
 
 <pre class="fez">32767 MDTRACK !     \ follow the main voice
 C5 MDPITCH !        \ an octave above it
 5000 FMAMT !        \ FM at a 2:1 ratio: the same tone on every key</pre>
 
-<p>Older versions of FEZ set the mod oscillator's speed with a register called <code>FMRATE</code>. Patches saved by them load with <code>MDPITCH</code> at the same frequency, so they sound as they did, except that FM slower than about 8 Hz becomes 8 Hz.</p>
+<p>Older patches set the mod oscillator's speed with a register called <code>FMRATE</code>. They load with <code>MDPITCH</code> at the same frequency and sound as they did, except that FM slower than about 8 Hz becomes 8 Hz.</p>
 
 <h3 id="level">The master level</h3>
 

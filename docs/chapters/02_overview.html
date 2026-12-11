@@ -11,9 +11,9 @@
 
 <p>Three sources feed the mixer: a complex oscillator (a sine blended with a second wave, then bent by the wavefolder), a mod oscillator and noise. The mixer's sum goes through the lowpass gate. The gate does two jobs with one control: it sets how loud a note is and how bright. A note that fades also dulls, which is why FEZ sounds struck rather than switched.</p>
 
-<p>The mod voice is a second path, built for slow sweeps. It takes the same mod oscillator and the same noise as the mixer does, and runs them through a ladder filter of its own. The buffer device records one of four things, as the register BWSRC chooses: the voice after the gate, the raw complex oscillator (before MIXCX and the gate), the mod voice before its level MDLVL, or the mixer's sum before the gate. It plays the recording back into the lowpass gate (MIXBP), straight on to the effects (MIXBF), or both.</p>
+<p>The mod voice is a second path, built for slow sweeps. It runs the same mod oscillator and noise through a ladder filter of its own. The buffer device records one of four things, chosen by BWSRC: the voice after the gate, the raw complex oscillator (before MIXCX and the gate), the mod voice before its level MDLVL, or the mixer's sum before the gate. It plays the recording back into the lowpass gate (MIXBP), straight on to the effects (MIXBF), or both.</p>
 
-<p>The three paths are then added together, and from here on everything is treated alike. First comes the tape delay, then the spring, then the compressor. Until the spring the signal is a single channel. The spring's two tanks give each ear its own reverb, so the sound turns stereo there and stays so. The compressor has no controls. It holds the level down when the loops build up, so that a delay at full feedback cannot overload the output.</p>
+<p>The three paths are then added together and go through the same three effects: the tape delay, the spring and the compressor. The signal is mono until the spring, whose two tanks give each ear its own reverb, and stereo after it. The compressor has no controls. It holds the level down when the loops build up, so that a delay at full feedback cannot overload the output.</p>
 
 <h3>The control path</h3>
 
@@ -24,11 +24,11 @@
   <p class="src">Source: core/synth.c</p>
 </figure>
 
-<p>Nothing in FEZ happens by itself except time. Four pulsers keep it, firing as often as you set, in pulses a minute. When a pulser fires, each block that listens to it runs once.</p>
+<p>Four pulsers keep time, each firing as often as you set, in pulses a minute. Nothing else in FEZ happens by itself. When a pulser fires, each block that listens to it runs once.</p>
 
-<p>A block is a short program in FEZ's own language. It can read any register and write most of them: change a pitch, open a filter, fire another pulser, leave a number for another block to find. Between runs a block remembers only what is in the registers (and, after YIELD, where it stopped), which is why the registers sit at the centre of the picture.</p>
+<p>A block is a short program in FEZ's own language. It can read any register and write most of them: change a pitch, open a filter, fire another pulser, leave a number for another block to find. Between runs a block remembers only the registers, and where it stopped if it used YIELD. That is why the registers sit at the centre of the picture.</p>
 
-<p>Devices add numbers that nobody typed. The cellular automaton, the Lorenz attractor, the sequencer, the Turing machine and the keyboard each write their results into registers. Some fire pulsers (the automaton, the attractor, the keyboard). Others are stepped by them (the sequencer, the Turing machine, the grains of the buffer). A pattern in one device can therefore become notes in another.</p>
+<p>Devices add numbers that nobody typed. The cellular automaton, the Lorenz attractor, the sequencer, the Turing machine and the keyboard each write their results into registers. Some fire pulsers (the automaton, the attractor, the keyboard). Others are stepped by them (the sequencer, the Turing machine, the grains of the buffer). So a pattern in one device can become notes in another.</p>
 
 <p>The matrix lies between the registers and the sound. Each route takes a source, multiplies it by a weight and adds the result to a register's value. The sound reads that sum, not the number you wrote.</p>
 

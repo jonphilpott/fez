@@ -1,8 +1,8 @@
-<p>This chapter is about the desktop app: what is on the screen, how to move around it, and which key does what. (The handheld has its own chapter.) FEZ has no mouse support. Everything is done from the keyboard, so that it works as well on a laptop in a dark room as on a small screen on a Raspberry Pi.</p>
+<p>This chapter covers the desktop app: what is on the screen, how to move around it, and which key does what. The handheld has its own chapter. There is no mouse: everything is done from the keyboard, so it works as well on a laptop in a dark room as on a Raspberry Pi's small screen.</p>
 
 <h3 id="window">The window</h3>
 
-<p>The window is cut into <b>tiles</b>, and each tile shows one <b>tab</b>. The tile with the amber frame has the focus, which means it receives your keys. A <b>layout</b> is one way of cutting the window up; there are five, numbered 1 to 5 like workspaces in a tiling window manager, and <b>Ctrl+Tab</b> moves to the next. Each tile starts on a tab that suits the layout, and you can change any tile's tab:</p>
+<p>The window is cut into <b>tiles</b>, and each tile shows one <b>tab</b>. The tile with the amber frame has the focus: it receives your keys. A <b>layout</b> is one way of cutting the window up; there are five, numbered 1 to 5 like workspaces in a tiling window manager, and <b>Ctrl+Tab</b> moves to the next. Each tile starts on a tab that suits the layout, and you can change any tile's tab:</p>
 
 <ul>
   <li><b>Layout 1</b>: the editor on the left, the scope and the CTRL list on the right. For writing.</li>
@@ -17,7 +17,7 @@
 <figure class="shot"><img src="shots/desk-layout3.png" alt="Layout 3"><figcaption>Layout 3: for listening to a patch that plays itself. Here the DEVICES tab shows the Lorenz attractor.</figcaption></figure>
 <figure class="shot"><img src="shots/desk-layout4.png" alt="Layout 4"><figcaption>Layout 4: three columns, for a wide screen.</figcaption></figure>
 
-<p>Move the focus between tiles with <b>Ctrl+Arrows</b>. Change the tab in the focused tile with <b>Ctrl+[</b> and <b>Ctrl+]</b>. Inside a tab, plain <b>[</b> and <b>]</b> move to the previous or next <em>page</em>: the next block in the editor, the next list in PATCHES, the next device in DEVICES. (This is why the editor cannot type square brackets: they are never needed, and the keys are worth more as page turners.) <b>Alt</b> works like Ctrl everywhere, for keyboards where Ctrl is awkward. <b>Ctrl+=</b> and <b>Ctrl+-</b> make the text bigger and smaller, <b>Ctrl+F</b> goes full screen, and <b>Ctrl+Q</b> asks whether to quit (Enter or Ctrl+Q again says yes, Esc stays), so a slip cannot end a performance. <b>F5</b> to <b>F9</b> send the focused tile straight to the editor, CTRL, DEVICES, MATRIX or KEYS tab, and <b>F1</b> shows every key on one page.</p>
+<p>Move the focus between tiles with <b>Ctrl+Arrows</b>. Change the tab in the focused tile with <b>Ctrl+[</b> and <b>Ctrl+]</b>. Inside a tab, plain <b>[</b> and <b>]</b> move to the previous or next <em>page</em>: the next block in the editor, the next list in PATCHES, the next device in DEVICES. (So the editor cannot type square brackets; the language never needs them.) <b>Alt</b> works like Ctrl everywhere, for keyboards where Ctrl is awkward. <b>Ctrl+=</b> and <b>Ctrl+-</b> make the text bigger and smaller, <b>Ctrl+F</b> goes full screen, and <b>Ctrl+Q</b> asks whether to quit (Enter or Ctrl+Q again says yes, Esc stays), so a slip cannot end a performance. <b>F5</b> to <b>F9</b> send the focused tile straight to the editor, CTRL, DEVICES, MATRIX or KEYS tab, and <b>F1</b> shows every key on one page.</p>
 
 <p>The status bar at the bottom shows the layout, the patch name, whether the pulsers are on, a short message about what you just did, and, at the right, the <b>CPU</b> load and the <b>CLIP</b> light. The CPU bar is the time the audio takes as a share of the time it has; green is under 70 percent, amber to 90 and red above. The thin marker on it is the worst moment in the last three seconds. Every example patch uses about 1 percent on an ordinary laptop. CLIP comes on for a second when the output reaches full scale.</p>
 
@@ -26,7 +26,7 @@
 <ul>
   <li><b>EDITOR</b>: sixteen blocks of code. See below.</li>
   <li><b>PATCHES</b>: load, save and delete. See <a href="#patches">Patches</a>.</li>
-  <li><b>CTRL</b>: every register in one list, under group headings, starting with the master volume. <b>Up</b> and <b>Down</b> pick a row; <b>Left</b> and <b>Right</b> change it: a single tap takes a small step, so you can land on an exact delay time or cutoff, and holding the key moves four times faster (<b>Shift</b> takes big steps); type digits and press <b>Enter</b> to set an exact value. <b>Tab</b> switches between real units (Hz, seconds, percent) and raw register numbers.</li>
+  <li><b>CTRL</b>: every register in one list, under group headings, starting with the master volume. <b>Up</b> and <b>Down</b> pick a row; <b>Left</b> and <b>Right</b> change it: a tap takes a small step, so you can land on an exact value, holding the key moves four times faster, and <b>Shift</b> takes big steps. Or type digits and press <b>Enter</b>. <b>Tab</b> switches between real units (Hz, seconds, percent) and raw register numbers.</li>
   <li><b>DEVICES</b>: pages for Lorenz, the cellular automaton, the Turing machine and the quantiser. <b>Space</b> does the page's main action (a step, a reseed).</li>
   <li><b>DELAY</b>: the tape delay, its loop drawn live, and its settings. <b>Space</b> freezes the loop, and again lets it go.</li>
   <li><b>BUFFER</b>: the tape, and its voices.</li>
@@ -35,12 +35,12 @@
   <li><b>MATRIX</b>: the routes. <b>Enter</b> picks or adjusts a cell, and <b>Backspace</b> deletes a route.</li>
   <li><b>KEYS</b>: the computer keyboard as a piano (see below).</li>
   <li><b>STICKS</b>: only while a gamepad is plugged in. Its left stick plays the notes of a scale, and A, B, X and Y fire pulsers 0 to 3, exactly as on the handheld (see <a href="#stick-page">the STICKS screen</a>).</li>
-  <li><b>SCOPE</b>: a picture of the output wave, steadied by starting each sweep on a rising edge, and beside it, under WRITE LOG, the registers whose values have changed, newest first, so you can see what a patch is doing. Each entry fades as it ages and stays, dim, until newer changes push it off the end. Registers that move by themselves all the time, such as LFO, ENV and the Lorenz outputs, are left out; the pots and LEVEL stay in.</li>
+  <li><b>SCOPE</b>: a picture of the output wave, steadied by starting each sweep on a rising edge. Beside it, the WRITE LOG lists the registers that have changed, newest first, so you can see what a patch is doing. Entries fade as they age and stay, dim, until newer ones push them off the end. Registers that move by themselves all the time, such as LFO, ENV and the Lorenz outputs, are left out; the pots and LEVEL stay in.</li>
 </ul>
 
 <h3 id="editor">The editor</h3>
 
-<p>The editor holds sixteen blocks, one at a time. <b>[</b> and <b>]</b> move between them. Each block keeps its own text, and the text you are typing never touches the sound until you apply it. This is deliberate, so that a half-typed program cannot do anything.</p>
+<p>The editor shows one of the sixteen blocks at a time. <b>[</b> and <b>]</b> move between them. Each block keeps its own text, and what you type never touches the sound until you apply it, so a half-typed program cannot do anything.</p>
 
 <ul>
   <li><b>Ctrl+Enter</b> <b>applies</b> the block: it compiles the text and swaps it in. A mistake is shown in red with the line, and the word that failed is marked with a red block in the text. The old version keeps running. A <b>fault</b> that halted the block is cleared by applying it again.</li>
@@ -48,7 +48,7 @@
   <li><b>Ctrl+1</b> to <b>Ctrl+4</b> switch on or off whether pulsers 0 to 3 run this block.</li>
   <li><b>Tab</b> completes the word you are typing, and cycles through the matches if there are several. While the list of matches shows, <b>Up</b> and <b>Down</b> move the highlight and <b>Enter</b> inserts the highlighted word once you have moved the highlight or pressed <b>Tab</b>. Until then, Enter starts a new line as usual.</li>
   <li>The line under the code explains the word under the cursor: what an operation does, or what a register is for and what it holds now (<code>P0 = 5 in B2</code>), so you can watch a counter count.</li>
-  <li><b>F3</b> opens the <b>palette</b>: every word and register, in ten lists (STACK, MATHS, CHANCE, LOGIC, MEMORY, FLOW, NOTES, NUMS, REGS under the CTRL headings, SCRATCH: S0 to S15 and P0 to P15), the same as on the handheld. Type the first letters of a word to find it in any list, or move with the arrows; <b>Tab</b> or <b>[</b> <b>]</b> change the list, <b>Enter</b> puts the word in at the cursor, <b>Backspace</b> takes back a letter, and <b>Esc</b> or <b>F3</b> closes it. Ctrl keys work as usual while it is open. The box shows the help for the highlighted word (its stack picture and what it does, or what a register is for; a long one scrolls by itself), and it sits at the bottom of the editor, moving to the top when the cursor is low down.</li>
+  <li><b>F3</b> opens the <b>palette</b>: every word and register, in ten lists (STACK, MATHS, CHANCE, LOGIC, MEMORY, FLOW, NOTES, NUMS, REGS under the CTRL headings, SCRATCH: S0 to S15 and P0 to P15). Type the first letters of a word to find it in any list, or move with the arrows; <b>Tab</b> or <b>[</b> <b>]</b> change the list, <b>Enter</b> puts the word in at the cursor, <b>Backspace</b> takes back a letter, and <b>Esc</b> or <b>F3</b> closes it. Ctrl keys work as usual while it is open. The box shows the highlighted word's help, and scrolls a long one by itself. It sits at the bottom of the editor, or at the top when the cursor is low down.</li>
   <li><b>Ctrl+Z</b> and <b>Ctrl+Y</b> undo and redo. <b>Ctrl+C</b>, <b>Ctrl+X</b> and <b>Ctrl+V</b> copy, cut and paste.</li>
   <li>There are no Home, End or Page keys: the arrows are enough for blocks of 128 slots at the most.</li>
 </ul>
@@ -65,7 +65,7 @@
 
 <h3 id="keys-page">The KEYS tab</h3>
 
-<p>To play FEZ as an instrument, go to the KEYS tab (<b>Ctrl+]</b> moves through the tabs). The computer keyboard now plays notes, laid out like a piano, by the position of each key so that it works on any national layout:</p>
+<p>To play FEZ as an instrument, go to the KEYS tab (<b>Ctrl+]</b> moves through the tabs). The computer keyboard now plays notes, laid out like a piano. It goes by where each key is, so it works on any national layout:</p>
 
 <pre>  2 3   5 6 7          upper octave: black keys
  Q W E R T Y U         upper octave: white keys
@@ -76,7 +76,7 @@
 
 <h3 id="gamepad">A gamepad</h3>
 
-<p>Plug in a gamepad and the STICKS tab appears. Its two sticks are the modulation pots <code>MP0</code> to <code>MP3</code> on every tab (left stick left and right is <code>MP0</code>, up and down <code>MP1</code>; the right stick <code>MP2</code> and <code>MP3</code>), and on the STICKS tab the left stick, or the D-pad, plays notes instead while A, B, X and Y fire the pulsers. The buttons go by the labels of an Xbox pad: A, B, X and Y are pulsers 0, 1, 2 and 3. Use the keyboard for the tab's settings. Unplug the pad and the tab leaves the tab bar.</p>
+<p>Plug in a gamepad and the STICKS tab appears. On every tab its two sticks are the modulation pots <code>MP0</code> to <code>MP3</code>: the left stick is <code>MP0</code> across and <code>MP1</code> up and down, and the right stick is <code>MP2</code> and <code>MP3</code>. On the STICKS tab the left stick, or the D-pad, plays notes instead, and A, B, X and Y (by an Xbox pad's labels) fire pulsers 0 to 3. Use the keyboard for the tab's settings. Unplug the pad and the tab leaves the tab bar.</p>
 
 <h3 id="setup">Sound output, MIDI and OSC: F2</h3>
 
@@ -87,14 +87,14 @@
   <li><b>TEXT</b>: the text size the desktop starts with. <b>auto</b> (the first choice) picks one from the window's width; 1 to 4 fix it. The change shows at once. <b>Ctrl+=</b> and <b>Ctrl+-</b> still change the size for the session without changing this.</li>
   <li><b>LAYOUT</b>: which of the five layouts the desktop starts in. It too shows at once, and <b>Ctrl+Tab</b> still moves between layouts without changing it.</li>
   <li><b>AUDIO OUTPUT</b>: the sound devices. <b>Enter</b> on one sends the sound there; <b>default</b> follows whatever the system uses. If the saved device is missing when FEZ starts, for example because it is unplugged, the sound goes to the default instead.</li>
-  <li><b>BUFFER</b>: how many frames of sound the computer is given at a time, 512 unless you change it. <b>Left</b> halves it and <b>Right</b> doubles it, from 64 to 8192, and the sound restarts on the new size at once. A smaller buffer cuts the delay between a key and its sound; a larger one gives a sound driver more slack, which stops the crackle some drivers make when the buffer is short (a Raspberry Pi's headphone socket is one). The handheld has no F2 page: edit the line <code>buffer 512</code> in <code>setup.txt</code>, to a power of two.</li>
+  <li><b>BUFFER</b>: how many frames of sound the computer is given at a time, 512 unless you change it. <b>Left</b> halves it and <b>Right</b> doubles it, from 64 to 8192, and the sound restarts on the new size at once. A smaller buffer cuts the delay between a key and its sound; a larger one stops the crackle some drivers make with a short buffer, such as a Raspberry Pi's headphone socket. The handheld has no F2 page: edit the line <code>buffer 512</code> in <code>setup.txt</code>, to a power of two.</li>
   <li><b>MIDI INPUT</b>: the MIDI devices. <b>Enter</b> on one listens to it, and <b>none</b> stops listening. FEZ listens to controllers (CCs) only: MIDI notes do not play it yet. The LAST MESSAGE line still shows them.</li>
   <li><b>CHANNEL</b>: <b>Left</b> and <b>Right</b> choose the MIDI channel FEZ hears, 1 to 16, or every one.</li>
   <li><b>OSC</b> has a block of its own, with three rows:
     <ul>
       <li><b>IN PORT</b>: the network port other programs on this computer send <a href="#osc">OSC</a> to, 9000 unless you change it. <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type a number and press <b>Enter</b>; 0 is <b>off</b>. Beside it, <b>listening</b> means FEZ has the port, and <b>in use</b> means another program had it first: choose another.</li>
       <li><b>OUT HOST</b>: the machine FEZ <a href="#osc-out">sends OSC</a> to. Type its numeric address, such as <code>192.168.1.20</code>, and press <b>Enter</b>; <b>bad</b> beside it means FEZ cannot use it. A new setup sends to this computer (<code>127.0.0.1</code>).</li>
-      <li><b>OUT PORT</b>: the port there, 9001 unless you change it. It is set in the same way as IN PORT.</li>
+      <li><b>OUT PORT</b>: the port there, 9001 unless you change it. Set it as you set IN PORT.</li>
     </ul>
   </li>
   <li><b>LAST MESSAGE</b>: the most recent thing the input sent, such as <code>CC 74 = 90  ch 1</code>, or an OSC message such as <code>OSC /fez/pot 3 0.5</code>. Turn a knob and read its controller number here, then type it into that pot's row on the MIDI MAP tab, where the line is shown too (or let the pot learn it: see POTS below).</li>
@@ -116,7 +116,7 @@
 
 <h3 id="osc">Other programs: OSC</h3>
 
-<p>Another program on the same computer can move the pots and fire the pulsers. It sends OSC (Open Sound Control), a small message format that most music software, and libraries for most programming languages, can send. The messages travel over UDP, a way of sending short packets between programs, to the port set on the F2 page (9000 unless you change it). FEZ listens only on 127.0.0.1, the address that reaches this computer from itself, so nothing else on the network can reach it.</p>
+<p>Another program on the same computer can move the pots and fire the pulsers. It sends OSC (Open Sound Control), a small message format that most music software and programming languages can send. The messages travel over UDP, a way of sending short packets between programs, to the port set on the F2 page (9000 unless you change it). FEZ listens only on 127.0.0.1, the computer's address for itself, so nothing else on the network can reach it.</p>
 
 <p>FEZ understands two messages. Each number may be sent as a whole number (an int) or a fraction (a float), since many programs send only floats.</p>
 
@@ -149,7 +149,7 @@ out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
 
 <h3 id="osc-out">Sending OSC</h3>
 
-<p>FEZ can also send OSC, to a program on this computer or another machine on the network. Sixteen registers, <code>OSC0</code> to <code>OSC15</code>, do the sending. Writing a number to <code>OSC3</code> sends the message <code>/fez/out/3</code> with that number as a whole number (an int). Every write sends, even if the number has not changed. The numbers run from -32768 to 32767.</p>
+<p>FEZ can also send OSC, to a program on this computer or another machine on the network. Sixteen registers, <code>OSC0</code> to <code>OSC15</code>, do the sending. Writing a number to <code>OSC3</code> sends it, as a whole number (an int), in the message <code>/fez/out/3</code>. Every write sends, even if the number has not changed. The numbers run from -32768 to 32767.</p>
 
 <p>How can another program follow the LFO? This line, in a block on a running pulser, sends its value each time the pulser fires:</p>
 

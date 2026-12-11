@@ -1,4 +1,4 @@
-<p>The language is small: 48 words, a stack and some registers. It is a cousin of Forth, an old language built on a stack. You do not need to know Forth. Everything here is explained from nothing, and the whole language fits on one page of the word reference at the end of the manual.</p>
+<p>The language is small: 48 words, a stack and some registers. It is a cousin of Forth, an old language built on a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
 
 <h3 id="stack">The stack</h3>
 
@@ -22,11 +22,11 @@
   <li><code>DUP</code> <span class="stack">( a -- a a )</span> copies the top. <code>1 2 3 DUP</code> leaves <span class="stack">1 2 3 3</span>.</li>
   <li><code>DROP</code> <span class="stack">( a -- )</span> throws the top away. <code>1 2 3 DROP</code> leaves <span class="stack">1 2</span>.</li>
   <li><code>SWAP</code> <span class="stack">( a b -- b a )</span> trades the top two. <code>1 2 3 SWAP</code> leaves <span class="stack">1 3 2</span>.</li>
-  <li><code>OVER</code> <span class="stack">( a b -- a b a )</span> copies the second number and puts the copy on top, so the top two are left where they were. <code>1 2 3 OVER</code> leaves <span class="stack">1 2 3 2</span>.</li>
+  <li><code>OVER</code> <span class="stack">( a b -- a b a )</span> puts a copy of the second number on top. <code>1 2 3 OVER</code> leaves <span class="stack">1 2 3 2</span>.</li>
   <li><code>ROT</code> <span class="stack">( a b c -- b c a )</span> takes the third number out and puts it on top. <code>1 2 3 ROT</code> leaves <span class="stack">2 3 1</span>.</li>
 </ul>
 
-<p><code>OVER</code> is the one to practise. It is how a word reaches the number under the top without losing the top: <code>DUP</code> copies the number you just made, and <code>OVER</code> copies the one before it.</p>
+<p><code>OVER</code> is the one to practise: it reaches the number under the top without losing the top. <code>DUP</code> copies the number you just made, and <code>OVER</code> copies the one before it.</p>
 
 
 <h3 id="numbers">Numbers</h3>
@@ -40,7 +40,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <p>A fraction is a number between 0 and 1 written with a point. It is stored as that fraction of 32768, so <code>.25</code> is 8192 and <code>.99</code> is 32440. Fractions are the natural way to write a register that runs from nothing to full, such as a filter cutoff. A note name is stored as a pitch; see <a href="#pitch">Pitch</a> for what that number means. A note name always includes its octave: <code>C4</code> is middle C.</p>
 
-<p>On the handheld, numbers are entered on the palette's number dial, which is decimal only: five digits, 0 to 32767. Beside the dial are four common fractions, <code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>, which go in as written. Any other fraction, and any hexadecimal number, has to be entered as its decimal value: 3277 for <code>.1</code>, and 32597 for <code>0x7F55</code>. Note names have a list of their own in the palette (NOTES). A patch written on a computer keeps its hexadecimal and fractions when loaded on the handheld, and the code shows them as written.</p>
+<p>On the handheld you enter numbers on the palette's number dial: five decimal digits, 0 to 32767. Beside the dial are four common fractions, <code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>, which go in as written. Any other fraction or hexadecimal number must be entered in decimal: 3277 for <code>.1</code>, and 32597 for <code>0x7F55</code>. Note names have a list of their own in the palette (NOTES). A patch written on a computer keeps its hexadecimal and fractions on the handheld.</p>
 
 
 <h3 id="tokens">Tokens and slots</h3>
@@ -53,7 +53,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 .5 NEG       \ minus a half
 12 ST NEG    \ twelve semitones down: an octave below</pre>
 
-<p>The rule is kept this strict on purpose, so that <code>SKIP</code>, which jumps over the next slot, always jumps over exactly the next token you can see.</p>
+<p>The rule is strict so that <code>SKIP</code>, which jumps over the next slot, always jumps over exactly the next token you see.</p>
 
 
 <h3 id="saturation">Numbers stop at the ends</h3>
@@ -85,7 +85,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <h3 id="language-registers">Registers</h3>
 
-<p>A <b>register</b> is a named number that something else reads. The voice reads CUTOFF and PITCH; the delay reads DLYTIME. Each has an address, a small whole number, and the name is only a nickname for it. So when you write <code>CUTOFF</code>, what goes on the stack is the address.</p>
+<p>A <b>register</b> is a named number that something else reads. The voice reads CUTOFF and PITCH; the delay reads DLYTIME. Each has an address, a small whole number, and the name stands for it. Writing <code>CUTOFF</code> puts the address on the stack.</p>
 
 <ul>
   <li><code>@</code> reads: <span class="stack">( address -- value )</span>. <code>CUTOFF @</code> leaves the cutoff on the stack.</li>
@@ -105,7 +105,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <p>You will often want somewhere to keep a number between ticks. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767. To see what one holds, put the editor's cursor on it: the line under the code shows its value as it changes, such as <code>P0 = 5 in B2</code> (block 2's P0). This works for any register you can read, such as <code>CUTOFF = 342Hz</code>.</p>
 
-<p>Each block also counts its own runs in <b>CTR</b>, which you can read but not write. It is 0 on the block's first run, goes up by 1 each run, and after 32767 starts again at 0; applying the block's code sets it back to 0. That makes it a <b>clock divider</b>, a way to act on only every second, third or fourth run. This block plays a note on every fourth run:</p>
+<p>Each block also counts its own runs in <b>CTR</b>, which you can read but not write. It starts at 0, goes up by 1 each run and wraps to 0 after 32767. Applying the block sets it back to 0. That makes it a <b>clock divider</b>, a way to act on only every second, third or fourth run. This block plays a note on every fourth run:</p>
 
 <pre class="fez">CTR @ 4 MOD 0 = 1 JZ      \ go on only every fourth run
 1 GATE !
@@ -116,16 +116,16 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <p>Code lives in <b>blocks</b>. There are sixteen, each up to 128 slots long. A block does nothing until something <b>runs</b> it: a pulser, the sequencer, a key press, or another block. When it runs it goes once from top to bottom and stops. It does not loop on its own.</p>
 
-<p>FEZ works in steps called <b>ticks</b>. One tick is five milliseconds, so there are 200 a second. In each tick the pulsers that are due fire, the blocks they started run, and the registers settle on their new values for the sound to read. A block can therefore change anything it likes, as often as it likes, and what you hear is the state at the end of each tick. Blocks run <em>between</em> stretches of sound, never during one, so a block cannot make the sound glitch by running late.</p>
+<p>FEZ works in steps called <b>ticks</b>. One tick is five milliseconds, so there are 200 a second. In each tick the pulsers that are due fire, the blocks they started run, and the registers settle on their new values for the sound to read. A block can change anything as often as it likes; what you hear is the state at the end of each tick. Blocks run <em>between</em> stretches of sound, never during one, so a block cannot make the sound glitch by running late.</p>
 
 <p>A block also has a safety limit of 256 steps per run. A loop that never ends stops there and is reported as a fault, instead of freezing the instrument.</p>
 
 
 <h3 id="faults">When something goes wrong</h3>
 
-<p>A <b>fault</b> is a mistake caught while a block runs. Some stop the block: taking from an empty stack, a jump to a label that is not there, a loop that reaches the step limit. The block <b>halts</b>, and the editor shows <code>HALTED</code> in red with one line on what went wrong, such as <code>! needs 2, stack had 1</code>, and marks the word that caused it with a red block. Others let the block run on, because a sensible answer exists: dividing by zero gives 0, and writing to a register that cannot be written does nothing. These show the same kind of line in amber, such as <code>! to KBGATE: cannot be written</code>. The rest of FEZ carries on either way. Press <b>Ctrl+Enter</b> to apply the block again, which clears the fault and restarts it.</p>
+<p>A <b>fault</b> is a mistake caught while a block runs. Some stop the block: taking from an empty stack, a jump to a label that is not there, a loop that reaches the step limit. The block <b>halts</b>: the editor shows <code>HALTED</code> in red, a line on what went wrong, such as <code>! needs 2, stack had 1</code>, and a red mark on the word that caused it. Others let the block run on, because there is a sensible answer: dividing by zero gives 0, and writing to a register that cannot be written does nothing. These show a line in amber, such as <code>! to KBGATE: cannot be written</code>. The rest of FEZ carries on either way. Applying the block again (<b>Ctrl+Enter</b>) clears the fault and restarts it.</p>
 
-<p>Division by zero is the one gentle fault. <code>1 0 /</code> leaves 0, notes the fault, and the block carries on.</p>
+<p>Division by zero is gentle: <code>1 0 /</code> leaves 0, notes the fault, and the block carries on.</p>
 
 
 <h3 id="flow">Making decisions and loops</h3>
@@ -175,11 +175,11 @@ S0 @ 1 ROR S0 !      \ turn the pattern one place right</pre>
 
 <p>In FEZ a pitch is an ordinary whole number. One semitone, the step between two neighbouring piano keys, is 256. An octave is twelve semitones, so it is 3072.</p>
 
-<p>The rule for turning a note into a number is to take its MIDI note number and multiply by 256. Middle C is MIDI note 60, so it is 60 × 256 = 15360. The A above it, the note orchestras tune to, is note 69, so it is 17664. The register <code>PITCH</code> holds this number.</p>
+<p>To turn a note into a number, multiply its MIDI note number by 256. Middle C is MIDI note 60, so it is 60 × 256 = 15360. The A above it, the note orchestras tune to, is note 69, so it is 17664. The register <code>PITCH</code> holds this number.</p>
 
 <p>Numbers that fall between the whole semitones are the notes between the keys. 128 more than a note is a quarter-tone sharp of it. One unit is about four-tenths of a cent, and a cent is a hundredth of a semitone, finer than anyone can hear.</p>
 
-<div class="note-box">Programmers call this <b>8.8 fixed point</b>, and you will see the phrase in the source code. It means that the 16-bit number is split in two: the top eight bits count whole semitones and the bottom eight count 256ths of one. You never need to think in bits. "Multiply by 256" is the whole rule. The reason for doing it this way is that whole numbers give the same answer on every computer, including the small one inside the TrimUI Brick, with no rounding surprises. The same trick, with a different split, is behind the fractions such as <code>.5</code>.</div>
+<div class="note-box">Programmers call this <b>8.8 fixed point</b>, and you will see the phrase in the source code. It means the 16-bit number is split in two: the top eight bits count whole semitones and the bottom eight count 256ths of one. You never need to think in bits. "Multiply by 256" is the whole rule. It is done this way because whole numbers give the same answer on every computer, including the small one inside the TrimUI Brick, with no rounding surprises. The same trick, with a different split, is behind the fractions such as <code>.5</code>.</div>
 
 <p>There are three ways to write a pitch. They give the same kind of number, so you can mix them:</p>
 

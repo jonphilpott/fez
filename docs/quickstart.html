@@ -205,7 +205,7 @@ table.keys.words th { color: var(--cyn); }
 <tr><th>F3</th><td>palette of words and registers</td><th>Ctrl+Q</th><td>quit (asks first)</td></tr>
 </table>
 
-<p>Alt works like Ctrl everywhere. On a handheld, <b>L1</b> and <b>R1</b> change screen, <b>L2</b> and <b>R2</b> change page, <b>Start</b> plays a note, <b>Select</b> mutes and <b>Menu</b> opens a menu with everything else; the bar at the bottom says what A, B and X do on the screen in front.</p>
+<p>Alt works like Ctrl everywhere. On a handheld, <b>L1</b> and <b>R1</b> change screen, <b>L2</b> and <b>R2</b> change page, <b>Start</b> plays a note, <b>Select</b> mutes and <b>Menu</b> opens a menu with everything else; the bar at the bottom says what A, B and X do on each screen.</p>
 
 <h3 id="q-listen">3. Hear something</h3>
 
@@ -253,7 +253,7 @@ table.keys.words th { color: var(--cyn); }
 <tr><th>5 NEG</th><td>minus 5 (no "-5" literals)</td><th>ROUTE</th><td>connect a modulator</td></tr>
 </table>
 
-<p>Two kinds of register keep numbers for your code: <b>S0 to S15</b> are shared by every block, and <b>P0 to P15</b> are private, a separate set in each block. A step counter, kept in P0, that walks a block through eight notes:</p>
+<p>Two kinds of register keep numbers for your code: <b>S0 to S15</b> are shared by every block, and <b>P0 to P15</b> are private, a separate set in each block. This block keeps a step counter in P0 and walks through eight notes:</p>
 
 <pre class="fez"><code><span class="reg">P0</span> <span class="op">@</span> <span class="num">1</span> <span class="op">+</span> <span class="num">8</span> <span class="op">MOD</span> <span class="op">DUP</span> <span class="reg">P0</span> <span class="op">!</span>
 <span class="num">13</span> <span class="op">COLOUR</span> <span class="note">C3</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>
@@ -278,7 +278,7 @@ table.keys.words th { color: var(--cyn); }
 
 <p>Patches are saved in <code>~/FEZ/patches/</code> (on a handheld, the <code>FEZ</code> folder on the card) as plain text you can read, edit and share. Recordings go to <code>~/FEZ/recordings/</code>. There is no autosave: save before you quit.</p>
 
-<p class="next">Next: the examples teach one idea each, and the manual takes four of them apart line by line. Read it at <code>jonphilpott.github.io/fez</code>.</p>
+<p class="next">Next: the examples teach one idea each, and the manual takes three of them apart line by line. Read it at <code>jonphilpott.github.io/fez</code>.</p>
 
 </main>
 </body>
