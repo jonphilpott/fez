@@ -379,9 +379,10 @@ static Button key_to_button(SDL_Keycode k) {
    one. The Brick is laid out like a Nintendo pad (A right, B bottom, X top, Y left), so its A and B arrive swapped. Measured on
    a real Brick, 25 Nov 2026 (A and B; X and Y assumed to follow). Swapping A with B and X with Y is therefore the default;
    the handheld Menu's "Swap A/B and X/Y" checkbox turns it off for a pad with the Xbox layout (desk.setup.pad_swap, saved in
-   setup.txt), and so does FEZ_PAD_SWAP=0 at start. */
+   setup.txt), and so does FEZ_PAD_SWAP=0 at start. A tablet has no buttons of its own, so a gamepad plugged into one is
+   never swapped (and its menu has no checkbox). */
 static Button controller_to_button(Uint8 b) {
-  int swap = desk.setup.pad_swap;
+  int swap = !tablet_mode && desk.setup.pad_swap;
   switch (b) {
     case SDL_CONTROLLER_BUTTON_DPAD_UP: return BTN_UP;       case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return BTN_DOWN;
     case SDL_CONTROLLER_BUTTON_DPAD_LEFT: return BTN_LEFT;   case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: return BTN_RIGHT;

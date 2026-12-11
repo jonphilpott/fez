@@ -99,7 +99,8 @@ static double mono_level(uint32_t p) {
 /* The amber is sampled from a photo of a DEC VT320's amber screen (bright text about RGB 240, 165, 30). A real tube's glass
    is not black: lit by the room it is a dark warm grey (72, 72, 64 in that photo), and dim phosphor shows over it. So
    every shade is blended from GLASS (level 0) up to the ink (level 1), not from black: dim orange over black reads as
-   brown, over grey it reads as faint phosphor. GLASS is that grey at about a quarter, dark enough for contrast. */
+   brown, over grey it reads as faint phosphor. GLASS is that grey at about a quarter, dark enough for contrast.
+   The background itself (level 0) is black, as on the colour screens: only what is drawn on it is blended from GLASS. */
 void gfx_mono_pass(Canvas *c) {
   static const double INK[GFX_MONO_MODES][3] = { { 0, 0, 0 }, { 235, 240, 255 }, { 255, 172, 32 }, { 60, 255, 110 } };
   /* HOT: the top shade (selection, errors), level 2. Amber's is Jon's terminal yellow (255, 255, 0); white's is white;
@@ -118,7 +119,7 @@ void gfx_mono_pass(Canvas *c) {
       for (int ch = 0; ch < 3; ch++) {
         /* 0..1 blends glass to ink; 1..2 blends ink to HOT, so the top shade (selection, errors) is a hotter colour than
            everything else, not just a little brighter, as the brightest phosphor on a tube is */
-        double v = k <= 1 ? GLASS[ch] + (ink[ch] - GLASS[ch]) * k : ink[ch] + (hot[ch] - ink[ch]) * (k - 1);
+        double v = k <= 0 ? 0 : k <= 1 ? GLASS[ch] + (ink[ch] - GLASS[ch]) * k : ink[ch] + (hot[ch] - ink[ch]) * (k - 1);
         last_out |= (uint32_t)(v + 0.5) << (16 - 8 * ch);
       }
     }

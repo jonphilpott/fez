@@ -236,6 +236,7 @@ void test_touch(void) {
   { int quit = -1;
     for (int i = 0; i < pad_menu_count(&pad); i++) {
       CHECK(strcmp(pad_menu_label(&pad, i), "Button help"), "touch: no button help on the tablet");
+      CHECK(!strstr(pad_menu_label(&pad, i), "Swap A/B"), "touch: no A/B swap on the tablet");
       if (pad_menu_is_quit(&pad, i)) quit = i;
     }
     CHECK(quit >= 0 && !strcmp(pad_menu_label(&pad, quit), "Quit"), "touch: the menu has Quit");

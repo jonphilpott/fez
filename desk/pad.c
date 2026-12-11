@@ -172,9 +172,21 @@ static const char *main_label(const Pad *p, int row) {
   }
 }
 
-/* The MENU tab's "Switch fires P3" row exists only where the launch script found the slide switch (KNULLI). Elsewhere the row is
-   left out: the rows after it shift up by one, so main_row turns a row on screen into its MM_ number. */
-static int main_row(const Pad *p, int row) { return (!p->d->has_switch && row >= MM_SWITCH) ? row + 1 : row; }
+/* Some MENU tab rows are not on every machine. "Switch fires P3" is there only where the launch script found the slide
+   switch (KNULLI). "Swap A/B and X/Y" is not on the tablet: it is for a handheld's own buttons, and a tablet has none. */
+static int main_shown(const Pad *p, int mm) {
+  if (mm == MM_SWITCH) return p->d->has_switch;
+  if (mm == MM_SWAP) return !p->d->tablet;
+  return 1;
+}
+
+/* A row that is left out takes no space, so these two turn a row on screen into its MM_ number (MM_COUNT past the last
+   row) and an MM_ number into its row on screen. */
+static int main_row(const Pad *p, int row) {
+  for (int mm = 0; mm < MM_COUNT; mm++) if (main_shown(p, mm) && row-- == 0) return mm;
+  return MM_COUNT;
+}
+static int main_row_of(const Pad *p, int mm) { int row = 0; for (int m = 0; m < mm; m++) row += main_shown(p, m); return row; }
 
 /* The rows in the open menu level, as a count. */
 static int menu_rows(const Pad *p) {
@@ -182,7 +194,7 @@ static int menu_rows(const Pad *p) {
   const Action *here[MAX_ACTIONS];
   int n = actions_here(p, here);
   if (p->menu == MENU_ACTIONS) return n ? n : 1;                /* one row saying there is nothing, so the list is never empty */
-  return MM_COUNT - !p->d->has_switch;
+  return main_row_of(p, MM_COUNT);
 }
 /* Menu rows are drawn in capitals, like the rest of FEZ's screens (they are written in ordinary case above). */
 const char *pad_caps(const char *s) {
@@ -659,7 +671,7 @@ void pad_goto(Pad *p, int tab) {
    exactly what the handheld's menu does. */
 static int tablet_row(const Pad *p, int mm) {
   if (mm == MM_NEW && cur_tab(p) == TAB_PATCHES) return 0;          /* Patches has it among its own actions already */
-  return mm != MM_GOTO && mm != MM_HELP && mm != MM_CLOSE && (mm != MM_SWITCH || p->d->has_switch);
+  return mm != MM_GOTO && mm != MM_HELP && mm != MM_CLOSE && main_shown(p, mm);
 }
 
 /* The k-th of those MENU tab rows as an MM_ number, or MM_COUNT past the last. */
@@ -699,7 +711,7 @@ int pad_menu_choose(Pad *p, int i) {
   else {
     int mm = tablet_main(p, i - n - 1);
     p->menu = MENU_MAIN;
-    p->msel = mm - (!p->d->has_switch && mm > MM_SWITCH);          /* the row on screen: see main_row */
+    p->msel = main_row_of(p, mm);
   }
   menu_key(p, BTN_A);
   /* menu_key leaves the menu open after a checkbox or a setting; the caller keeps its own list open instead */
