@@ -106,7 +106,7 @@ void test_pad(void) {
   tap(BTN_A); pad.ptab = 7; pad.num_val = 12; tap(BTN_A);                        /* the NUMS dial, set to 12 */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "12 CASTEP"), "a number put in before a word gets a space after it");
   tap(BTN_B);
-  vm_set_block(&s.vm, d.ed.blk, "A B"); desk_reload_editor(&d); desk_key(&d, KEY_RIGHT, 0);   /* between A and the space */
+  vm_set_block(&s.vm, d.ed.blk, "A B"); desk_reload_editor(&d); desk_key(&d, KEY_RIGHT, 0); desk_key(&d, KEY_RIGHT, 0);   /* the chip A, then the gap after it */
   tap(BTN_A); pad.ptab = 0; pad.psel = 0; tap(BTN_A);                            /* DUP */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "A DUP B"), "a word inserted mid-line gets one space either side, not two");
   tap(BTN_B);
@@ -115,23 +115,24 @@ void test_pad(void) {
   CHECK(!strcmp(d.ed.text[d.ed.blk], "DUP DUP"), "words appended at the end are separated by one space");
   tap(BTN_B);
 
-  /* the NUMS dial on a lit number at the end of a line that has more lines below: everything stays on that line */
-  vm_set_block(&s.vm, d.ed.blk, "1\nB"); desk_reload_editor(&d); desk_key(&d, KEY_RIGHT, 0);   /* just after the 1 */
-  tap(BTN_A); CHECK(pad.pal && pad.ptab == 7 && pad.num_val == 1 && pad.num_replace, "A on a lit number opens the palette on the dial, holding that number");
+  /* the NUMS dial on a selected number at the end of a line that has more lines below: everything stays on that line */
+  vm_set_block(&s.vm, d.ed.blk, "1\nB"); desk_reload_editor(&d); desk_key(&d, KEY_RIGHT, 0);   /* the chip 1 */
+  tap(BTN_A); CHECK(pad.pal && pad.ptab == 7 && pad.num_val == 1, "A on a number chip opens the palette on the dial, holding that number");
   tap(BTN_UP); tap(BTN_A);
-  CHECK(!strcmp(d.ed.text[d.ed.blk], "2\nB") && d.ed.cursor == 1, "A on the dial puts the turned number in place of the lit one");
-  tap(BTN_A);
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "2\nB") && d.ed.cursor == 1 && !d.ed.chip_on && !pad.pal, "A on the dial puts the turned number in place of the chip, leaves the cursor in the gap after it and closes the palette");
+  tap(BTN_A); tap(BTN_A);                                                        /* in that gap: open the palette and put the dial's number in */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "2 2\nB") && d.ed.cursor == 3, "a second A adds a new number after it, on the same line");
   pad.ptab = 0; pad.psel = 0; tap(BTN_A);                                        /* DUP */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "2 2 DUP\nB"), "a word at the end of a line stays on that line");
   tap(BTN_B);
 
-  /* the word cursor: Left/Right stop only after words and at line starts; B deletes the whole lit word */
+  /* the chips: Left/Right step chip, gap, chip, gap, and stop only after words and at line starts; B deletes the whole chip */
   vm_set_block(&s.vm, d.ed.blk, "456 CUTOFF !\nB"); desk_reload_editor(&d);
-  tap(BTN_RIGHT); CHECK(d.ed.cursor == 3, "Right goes to just after the first word");
-  tap(BTN_RIGHT); CHECK(d.ed.cursor == 10, "and jumps a whole word, not a letter");
-  tap(BTN_RIGHT); tap(BTN_RIGHT); CHECK(d.ed.cursor == 13, "a line start is a stop too");
-  tap(BTN_LEFT); tap(BTN_LEFT); tap(BTN_LEFT); tap(BTN_B);
+  tap(BTN_RIGHT); CHECK(d.ed.cursor == 3 && d.ed.chip_on, "Right selects the first chip, a whole word");
+  tap(BTN_RIGHT); CHECK(d.ed.cursor == 3 && !d.ed.chip_on, "the next step is the gap after it, at the same stop");
+  tap(BTN_RIGHT); CHECK(d.ed.cursor == 10 && d.ed.chip_on, "then the next chip");
+  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_RIGHT); CHECK(d.ed.cursor == 13 && !d.ed.chip_on, "a line start is a gap too");
+  desk_reload_editor(&d); tap(BTN_RIGHT); tap(BTN_B);
   CHECK(!strcmp(d.ed.text[d.ed.blk], "CUTOFF !\nB") && d.ed.cursor == 0, "B deletes the whole number before the cursor");
   d.ed.cursor = 2; tap(BTN_B);                                                   /* inside a word (only the desktop puts it there) */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "!\nB"), "the cursor inside a word deletes all of it, not the left part");
@@ -145,7 +146,7 @@ void test_pad(void) {
   d.ed.anchor = -1;
   /* the dial: Left/Right pick a digit, Up/Down turn it */
   vm_set_block(&s.vm, d.ed.blk, "456 S12 DUP"); desk_reload_editor(&d); tap(BTN_RIGHT);
-  tap(BTN_A); CHECK(pad.pal && pad.ptab == 7 && pad.num_val == 456, "A on a lit number opens the dial with it");
+  tap(BTN_A); CHECK(pad.pal && pad.ptab == 7 && pad.num_val == 456, "A on a number chip opens the dial with it");
   tap(BTN_UP); tap(BTN_LEFT); tap(BTN_UP); tap(BTN_UP); tap(BTN_LEFT); tap(BTN_DOWN);
   CHECK(pad.num_val == 377, "Up/Down turn the chosen digit: 456 +1 +20 -100");
   tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP);
@@ -156,18 +157,43 @@ void test_pad(void) {
   CHECK(pad.num_val == 456, "the ten-thousands digit turns 0 to 3 and round");
   tap(BTN_UP); tap(BTN_UP); tap(BTN_UP); tap(BTN_RIGHT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP);
   CHECK(pad.num_val == 32767, "a number past 32767 stops there");
-  tap(BTN_A); CHECK(pad.pal && !strcmp(d.ed.text[d.ed.blk], "32767 S12 DUP") && d.ed.cursor == 5, "A puts the new number in its place");
+  tap(BTN_A); CHECK(!pad.pal && !strcmp(d.ed.text[d.ed.blk], "32767 S12 DUP") && d.ed.cursor == 5, "A puts the new number in its place");
   /* the common numbers left of the dial: Left past the biggest digit, Up/Down pick, A puts one in */
+  tap(BTN_A);                                                                    /* the cursor is in the gap after the number: the palette opens to add one */
   tap(BTN_LEFT); tap(BTN_LEFT); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_DOWN);
   CHECK(pad.num_digit == 5 && pad.num_row == 3, "Left past the dial goes into the common numbers; Down stops at the last row");
-  tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 S12 DUP") && pad.num_val == 32767, "A puts the common number in after the lit one, and onto the dial");
+  tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 S12 DUP") && pad.num_val == 32767, "A puts the common number in at the gap, and onto the dial");
   tap(BTN_LEFT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP); tap(BTN_A);
   CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 0 S12 DUP"), "the first column starts with 0");
   tap(BTN_LEFT); tap(BTN_DOWN); tap(BTN_A);
   CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 0 .25 S12 DUP") && pad.num_val == 8192, "the fractions go in as written, their value onto the dial");
   tap(BTN_LEFT); CHECK(pad.num_digit == 7, "the fractions are the last column on the left");
   tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_RIGHT); CHECK(pad.num_digit == 4, "Right goes back to the dial's biggest digit");
-  tap(BTN_B); tap(BTN_RIGHT); tap(BTN_A); CHECK(pad.pal && !pad.num_replace, "on a word like S12, A opens the palette with nothing to replace");
+  tap(BTN_B); tap(BTN_RIGHT); tap(BTN_A); CHECK(pad.pal, "on a chip that is not a plain number, like S12, A opens the palette to replace it");
+  tap(BTN_A); CHECK(!pad.pal, "and a word put in takes its place and closes it");
+  tap(BTN_B);
+
+  /* a word put in while a chip is selected takes its place, as one undo step; in a gap it is added */
+  vm_set_block(&s.vm, d.ed.blk, "1 PITCH !"); desk_reload_editor(&d);
+  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_RIGHT);                                /* chip 1, its gap, chip PITCH */
+  tap(BTN_A); pad.ptab = 0; pad.psel = 0; tap(BTN_A);                            /* DUP */
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "1 DUP !") && !pad.pal && !d.ed.chip_on && d.ed.cursor == 5, "a word put in over a selected chip replaces it, leaves the cursor in the gap after it and closes the palette");
+  desk_key(&d, 'z', MOD_CTRL);
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "1 PITCH !") && !d.ed.chip_on, "Undo brings the chip back in one step, with the cursor in a gap");
+  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_B);                                    /* undo left the cursor in the gap after PITCH: on to chip !, then its gap, where B deletes the chip on its left */
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "1 PITCH") && !d.ed.chip_on, "B in a gap deletes the chip on its left and stays in a gap");
+
+  /* Paste while a chip is selected puts the text after it and leaves the cursor in a gap, as any insert does */
+  vm_set_block(&s.vm, d.ed.blk, "1 2"); desk_reload_editor(&d);
+  d.clip_set = test_clip_set; d.clip_get = test_clip_get; snprintf(test_clip, sizeof test_clip, "DUP");
+  tap(BTN_RIGHT); desk_key(&d, 'v', MOD_CTRL);                                   /* chip 1 selected, then Paste */
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "1 DUP 2") && d.ed.cursor == 5 && !d.ed.chip_on, "Paste on a chip goes in after it and leaves the cursor in a gap");
+
+  /* A on a chip opens the palette on the list its word comes from, with the word highlighted */
+  vm_set_block(&s.vm, d.ed.blk, "1 PITCH !"); desk_reload_editor(&d);
+  for (int i = 0; i < 3; i++) tap(BTN_RIGHT);                                   /* chip 1, its gap, chip PITCH */
+  pad.ptab = 0; tap(BTN_A);
+  CHECK(pad.pal && pad.ptab == PT_REGS && !strcmp(pad_list_word(&pad, pad.ptab, pad.psel), "PITCH"), "A on a register chip opens the REGS list with it highlighted");
   tap(BTN_B);
 
   /* a word that ends a statement, put in at the end of a line, starts the next line */

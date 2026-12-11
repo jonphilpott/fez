@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <ctype.h>
+#include <strings.h>          /* strcasecmp: POSIX, and glibc hides it from <string.h> under -std=c99 */
 
 static int cur_tab(const Pad *p) { return p->d->layouts[p->d->layout].tab[p->d->focus]; }
 /* The analogue sticks: the same as a gamepad's on the desktop (desk_gamepad_axis in tab_devices.c). */
@@ -71,9 +72,9 @@ static void insert_token(Pad *p, const char *w, int newline_after) {
   desk_text(d, newline_after ? '\n' : ' ');
 }
 
-/* The handheld's insertion. Its cursor stops only just after a word or at the start of a line (see the word cursor in
-   tab_editor.c), and it stays that way after an insertion: the cursor ends right after the new word, which is then the
-   lit one. There is no hidden separator to step over.
+/* The handheld's insertion, into a gap (see the chips in tab_editor.c). Its cursor stops only just after a word or at the
+   start of a line, and it stays that way after an insertion: the cursor ends right after the new word, in the gap after
+   its chip, ready for the next word. There is no hidden separator to step over.
      1) a space before the word, unless it starts a line or follows a blank;
      2) the word;
      3) after a word that ends a statement, the rest of the line moves to a new line (unless a space follows: then the
@@ -91,7 +92,7 @@ static void insert_hand(Pad *p, const char *w, int stmt) {
 }
 
 static void insert_word(Pad *p, const char *w) {
-  p->num_replace = 0;                                                   /* a word went in: the dial no longer stands for the lit number */
+  if (desk_editor_replace(p->d, w)) { p->pal = 0; return; }             /* a chip is selected (the handheld, the tablet): the word takes its place */
   /* The word goes in a character at a time, and the editor refuses each character once the block's text is full, so check
      first that the word and its two separators fit: otherwise half a word (CUTO) would go in. */
   if ((int)(strlen(p->d->ed.text[p->d->ed.blk]) + strlen(w)) + 2 >= BLOCK_SRC_MAX - 1) { desk_say(p->d, "BLOCK TEXT IS FULL"); return; }
@@ -100,7 +101,20 @@ static void insert_word(Pad *p, const char *w) {
 }
 
 /* Delete the word before the cursor, all of it (Ctrl+Backspace in tab_editor.c: one undo step). */
-static void delete_word(Pad *p) { p->num_replace = 0; desk_key(p->d, KEY_BACKSPACE, MOD_CTRL); }
+static void delete_word(Pad *p) { desk_key(p->d, KEY_BACKSPACE, MOD_CTRL); }
+
+/* Open the palette on the list that holds word w, with it highlighted, so changing a chip starts from where it came from.
+   A word in no list (a note outside the list, say) leaves the palette where it was. */
+static void show_word(Pad *p, const char *w) {
+  for (int tab = 0; tab < PAD_PAL_TABS; tab++) {
+    if (tab == PT_NUMS) continue;                                       /* the dial has no list of words */
+    for (int i = 0; i < pal_count(p, tab); i++)
+      if (!strcasecmp(pal_item(p, tab, i), w)) { p->ptab = tab; p->psel = i; return; }
+  }
+}
+
+/* Is a chip selected, so that a word put in takes its place? (See the chips in tab_editor.c.) */
+static int replacing(const Pad *p) { int start, len; return desk_editor_chip(p->d, &start, &len); }
 
 /* ---------------------------------------------------------------- menu */
 
@@ -305,11 +319,11 @@ static void name_key(Pad *p, Button b) {
 /* ---------------------------------------------------------------- the number dial (the palette's NUMS tab)
 
    A number is not built from digit buttons: NUMS shows it as five digits (registers and literals run 0 to 32767).
-   Left/Right pick a digit, Up/Down turn it, A puts the number in. A in the editor with a number lit opens the palette
-   here, with that number on the dial, and then A puts the new number in its place (p->num_replace) instead of after it;
-   any other word put in, or a deletion, ends that, so the next A adds a new number. Changing a number is turning it. */
+   Left/Right pick a digit, Up/Down turn it, A puts the number in. A in the editor on a selected number chip opens the palette
+   here, with that number on the dial, and then A puts the new number in its place, as any word takes the place of a selected
+   chip (insert_word). In a gap A adds a new number. Changing a number is turning it. */
 
-/* The number just before the cursor: where it starts, or -1 if the lit word is not a plain number. */
+/* The number just before the cursor: where it starts, or -1 if the word is not a plain number. */
 static int lit_number(Desk *d, int *value) {
   const char *t = d->ed.text[d->ed.blk];
   int c = d->ed.cursor, a = c;
@@ -350,17 +364,14 @@ static void dial_key(Pad *p, Button b) {
   }
 }
 
-/* A on the dial: the number in place of the lit one (see above), or after it as a new word. */
+/* A on the dial: the number in place of the selected chip (see above), or as a new word in a gap. */
 static void dial_put(Pad *p) {
-  Desk *d = p->d;
   char buf[8]; snprintf(buf, sizeof buf, "%d", p->num_val);
   if (p->num_digit >= 5) {                                              /* a preset goes in as written, and its value onto the dial, to turn from there */
     p->num_val = preset_at(p)->value;
     snprintf(buf, sizeof buf, "%s", preset_at(p)->text);
   }
-  int v, a = p->num_replace ? lit_number(d, &v) : -1;
-  if (a >= 0) { d->ed.anchor = a; type_string(d, buf); p->num_replace = 0; }   /* select the old number and type over it: one undo step */
-  else insert_word(p, buf);
+  insert_word(p, buf);                                                  /* (in place of the selected chip, if one is) */
 }
 
 /* ---------------------------------------------------------------- palette keys */
@@ -410,13 +421,13 @@ static const char *const HELP_LINES[] = {
   "Sticks     modulation pots MP0 to MP3",
   "",
   "SCREENS",
-  "Editor     build programs from words: the",
-  "           cursor jumps word to word, A adds",
-  "           a word after it, B deletes the lit",
-  "           word, a tap of Y starts a new line.",
-  "           NUMS in the palette is a dial: L/R",
-  "           digit, U/D turn. A on a lit number",
-  "           opens it there, to change it",
+  "Editor     each word is a chip. The cursor is",
+  "           on a chip or in a gap between two:",
+  "           A on a chip changes it, in a gap",
+  "           adds a word; B deletes; a tap of Y",
+  "           starts a new line. NUMS is a dial:",
+  "           L/R digit, U/D turn. A on a number",
+  "           chip opens it there, to change it",
   "Patches    load, save (X), delete (B)",
   "Control    every register, in units",
   "Devices    Lorenz, cellular, Turing,",
@@ -460,8 +471,8 @@ typedef enum {
   DO_KEY,           /* press the desktop key `key` with the modifiers `mods`, as a keyboard would */
   DO_TEXT,          /* type the character `key` (Space, for example) */
   DO_HELD,          /* Y: held, it makes the D-pad take big steps or select (screen_key's first lines); a tap does nothing */
-  DO_WORDS,         /* the editor: open the palette of words, on the number dial if a number is lit */
-  DO_DELETE_WORD,   /* the editor: delete the lit word */
+  DO_WORDS,         /* the editor: open the palette of words, on the number dial if a number chip is selected */
+  DO_DELETE_WORD,   /* the editor: delete the selected chip, or the one before the gap */
   DO_STEP_UP,       /* CTRL: one step up (a big one with Y held); on a write-only register it also fires it */
   DO_STEP_DOWN,     /* CTRL: one step down */
   DO_PULSER         /* STICKS: fire pulser number `key` */
@@ -561,9 +572,12 @@ static void screen_key(Pad *p, Button b) {
     case DO_KEY:  desk_key(d, r->key, r->mods); break;
     case DO_TEXT: desk_text(d, r->key); break;
     case DO_WORDS: {
-      int v;
-      p->pal = 1; p->ref = 0; p->psel = 0; p->num_replace = 0;
-      if (lit_number(d, &v) >= 0) { p->ptab = PT_NUMS; p->num_val = v; p->num_digit = 0; p->num_replace = 1; }   /* a lit number: open on the dial, to change it */
+      int v, start, len;
+      p->pal = 1; p->ref = 0; p->psel = 0;
+      if (desk_editor_chip(d, &start, &len)) {                          /* a chip: open on the dial for a number, else on the list its word is from */
+        if (lit_number(d, &v) >= 0) { p->ptab = PT_NUMS; p->num_val = v; p->num_digit = 0; }
+        else { char w[64]; snprintf(w, sizeof w, "%.*s", len < 63 ? len : 63, d->ed.text[d->ed.blk] + start); show_word(p, w); }
+      }
       break;
     }
     case DO_DELETE_WORD: delete_word(p); break;
@@ -827,8 +841,8 @@ static const char *tab_hint(const Pad *p) {
   if (p->menu == MENU_GOTO) return "Up/Down  A choose  B back";
   if (p->menu != MENU_CLOSED) return "L/R tab  A choose  B close";
   if (cur_tab(p) == TAB_PATCHES && d->pat.mode == PAT_NAMING) return "L/R A add B del X ok Y no";
-  if (p->pal && cur_tab(p) == TAB_EDITOR && p->ptab == PT_NUMS) return p->num_digit >= 5 ? (p->num_replace ? "U/D pick  A replace  R dial" : "U/D pick  A put in  R dial") : p->num_replace ? "L/R digit U/D turn A replace" : "L/R digit U/D turn A put in";
-  if (p->pal && cur_tab(p) == TAB_EDITOR) return "A insert B close X apply Y del";
+  if (p->pal && cur_tab(p) == TAB_EDITOR && p->ptab == PT_NUMS) return p->num_digit >= 5 ? (replacing(p) ? "U/D pick  A replace  R dial" : "U/D pick  A put in  R dial") : replacing(p) ? "L/R digit U/D turn A replace" : "L/R digit U/D turn A put in";
+  if (p->pal && cur_tab(p) == TAB_EDITOR) return replacing(p) ? "A replace B close X apply Y del" : "A insert B close X apply Y del";
   return screen_hint(p);
 }
 
@@ -872,10 +886,10 @@ static void word_help(const Pad *p, int tab, int i, char *out, size_t n) {
   out[0] = 0;
   if (tab == PT_NUMS) {                                          /* the dial has no items: check it before pal_item */
     const NumPreset *q = preset_at(p);
-    if (p->num_digit >= 5 && q->text[0] == '.') snprintf(out, n, "The fraction %s, %d: that share of full scale (32768). A puts it in as written%s; Right goes back to the dial.", q->text, q->value, p->num_replace ? ", in place of the lit number" : "");
-    else if (p->num_digit >= 5) snprintf(out, n, "The number %d, a common one. A puts it in%s; Right goes back to the dial.", q->value, p->num_replace ? " in place of the lit number" : "");
+    if (p->num_digit >= 5 && q->text[0] == '.') snprintf(out, n, "The fraction %s, %d: that share of full scale (32768). A puts it in as written%s; Right goes back to the dial.", q->text, q->value, replacing(p) ? ", in place of the selected number" : "");
+    else if (p->num_digit >= 5) snprintf(out, n, "The number %d, a common one. A puts it in%s; Right goes back to the dial.", q->value, replacing(p) ? " in place of the selected number" : "");
     else snprintf(out, n, "The number %d. Left/Right pick a digit, Up/Down turn it (0 to 32767); A puts it in%s. Left past the first digit: common numbers and fractions. There is no minus sign: write 5 NEG.",
-                  p->num_val, p->num_replace ? " in place of the lit number" : "");
+                  p->num_val, replacing(p) ? " in place of the selected number" : "");
     return;
   }
   const char *w = pal_item(p, tab, i);

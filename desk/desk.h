@@ -73,6 +73,14 @@ typedef struct {
   int seen_runs[NUM_BLOCKS];     /* each block's run count at the last look, to notice when it runs */
   double flash_at[NUM_BLOCKS];   /* when each block last ran (now_ms), for the flash in the block grid */
   int help_key; double help_since;   /* the help line's word (block * BLOCK_SRC_MAX + cursor) and when it first showed: a long line scrolls from the top */
+  /* The chips (the handheld's and tablet's editor, see tab_editor.c). The cursor stays a character position at a stop of the
+     word cursor; chip_on says whether the chip that ends there is selected (1) or the gap after it (0). The rest is where the
+     chips were last drawn, which Up, Down and a tap on the tablet's screen need. */
+  int chip_on;
+  int chip_top;                  /* the first row of chips on screen */
+  int chip_w, chip_x, chip_y;    /* the width the chips are laid out in, and the pixel where the first row starts */
+  int chip_pitch, chip_vis;      /* pixels from one row to the next, and how many rows show */
+  int grid_x, grid_y, grid_pitch, grid_h;   /* the block grid as last drawn (its first cell, its band, the cell spacing): a tap on it picks a block */
 } Editor;
 
 /* A number (or a note name) being typed into a cell, shared by every tab that takes typed values. `editing` is 1 from the
@@ -264,9 +272,15 @@ void desk_key(Desk *d, int key, int mods);
 void desk_text(Desk *d, int ch);                                  /* a typed printable character */
 void desk_tick(Desk *d, double dt_ms);
 void desk_draw(Desk *d);
-/* Driven by buttons (the handheld, or the tablet's deck): the editor's word cursor, and hints that name buttons. */
+/* Driven by buttons (the handheld, or the tablet's deck): the editor's chips, and hints that name buttons. */
 int  desk_buttons(const Desk *d);
-void desk_editor_snap(Desk *d);   /* back to buttons: move the editor's cursor to where the word cursor may stand */
+void desk_editor_snap(Desk *d);   /* back to buttons: move the editor's cursor to where a chip may stand */
+/* The chips (tab_editor.c): the selected chip's place in the text (0 if the cursor is in a gap, or the desktop's text cursor is in use),
+   a word in place of the selected chip (one undo step; 0 if none is selected), and a finger at picture pixel x, y (on the block grid,
+   it picks that block; on the chips, it moves the cursor). */
+int  desk_editor_chip(Desk *d, int *start, int *len);
+int  desk_editor_replace(Desk *d, const char *word);
+void desk_editor_tap(Desk *d, int x, int y);
 void desk_say(Desk *d, const char *msg);
 void desk_bench_ask(Desk *d);                           /* start the speed test (main.c runs it a frame later, so the message shows first) */
 const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (only once it has run) */

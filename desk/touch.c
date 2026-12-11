@@ -495,8 +495,13 @@ void touch_down(Touch *t, long long id, int x, int y) {
   for (int i = 0; i < TOUCH_FINGERS && !f; i++) if (!t->finger[i].down) f = &t->finger[i];
   if (!f) return;                                              /* more fingers than we follow */
   f->down = 1; f->id = id; f->has = 0;
-  /* 2) on the screen above the deck only the STICKS circle answers; below it, the control under the finger */
-  if (y < t->top) { touch_circle(t, f, x, y); t->drop = DROP_NONE; return; }
+  /* 2) on the screen above the deck only the STICKS circle and the editor's chips answer; below it, the control under the finger */
+  if (y < t->top) {
+    if (cur_screen(t) == TAB_EDITOR && !pad_overlay(t->pad) && !t->pad->pal) desk_editor_tap(t->d, x, y);   /* a chip or a gap */
+    else touch_circle(t, f, x, y);
+    t->drop = DROP_NONE;
+    return;
+  }
   TouchCtl c[TOUCH_CTLS];
   int n = touch_layout(t, touch_page(t), c), dy = y - t->top;
   for (int i = 0; i < n; i++)

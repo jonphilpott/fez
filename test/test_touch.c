@@ -11,6 +11,18 @@ static Touch t;
 static uint32_t px[600 * 900];          /* the biggest picture tested: a 600x900 window at 1 */
 
 /* The first control of a kind and number on the open page, and its middle in picture pixels. */
+/* The chips on the editor's first row, found in the picture rather than worked out from their sizes: along the row of their top
+   borders, a lit run wider than the gap cursor (a bar 2 scale pixels wide) is a chip. Fills the middle of each; returns how many. */
+static int chip_middles(int *mid, int max) {
+  int n = 0, run = -1, y = d.ed.chip_y, end = d.ed.chip_x + d.ed.chip_w;
+  for (int x = d.ed.chip_x; x <= end; x++) {
+    int lit = x < end && x < d.cv.w && (d.cv.px[y * d.cv.w + x] & 0xffffff) != 0;
+    if (lit && run < 0) run = x;
+    if (!lit && run >= 0) { if (x - run > 3 * d.scale && n < max) mid[n++] = (run + x) / 2; run = -1; }
+  }
+  return n;
+}
+
 static TouchCtl find_ctl(CtlKind kind, int arg, int *x, int *y) {
   TouchCtl c[TOUCH_CTLS];
   int n = touch_layout(&t, touch_page(&t), c);
@@ -292,6 +304,24 @@ void test_touch(void) {
   touch_down(&t, 1, x, y); touch_up(&t, 1);
   fez_tick(&s, 5);
   CHECK(fez_reg_read(&s, REG_S0) == 123, "touch: RUN applies and runs the block");
+
+  /* a finger on the screen's chips: a chip is selected, the same chip again moves to the gap after it, empty space finds the nearest gap */
+  pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
+  snprintf(d.ed.text[d.ed.blk], BLOCK_SRC_MAX, "1 2 3"); d.ed.cursor = 0; d.ed.anchor = -1; d.ed.chip_on = 0; desk_draw(&d);
+  { int mid[8], cy = d.ed.chip_y + d.ed.chip_pitch / 2;
+    CHECK(chip_middles(mid, 8) == 3, "touch: three chips drawn on the first row");
+    touch_down(&t, 1, mid[0], cy); touch_up(&t, 1);
+    CHECK(d.ed.cursor == 1 && d.ed.chip_on, "touch: a finger on a chip selects it");
+    touch_down(&t, 1, mid[0], cy); touch_up(&t, 1);
+    CHECK(d.ed.cursor == 1 && !d.ed.chip_on, "touch: the same chip again moves to the gap after it");
+    touch_down(&t, 1, mid[1], cy); touch_up(&t, 1);
+    CHECK(d.ed.cursor == 3 && d.ed.chip_on, "touch: another chip is selected");
+    touch_down(&t, 1, d.ed.chip_x + d.ed.chip_w - 4, cy); touch_up(&t, 1);
+    CHECK(d.ed.cursor == 5 && !d.ed.chip_on, "touch: empty space on the row finds the gap nearest to it");
+    touch_down(&t, 1, d.ed.grid_x + 3 * d.ed.grid_pitch + 2, d.ed.grid_y + 2); touch_up(&t, 1);
+    CHECK(d.ed.blk == 3, "touch: a finger on a cell of the block grid picks that block");
+    touch_down(&t, 1, d.ed.grid_x + 10 * d.ed.grid_pitch + 2, d.ed.grid_y + d.ed.grid_h - 1); touch_up(&t, 1);
+    CHECK(d.ed.blk == 10, "touch: and the whole band under the cells counts, not only the cells"); }
 
   /* the editor deck's RUNS ON button shows this block's pulsers; its pop-up ticks them */
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);

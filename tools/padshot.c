@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
   desk.cpu = 0.35f; desk.cpu_peak = 0.5f; desk.now_ms = 1000;
   static const char *names[TAB_COUNT] = { "editor", "patches", "ctrl", "devices", "delay", "buffer", "pulsers", "seq", "matrix", "keys", "sticks", "scope" };
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
-  tap(BTN_DOWN); tap(BTN_RIGHT); tap(BTN_RIGHT);            /* the editor's word cursor on a word of the second line, so it shows lit */
+  tap(BTN_DOWN); tap(BTN_RIGHT); tap(BTN_RIGHT);            /* the editor: a chip of the second line selected */
   for (int i = 0; i < TAB_COUNT - 1; i++) {              /* R1 walks the screens, as on the device (there is no KEYS screen) */
     int t = desk.layouts[LAYOUT_HAND].tab[0];
     if (t == TAB_STICKS) { pad_stick(&pad, 0, 26000); pad_stick(&pad, 1, -26000); }   /* the left stick pushed up and right: degree 1 lit */

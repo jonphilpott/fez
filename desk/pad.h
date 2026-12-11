@@ -39,7 +39,6 @@ typedef struct Pad {
   int letter;                          /* the patch-name letter picker: index into the letters */
   int num_val, num_digit, num_row;     /* the palette's number dial (NUMS): its number, the digit being turned (0 the ones .. 4 the ten-thousands;
                                           5 to 7 the three columns of common numbers and fractions to its left), and the row in those columns */
-  int num_replace;                     /* the palette was opened on a lit number: A on the dial puts the number in its place */
   int dpad_edits;                      /* the tablet (its STICKS circle plays): on STICKS the D-pad moves and changes the settings */
   int y_alone;                         /* Y is down and nothing else has been pressed since: letting go of it is a tap (a new line in the editor) */
   /* The palette's REGS tab lists registers under the same group headings as the CTRL screen, laid out on a grid PAL_COLS wide:

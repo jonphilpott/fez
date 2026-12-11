@@ -59,7 +59,7 @@ static int selection(Desk *d, int *a, int *b) {
 void desk_reload_editor(Desk *d) {
   Editor *e = ed(d);
   for (int b = 0; b < NUM_BLOCKS; b++) snprintf(e->text[b], BLOCK_SRC_MAX, "%s", d->synth->vm.blocks[b].src);
-  e->cursor = 0; e->anchor = -1; e->top = 0; e->nundo = e->nredo = 0; e->typing = 0; e->cycle = 0;
+  e->cursor = 0; e->anchor = -1; e->top = 0; e->nundo = e->nredo = 0; e->typing = 0; e->cycle = 0; e->chip_on = 0; e->chip_top = 0;
   /* Every load passes here, so the MATRIX tab lets go of the old patch's routes here too. A pick list left open while
      adding a route (d->mtx.adding) would otherwise, on Esc, delete whatever route of the new patch sits in that row. */
   d->mtx.mode = MTX_NORMAL; d->mtx.adding = 0; d->mtx.row = 0; d->mtx.cell = 0;
@@ -95,7 +95,7 @@ void editor_watch_blocks(Desk *d) {
 static void snap_save(Desk *d, EdSnap *s) { snprintf(s->text, BLOCK_SRC_MAX, "%s", txt(d)); s->cursor = ed(d)->cursor; }
 static void snap_load(Desk *d, const EdSnap *s) {
   snprintf(txt(d), BLOCK_SRC_MAX, "%s", s->text);
-  ed(d)->cursor = imin(s->cursor, txt_len(d)); ed(d)->anchor = -1;
+  ed(d)->cursor = imin(s->cursor, txt_len(d)); ed(d)->anchor = -1; ed(d)->chip_on = 0;
 }
 
 static void stack_push(Desk *d, EdSnap *stack, int *n) {
@@ -193,7 +193,7 @@ static int current_word(Desk *d, char *prefix, int *start, int *cur_len) {
   return 1;
 }
 
-/* The candidates the popup is showing, or 0 if it is hidden. Desktop only: the handheld's word cursor always sits after
+/* The candidates the popup is showing, or 0 if it is hidden. Desktop only: the handheld's cursor always sits after
    a word, so a popup there would show constantly. With one choice left after a Tab, accepting it has closed the popup. */
 static int popup_cands(Desk *d, char *prefix, int *start, int *cur_len, const char **cand) {
   if (desk_buttons(d) || ed(d)->popup_off || !current_word(d, prefix, start, cur_len)) return 0;
@@ -244,7 +244,7 @@ static void apply_block(Desk *d) {
 static void switch_block(Desk *d, int delta) {
   Editor *e = ed(d);
   e->blk = (e->blk + delta + NUM_BLOCKS) % NUM_BLOCKS;
-  e->cursor = 0; e->anchor = -1; e->top = 0; e->nundo = e->nredo = 0; e->typing = 0; e->cycle = 0;
+  e->cursor = 0; e->anchor = -1; e->top = 0; e->nundo = e->nredo = 0; e->typing = 0; e->cycle = 0; e->chip_on = 0; e->chip_top = 0;
 }
 
 static void copy_selection(Desk *d, int cut) {
@@ -268,8 +268,8 @@ static void paste(Desk *d) {
   begin_edit(d, 0);
   if (!desk_buttons(d)) { insert_raw(d, clean, n); return; }                 /* the desktop pastes exactly what is on the clipboard */
   /* The handheld edits a list of words, so keep the pasted text apart from its neighbours (as inserting a word from the palette
-     does), and leave the cursor right after its last word (a stop of the word cursor, below). A selection of words made
-     with the word cursor starts with a space, so blanks at either end of the clipboard are dropped first. */
+     does), and leave the cursor right after its last word (a stop of the chips' cursor, below). A selection of words made
+     with the chips starts with a space, so blanks at either end of the clipboard are dropped first. */
   Editor *e = ed(d);
   char *s = clean;
   while (n > 0 && (*s == ' ' || *s == '\n')) { s++; n--; }
@@ -282,6 +282,7 @@ static void paste(Desk *d) {
   insert_raw(d, s, n);                                                       /* 2) the text itself */
   c = e->cursor;
   if (!blank_ch(txt(d)[c])) { insert_raw(d, " ", 1); e->cursor = c; }        /* 3) nor to the word after */
+  e->chip_on = 0;                                                            /* 4) the cursor in the gap after it, as after any insert */
   e->want_col = e->cursor - line_start(txt(d), e->cursor);
 }
 
@@ -336,45 +337,119 @@ static void move_vertical(Desk *d, int dir, int mods) {
   move_to(d, target, mods, 1);
 }
 
-/* ---------------------------------------------------------------- the handheld's word cursor
+/* ---------------------------------------------------------------- the chips
 
-   The handheld has no keyboard: a program is a list of words picked from the palette. So its cursor never stands inside
-   a word. It stops only at a "stop": just after a word, or at the start of a line. The word just before the cursor is
-   drawn lit; it is the one B deletes and the help line explains, and a new word goes in after it. Two things this rules
-   out: deleting half a number (the cursor on the 6 of 456), and six presses to cross CUTOFF. */
+   The handheld and the tablet have no keyboard, so a block is edited a word at a time. Each word is drawn as a chip, a small
+   box. The cursor is either ON a chip (the chip is selected: A changes it, B deletes it) or in a GAP between two chips (A puts
+   a new word in, B deletes the chip on its left). Left and Right step chip, gap, chip, gap; Up and Down go to the nearest chip
+   or gap on the row above or below. The start of a line is a gap too, and a comment is one chip.
+
+   The text stays the one truth: the cursor is still a character position, and it stands only at a "stop", just after a word
+   or at the start of a line. A chip and the gap after it are the same stop; `chip_on` says which of the two the cursor is in.
+   So insertion (insert_hand in pad.c), undo, copy and paste and Apply all work on the plain text, as they always did. A
+   stop never falls inside a word, so half a number (the cursor on the 6 of 456) cannot be deleted. */
 static int is_stop(const char *t, int c) { return c == 0 || t[c - 1] == '\n' || (!blank_ch(t[c - 1]) && blank_ch(t[c])); }
 
-/* Left / Right: to the next stop that way (across line ends too). */
-static void word_move(Desk *d, int dir, int mods) {
-  const char *t = txt(d);
-  int len = txt_len(d), x = ed(d)->cursor;
-  do x += dir; while (x > 0 && x < len && !is_stop(t, x));
-  x = imax(0, imin(x, len));
-  move_to(d, x, mods, 1);
-  ed(d)->want_col = x - line_start(t, x);           /* the column Up and Down aim for */
+#define CHIP_PAD 2             /* air between a chip's letters and its border, each side (pixels at scale 1; the border is one more) */
+#define CHIP_GAP 4             /* the space between two chips, where the gap cursor (a bar CHIP_GAP / 2 wide) stands */
+#define CHIP_ITEMS (2 * BLOCK_SRC_MAX + 1)   /* places the cursor can stand: a chip and a gap per word, a gap per line, so never more */
+
+/* One place the cursor can stand: a gap (chip 0) or a chip, at character position pos (just after the chip). A chip also
+   has its start and length in the text. row is the row of chips it is drawn on (a long line wraps), x0..x1 its pixels across. */
+typedef struct { int pos, start, len, chip, row, x0, x1; } ChipItem;
+static ChipItem chip_buf[CHIP_ITEMS];       /* the places, in reading order: for each line its start gap, then each chip and the gap after it */
+
+/* A chip is its letters (a glyph is 7 pixels tall and GFX_CELL_W - 1 wide plus one of space) with the same air on all four
+   sides, and a one pixel border. */
+static int chip_h(int s) { return (7 + 2 * CHIP_PAD) * s + 2; }
+static int chip_w(int s, int len) { return len * GFX_CELL_W * s - s + 2 * CHIP_PAD * s + 2; }
+
+/* 1) Lay the text out in rows `width` pixels wide. Fills chip_buf and returns how many places there are. */
+static int chip_layout(const char *t, int width, int s) {
+  int n = 0, row = 0, gap = CHIP_GAP * s;
+  for (int ls = 0; ; ) {
+    int le = line_end(t, ls), x = gap;
+    chip_buf[n++] = (ChipItem){ ls, 0, 0, 0, row, 0, x };                                         /* the line's start */
+    for (int i = ls; i < le; ) {
+      if (t[i] == ' ') { i++; continue; }
+      int j = i;                                                      /* a comment runs to the end of the line, any other token to the next blank or backslash (as vm_compile) */
+      if (t[i] == '\\') j = le; else while (j < le && t[j] != ' ' && t[j] != '\\') j++;
+      int w = chip_w(s, j - i);
+      if (w > width - 2 * gap) w = width - 2 * gap;                    /* a long comment is cut short */
+      if (x + w + gap > width && x > gap) { row++; x = gap; }          /* no room left on this row: wrap */
+      chip_buf[n++] = (ChipItem){ j, i, j - i, 1, row, x, x + w };
+      chip_buf[n++] = (ChipItem){ j, 0, 0, 0, row, x + w, x + w + gap };
+      x += w + gap;
+      i = j;
+    }
+    if (!t[le]) break;
+    ls = le + 1; row++;
+  }
+  return n;
 }
 
-/* Up / Down: to the stop in the line above or below nearest the column last chosen with Left / Right. Lines are logical
-   lines, not wrapped screen rows. Down on the last line opens an empty line below it (to go on writing there), once. */
-static void word_vertical(Desk *d, int dir, int mods) {
+/* 2) The places for the block as it is now, and which one the cursor is in (*cur). A cursor that is not at a stop of its own
+   kind (the chip is not selected, or the text changed under it) falls back to the gap at or just before it. */
+static int chips(Desk *d, int *cur) {
   Editor *e = ed(d);
-  const char *t = txt(d);
-  int c = e->cursor, ls = line_start(t, c), le = line_end(t, c), nls, nle;
-  if (dir < 0) {
-    if (ls == 0) { move_to(d, 0, mods, 1); return; }                  /* the first line: go to its start */
-    nle = ls - 1; nls = line_start(t, nle);
-  } else {
-    if (!t[le]) {                                                     /* the last line */
-      if (!(mods & MOD_SHIFT) && le > ls) { begin_edit(d, 0); e->cursor = le; e->anchor = -1; insert_raw(d, "\n", 1); e->want_col = 0; e->typing = 0; }
-      else move_to(d, le, mods, 1);
-      return;
-    }
-    nls = le + 1; nle = line_end(t, nls);
+  int n = chip_layout(txt(d), e->chip_w > 40 ? e->chip_w : 240, d->scale), best = 0;   /* (240: the handheld's, before the first draw) */
+  for (int i = 0; i < n; i++) {
+    if (chip_buf[i].pos == e->cursor && chip_buf[i].chip == (e->chip_on != 0)) { *cur = i; return n; }
+    if (chip_buf[i].pos <= e->cursor && !chip_buf[i].chip) best = i;
   }
-  int best = nls;
-  for (int x = nls; x <= nle; x++)
-    if (is_stop(t, x) && abs(x - nls - e->want_col) < abs(best - nls - e->want_col)) best = x;
-  move_to(d, best, mods, 1);
+  *cur = best;
+  return n;
+}
+
+static void chip_go(Desk *d, const ChipItem *c) {
+  Editor *e = ed(d);
+  e->cursor = c->pos; e->anchor = -1; e->chip_on = c->chip; e->typing = 0;
+  e->last_key_ms = d->now_ms;                           /* the cursor stays solid for a moment */
+}
+
+/* Left and Right. With Y held (Shift) they select instead: the cursor goes to the next stop that way, and the chips between
+   it and the anchor are the selection. */
+static void chip_horizontal(Desk *d, int n, int cur, int dir, int mods) {
+  Editor *e = ed(d);
+  if (!(mods & MOD_SHIFT)) { if (cur + dir >= 0 && cur + dir < n) chip_go(d, &chip_buf[cur + dir]); return; }
+  int to = e->cursor;
+  if (dir > 0) { for (int i = 0; i < n; i++) if (chip_buf[i].pos > e->cursor) { to = chip_buf[i].pos; break; } }
+  else         { for (int i = n - 1; i >= 0; i--) if (chip_buf[i].pos < e->cursor) { to = chip_buf[i].pos; break; } }
+  move_to(d, to, mods, 1);
+  e->chip_on = 0;
+}
+
+/* Up and Down: the nearest place (by its middle) on the row above or below, a chip for a chip and a gap for a gap when it is
+   a tie. Down from the last row opens an empty line below it, once, to go on writing there (with Shift it selects to the end). */
+static void chip_vertical(Desk *d, int n, int cur, int dir, int mods) {
+  Editor *e = ed(d);
+  int row = chip_buf[cur].row + dir, mid = (chip_buf[cur].x0 + chip_buf[cur].x1) / 2, best = -1, best_d = 0;
+  for (int i = 0; i < n; i++) {
+    if (chip_buf[i].row != row) continue;
+    int dist = abs((chip_buf[i].x0 + chip_buf[i].x1) / 2 - mid) * 2 + (chip_buf[i].chip != chip_buf[cur].chip);
+    if (best < 0 || dist < best_d) { best = i; best_d = dist; }
+  }
+  if (best < 0 && dir < 0) best = 0;                                   /* above the first row: its start */
+  if (best >= 0) {
+    if (mods & MOD_SHIFT) { move_to(d, chip_buf[best].pos, mods, 1); e->chip_on = 0; }
+    else chip_go(d, &chip_buf[best]);
+    return;
+  }
+  int len = txt_len(d);
+  if (mods & MOD_SHIFT) { move_to(d, len, mods, 1); e->chip_on = 0; }      /* select down to the end, and add no line */
+  else if (len > 0 && txt(d)[len - 1] != '\n') {
+    begin_edit(d, 0); e->cursor = len; e->anchor = -1; insert_raw(d, "\n", 1); e->chip_on = 0; e->typing = 0;
+  }
+}
+
+/* The arrows, with the chips. Returns 1 if the key was one of them. */
+static int chip_key(Desk *d, int key, int mods) {
+  int cur, n = chips(d, &cur);
+  switch (key) {
+    case KEY_LEFT: case KEY_RIGHT: chip_horizontal(d, n, cur, key == KEY_RIGHT ? 1 : -1, mods); return 1;
+    case KEY_UP:   case KEY_DOWN:  chip_vertical(d, n, cur, key == KEY_DOWN ? 1 : -1, mods); return 1;
+    default: return 0;
+  }
 }
 
 /* Delete the whole word before the cursor (Ctrl+Backspace; the handheld's B, and Y in the palette), as one undo step.
@@ -410,7 +485,77 @@ void desk_editor_snap(Desk *d) {
   int c = e->cursor;
   if (c > 0 && !blank_ch(t[c - 1])) while (!is_stop(t, c)) c++;   /* inside a word: to its end */
   else while (!is_stop(t, c)) c--;                                /* among spaces: back to the word before */
-  e->cursor = c; e->anchor = -1;
+  e->cursor = c; e->anchor = -1; e->chip_on = 0;
+}
+
+/* B on the chips. A selection goes first (delete_word does that); then the chip the cursor is on, or the one on the left of
+   the gap it is in, taken out with the spaces before it (and at a line start, the ones after it); the cursor is left in the
+   gap where it was. At the start of a line there is no chip on its left: delete_word joins the line to the one above. */
+static int chip_remove(Desk *d, int start, int len) {
+  const char *t = txt(d);
+  int a = start, b = start + len;
+  while (a > 0 && t[a - 1] == ' ') a--;
+  if (a == 0 || t[a - 1] == '\n') while (t[b] == ' ') b++;
+  delete_range(d, a, b);
+  return a;
+}
+
+static void chip_delete(Desk *d) {
+  Editor *e = ed(d);
+  int cur, n = chips(d, &cur), a, b;
+  if (!selection(d, &a, &b))
+    for (int i = 0; i < n; i++)
+      if (chip_buf[i].chip && chip_buf[i].pos == e->cursor) { begin_edit(d, 0); chip_remove(d, chip_buf[i].start, chip_buf[i].len); e->chip_on = 0; return; }
+  delete_word(d);
+  e->chip_on = 0;
+}
+
+int desk_editor_chip(Desk *d, int *start, int *len) {
+  if (!desk_buttons(d)) return 0;
+  int cur;
+  chips(d, &cur);
+  if (!chip_buf[cur].chip) return 0;
+  *start = chip_buf[cur].start; *len = chip_buf[cur].len;
+  return 1;
+}
+
+/* A word in place of the selected chip, as one undo step. The cursor is left in the gap after the new word, so the next word
+   is added after it rather than replacing it again (to change it again, step back onto it). */
+int desk_editor_replace(Desk *d, const char *word) {
+  int start, len, n = (int)strlen(word);
+  if (!desk_editor_chip(d, &start, &len)) return 0;
+  if (txt_len(d) - len + n >= BLOCK_SRC_MAX - 1) { desk_say(d, "BLOCK TEXT IS FULL"); return 1; }
+  begin_edit(d, 0);
+  delete_range(d, start, start + len);
+  insert_raw(d, word, n);
+  ed(d)->chip_on = 0;
+  return 1;
+}
+
+/* A finger on the tablet's screen at picture pixel x, y. On the block grid at the top it picks that block (the whole band is the
+   target, not just the small cells). Below, on a chip, it selects the chip (and on the chip already selected,
+   it moves to the gap after it, the only way to reach a gap that is a few pixels wide); anywhere else on a row, the nearest
+   gap on it. */
+void desk_editor_tap(Desk *d, int x, int y) {
+  Editor *e = ed(d);
+  if (!desk_buttons(d)) return;
+  if (e->grid_pitch > 0 && x >= e->grid_x && y >= e->grid_y && y < e->grid_y + e->grid_h) {
+    int b = (x - e->grid_x) / e->grid_pitch;
+    if (b < NUM_BLOCKS) switch_block(d, b - e->blk);
+    return;
+  }
+  if (e->chip_pitch <= 0 || x < e->chip_x || y < e->chip_y) return;
+  int row = (y - e->chip_y) / e->chip_pitch;
+  if (row >= e->chip_vis) return;
+  row += e->chip_top; x -= e->chip_x;
+  int cur, n = chips(d, &cur), best = -1, best_d = 0;
+  for (int i = 0; i < n; i++) {
+    if (chip_buf[i].row != row) continue;
+    if (chip_buf[i].chip && x >= chip_buf[i].x0 && x < chip_buf[i].x1) { chip_go(d, &chip_buf[i == cur ? i + 1 : i]); return; }
+    int dist = abs((chip_buf[i].x0 + chip_buf[i].x1) / 2 - x);
+    if (!chip_buf[i].chip && (best < 0 || dist < best_d)) { best = i; best_d = dist; }
+  }
+  if (best >= 0) chip_go(d, &chip_buf[best]);
 }
 
 static void newline(Desk *d) {
@@ -480,7 +625,7 @@ void tab_editor_key(Desk *d, int key, int mods) {
         break;
       }
       case '/': toggle_comment(d); break;
-      case KEY_BACKSPACE: delete_word(d); break;            /* the whole word before the cursor */
+      case KEY_BACKSPACE: if (desk_buttons(d)) chip_delete(d); else delete_word(d); break;   /* the whole word before the cursor */
       case KEY_ENTER: apply_block(d); break;
       case 'r':                                               /* apply, then run once: one key to hear what you typed */
         apply_block(d);
@@ -496,13 +641,14 @@ void tab_editor_key(Desk *d, int key, int mods) {
     return;
   }
 
+  if (desk_buttons(d) && chip_key(d, key, mods)) return;     /* the arrows move between chips */
   int c = e->cursor, len = txt_len(d);
   switch (key) {
-    case KEY_LEFT:  if (desk_buttons(d)) word_move(d, -1, mods); else move_to(d, c > 0 ? c - 1 : 0, mods, 0); break;
-    case KEY_RIGHT: if (desk_buttons(d)) word_move(d, 1, mods); else move_to(d, c < len ? c + 1 : len, mods, 0); break;
-    case KEY_UP:    if (desk_buttons(d)) word_vertical(d, -1, mods); else move_vertical(d, -1, mods); break;
-    case KEY_DOWN:  if (desk_buttons(d)) word_vertical(d, 1, mods); else move_vertical(d, 1, mods); break;
-    case KEY_ENTER: newline(d); break;
+    case KEY_LEFT:  move_to(d, c > 0 ? c - 1 : 0, mods, 0); break;
+    case KEY_RIGHT: move_to(d, c < len ? c + 1 : len, mods, 0); break;
+    case KEY_UP:    move_vertical(d, -1, mods); break;
+    case KEY_DOWN:  move_vertical(d, 1, mods); break;
+    case KEY_ENTER: newline(d); e->chip_on = 0; break;
     case KEY_BACKSPACE:
       begin_edit(d, 0);
       if (!delete_selection(d) && c > 0) delete_range(d, c - 1, c);
@@ -600,36 +746,59 @@ static int word_help(Desk *d, const char *t, int c, char *name, char *val, char 
   return 0;
 }
 
-void tab_editor_draw(Desk *d, View *v) {
+/* The block as chips (the handheld and the tablet), in the editor's text area. Each is a box with its word in the colour the text
+   editor gives it; the selected chip is amber, a selection is dim blue, the chip that would not compile (bad_s) red. The gap
+   cursor is an amber bar, blinking like the text cursor. */
+static void draw_chips(Desk *d, View *v, int bad_s) {
+  Editor *e = ed(d);
+  const char *t = txt(d);
+  int s = d->scale, h = chip_h(s), pitch = h + 2 * s, y0 = v->y + HEADER_ROWS * v->rh;
+  int vis = imax(1, (v->rows - HEADER_ROWS - 2) * v->rh / pitch);
+  e->chip_w = v->w; e->chip_x = v->x; e->chip_y = y0; e->chip_pitch = pitch; e->chip_vis = vis;   /* where they are, for Up, Down and a tap */
+  int cur, n = chips(d, &cur), last_row = chip_buf[n - 1].row, sa = 0, sb = 0, has_sel = selection(d, &sa, &sb);
+  /* 1) scroll so the cursor's row shows */
+  if (chip_buf[cur].row < e->chip_top) e->chip_top = chip_buf[cur].row;
+  if (chip_buf[cur].row >= e->chip_top + vis) e->chip_top = chip_buf[cur].row - vis + 1;
+  e->cur_y = y0 + (chip_buf[cur].row - e->chip_top) * pitch;             /* (the F3 palette keeps clear of it) */
+  /* 2) each chip */
+  unsigned char colours[BLOCK_SRC_MAX];
+  int coloured = -1;                                                    /* the line whose colours are in `colours` */
+  for (int i = 0; i < n; i++) {
+    const ChipItem *c = &chip_buf[i];
+    int r = c->row - e->chip_top;
+    if (!c->chip || r < 0 || r >= vis) continue;
+    int ls = line_start(t, c->start);
+    if (ls != coloured) { memset(colours, COL_FG, sizeof colours); colour_line(t, ls, line_end(t, ls), colours, BLOCK_SRC_MAX); coloured = ls; }
+    int sel = i == cur && v->focused, bad = c->start == bad_s;
+    int fill = sel ? COL_AMB : has_sel && c->start >= sa && c->pos <= sb ? COL_SEL : bad && !gfx_mono ? COL_RED : COL_PNL;
+    int ink = sel || (bad && !gfx_mono) ? COL_BG : bad ? COL_RED : colours[c->start - ls];     /* (in mono red and amber look alike: red letters, which are underlined) */
+    int x = v->x + c->x0, y = y0 + r * pitch, w = c->x1 - c->x0;
+    char word[64];
+    int show = imin(imin(c->len, 63), (w - 2 * CHIP_PAD * s - 2 + s) / v->cw);                   /* a long comment is cut to fit */
+    memcpy(word, t + c->start, (size_t)show); word[show] = '\0';
+    gfx_fill(&d->cv, x, y, w, h, gfx_colour(fill));
+    gfx_frame(&d->cv, x, y, w, h, gfx_colour(bad ? COL_RED : sel ? COL_AMB : COL_DIM));   /* red wins, so a selected error still shows */   /* (light grey: the block cells above use the dark grey) */
+    gfx_text(&d->cv, x + CHIP_PAD * s + 1, y + CHIP_PAD * s + 1, word, s, gfx_colour(ink));
+  }
+  /* 3) the gap cursor, as tall as a chip and a pixel scale more either side */
+  int r = chip_buf[cur].row - e->chip_top;
+  if (!chip_buf[cur].chip && v->focused && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0))
+    gfx_fill(&d->cv, v->x + chip_buf[cur].x0 + s, y0 + r * pitch - s, CHIP_GAP * s / 2, h + 2 * s, gfx_colour(COL_AMB));
+  /* 4) a scroll bar when the rows do not all fit */
+  if (last_row + 1 > vis) {
+    int area = vis * pitch, bh = area * vis / (last_row + 1), by = y0 + (area - bh) * e->chip_top / (last_row + 1 - vis);
+    gfx_fill(&d->cv, v->x + v->w - 2 * s, by, s, bh, gfx_colour(COL_DIM));
+  }
+}
+
+/* The block as plain text, with a character cursor (the desktop, or the tablet while a keyboard types). bad_s is where the
+   word to flag starts, or -1. */
+static void draw_text(Desk *d, View *v, int bad_s) {
   Editor *e = ed(d);
   const char *t = txt(d);
   int vis_rows = v->rows - HEADER_ROWS - 2, vis_cols = v->cols;
-  if (vis_rows < 1 || vis_cols < 8) return;
-  const Block *blk = &d->synth->vm.blocks[e->blk];
-  int len = txt_len(d);
-  e->cursor = imin(e->cursor, len);
 
-  /* 1. the grid of 16 blocks, one bordered cell each. The block being edited is filled amber; a square in the top
-        right corner means it has changes you have not applied, one in the bottom right that a pulser runs it. */
-  {
-    int sc = d->scale, pitch = (v->cols / NUM_BLOCKS >= 3 ? 3 : 2) * v->cw;
-    int bh = v->rh + 4 * sc, by = v->y + (HEADER_ROWS * v->rh - bh) / 2, bw = pitch - 2 * sc, mark = 2 * sc;
-    for (int b = 0; b < NUM_BLOCKS; b++) {
-      const Block *bb = &d->synth->vm.blocks[b];
-      int sel = b == e->blk, dirty = strcmp(e->text[b], bb->src) != 0, x = v->x + b * pitch;
-      /* a block that just ran flashes magenta and fades back over a quarter of a second */
-      double age = d->now_ms - e->flash_at[b], flash = e->flash_at[b] > 0 && age < FLASH_MS ? 1.0 - age / FLASH_MS : 0.0;
-      gfx_fill(&d->cv, x, by, bw, bh, gfx_mix(gfx_colour(sel ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), flash * 0.7));
-      gfx_frame(&d->cv, x, by, bw, bh, gfx_mix(gfx_colour(sel ? COL_AMB : bb->halted ? COL_RED : COL_LINE), gfx_colour(COL_MAG), flash));
-      char label[2] = { "0123456789ABCDEF"[b], '\0' };
-      int tc = sel ? COL_AMB : bb->halted ? COL_RED : bb->c.count ? COL_FG : COL_DIM;
-      gfx_text(&d->cv, x + (bw - GFX_CELL_W * sc) / 2, by + (bh - 8 * sc) / 2, label, sc, gfx_colour(tc));
-      if (dirty) gfx_fill(&d->cv, x + bw - mark - sc - 1, by + sc + 1, mark, mark, gfx_colour(COL_AMB));
-      if (d->synth->mem[REG_BP0 + b]) gfx_fill(&d->cv, x + bw - mark - sc - 1, by + bh - mark - sc - 1, mark, mark, gfx_colour(COL_CYN));
-    }
-  }
-
-  /* 2. where the cursor is on screen. Lines wrap every `vis_cols` characters (see chunk_start). */
+  /* 1. where the cursor is on screen. Lines wrap every `vis_cols` characters (see chunk_start). */
   e->width = vis_cols;
   int cur_row = 0;                                            /* screen rows above the cursor */
   for (int ls = 0; ls <= e->cursor; ) {
@@ -642,19 +811,10 @@ void tab_editor_draw(Desk *d, View *v) {
   if (cur_row < e->top) e->top = cur_row;
   if (cur_row >= e->top + vis_rows) e->top = cur_row - vis_rows + 1;
 
-  /* 3. the text, one screen row (chunk) at a time. First find the word to flag, if any: the token that will not compile, or
-        (when the text is as applied) the one that halted the block. */
-  Compiled tmp;
-  vm_compile(&tmp, t, BLOCK_SLOTS);                           /* a trial compile: nothing changes until the user applies */
-  int dirty = strcmp(t, blk->src) != 0;
-  int bad_s = -1, bad_e = -1;
-  if (!tmp.ok) bad_s = tmp.err_pos;
-  else if (blk->halted && !dirty && blk->fault_slot >= 0 && blk->fault_slot < blk->c.count) bad_s = blk->c.pos[blk->fault_slot];
+  /* 2. the text, one screen row (chunk) at a time. First find the word to flag, if any (bad_s: where it starts). */
+  int bad_e = -1;
   if (bad_s >= 0) { bad_e = bad_s; while (t[bad_e] && !isspace((unsigned char)t[bad_e]) && t[bad_e] != '\\') bad_e++; }
   int sa = 0, sb = 0, has_sel = selection(d, &sa, &sb);
-  /* the handheld lights the word just before the cursor (see the word cursor): [lit_s, lit_e) */
-  int lit_e = desk_buttons(d) && e->cursor > 0 && !blank_ch(t[e->cursor - 1]) ? e->cursor : -1, lit_s = lit_e;
-  while (lit_s > 0 && !blank_ch(t[lit_s - 1])) lit_s--;
   /* while Tab or Up/Down is cycling through the popup, the word it put in the text is still a choice, not settled text:
      draw it the way the popup draws its highlighted row (dark amber, amber letters) until Enter or another key settles it */
   int pick_s = -1, pick_e = -1;
@@ -682,12 +842,10 @@ void tab_editor_draw(Desk *d, View *v) {
           int bad = ci >= bad_s && ci < bad_e && !gfx_mono;
           int bad_mono = ci >= bad_s && ci < bad_e && gfx_mono;
           if (bad) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_RED);
-          int lit = ci >= lit_s && ci < lit_e && v->focused;
-          if (lit) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_AMB);
           int picking = ci >= pick_s && ci < pick_e;           /* the word Tab just put in, still open to change */
           if (picking) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_AMBD);
           char ch[2] = { t[ci], '\0' };
-          view_text(v, x, HEADER_ROWS + sr, ch, bad || lit ? COL_BG : picking ? COL_AMB : bad_mono ? COL_RED : colours[ci - ls]);
+          view_text(v, x, HEADER_ROWS + sr, ch, bad ? COL_BG : picking ? COL_AMB : bad_mono ? COL_RED : colours[ci - ls]);
         }
       if (cs + vis_cols > le) { row++; break; }               /* that was the line's last chunk */
     }
@@ -695,15 +853,13 @@ void tab_editor_draw(Desk *d, View *v) {
     ls = le + 1;
   }
 
-  /* 4. the cursor: a block that blinks. It stays solid for half a second after each key so you never lose it while
-        typing. In an unfocused tile it is an outline. On the handheld the lit word (step 3) is the cursor; with no word
-        before it (the start of a line) it is a thin bar. */
+  /* 3. the cursor: a block that blinks. It stays solid for half a second after each key so you never lose it while
+        typing. In an unfocused tile it is an outline. */
   int cx = cur_col, cy = cur_row - e->top;
   e->cur_y = cy >= 0 && cy < vis_rows ? v->y + (HEADER_ROWS + cy) * v->rh : -1;
   if (cy >= 0 && cy < vis_rows && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0)) {
     int x = v->x + cx * v->cw, y = v->y + (HEADER_ROWS + cy) * v->rh;
-    if (desk_buttons(d) && v->focused) { if (lit_e < 0) gfx_fill(&d->cv, x, y, imax(1, v->cw / 4), v->rh, gfx_colour(COL_AMB)); }
-    else if (v->focused) {
+    if (v->focused) {
       gfx_fill(&d->cv, x, y, v->cw, v->rh, gfx_colour(COL_AMB));
       if (t[e->cursor] && t[e->cursor] != '\n') {             /* draw the character under the block in the background colour */
         char ch[2] = { t[e->cursor], '\0' };
@@ -712,7 +868,7 @@ void tab_editor_draw(Desk *d, View *v) {
     } else gfx_frame(&d->cv, x, y, v->cw, v->rh, gfx_colour(COL_DIM));
   }
 
-  /* 5. the completion popup, under the word being typed (above it if there is no room below) */
+  /* 4. the completion popup, under the word being typed (above it if there is no room below) */
   char prefix[16]; int wstart, wlen;
   const char *cand[MAX_CAND];
   int n = v->focused ? popup_cands(d, prefix, &wstart, &wlen, cand) : 0;
@@ -737,8 +893,51 @@ void tab_editor_draw(Desk *d, View *v) {
       }
     }
   }
+}
 
-  /* 6. status: size and state on one line, the problem (or a reminder) on the next */
+void tab_editor_draw(Desk *d, View *v) {
+  Editor *e = ed(d);
+  const char *t = txt(d);
+  int vis_rows = v->rows - HEADER_ROWS - 2, vis_cols = v->cols;
+  if (vis_rows < 1 || vis_cols < 8) return;
+  const Block *blk = &d->synth->vm.blocks[e->blk];
+  int len = txt_len(d);
+  e->cursor = imin(e->cursor, len);
+
+  /* 1. the grid of 16 blocks, one bordered cell each. The block being edited is filled amber; a square in the top
+        right corner means it has changes you have not applied, one in the bottom right that a pulser runs it. */
+  {
+    int sc = d->scale, pitch = (v->cols / NUM_BLOCKS >= 3 ? 3 : 2) * v->cw;
+    int bh = v->rh + 4 * sc, by = v->y + (HEADER_ROWS * v->rh - bh) / 2, bw = pitch - 2 * sc, mark = 2 * sc;
+    e->grid_x = v->x; e->grid_y = v->y; e->grid_pitch = pitch; e->grid_h = HEADER_ROWS * v->rh;   /* for a tap (desk_editor_tap) */
+    for (int b = 0; b < NUM_BLOCKS; b++) {
+      const Block *bb = &d->synth->vm.blocks[b];
+      int sel = b == e->blk, dirty = strcmp(e->text[b], bb->src) != 0, x = v->x + b * pitch;
+      /* a block that just ran flashes magenta and fades back over a quarter of a second */
+      double age = d->now_ms - e->flash_at[b], flash = e->flash_at[b] > 0 && age < FLASH_MS ? 1.0 - age / FLASH_MS : 0.0;
+      gfx_fill(&d->cv, x, by, bw, bh, gfx_mix(gfx_colour(sel ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), flash * 0.7));
+      gfx_frame(&d->cv, x, by, bw, bh, gfx_mix(gfx_colour(sel ? COL_AMB : bb->halted ? COL_RED : COL_LINE), gfx_colour(COL_MAG), flash));
+      char label[2] = { "0123456789ABCDEF"[b], '\0' };
+      int tc = sel ? COL_AMB : bb->halted ? COL_RED : bb->c.count ? COL_FG : COL_DIM;
+      gfx_text(&d->cv, x + (bw - GFX_CELL_W * sc) / 2, by + (bh - 8 * sc) / 2, label, sc, gfx_colour(tc));
+      if (dirty) gfx_fill(&d->cv, x + bw - mark - sc - 1, by + sc + 1, mark, mark, gfx_colour(COL_AMB));
+      if (d->synth->mem[REG_BP0 + b]) gfx_fill(&d->cv, x + bw - mark - sc - 1, by + bh - mark - sc - 1, mark, mark, gfx_colour(COL_CYN));
+    }
+  }
+
+  /* 2. the word to flag, if any: the token that will not compile, or (when the text is as applied) the one that halted the
+        block. The trial compile changes nothing until the user applies. */
+  Compiled tmp;
+  vm_compile(&tmp, t, BLOCK_SLOTS);
+  int dirty = strcmp(t, blk->src) != 0, bad_s = -1;
+  if (!tmp.ok) bad_s = tmp.err_pos;
+  else if (blk->halted && !dirty && blk->fault_slot >= 0 && blk->fault_slot < blk->c.count) bad_s = blk->c.pos[blk->fault_slot];
+
+  /* 3. the text: chips on the handheld and the tablet, plain text on the desktop and while a keyboard types */
+  if (desk_buttons(d)) draw_chips(d, v, bad_s);
+  else draw_text(d, v, bad_s);
+
+  /* 4. status: size and state on one line, the problem (or a reminder) on the next */
   char line[128], hname[128], hval[128];
   snprintf(line, sizeof line, "B%X  %d/%d", e->blk, tmp.ok ? tmp.count : blk->c.count, BLOCK_SLOTS);   /* the block's tab above carries the changed marker; the colour here repeats it */
   gfx_fill(&d->cv, v->x, v->y + (v->rows - 2) * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
