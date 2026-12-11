@@ -41,6 +41,11 @@ void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb) {
   gfx_fill(c, x, y, 1, h, rgb); gfx_fill(c, x + w - 1, y, 1, h, rgb);
 }
 
+void gfx_panel(Canvas *c, int x, int y, int w, int h) {
+  gfx_fill(c, x, y, w, h, gfx_colour(COL_BG));
+  gfx_frame(c, x, y, w, h, gfx_colour(COL_AMB));
+}
+
 /* Bresenham's line: walk from one end to the other one pixel at a time, always stepping along the longer axis and
    stepping along the shorter one when the accumulated error says it is time. Integer maths only. */
 void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb) {

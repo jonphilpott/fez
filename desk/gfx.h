@@ -27,6 +27,7 @@ void gfx_fill(Canvas *c, int x, int y, int w, int h, uint32_t rgb);
 void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb);        /* 1 pixel outline */
 void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb);
 void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb);
+void gfx_panel(Canvas *c, int x, int y, int w, int h);    /* a box over the picture: the background colour, framed in amber */
 
 /* Monochrome screens. 0 is the normal colours; 1 white, 2 amber, 3 green phosphor. The choice is Setup.mono (saved in
    setup.txt; F2 page, the handheld Menu, Ctrl+M); main.c copies it here every frame. While it is on, text in an

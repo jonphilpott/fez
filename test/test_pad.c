@@ -96,18 +96,18 @@ void test_pad(void) {
   /* the editor palette: A opens it, A inserts a word into the block's text, B closes it */
   d.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR; desk_reload_editor(&d);
   vm_set_block(&s.vm, d.ed.blk, ""); desk_reload_editor(&d);
-  tap(BTN_A); CHECK(pad.pal, "A in the editor opens the palette");
+  tap(BTN_A); CHECK(pad.pick.open, "A in the editor opens the palette");
   tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "DUP") && d.ed.cursor == 3, "A in the palette types the highlighted word, the cursor right after it");
   tap(BTN_Y); CHECK(d.ed.text[d.ed.blk][0] == '\0', "Y in the palette deletes the last word");
-  tap(BTN_B); CHECK(!pad.pal, "B closes the palette");
+  tap(BTN_B); CHECK(!pad.pick.open, "B closes the palette");
 
   /* inserting keeps words apart wherever the cursor is: a number put in front of CASTEP must not give 12CASTEP */
   vm_set_block(&s.vm, d.ed.blk, "CASTEP"); desk_reload_editor(&d);
-  tap(BTN_A); pad.ptab = 7; pad.num_val = 12; tap(BTN_A);                        /* the NUMS dial, set to 12 */
+  tap(BTN_A); pad.pick.list = 7; pad.pick.num_val = 12; tap(BTN_A);                        /* the NUMS dial, set to 12 */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "12 CASTEP"), "a number put in before a word gets a space after it");
   tap(BTN_B);
   vm_set_block(&s.vm, d.ed.blk, "A B"); desk_reload_editor(&d); desk_key(&d, KEY_RIGHT, 0); desk_key(&d, KEY_RIGHT, 0);   /* the chip A, then the gap after it */
-  tap(BTN_A); pad.ptab = 0; pad.psel = 0; tap(BTN_A);                            /* DUP */
+  tap(BTN_A); pad.pick.list = 0; pad.pick.sel = 0; tap(BTN_A);                            /* DUP */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "A DUP B"), "a word inserted mid-line gets one space either side, not two");
   tap(BTN_B);
   vm_set_block(&s.vm, d.ed.blk, ""); desk_reload_editor(&d);
@@ -117,12 +117,12 @@ void test_pad(void) {
 
   /* the NUMS dial on a selected number at the end of a line that has more lines below: everything stays on that line */
   vm_set_block(&s.vm, d.ed.blk, "1\nB"); desk_reload_editor(&d); desk_key(&d, KEY_RIGHT, 0);   /* the chip 1 */
-  tap(BTN_A); CHECK(pad.pal && pad.ptab == 7 && pad.num_val == 1, "A on a number chip opens the palette on the dial, holding that number");
+  tap(BTN_A); CHECK(pad.pick.open && pad.pick.list == 7 && pad.pick.num_val == 1, "A on a number chip opens the palette on the dial, holding that number");
   tap(BTN_UP); tap(BTN_A);
-  CHECK(!strcmp(d.ed.text[d.ed.blk], "2\nB") && d.ed.cursor == 1 && !d.ed.chip_on && !pad.pal, "A on the dial puts the turned number in place of the chip, leaves the cursor in the gap after it and closes the palette");
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "2\nB") && d.ed.cursor == 1 && !d.ed.chip_on && !pad.pick.open, "A on the dial puts the turned number in place of the chip, leaves the cursor in the gap after it and closes the palette");
   tap(BTN_A); tap(BTN_A);                                                        /* in that gap: open the palette and put the dial's number in */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "2 2\nB") && d.ed.cursor == 3, "a second A adds a new number after it, on the same line");
-  pad.ptab = 0; pad.psel = 0; tap(BTN_A);                                        /* DUP */
+  pad.pick.list = 0; pad.pick.sel = 0; tap(BTN_A);                                        /* DUP */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "2 2 DUP\nB"), "a word at the end of a line stays on that line");
   tap(BTN_B);
 
@@ -146,38 +146,38 @@ void test_pad(void) {
   d.ed.anchor = -1;
   /* the dial: Left/Right pick a digit, Up/Down turn it */
   vm_set_block(&s.vm, d.ed.blk, "456 S12 DUP"); desk_reload_editor(&d); tap(BTN_RIGHT);
-  tap(BTN_A); CHECK(pad.pal && pad.ptab == 7 && pad.num_val == 456, "A on a number chip opens the dial with it");
+  tap(BTN_A); CHECK(pad.pick.open && pad.pick.list == 7 && pad.pick.num_val == 456, "A on a number chip opens the dial with it");
   tap(BTN_UP); tap(BTN_LEFT); tap(BTN_UP); tap(BTN_UP); tap(BTN_LEFT); tap(BTN_DOWN);
-  CHECK(pad.num_val == 377, "Up/Down turn the chosen digit: 456 +1 +20 -100");
+  CHECK(pad.pick.num_val == 377, "Up/Down turn the chosen digit: 456 +1 +20 -100");
   tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP);
-  CHECK(pad.num_val == 370, "a digit turns from 9 to 0 on its own, leaving the digit to its left alone");
-  tap(BTN_DOWN); CHECK(pad.num_val == 379, "and from 0 down to 9");
-  tap(BTN_B); CHECK(!pad.pal && !strcmp(d.ed.text[d.ed.blk], "456 S12 DUP"), "B closes the palette and leaves the number as it was");
+  CHECK(pad.pick.num_val == 370, "a digit turns from 9 to 0 on its own, leaving the digit to its left alone");
+  tap(BTN_DOWN); CHECK(pad.pick.num_val == 379, "and from 0 down to 9");
+  tap(BTN_B); CHECK(!pad.pick.open && !strcmp(d.ed.text[d.ed.blk], "456 S12 DUP"), "B closes the palette and leaves the number as it was");
   tap(BTN_A); for (int i = 0; i < 4; i++) tap(BTN_LEFT); for (int i = 0; i < 4; i++) tap(BTN_UP);
-  CHECK(pad.num_val == 456, "the ten-thousands digit turns 0 to 3 and round");
+  CHECK(pad.pick.num_val == 456, "the ten-thousands digit turns 0 to 3 and round");
   tap(BTN_UP); tap(BTN_UP); tap(BTN_UP); tap(BTN_RIGHT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP);
-  CHECK(pad.num_val == 32767, "a number past 32767 stops there");
-  tap(BTN_A); CHECK(!pad.pal && !strcmp(d.ed.text[d.ed.blk], "32767 S12 DUP") && d.ed.cursor == 5, "A puts the new number in its place");
+  CHECK(pad.pick.num_val == 32767, "a number past 32767 stops there");
+  tap(BTN_A); CHECK(!pad.pick.open && !strcmp(d.ed.text[d.ed.blk], "32767 S12 DUP") && d.ed.cursor == 5, "A puts the new number in its place");
   /* the common numbers left of the dial: Left past the biggest digit, Up/Down pick, A puts one in */
   tap(BTN_A);                                                                    /* the cursor is in the gap after the number: the palette opens to add one */
   tap(BTN_LEFT); tap(BTN_LEFT); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_DOWN);
-  CHECK(pad.num_digit == 5 && pad.num_row == 3, "Left past the dial goes into the common numbers; Down stops at the last row");
-  tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 S12 DUP") && pad.num_val == 32767, "A puts the common number in at the gap, and onto the dial");
+  CHECK(pad.pick.num_digit == 5 && pad.pick.num_row == 3, "Left past the dial goes into the common numbers; Down stops at the last row");
+  tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 S12 DUP") && pad.pick.num_val == 32767, "A puts the common number in at the gap, and onto the dial");
   tap(BTN_LEFT); tap(BTN_UP); tap(BTN_UP); tap(BTN_UP); tap(BTN_A);
   CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 0 S12 DUP"), "the first column starts with 0");
   tap(BTN_LEFT); tap(BTN_DOWN); tap(BTN_A);
-  CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 0 .25 S12 DUP") && pad.num_val == 8192, "the fractions go in as written, their value onto the dial");
-  tap(BTN_LEFT); CHECK(pad.num_digit == 7, "the fractions are the last column on the left");
-  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_RIGHT); CHECK(pad.num_digit == 4, "Right goes back to the dial's biggest digit");
-  tap(BTN_B); tap(BTN_RIGHT); tap(BTN_A); CHECK(pad.pal, "on a chip that is not a plain number, like S12, A opens the palette to replace it");
-  tap(BTN_A); CHECK(!pad.pal, "and a word put in takes its place and closes it");
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "32767 32767 0 .25 S12 DUP") && pad.pick.num_val == 8192, "the fractions go in as written, their value onto the dial");
+  tap(BTN_LEFT); CHECK(pad.pick.num_digit == 7, "the fractions are the last column on the left");
+  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_RIGHT); CHECK(pad.pick.num_digit == 4, "Right goes back to the dial's biggest digit");
+  tap(BTN_B); tap(BTN_RIGHT); tap(BTN_A); CHECK(pad.pick.open, "on a chip that is not a plain number, like S12, A opens the palette to replace it");
+  tap(BTN_A); CHECK(!pad.pick.open, "and a word put in takes its place and closes it");
   tap(BTN_B);
 
   /* a word put in while a chip is selected takes its place, as one undo step; in a gap it is added */
   vm_set_block(&s.vm, d.ed.blk, "1 PITCH !"); desk_reload_editor(&d);
   tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_RIGHT);                                /* chip 1, its gap, chip PITCH */
-  tap(BTN_A); pad.ptab = 0; pad.psel = 0; tap(BTN_A);                            /* DUP */
-  CHECK(!strcmp(d.ed.text[d.ed.blk], "1 DUP !") && !pad.pal && !d.ed.chip_on && d.ed.cursor == 5, "a word put in over a selected chip replaces it, leaves the cursor in the gap after it and closes the palette");
+  tap(BTN_A); pad.pick.list = 0; pad.pick.sel = 0; tap(BTN_A);                            /* DUP */
+  CHECK(!strcmp(d.ed.text[d.ed.blk], "1 DUP !") && !pad.pick.open && !d.ed.chip_on && d.ed.cursor == 5, "a word put in over a selected chip replaces it, leaves the cursor in the gap after it and closes the palette");
   desk_key(&d, 'z', MOD_CTRL);
   CHECK(!strcmp(d.ed.text[d.ed.blk], "1 PITCH !") && !d.ed.chip_on, "Undo brings the chip back in one step, with the cursor in a gap");
   tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_B);                                    /* undo left the cursor in the gap after PITCH: on to chip !, then its gap, where B deletes the chip on its left */
@@ -192,24 +192,24 @@ void test_pad(void) {
   /* A on a chip opens the palette on the list its word comes from, with the word highlighted */
   vm_set_block(&s.vm, d.ed.blk, "1 PITCH !"); desk_reload_editor(&d);
   for (int i = 0; i < 3; i++) tap(BTN_RIGHT);                                   /* chip 1, its gap, chip PITCH */
-  pad.ptab = 0; tap(BTN_A);
-  CHECK(pad.pal && pad.ptab == PT_REGS && !strcmp(pad_list_word(&pad, pad.ptab, pad.psel), "PITCH"), "A on a register chip opens the REGS list with it highlighted");
+  pad.pick.list = 0; tap(BTN_A);
+  CHECK(pad.pick.open && pad.pick.list == PT_REGS && !strcmp(wordpick_list_word(&pad.pick, pad.pick.list, pad.pick.sel), "PITCH"), "A on a register chip opens the REGS list with it highlighted");
   tap(BTN_B);
 
   /* a word that ends a statement, put in at the end of a line, starts the next line */
   vm_set_block(&s.vm, d.ed.blk, "A\nB"); desk_reload_editor(&d); d.ed.cursor = 1;
-  tap(BTN_A); pad.ptab = 4; pad.psel = 1; tap(BTN_A);                            /* MEMORY, ! */
+  tap(BTN_A); pad.pick.list = 4; pad.pick.sel = 1; tap(BTN_A);                            /* MEMORY, ! */
   CHECK(!strcmp(d.ed.text[d.ed.blk], "A !\n\nB") && d.ed.cursor == 4, "! at the end of a line opens a fresh line for the next statement");
   tap(BTN_B);
 
   /* the palette's register tab is grouped like CTRL: headings take rows of their own, and Up/Down skip them */
-  tap(BTN_A); pad.ptab = 8; pad.psel = 0;
-  CHECK(pad.nheads > 5 && pad.ncells > 100 && pad.cells[0].row == 1, "the REGS palette has headings, and the first register sits below the first heading");
-  int r0 = pad.cells[pad.psel].row; tap(BTN_DOWN);
-  CHECK(pad.cells[pad.psel].row > r0, "Down moves to a later row of registers");
+  tap(BTN_A); pad.pick.list = 8; pad.pick.sel = 0;
+  CHECK(pad.pick.nheads > 5 && pad.pick.ncells > 100 && pad.pick.cells[0].row == 1, "the REGS palette has headings, and the first register sits below the first heading");
+  int r0 = pad.pick.cells[pad.pick.sel].row; tap(BTN_DOWN);
+  CHECK(pad.pick.cells[pad.pick.sel].row > r0, "Down moves to a later row of registers");
   for (int i = 0; i < 60; i++) tap(BTN_DOWN);
   for (int i = 0; i < 60; i++) tap(BTN_UP);
-  CHECK(pad.cells[pad.psel].row <= r0 + 1, "Up retraces the same rows (headings are skipped both ways)");
+  CHECK(pad.pick.cells[pad.pick.sel].row <= r0 + 1, "Up retraces the same rows (headings are skipped both ways)");
   tap(BTN_B);
 
   /* the editor's "Runs on P#" checkboxes change the block's pulser mask and leave the menu open */
@@ -458,45 +458,45 @@ void test_pad(void) {
   }
 
   /* the desktop palette (F3 in the editor): typed letters find a word in any list, Enter puts it in, Esc closes */
-  { static Desk dd; static Pad dp; static uint32_t big[1024 * 600];
+  { static Desk dd; static WordPick dp; static uint32_t big[1024 * 600];
     desk_init(&dd, &s); desk_set_canvas(&dd, big, 1024, 600);
-    pad_palette_init(&dp, &dd);
+    wordpick_init(&dp, &dd);
     dd.layouts[dd.layout].tab[dd.focus] = TAB_EDITOR;
     dd.ed.text[dd.ed.blk][0] = 0; dd.ed.cursor = 0;
-    CHECK(pad_desk_key(&dp, KEY_F3, 0) && dp.pal, "F3 opens the palette");
-    pad_desk_text(&dp, 'c'); pad_desk_text(&dp, 'u'); pad_desk_text(&dp, 't');
+    CHECK(wordpick_desk_key(&dp, KEY_F3, 0) && dp.open, "F3 opens the palette");
+    wordpick_desk_text(&dp, 'c'); wordpick_desk_text(&dp, 'u'); wordpick_desk_text(&dp, 't');
     CHECK(!strcmp(dp.find, "CUT"), "the typed letters are kept, in capitals");
-    pad_desk_text(&dp, 'q');
+    wordpick_desk_text(&dp, 'q');
     CHECK(!strcmp(dp.find, "CUT"), "a letter that finds nothing is not taken");
-    CHECK(pad_desk_key(&dp, KEY_ENTER, 0) && !strcmp(dd.ed.text[dd.ed.blk], "CUTOFF "), "Enter puts the found register in");
-    pad_desk_text(&dp, 'c'); pad_desk_text(&dp, 'o'); pad_desk_text(&dp, 'l');
-    pad_desk_key(&dp, KEY_ENTER, 0);
+    CHECK(wordpick_desk_key(&dp, KEY_ENTER, 0) && !strcmp(dd.ed.text[dd.ed.blk], "CUTOFF "), "Enter puts the found register in");
+    wordpick_desk_text(&dp, 'c'); wordpick_desk_text(&dp, 'o'); wordpick_desk_text(&dp, 'l');
+    wordpick_desk_key(&dp, KEY_ENTER, 0);
     CHECK(!strcmp(dd.ed.text[dd.ed.blk], "CUTOFF COLOUR "), "COL finds COLOUR in another list");
     { char keep[BLOCK_SRC_MAX];                                         /* a nearly full block takes a whole word or none of it */
       memset(keep, '1', BLOCK_SRC_MAX - 4); keep[BLOCK_SRC_MAX - 4] = 0;
       snprintf(dd.ed.text[dd.ed.blk], BLOCK_SRC_MAX, "%s", keep); dd.ed.cursor = (int)strlen(keep);
-      pad_desk_text(&dp, 'c'); pad_desk_text(&dp, 'u'); pad_desk_key(&dp, KEY_ENTER, 0);
+      wordpick_desk_text(&dp, 'c'); wordpick_desk_text(&dp, 'u'); wordpick_desk_key(&dp, KEY_ENTER, 0);
       CHECK(!strcmp(dd.ed.text[dd.ed.blk], keep), "a word that does not fit is not put in by halves");
       dd.ed.text[dd.ed.blk][0] = 0; dd.ed.cursor = 0; }
-    CHECK(!pad_desk_key(&dp, KEY_ENTER, MOD_CTRL), "Ctrl keys still go to the editor");
-    pad_desk_key(&dp, KEY_ESC, 0);
-    CHECK(!dp.pal && !pad_desk_text(&dp, 'x'), "Esc closes it, and typing goes to the editor again");
+    CHECK(!wordpick_desk_key(&dp, KEY_ENTER, MOD_CTRL), "Ctrl keys still go to the editor");
+    wordpick_desk_key(&dp, KEY_ESC, 0);
+    CHECK(!dp.open && !wordpick_desk_text(&dp, 'x'), "Esc closes it, and typing goes to the editor again");
   }
 
   /* the editor menu's Reference opens the palette taller, with each word's help */
-  { d.layouts[d.layout].tab[d.focus] = TAB_EDITOR; pad.menu = -1; pad.pal = 0;
+  { d.layouts[d.layout].tab[d.focus] = TAB_EDITOR; pad.menu = -1; pad.pick.open = 0;
     editor_action(8);
-    CHECK(pad.pal && pad.ref && pad.menu == -1, "Reference opens the palette with help and closes the menu");
+    CHECK(pad.pick.open && pad.pick.ref && pad.menu == -1, "Reference opens the palette with help and closes the menu");
     pad_draw(&pad);
-    tap(BTN_B); CHECK(!pad.pal, "B closes it");
-    tap(BTN_A); CHECK(pad.pal && !pad.ref, "A in the editor still opens the plain palette");
+    tap(BTN_B); CHECK(!pad.pick.open, "B closes it");
+    tap(BTN_A); CHECK(pad.pick.open && !pad.pick.ref, "A in the editor still opens the plain palette");
     tap(BTN_B);
   }
 
   /* SCREEN_RULES (pad.c) is read three ways. On every screen: a button with no caption does nothing at all, and the
      status bar's hint is no longer than the longest one written by hand before the table (34 characters). */
   { static Desk before; static FezSynth synth_before;
-    d.pat.mode = PAT_NORMAL; pad.menu = -1; pad.pal = 0; pad.help = 0;
+    d.pat.mode = PAT_NORMAL; pad.menu = -1; pad.pick.open = 0; pad.help = 0;
     for (int t = 0; t < TAB_COUNT; t++) {
       if (!desk_tab_shown(&d, t)) continue;
       d.layouts[LAYOUT_HAND].tab[0] = t;

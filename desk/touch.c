@@ -28,7 +28,7 @@ static int cur_screen(const Touch *t) { return t->d->layouts[t->d->layout].tab[t
 int touch_page(const Touch *t) { return pad_overlay(t->pad) ? DECK_EDIT : t->page; }
 static int circle_live(const Touch *t);
 
-int touch_coding(const Touch *t) { return touch_page(t) == DECK_EDIT && !pad_overlay(t->pad) && cur_screen(t) == TAB_EDITOR && !t->pad->pal; }
+int touch_coding(const Touch *t) { return touch_page(t) == DECK_EDIT && !pad_overlay(t->pad) && cur_screen(t) == TAB_EDITOR && !t->pad->pick.open; }
 
 /* Share the picture out: the editor's deck needs half of it, the others 40 percent. */
 static void fit(Touch *t) {
@@ -188,7 +188,7 @@ static int code_layout(const Touch *t, TouchCtl *out) {
   if (t->drop == DROP_MENU) { add_menu(t, out, &n, CODE_H); return n; }
   if (t->drop == DROP_QUIT) { add_quit(out, &n); return n; }
   /* 2) the ten word lists */
-  grid(out, &n, CTL_LIST, 0, PAD_PAL_TABS, PAD_PAL_TABS, 23, 16, 16);
+  grid(out, &n, CTL_LIST, 0, PICK_LISTS, PICK_LISTS, 23, 16, 16);
   /* 3) what the chosen list holds */
   if (t->list == PT_NOTES) {
     static const int WHITE[7] = { 0, 2, 4, 5, 7, 9, 11 }, BLACK[5] = { 1, 3, 6, 8, 10 }, AFTER[5] = { 1, 2, 4, 5, 6 };   /* AFTER: white keys to its left */
@@ -196,17 +196,17 @@ static int code_layout(const Touch *t, TouchCtl *out) {
     for (int i = 0; i < 5; i++) add(out, &n, CTL_NOTE, BLACK[i], 3 + 35 * AFTER[i] - 14, BODY_Y + 21, 26, 45);
     for (int i = 0; i < 7; i++) add(out, &n, CTL_NOTE, WHITE[i], 3 + 35 * i, BODY_Y + 68, 33, 42);
   } else if (t->list == PT_NUMS) {
-    for (int i = 0; i < PAD_PRESETS; i++) add(out, &n, CTL_PRESET, i, 3 + 33 * (i / 4), BODY_Y + 28 * (i % 4), 31, 26);
+    for (int i = 0; i < PICK_PRESETS; i++) add(out, &n, CTL_PRESET, i, 3 + 33 * (i / 4), BODY_Y + 28 * (i % 4), 31, 26);
     add(out, &n, CTL_NUMBER, 0, 105, BODY_Y, 142, 22);
     static const int PAD_KEYS[12] = { 7, 8, 9, 4, 5, 6, 1, 2, 3, KEY_RUB, 0, KEY_PUT };
     for (int i = 0; i < 12; i++) add(out, &n, CTL_KEY, PAD_KEYS[i], 105 + 48 * (i % 3), BODY_Y + 24 + 22 * (i / 3), 46, 20);
   } else if (t->list == PT_REGS) {
-    int groups = pad_reg_groups(t->pad), first, count;
+    int groups = wordpick_reg_groups(&t->pad->pick), first, count;
     grid(out, &n, CTL_GROUP, 0, groups, 7, BODY_Y, 42, 14);
-    pad_reg_group(t->pad, t->group, &first, &count);
+    wordpick_reg_group(&t->pad->pick, t->group, &first, &count);
     grid(out, &n, CTL_REG, first, count, count > 18 ? 8 : 6, BODY_Y + 44, BODY_H - 44 + 2, 22);   /* eight columns for the long groups */
   } else {
-    int count = pad_list_count(t->pad, t->list), cols = t->list == PT_SCRATCH ? 8 : 6;
+    int count = wordpick_list_count(&t->pad->pick, t->list), cols = t->list == PT_SCRATCH ? 8 : 6;
     grid(out, &n, CTL_WORD, 0, count, cols, BODY_Y, BODY_H, 23);
   }
   /* 4) the bottom row; the register page has @ and ! where NEW LINE is */
@@ -306,16 +306,16 @@ const char *touch_label(const Touch *t, const TouchCtl *c) {
     case CTL_DROP:    return "PAGE";
     case CTL_MENU:    return pad_caps(pad_menu_label(t->pad, c->arg));
     case CTL_QUIT:    return c->arg == 2 ? "QUIT FEZ? Unsaved changes are lost." : c->arg ? "YES, QUIT" : "NO";
-    case CTL_LIST:    return c->arg == PT_MEMORY ? "MEM" : pad_list_name(c->arg);
-    case CTL_WORD:    return pad_list_word(t->pad, t->list, c->arg);
+    case CTL_LIST:    return c->arg == PT_MEMORY ? "MEM" : wordpick_list_name(c->arg);
+    case CTL_WORD:    return wordpick_list_word(&t->pad->pick, t->list, c->arg);
     case CTL_GROUP: {                                            /* the headings, but the first is far too long */
-      const char *s = pad_reg_group_name(t->pad, c->arg);
+      const char *s = wordpick_reg_group_name(&t->pad->pick, c->arg);
       return strncmp(s, "LFO,", 4) ? s : "LFO/ENV";
     }
-    case CTL_REG:     return pad_list_word(t->pad, PT_REGS, c->arg);
+    case CTL_REG:     return wordpick_list_word(&t->pad->pick, PT_REGS, c->arg);
     case CTL_OCTAVE:  { static const char *const O[5] = { "OCTAVE 1", "OCTAVE 2", "OCTAVE 3", "OCTAVE 4", "OCTAVE 5" }; return O[c->arg - 1]; }
-    case CTL_NOTE:    return pad_list_word(t->pad, PT_NOTES, (t->octave - 1) * 12 + c->arg);
-    case CTL_PRESET:  return pad_preset(c->arg);
+    case CTL_NOTE:    return wordpick_list_word(&t->pad->pick, PT_NOTES, (t->octave - 1) * 12 + c->arg);
+    case CTL_PRESET:  return wordpick_preset(c->arg);
     case CTL_KEY:     { static const char *const K[12] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "RUB OUT", "PUT IN" }; return K[c->arg]; }
     case CTL_NUMBER:  { static char b[8]; if (!t->keyed) return ""; snprintf(b, sizeof b, "%d", t->number); return b; }
     case CTL_SHIFT:   return "SELECT\n(hold)";
@@ -459,17 +459,17 @@ static void press(Touch *t, const TouchCtl *c, int y) {
     case CTL_LIST:    t->list = c->arg; break;
     case CTL_GROUP:   t->group = c->arg; break;
     case CTL_OCTAVE:  t->octave = c->arg; break;
-    case CTL_WORD:    pad_insert(t->pad, pad_list_word(t->pad, t->list, c->arg)); break;
-    case CTL_REG:     pad_insert(t->pad, pad_list_word(t->pad, PT_REGS, c->arg)); break;
-    case CTL_NOTE:    pad_insert(t->pad, pad_list_word(t->pad, PT_NOTES, (t->octave - 1) * 12 + c->arg)); break;
-    case CTL_PRESET:  pad_insert(t->pad, pad_preset(c->arg)); break;
-    case CTL_TOKEN:   pad_insert(t->pad, c->arg ? "!" : "@"); break;
+    case CTL_WORD:    wordpick_insert(&t->pad->pick, wordpick_list_word(&t->pad->pick, t->list, c->arg)); break;
+    case CTL_REG:     wordpick_insert(&t->pad->pick, wordpick_list_word(&t->pad->pick, PT_REGS, c->arg)); break;
+    case CTL_NOTE:    wordpick_insert(&t->pad->pick, wordpick_list_word(&t->pad->pick, PT_NOTES, (t->octave - 1) * 12 + c->arg)); break;
+    case CTL_PRESET:  wordpick_insert(&t->pad->pick, wordpick_preset(c->arg)); break;
+    case CTL_TOKEN:   wordpick_insert(&t->pad->pick, c->arg ? "!" : "@"); break;
     case CTL_NUMBER:  break;                                     /* only shows what has been keyed */
     case CTL_CIRCLE:  break;                                     /* not on a deck page: see touch_circle */
     case CTL_KEY:
       if (c->arg == KEY_PUT) {
         char b[8]; snprintf(b, sizeof b, "%d", t->number);
-        pad_insert(t->pad, b);
+        wordpick_insert(&t->pad->pick, b);
         t->number = t->keyed = 0;
       } else if (c->arg == KEY_RUB) {
         t->number /= 10;
@@ -497,7 +497,7 @@ void touch_down(Touch *t, long long id, int x, int y) {
   f->down = 1; f->id = id; f->has = 0;
   /* 2) on the screen above the deck only the STICKS circle and the editor's chips answer; below it, the control under the finger */
   if (y < t->top) {
-    if (cur_screen(t) == TAB_EDITOR && !pad_overlay(t->pad) && !t->pad->pal) desk_editor_tap(t->d, x, y);   /* a chip or a gap */
+    if (cur_screen(t) == TAB_EDITOR && !pad_overlay(t->pad) && !t->pad->pick.open) desk_editor_tap(t->d, x, y);   /* a chip or a gap */
     else touch_circle(t, f, x, y);
     t->drop = DROP_NONE;
     return;

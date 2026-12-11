@@ -1,7 +1,7 @@
 /* Builds the manual: docs/manual.html, one page (and the short, printable docs/quickstart.html from
    docs/quickstart_template.html and docs/quickstart_body.html, with the same style and the same code checks), from
      docs/template.html     the page skeleton, with {{STYLE}} {{TITLE}} {{NAV}} {{CONTENT}} marking where things go
-     docs/style.css         the look (its colours are NOT in it: they are written in front of it from core/palette.c)
+     docs/style.css         the look (its colours are NOT in it: they are written in front of it from desk/palette.c)
      docs/chapters/ (html)    the prose, one file per chapter, written by hand
      the tables in core/    the word reference (core/words.c) and the register reference (core/tables.c, core/regview.c)
    so a colour, a register or a word has one definition and the manual cannot drift from the program.

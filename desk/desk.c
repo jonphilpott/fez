@@ -414,8 +414,7 @@ static void draw_quit_dialog(Desk *d) {
   int w = ((int)strlen(hint) + 4) * cw, h = ch * 4;
   if (w > cv->w) w = cv->w;                                   /* a very small window: the text is cut, not the box */
   int x = (cv->w - w) / 2, y = (cv->h - h) / 2;
-  gfx_fill(cv, x, y, w, h, gfx_colour(COL_BG));
-  gfx_frame(cv, x, y, w, h, gfx_colour(COL_AMB));
+  gfx_panel(cv, x, y, w, h);
   gfx_text(cv, x + 2 * cw, y + ch, title, s, gfx_colour(COL_RED));
   gfx_text(cv, x + 2 * cw, y + ch * 5 / 2, hint, s, gfx_colour(COL_AMB));
 }

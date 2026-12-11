@@ -59,9 +59,9 @@ int main(int argc, char **argv) {
     pad_goto(&pad, tab);
     shot(prefix, SCREENS[tab]);
   }
-  static const char *const LISTS[PAD_PAL_TABS] = { "stack", "maths", "chance", "logic", "memory", "flow", "notes", "nums", "regs", "scratch" };
+  static const char *const LISTS[PICK_LISTS] = { "stack", "maths", "chance", "logic", "memory", "flow", "notes", "nums", "regs", "scratch" };
   pad_goto(&pad, TAB_EDITOR);
-  for (touch.list = 0; touch.list < PAD_PAL_TABS; touch.list++) shot(prefix, LISTS[touch.list]);
+  for (touch.list = 0; touch.list < PICK_LISTS; touch.list++) shot(prefix, LISTS[touch.list]);
   touch.list = PT_REGS; touch.group = 13; shot(prefix, "regs_grains");
   touch.list = PT_STACK; touch.group = 0;
   touch.drop = DROP_RUNS; shot(prefix, "runs");

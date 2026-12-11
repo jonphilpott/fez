@@ -69,15 +69,15 @@ static void check_layouts(int w, int h) {
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
   CHECK(touch_coding(&t), "touch: the editor has its own deck");
   /* the last controls added (APPLY and RUN) are there on every list and group: none fell off the end of the table */
-  for (t.list = 0; t.list < PAD_PAL_TABS; t.list++)
-    for (t.group = 0; t.group < (t.list == PT_REGS ? pad_reg_groups(&pad) : 1); t.group++) {
+  for (t.list = 0; t.list < PICK_LISTS; t.list++)
+    for (t.group = 0; t.group < (t.list == PT_REGS ? wordpick_reg_groups(&pad.pick) : 1); t.group++) {
       TouchCtl c[TOUCH_CTLS];
       int n = touch_layout(&t, DECK_EDIT, c), apply = 0, run = 0;
       for (int i = 0; i < n; i++) { apply |= c[i].kind == CTL_BUTTON && c[i].arg == BTN_X; run |= c[i].kind == CTL_GO; }
       CHECK(apply && run && n < TOUCH_CTLS, "touch: the editor deck has room for every control");
     }
-  for (t.list = 0; t.list < PAD_PAL_TABS; t.list++)
-    for (t.group = 0; t.group < (t.list == PT_REGS ? pad_reg_groups(&pad) : 1); t.group++)
+  for (t.list = 0; t.list < PICK_LISTS; t.list++)
+    for (t.group = 0; t.group < (t.list == PT_REGS ? wordpick_reg_groups(&pad.pick) : 1); t.group++)
       for (t.octave = 1; t.octave <= (t.list == PT_NOTES ? 5 : 1); t.octave++) check_page(DECK_EDIT);
   for (t.drop = DROP_PAGES; t.drop <= DROP_QUIT; t.drop++) check_page(DECK_EDIT);
   t.drop = 0;
@@ -169,7 +169,7 @@ void test_touch(void) {
   TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9);
   TAP(CTL_LIST, PT_NOTES); TAP(CTL_OCTAVE, 4); TAP(CTL_NOTE, 1);
   TAP(CTL_LIST, PT_REGS);
-  { int first, count, g = 2; pad_reg_group(&pad, g, &first, &count); TAP(CTL_GROUP, g); TAP(CTL_REG, first); }
+  { int first, count, g = 2; wordpick_reg_group(&pad.pick, g, &first, &count); TAP(CTL_GROUP, g); TAP(CTL_REG, first); }
   TAP(CTL_TOKEN, 1);
   CHECK(!strncmp(d.ed.text[d.ed.blk], "4000 C#4 PITCH !", 16), "touch: the editor deck puts words in");
   char before[BLOCK_SRC_MAX];
@@ -330,7 +330,7 @@ void test_touch(void) {
     CHECK(!strcmp(touch_label(&t, &c), "RUNS ON\n0-2-"), "touch: the button shows the block's pulsers");
     touch_down(&t, 1, x, y); touch_up(&t, 1);
     CHECK(t.drop == DROP_RUNS, "touch: it opens the pop-up");
-    for (t.list = 0; t.list < PAD_PAL_TABS; t.list++) check_page(DECK_EDIT);
+    for (t.list = 0; t.list < PICK_LISTS; t.list++) check_page(DECK_EDIT);
     t.list = PT_STACK;
     int bx, by; find_ctl(CTL_RUN, 1, &bx, &by);
     touch_down(&t, 1, bx, by); touch_up(&t, 1);

@@ -37,7 +37,10 @@
 
 static FezSynth synth;                   /* about 8 MB (the buffer device is 5.8 MB, the delay 2.3 MB), so static rather than on the stack */
 static Desk desk;
-static Pad pad;
+static Pad pad;                           /* the handheld's and tablet's buttons (pad.c) */
+static WordPick desk_pick;                /* the desktop's palette of words (F3 in the editor) */
+static WordPick *pick;                    /* the palette the keyboard reaches: desk_pick, or on the tablet the pad's own, so a
+                                             keyboard and the deck share one */
 static int brick_mode;                    /* --brick: the handheld UI (256x192 or a little more), driven by buttons */
 static int tablet_mode;                   /* --tablet: the handheld UI with a touch deck under it (brick_mode is set too) */
 static Touch touch;
@@ -568,6 +571,141 @@ static void toggle_fullscreen(SDL_Window *win) {
   SDL_SetWindowFullscreen(win, (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
 }
 
+/* ---- events: one function for each UI. main() handles the few every UI shares (quit, Ctrl+M) and hands the rest to the
+   one for this run: desktop_event, hand_event (--brick) or tablet_event (--tablet, which passes some on to the other two). */
+
+/* The handheld: its buttons (or the computer keyboard standing in for them: key_to_button), and a game controller's
+   buttons, triggers and sticks. The tablet sends its gamepad's events here too. Mouse, text and dropped files mean
+   nothing on the handheld. */
+static void hand_event(SDL_Window *win, const SDL_Event *ev) {
+  switch (ev->type) {
+    case SDL_KEYDOWN: case SDL_KEYUP: {
+      if (ev->type == SDL_KEYDOWN && (ev->key.keysym.mod & CTRL_KEYS) && ev->key.keysym.sym == SDLK_f) {
+        if (!ev->key.repeat) toggle_fullscreen(win);           /* Ctrl+F, as on the desktop (F is not a button, so nothing else is lost) */
+        break;
+      }
+      Button b = key_to_button(ev->key.keysym.sym);
+      if (b != BTN_COUNT) { SDL_LockAudioDevice(dev); pad_button(&pad, b, ev->type == SDL_KEYDOWN); SDL_UnlockAudioDevice(dev); }
+      break;
+    }
+    case SDL_CONTROLLERBUTTONDOWN: case SDL_CONTROLLERBUTTONUP: {
+      /* A release goes to the button its press went to, even if the mapping changed in between: ticking "Swap A/B and X/Y"
+         with A would otherwise send that A's release as B, leaving A held, and the next A would look like a key repeat. */
+      static Button pressed_as[SDL_CONTROLLER_BUTTON_MAX];
+      Uint8 cb = ev->cbutton.button;
+      Button b = cb < SDL_CONTROLLER_BUTTON_MAX ? controller_to_button(cb) : BTN_COUNT;
+      if (b != BTN_COUNT && ev->type == SDL_CONTROLLERBUTTONDOWN) pressed_as[cb] = b;
+      else if (b != BTN_COUNT) b = pressed_as[cb];
+      if (b != BTN_COUNT) { SDL_LockAudioDevice(dev); pad_button(&pad, b, ev->type == SDL_CONTROLLERBUTTONDOWN); SDL_UnlockAudioDevice(dev); }
+      break;
+    }
+    case SDL_CONTROLLERAXISMOTION:
+      SDL_LockAudioDevice(dev);
+      if (ev->caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || ev->caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)   /* the lower shoulder buttons are analogue triggers: past halfway is a press */
+        pad_button(&pad, ev->caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? BTN_L2 : BTN_R2, ev->caxis.value > 16384);
+      else if (ev->caxis.axis <= SDL_CONTROLLER_AXIS_RIGHTY)    /* the sticks are modulation pots MP0..MP3 (SDL numbers them 0 to 3, as pad_stick does) */
+        pad_stick(&pad, ev->caxis.axis, ev->caxis.value);
+      SDL_UnlockAudioDevice(dev);
+      break;
+    case SDL_CONTROLLERDEVICEADDED: SDL_GameControllerOpen(ev->cdevice.which); break;
+    default: break;
+  }
+}
+
+/* The desktop: the keyboard (keys, typed text, the KEYS tab's piano), a gamepad (STICKS), fingers on a touch screen (pots),
+   dropped files and focus. The tablet sends its keyboard's events and dropped files here too. */
+static void desktop_event(SDL_Window *win, const SDL_Event *ev) {
+  if (ev->type == SDL_FINGERDOWN || ev->type == SDL_FINGERMOTION || ev->type == SDL_FINGERUP) {   /* fingers are sticks */
+    touch_event(win, &ev->tfinger, ev->type);
+  } else if (ev->type == SDL_CONTROLLERDEVICEADDED) {       /* a gamepad plugged in shows the STICKS tab */
+    if (SDL_GameControllerOpen(ev->cdevice.which)) desk.gamepads++;
+  } else if (ev->type == SDL_CONTROLLERDEVICEREMOVED) {
+    SDL_GameController *gc = SDL_GameControllerFromInstanceID(ev->cdevice.which);
+    if (gc) { SDL_GameControllerClose(gc); desk.gamepads--; }
+  } else if (ev->type == SDL_CONTROLLERAXISMOTION && ev->caxis.axis <= SDL_CONTROLLER_AXIS_RIGHTY) {   /* sticks: pots, or the STICKS tab's melody */
+    SDL_LockAudioDevice(dev); desk_gamepad_axis(&desk, ev->caxis.axis, ev->caxis.value); SDL_UnlockAudioDevice(dev);
+  } else if ((ev->type == SDL_CONTROLLERBUTTONDOWN || ev->type == SDL_CONTROLLERBUTTONUP) &&
+             ev->cbutton.button >= SDL_CONTROLLER_BUTTON_DPAD_UP && ev->cbutton.button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {   /* the D-pad: plays on STICKS */
+    static const int BIT[4] = { DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT };           /* SDL's order: up, down, left, right */
+    SDL_LockAudioDevice(dev);
+    desk_gamepad_dpad(&desk, BIT[ev->cbutton.button - SDL_CONTROLLER_BUTTON_DPAD_UP], ev->type == SDL_CONTROLLERBUTTONDOWN);
+    SDL_UnlockAudioDevice(dev);
+  } else if (ev->type == SDL_CONTROLLERBUTTONDOWN && ev->cbutton.button <= SDL_CONTROLLER_BUTTON_Y) {   /* A B X Y, by SDL's names (an Xbox pad's labels) */
+    SDL_LockAudioDevice(dev); desk_gamepad_button(&desk, ev->cbutton.button); SDL_UnlockAudioDevice(dev);
+  } else if (ev->type == SDL_KEYDOWN) {                     /* (key repeats are wanted: held arrows keep stepping) */
+    int mods = translate_mods(ev->key.keysym.mod), key = translate_key(ev->key.keysym.sym);
+    if (ev->key.repeat && (key == KEY_LEFT || key == KEY_RIGHT)) mods |= MOD_REPEAT;   /* held: values step faster (only arrows, so nothing else sees it) */
+    int nk = note_key_char(ev->key.keysym.scancode), played = 0;
+    if (nk && !(mods & (MOD_CTRL | MOD_ALT))) {            /* on the KEYS tab a letter or digit plays a note (key repeats are swallowed there) */
+      SDL_LockAudioDevice(dev);
+      played = desk_note_key(&desk, nk, 1);
+      SDL_UnlockAudioDevice(dev);
+    }
+    if (played) {
+      /* a note key: nothing more to do (its text event will be ignored by the KEYS tab) */
+    } else if ((mods & MOD_CTRL) && key == 'f') {
+      if (!ev->key.repeat) toggle_fullscreen(win);           /* (held, it would flicker) */
+#ifdef __IPHONEOS__
+    } else if (!mods && (ev->key.keysym.scancode == SDL_SCANCODE_LEFTBRACKET || ev->key.keysym.scancode == SDL_SCANCODE_RIGHTBRACKET)) {
+      /* Plain [ and ] (pages, blocks): on a computer they arrive as text, but iOS never passed them on as text, so here
+         they come from the key itself (by its place on the keyboard, as the piano keys do), and the text is ignored below. */
+      char c = ev->key.keysym.scancode == SDL_SCANCODE_LEFTBRACKET ? '[' : ']';
+      SDL_LockAudioDevice(dev);
+      if (!wordpick_desk_text(pick, c)) desk_text(&desk, c);
+      SDL_UnlockAudioDevice(dev);
+#endif
+    } else if (ev->key.repeat && (mods & MOD_CTRL) && (key == '7' || key == '8' || key == '9' || key == '0')) {
+      /* a held Ctrl+7..0 fires its pulser once, not at the key repeat rate */
+    } else if (ev->key.repeat && key == KEY_ESC && (mods & MOD_SHIFT)) {
+      /* a held Shift+Esc must not flicker the mute on and off */
+    } else if (key != KEY_NONE && (key >= 256 || (mods & (MOD_CTRL | MOD_ALT)))) {
+      /* Plain letters arrive as text instead, so shifted and non-US keyboards just work. */
+      SDL_LockAudioDevice(dev);
+      if (!wordpick_desk_key(pick, key, mods)) desk_key(&desk, key, mods);   /* the palette, while it is open, takes the keys first */
+      SDL_UnlockAudioDevice(dev);
+    }
+  } else if (ev->type == SDL_KEYUP) {
+    int nk = note_key_char(ev->key.keysym.scancode);
+    if (nk) { SDL_LockAudioDevice(dev); desk_note_key(&desk, nk, 0); SDL_UnlockAudioDevice(dev); }
+  } else if (ev->type == SDL_DROPFILE) {
+    /* A file dragged onto the window, or (macOS) a .fez double-clicked in Finder: Finder does not pass it as an
+       argument but sends an "open file" message, which SDL delivers as a drop, also at start-up. */
+    SDL_LockAudioDevice(dev); desk_patches_load_path(&desk, ev->drop.file); SDL_UnlockAudioDevice(dev);
+    SDL_free(ev->drop.file);
+    /* Bring the window forward. Without this, a launch by a Finder double-click or a drop on the app's icon left the window
+       off screen for about 5 s while the sound already played (measured 26 Nov 2026: 5.5 s, and 0.5 s with this line). */
+    SDL_RaiseWindow(win);
+  } else if (ev->type == SDL_WINDOWEVENT && ev->window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
+    SDL_LockAudioDevice(dev); desk_all_notes_off(&desk); SDL_UnlockAudioDevice(dev);   /* the key-ups will never arrive: do not leave a note hanging */
+  } else if (ev->type == SDL_TEXTINPUT) {
+    const char *t = ev->text.text;
+    SDL_LockAudioDevice(dev);
+    for (; *t; t++) {
+#ifdef __IPHONEOS__
+      if (*t == '[' || *t == ']') continue;                /* taken from the key press instead (see SDL_KEYDOWN) */
+#endif
+      if ((unsigned char)*t >= 32 && (unsigned char)*t < 127 && !wordpick_desk_text(pick, *t)) desk_text(&desk, *t);
+    }
+    SDL_UnlockAudioDevice(dev);
+  }
+}
+
+/* The tablet: fingers and the mouse go to the touch deck; a real keyboard (and a dropped file) works as on the desktop;
+   a gamepad is the handheld's. pw and ph are the picture's size, which finger positions are measured in. */
+static void tablet_event(SDL_Window *win, const SDL_Event *ev, int pw, int ph) {
+  /* With a keyboard attached: from the first key the editor and hints are the desktop's, until a touch.
+     (Keys FEZ has no use for, such as the volume buttons, do not count.) */
+  if (ev->type == SDL_KEYDOWN && translate_key(ev->key.keysym.sym) != KEY_NONE) {
+    SDL_LockAudioDevice(dev); desk.typing = 1; SDL_UnlockAudioDevice(dev);
+    /* (the key that turns typing on gives no text itself: its letter was not taken as text. Arrows, Ctrl and F-keys
+       work at once) */
+    if (!SDL_IsTextInputActive()) SDL_StartTextInput();
+  }
+  if (deck_event(ev, pw, ph)) return;                        /* a finger or the mouse on the deck */
+  if (ev->type == SDL_KEYDOWN || ev->type == SDL_KEYUP || ev->type == SDL_TEXTINPUT || ev->type == SDL_DROPFILE) desktop_event(win, ev);
+  else hand_event(win, ev);
+}
+
 int main(int argc, char **argv) {
   /* Arguments, in any order: --brick for the handheld UI, --fullscreen to start full screen (the live USB image does), and a
      patch file to load at start (fez my.fez). */
@@ -633,8 +771,8 @@ int main(int argc, char **argv) {
   fez_init(&synth, (uint32_t)SDL_GetTicks() | 1);            /* seed the random generator from the clock */
   desk_init(&desk, &synth);
   desk.has_switch = getenv("FEZ_SWITCH") != NULL;              /* set by the KNULLI launch script only (see read_switch) */
-  if (brick_mode) { desk_set_handheld(&desk); pad_init(&pad, &desk); }
-  else pad_palette_init(&pad, &desk);                        /* the desktop uses only the pad's palette of words (F3 in the editor) */
+  if (brick_mode) { desk_set_handheld(&desk); pad_init(&pad, &desk); pick = &pad.pick; }
+  else { wordpick_init(&desk_pick, &desk); pick = &desk_pick; }
   if (tablet_mode) touch_init(&touch, &desk, &pad);
   desk.scope = scope_ring; desk.scope_head = &scope_head;
   desk.clip_set = clip_set; desk.clip_get = clip_get;
@@ -728,120 +866,13 @@ int main(int argc, char **argv) {
         SDL_StopTextInput(); SDL_StartTextInput();
       }
 #endif
-      /* the tablet with a keyboard attached: from the first key the editor and hints are the desktop's, until a touch.
-         (Keys FEZ has no use for, such as the volume buttons, do not count.) */
-      if (tablet_mode && ev.type == SDL_KEYDOWN && translate_key(ev.key.keysym.sym) != KEY_NONE) {
-        SDL_LockAudioDevice(dev); desk.typing = 1; SDL_UnlockAudioDevice(dev);
-        /* (the key that turns typing on gives no text itself: its letter was not taken as text. Arrows, Ctrl and F-keys
-           work at once) */
-        if (!SDL_IsTextInputActive()) SDL_StartTextInput();
-      }
       if (ev.type == SDL_QUIT) desk.quit = 1;
       else if (ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_m) {
         if (!ev.key.repeat) { desk.setup.mono = (desk.setup.mono + 1) % GFX_MONO_MODES; setup_apply(&desk, SETUP_SAVE); }   /* Ctrl+M: colour, white, amber, green */
-      } else if (brick_mode && ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_f) {
-        if (!ev.key.repeat) toggle_fullscreen(win);             /* Ctrl+F, as on the desktop (F is not a button, so nothing else is lost) */
-      } else if (brick_mode && !tablet_mode && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP)) {          /* the keyboard standing in for the buttons */
-        Button b = key_to_button(ev.key.keysym.sym);
-        if (b != BTN_COUNT) { SDL_LockAudioDevice(dev); pad_button(&pad, b, ev.type == SDL_KEYDOWN); SDL_UnlockAudioDevice(dev); }
-      } else if (brick_mode && (ev.type == SDL_CONTROLLERBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONUP)) {
-        /* A release goes to the button its press went to, even if the mapping changed in between: ticking "Swap A/B and X/Y"
-           with A would otherwise send that A's release as B, leaving A held, and the next A would look like a key repeat. */
-        static Button pressed_as[SDL_CONTROLLER_BUTTON_MAX];
-        Uint8 cb = ev.cbutton.button;
-        Button b = cb < SDL_CONTROLLER_BUTTON_MAX ? controller_to_button(cb) : BTN_COUNT;
-        if (b != BTN_COUNT && ev.type == SDL_CONTROLLERBUTTONDOWN) pressed_as[cb] = b;
-        else if (b != BTN_COUNT) b = pressed_as[cb];
-        if (b != BTN_COUNT) { SDL_LockAudioDevice(dev); pad_button(&pad, b, ev.type == SDL_CONTROLLERBUTTONDOWN); SDL_UnlockAudioDevice(dev); }
-      } else if (brick_mode && ev.type == SDL_CONTROLLERAXISMOTION &&
-                 (ev.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT || ev.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT)) {   /* the lower shoulder buttons are analogue triggers: past halfway is a press */
-        SDL_LockAudioDevice(dev);
-        pad_button(&pad, ev.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT ? BTN_L2 : BTN_R2, ev.caxis.value > 16384);
-        SDL_UnlockAudioDevice(dev);
-      } else if (brick_mode && ev.type == SDL_CONTROLLERAXISMOTION && ev.caxis.axis <= SDL_CONTROLLER_AXIS_RIGHTY) {   /* the sticks are modulation pots MP0..MP3 (SDL numbers them 0 to 3, as pad_stick does) */
-        SDL_LockAudioDevice(dev);
-        pad_stick(&pad, ev.caxis.axis, ev.caxis.value);
-        SDL_UnlockAudioDevice(dev);
-      } else if (tablet_mode && deck_event(&ev, pw, ph)) {
-        /* a finger or the mouse on the tablet */
-      } else if (ev.type == SDL_FINGERDOWN || ev.type == SDL_FINGERMOTION || ev.type == SDL_FINGERUP) {   /* the desktop: fingers are sticks */
-        if (!brick_mode) touch_event(win, &ev.tfinger, ev.type);
-      } else if (brick_mode && ev.type == SDL_CONTROLLERDEVICEADDED) {
-        SDL_GameControllerOpen(ev.cdevice.which);
-      } else if (brick_mode && !(tablet_mode && (ev.type == SDL_KEYDOWN || ev.type == SDL_KEYUP || ev.type == SDL_TEXTINPUT || ev.type == SDL_DROPFILE))) {
-        /* (the tablet's keyboard goes on to the desktop's handling below)
-           the other events (mouse, text) mean nothing on the handheld */
-      } else if (ev.type == SDL_CONTROLLERDEVICEADDED) {       /* the desktop: a gamepad plugged in shows the STICKS tab */
-        if (SDL_GameControllerOpen(ev.cdevice.which)) desk.gamepads++;
-      } else if (ev.type == SDL_CONTROLLERDEVICEREMOVED) {
-        SDL_GameController *gc = SDL_GameControllerFromInstanceID(ev.cdevice.which);
-        if (gc) { SDL_GameControllerClose(gc); desk.gamepads--; }
-      } else if (ev.type == SDL_CONTROLLERAXISMOTION && ev.caxis.axis <= SDL_CONTROLLER_AXIS_RIGHTY) {   /* sticks: pots, or the STICKS tab's melody */
-        SDL_LockAudioDevice(dev); desk_gamepad_axis(&desk, ev.caxis.axis, ev.caxis.value); SDL_UnlockAudioDevice(dev);
-      } else if ((ev.type == SDL_CONTROLLERBUTTONDOWN || ev.type == SDL_CONTROLLERBUTTONUP) &&
-                 ev.cbutton.button >= SDL_CONTROLLER_BUTTON_DPAD_UP && ev.cbutton.button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {   /* the D-pad: plays on STICKS */
-        static const int BIT[4] = { DPAD_UP, DPAD_DOWN, DPAD_LEFT, DPAD_RIGHT };           /* SDL's order: up, down, left, right */
-        SDL_LockAudioDevice(dev);
-        desk_gamepad_dpad(&desk, BIT[ev.cbutton.button - SDL_CONTROLLER_BUTTON_DPAD_UP], ev.type == SDL_CONTROLLERBUTTONDOWN);
-        SDL_UnlockAudioDevice(dev);
-      } else if (ev.type == SDL_CONTROLLERBUTTONDOWN && ev.cbutton.button <= SDL_CONTROLLER_BUTTON_Y) {   /* A B X Y, by SDL's names (an Xbox pad's labels) */
-        SDL_LockAudioDevice(dev); desk_gamepad_button(&desk, ev.cbutton.button); SDL_UnlockAudioDevice(dev);
-      } else if (ev.type == SDL_KEYDOWN) {                     /* (key repeats are wanted: held arrows keep stepping) */
-        int mods = translate_mods(ev.key.keysym.mod), key = translate_key(ev.key.keysym.sym);
-        if (ev.key.repeat && (key == KEY_LEFT || key == KEY_RIGHT)) mods |= MOD_REPEAT;   /* held: values step faster (only arrows, so nothing else sees it) */
-        int nk = note_key_char(ev.key.keysym.scancode), played = 0;
-        if (nk && !(mods & (MOD_CTRL | MOD_ALT))) {            /* on the KEYS tab a letter or digit plays a note (key repeats are swallowed there) */
-          SDL_LockAudioDevice(dev);
-          played = desk_note_key(&desk, nk, 1);
-          SDL_UnlockAudioDevice(dev);
-        }
-        if (played) {
-          /* a note key: nothing more to do (its text event will be ignored by the KEYS tab) */
-        } else if ((mods & MOD_CTRL) && key == 'f') {
-          toggle_fullscreen(win);
-#ifdef __IPHONEOS__
-        } else if (!mods && (ev.key.keysym.scancode == SDL_SCANCODE_LEFTBRACKET || ev.key.keysym.scancode == SDL_SCANCODE_RIGHTBRACKET)) {
-          /* Plain [ and ] (pages, blocks): on a computer they arrive as text, but iOS never passed them on as text, so here
-             they come from the key itself (by its place on the keyboard, as the piano keys do), and the text is ignored below. */
-          char c = ev.key.keysym.scancode == SDL_SCANCODE_LEFTBRACKET ? '[' : ']';
-          SDL_LockAudioDevice(dev);
-          if (!pad_desk_text(&pad, c)) desk_text(&desk, c);
-          SDL_UnlockAudioDevice(dev);
-#endif
-        } else if (ev.key.repeat && (mods & MOD_CTRL) && (key == '7' || key == '8' || key == '9' || key == '0')) {
-          /* a held Ctrl+7..0 fires its pulser once, not at the key repeat rate */
-        } else if (ev.key.repeat && key == KEY_ESC && (mods & MOD_SHIFT)) {
-          /* a held Shift+Esc must not flicker the mute on and off */
-        } else if (key != KEY_NONE && (key >= 256 || (mods & (MOD_CTRL | MOD_ALT)))) {
-          /* Plain letters arrive as text instead, so shifted and non-US keyboards just work. */
-          SDL_LockAudioDevice(dev);
-          if (!pad_desk_key(&pad, key, mods)) desk_key(&desk, key, mods);   /* the palette, while it is open, takes the keys first */
-          SDL_UnlockAudioDevice(dev);
-        }
-      } else if (ev.type == SDL_KEYUP) {
-        int nk = note_key_char(ev.key.keysym.scancode);
-        if (nk) { SDL_LockAudioDevice(dev); desk_note_key(&desk, nk, 0); SDL_UnlockAudioDevice(dev); }
-      } else if (ev.type == SDL_DROPFILE) {
-        /* A file dragged onto the window, or (macOS) a .fez double-clicked in Finder: Finder does not pass it as an
-           argument but sends an "open file" message, which SDL delivers as a drop, also at start-up. */
-        SDL_LockAudioDevice(dev); desk_patches_load_path(&desk, ev.drop.file); SDL_UnlockAudioDevice(dev);
-        SDL_free(ev.drop.file);
-        /* Bring the window forward. Without this, a launch by a Finder double-click or a drop on the app's icon left the window
-           off screen for about 5 s while the sound already played (measured 26 Nov 2026: 5.5 s, and 0.5 s with this line). */
-        SDL_RaiseWindow(win);
-      } else if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
-        SDL_LockAudioDevice(dev); desk_all_notes_off(&desk); SDL_UnlockAudioDevice(dev);   /* the key-ups will never arrive: do not leave a note hanging */
-      } else if (ev.type == SDL_TEXTINPUT) {
-        const char *t = ev.text.text;
-        SDL_LockAudioDevice(dev);
-        for (; *t; t++) {
-#ifdef __IPHONEOS__
-          if (*t == '[' || *t == ']') continue;                /* taken from the key press instead (see SDL_KEYDOWN) */
-#endif
-          if ((unsigned char)*t >= 32 && (unsigned char)*t < 127 && !pad_desk_text(&pad, *t)) desk_text(&desk, *t);
-        }
-        SDL_UnlockAudioDevice(dev);
       }
+      else if (tablet_mode) tablet_event(win, &ev, pw, ph);
+      else if (brick_mode) hand_event(win, &ev);
+      else desktop_event(win, &ev);
       got = SDL_PollEvent(&ev);
     }
 #ifdef __IPHONEOS__
@@ -948,7 +979,7 @@ int main(int argc, char **argv) {
     gfx_mono = desk.setup.mono;                              /* the saved screen choice drives the drawing */
     desk_draw(&desk);
     if (brick_mode) pad_draw(&pad);
-    else pad_desk_draw(&pad);
+    else wordpick_desk_draw(pick);
     if (tablet_mode) touch_draw(&touch);
     Canvas whole = { pixels, pw, ph, 0, 0, pw, ph };         /* (on the tablet the desk has only the top of the picture) */
     gfx_mono_pass(&whole);

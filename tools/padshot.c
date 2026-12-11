@@ -80,7 +80,7 @@ int main(int argc, char **argv) {
   tap(BTN_MENU); for (int i = 0; i < 8; i++) tap(BTN_DOWN); tap(BTN_A);   /* the editor menu's Reference: the palette with help */
   tap(BTN_R2); tap(BTN_R2); for (int i = 0; i < 13; i++) tap(BTN_RIGHT); dump(prefix, "11d_palette_reference");   /* the picture in the manual (it lands on STACK, DROP) */
   tap(BTN_B);
-  tap(BTN_A); for (int i = 0; i < 10 && pad.ptab != 7; i++) tap(BTN_R2);   /* the palette's NUMS page (the 8th list): the number dial */
+  tap(BTN_A); for (int i = 0; i < 10 && pad.pick.list != 7; i++) tap(BTN_R2);   /* the palette's NUMS page (the 8th list): the number dial */
   for (int i = 0; i < 7; i++) { tap(BTN_LEFT); } tap(BTN_DOWN); tap(BTN_DOWN);   /* into the fractions column, on .5 */
   dump(prefix, "11e_number");
   tap(BTN_B);
