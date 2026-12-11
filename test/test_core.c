@@ -13,8 +13,8 @@ int test_fails = 0;
 
 void test_tables(void) {
   CHECK(PARAM_COUNT > 30, "param table has entries");
-  CHECK(PATCH_COUNT == 15, "fifteen example patches");
-  CHECK(strcmp(PATCH_TABLE[0].name, "Glass Bells") == 0, "first patch is Glass Bells");
+  CHECK(PATCH_COUNT == 12, "twelve example patches");
+  CHECK(strcmp(PATCH_TABLE[0].name, "Tide Pools") == 0, "first patch is Tide Pools");
   for (int i = 0; i < HELP_COUNT; i++)
     CHECK(strlen(HELP_TABLE[i].text) <= 49, "help line fits the Brick screen (49 characters)");
   for (int i = 0; i < NAME_COUNT; i++)                     /* the editor's help line and the manual show it for every register name */

@@ -1,51 +1,70 @@
-<p>FEZ comes with fifteen patches, built in and listed under EXAMPLES on the PATCHES tab. Each one is meant to show something. Load one, listen, then open the editor and read its blocks. This chapter lists them and takes four apart.</p>
+<p>FEZ comes with twelve patches, built in and listed under EXAMPLES on the PATCHES tab. Each one is meant to show something. Load one, listen, then open the editor and read its blocks. This chapter lists them and takes three apart.</p>
 
-<h3 id="the-fifteen">The fifteen</h3>
+<h3 id="the-twelve">The twelve</h3>
 
 <p>In order:</p>
 
 <table class="regs">
 <tr><th>Patch</th><th>What you hear</th><th>What it teaches</th></tr>
-<tr><td>Glass Bells</td><td>random bells over two octaves, long tails</td><td>COLOUR and RND for notes; ENV routed to FM depth</td></tr>
+<tr><td>Tide Pools</td><td>fast glassy pings that settle into short pentatonic phrases, the pattern turning over every few seconds</td><td>four pulsers, each fired by something different (a clock, the cellular automaton, the Lorenz attractor, a clock again); grains fired by <code>GTRIG</code>; a mask that picks which scale degrees can sound</td></tr>
 <tr><td>Acid Line</td><td>a squelchy bass, accents on steps 1, 4 and 7</td><td>a step pattern kept in scratch registers; accents made by shifting a bit mask, with no branch</td></tr>
 <tr><td>Rule 30 Rain</td><td>irregular drops, brighter when the automaton is crowded</td><td>the cellular automaton firing a pulser</td></tr>
 <tr><td>Dub Stab</td><td>offbeat stabs smeared into echoes</td><td>the tape delay; turn DLYFB up</td></tr>
 <tr><td>Lorenz Walk</td><td>a melody that never repeats but stays in one scale</td><td>Lorenz as a note source, and as modulation</td></tr>
 <tr><td>Four Pulsers</td><td>a slowly shifting polyrhythm</td><td>four pulsers, each on its own rate</td></tr>
-<tr><td>Mod Drone</td><td>a breathing drone with bell-like notes over it</td><td>the mod voice and the ladder filter</td></tr>
 <tr><td>Step Melody</td><td>an eight-step line that loses and regains notes</td><td>the sequencer mask SQEN</td></tr>
 <tr><td>Tape Echo</td><td>plucks followed by two echoes that drift in pitch like tape</td><td>the buffer as a delay line (two read voices at 375 and 562 ms); the LFO moves one through the matrix</td></tr>
 <tr><td>Grain Cloud</td><td>slow notes smeared into a shimmering cloud</td><td>grains from the buffer</td></tr>
-<tr><td>Noise Sweeps</td><td>a wash of filtered noise rising and falling</td><td>the mod voice's noise through the ladder filter</td></tr>
 <tr><td>Ambient Loops</td><td>soft notes returning at odd intervals</td><td>the buffer as a tape loop</td></tr>
 <tr><td>Deep Loop</td><td>phrases that return minutes later, dimmer</td><td>long delay, low DLYIN and four read voices</td></tr>
 <tr><td>Grainkrell</td><td>a dark drone chewed by grains; notes at chaotic times</td><td>the raw mixer as buffer source; looping grains started by a setup block; the Lorenz attractor firing a pulser; KEYS in swell and colour mode</td></tr>
-<tr><td>Marimba Repeat</td><td>a bouncing organ figure in eighths that breaks into sixteenths for a moment each bar, with a dotted-eighth echo</td><td>a rhythm drawn as a bit mask (a set bit strikes); a sample and hold made by reading <code>LFO @</code> at each note; a setup block that fills scratch registers</td></tr>
 </table>
 
-<h3 id="annotated">Four of them, line by line</h3>
+<h3 id="annotated">Three of them, line by line</h3>
 
-<h4>Glass Bells</h4>
+<h4>Tide Pools</h4>
 
-<p>The patch has one block, run by pulser 0. Each time it runs it chooses a random note and plays it:</p>
+<p>The patch has four blocks, and each is run by something different. Pulser 0 runs block 0 290 times a minute. The cellular automaton fires pulser 1 whenever one of its cells is born, and that runs block 1. The Lorenz attractor fires pulser 2 each time its X value crosses zero, and that runs block 2. Pulser 3 runs block 3 every three seconds. No block calls another: they share two scratch registers, <code>S0</code> (a mask, 7 when the patch loads) and <code>S1</code> (the root note, C3).</p>
 
-<pre class="fez">\ bell: random degree 0..9 of colour 10 over C3
-10 RND 10 COLOUR C3 + PITCH !
-6000 RND 4000 + FMAMT !
-1 GATE !</pre>
+<p>Block 0 is the pinging. It has two lines:</p>
 
-<p>The steps below trace one run in which the random number comes out as 7. After each step comes what the stack holds.</p>
+<pre class="fez">\ every tick (pulser 0): fire a random set of grain voices, and step the cellular automaton
+255 RND GTRIG !
+1 CASTEP !</pre>
 
 <ol>
-  <li><code>10 RND</code> picks a whole number from 0 to 9. Stack: <span class="stack">7</span>.</li>
-  <li><code>10 COLOUR</code> turns it into a note of colour 10, the minor pentatonic scale: 0 to 4 are the first octave, 5 to 9 the next. The answer is a distance above the root, here about 17 semitones, an octave and a fourth. Stack: <span class="stack">4347</span>.</li>
-  <li><code>C3 +</code> adds the root, giving F4. Stack: <span class="stack">F4</span>.</li>
-  <li><code>PITCH !</code> stores the pitch. The stack is now empty.</li>
-  <li><code>6000 RND 4000 +</code> makes a random number from 4000 to 9999, and <code>FMAMT !</code> stores it as the FM depth, so each bell has a slightly different brightness.</li>
-  <li><code>1 GATE !</code> plays the note.</li>
+  <li><code>255 RND</code> picks a whole number from 0 to 254. Read as eight on-off switches, it names which of the eight grain voices to fire. Stack: <span class="stack">37</span>.</li>
+  <li><code>GTRIG !</code> fires those voices, so a different handful of grains rings out of the tape every tick. The stack is now empty.</li>
+  <li><code>1 CASTEP !</code> steps the cellular automaton once. Now and then a step gives birth to a cell, and that starts block 1.</li>
 </ol>
 
-<p>The patch also has a matrix route that sends the envelope to <code>FMAMT</code> (see <a href="#matrix">the matrix</a>), so the bell starts bright and mellows, and a second block, run by pulser 1, that changes the amount of delay now and then.</p>
+<p>Block 1 plays a note. The steps below trace one run in which the block's counter <code>CTR</code> reads 13 and <code>S0</code> holds 5. After each step comes what the stack holds.</p>
+
+<pre class="fez">CTR @ S0 @ AND 10 COLOUR S1 @ + PITCH !
+1 GATE !
+BWLEN @ RND GPOS3 !</pre>
+
+<ol>
+  <li><code>CTR @</code> reads how many times this block has run. Stack: <span class="stack">13</span>.</li>
+  <li><code>S0 @ AND</code> keeps only the bits that the mask <code>S0</code> allows: 13 is 1101 in binary and 5 is 0101, so the answer is 0101, which is 5. A mask of 0 would play degree 0 every time; 15 lets every count through. Stack: <span class="stack">5</span>.</li>
+  <li><code>10 COLOUR</code> turns that degree into a distance above the root in colour 10, the minor pentatonic scale. Degree 5 is the octave, 12 semitones, which is 3072 in FEZ's pitch units. Stack: <span class="stack">3072</span>.</li>
+  <li><code>S1 @ +</code> adds the root. With C3 in <code>S1</code> the sum is C4. Stack: <span class="stack">C4</span>.</li>
+  <li><code>PITCH !</code> stores the pitch. The stack is now empty.</li>
+  <li><code>1 GATE !</code> plays the note.</li>
+  <li><code>BWLEN @ RND GPOS3 !</code> picks a random place on the tape, anywhere up to the recorded length, and moves grain voice 3 there, so the pings do not keep landing on the same spot.</li>
+</ol>
+
+<p>Blocks 2 and 3 change the rules that block 1 plays by. Block 2 records over the tape again (<code>1 BWTRIG !</code>) and sets <code>S0</code> to a new random mask from 0 to 15 (<code>16 RND S0 !</code>), so the phrase changes shape each time the attractor crosses zero, at times you cannot predict. Block 3 is one line:</p>
+
+<pre class="fez">C3 F3 50 P ? S1 !</pre>
+
+<ol>
+  <li><code>C3 F3</code> puts two notes on the stack. Stack: <span class="stack">C3 F3</span>.</li>
+  <li><code>50 P</code> is a coin toss that comes up true 50 times in a hundred, and <code>?</code> keeps F3 when the toss is true and C3 when it is not. Stack: <span class="stack">F3</span>.</li>
+  <li><code>S1 !</code> stores it as the new root, so the phrases move between C and F every few seconds.</li>
+</ol>
+
+<p>The sound is set outside the code. The buffer records the voice after the gate and feeds itself back. Fezverb, FEZ's reverb, sits behind it (<code>SPRTYPE</code> at the top of its range), a tape delay with feedback follows it, and two matrix routes (see <a href="#matrix">the matrix</a>) let the attractor move the noise colour and the LFO move the mod voice's level.</p>
 
 <h4>Rule 30 Rain</h4>
 
@@ -106,84 +125,3 @@ CACOUNT @ 10 SHL FMAMT !
 1 L</pre>
 
 <p>One time in four it picks a new input level for the delay, from 6000 to 21999, so the loop slowly swells and thins.</p>
-
-<h4>Marimba Repeat</h4>
-
-<p>This is the most involved of the examples, and the shortest way to a whole rhythm. Pulser 0 ticks every sixteenth note at 117 beats a minute (468 times a minute). It runs block 0 on every tick, and the block decides for itself whether to play. A rhythm, a chord progression and a melody all come out of one counter and three small tables.</p>
-
-<p>The tables live in scratch registers, filled by block 1 when the patch loads:</p>
-
-<pre class="fez">\ setup, run once at load: the four bars' roots, then the figure
-F3 S0 !  C3 S1 !  Bb2 S2 !  F3 S3 !
-12 S8 !  19 S9 !  24 S10 !  12 S11 !  19 S12 !  16 S13 !  24 S14 !  12 S15 !</pre>
-
-<ul>
-  <li>S0 to S3 hold one root note for each bar of a four-bar loop: F, C, B flat, F.</li>
-  <li>S8 to S15 hold the <b>figure</b>: eight distances above the root, in semitones (12 is an octave, 19 an octave and a fifth, 24 two octaves, 16 an octave and a major third).</li>
-  <li>Change either and run the block (Ctrl+R) to hear a new progression or a new figure. The third table, the rhythm, is a number in block 0.</li>
-</ul>
-
-<h5>Block 0, line by line</h5>
-
-<p>The steps below trace one run of block 0, as the counter goes from 24 to 25: the second bar, sixteenth step 9. After each step comes what the stack holds, drawn as in <a href="#stack">the stack</a>, with the top on the right.</p>
-
-<pre class="fez">P0 @ 1 + 64 MOD DUP P0 !</pre>
-
-<p>This line is the counter. It counts sixteenth notes from 0 to 63, four bars of sixteen, and then starts again.</p>
-
-<ol>
-  <li><code>P0 @</code> reads the counter. Stack: <span class="stack">24</span>.</li>
-  <li><code>1 +</code> adds one. Stack: <span class="stack">25</span>.</li>
-  <li><code>64 MOD</code> wraps it back to 0 after 63. At 25 nothing changes. Stack: <span class="stack">25</span>.</li>
-  <li><code>DUP</code> copies it, and <code>P0 !</code> stores one copy for the next run. The other stays on the stack for the lines below. Stack: <span class="stack">25</span>.</li>
-</ol>
-
-<p>Everything else comes from this one number. Divided by 16 it gives the bar: 1, the second, as counting starts at 0. Its remainder after dividing by 16 gives the step within the bar: 9.</p>
-
-<pre class="fez">DUP 16 MOD 0x7F55 SWAP SHR 1 AND 0 = SKIP EXIT</pre>
-
-<p>This line is the rhythm. It asks one question: should this tick play? The answer is kept in <code>0x7F55</code>, a <b>mask</b>: a number read as sixteen on-off switches, one for each step of the bar. Written in binary, from step 15 down to step 0, it is <code>0111 1111 0101 0101</code>. So steps 0, 2, 4 and 6 play (eighth notes), then every step from 8 to 14 (double time), and not 15.</p>
-
-<ol>
-  <li><code>DUP 16 MOD</code> copies the counter and keeps the step in the bar. Stack: <span class="stack">25 9</span>.</li>
-  <li><code>0x7F55 SWAP</code> puts the mask under the step. Stack: <span class="stack">25 32597 9</span>.</li>
-  <li><code>SHR</code> shifts the mask right by 9 places, so step 9's switch arrives at the bottom. Stack: <span class="stack">25 63</span>.</li>
-  <li><code>1 AND</code> keeps only that bottom switch: 1 to play, 0 to rest. Stack: <span class="stack">25 1</span>.</li>
-  <li><code>0 =</code> turns the answer round, leaving 1 if this tick rests and 0 if it plays. Stack: <span class="stack">25 0</span>.</li>
-  <li><code>SKIP</code> takes that flag and, when it is 0, skips the next word. This tick plays, so <code>EXIT</code> is skipped and the block carries on. On a tick that rests, <code>EXIT</code> runs and the block stops here, silent. Stack: <span class="stack">25</span>.</li>
-</ol>
-
-<p>To change the rhythm, change the mask. <code>0x5555</code> is plain eighth notes; <code>0x7FFF</code> plays every step but the last. Step 15 cannot be used: numbers in FEZ stop at 32767, so the top switch is always off.</p>
-
-<pre class="fez">DUP 16 / S0 + @</pre>
-
-<p>This line looks up the bar's root note in the first table.</p>
-
-<ol>
-  <li><code>DUP 16 /</code> copies the counter and divides it by 16, giving the bar number. Stack: <span class="stack">25 1</span>.</li>
-  <li><code>S0 +</code> moves along the table. A register's name stands for its address, so S0 plus 1 is the address of S1. Stack: <span class="stack">25 S1</span>.</li>
-  <li><code>@</code> reads S1, the second bar's root. Stack: <span class="stack">25 C3</span>.</li>
-</ol>
-
-<pre class="fez">SWAP 8 MOD S8 + @ ST + PITCH !</pre>
-
-<p>This line picks the note from the figure and sets the pitch.</p>
-
-<ol>
-  <li><code>SWAP</code> brings the counter back to the top. Stack: <span class="stack">C3 25</span>.</li>
-  <li><code>8 MOD</code> picks entry 1 of the eight-entry figure (25 divided by 8 leaves 1), so the figure runs twice a bar. Stack: <span class="stack">C3 1</span>.</li>
-  <li><code>S8 + @</code> reads that entry from S9: 19 semitones. Stack: <span class="stack">C3 19</span>.</li>
-  <li><code>ST</code> turns semitones into FEZ's pitch units, 256 to a semitone. Stack: <span class="stack">C3 4864</span>.</li>
-  <li><code>+</code> adds the root: C3 plus 19 semitones is G4. Stack: <span class="stack">G4</span>.</li>
-  <li><code>PITCH !</code> sets the note. The stack is now empty.</li>
-</ol>
-
-<pre class="fez">LFO @ 8 / 26000 + CUTOFF !</pre>
-
-<p>This line is a <b>sample and hold</b>: it takes the LFO's value at the moment of each note and keeps it until the next. The LFO swings smoothly between about -32767 and 32767, but because it is read only here, once a note, the brightness jumps from note to note instead of sliding. <code>8 /</code> narrows the swing to about 4000 either way, and <code>26000 +</code> centres it, so the cutoff wanders between about 22000 and 30000. A matrix route from LFO to CUTOFF would slide instead.</p>
-
-<pre class="fez">1 GATE !</pre>
-
-<p>This line plays the note.</p>
-
-<p>The rest of the sound is set outside the code: a square wave blended into the sine, a short release (REL), the mod voice an octave above the voice (MDTRACK on, MDPITCH at C5) and opened by a route from ENV to MDLVL so that it is struck with each note, and a delay a dotted eighth long (DLYTIME 1050, 0.38 s) with some tape wobble.</p>

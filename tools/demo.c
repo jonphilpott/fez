@@ -207,7 +207,7 @@ int main(int argc, char **argv) {
   if (file) {
     if (patchfile_read(&synth, text, &finfo, err, sizeof err) != 0) { fprintf(stderr, "%s: %s\n", file, err); return 1; }
     add(3.0, S_CAPTION, 0, 0, finfo.name, 0);
-  } else if (grain) fez_load_patch(&synth, 13);       /* 13 = Grainkrell, the last example */
+  } else if (grain) fez_load_patch(&synth, 11);       /* 11 = Grainkrell, the last example */
   else if (patchfile_read(&synth, PIECE, &info, err, sizeof err) != 0) { fprintf(stderr, "piece: %s\n", err); return 1; }
   desk.scope = ring; desk.scope_head = &head;
   desk_reload_editor(&desk);

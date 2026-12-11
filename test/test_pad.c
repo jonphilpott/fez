@@ -413,19 +413,19 @@ void test_pad(void) {
     if (pad.menu != -1) tap(BTN_B);
     d.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
     desk_patches_loaded_example(&d, 0); desk_reload_editor(&d);
-    int before = s.mem[REG_FOLD];
-    CHECK(before == 6000 && strcmp(d.loaded_name, "Glass Bells") == 0, "Glass Bells is loaded for the test (FOLD 6000)");
+    int before = s.mem[REG_PITCH];
+    CHECK(before == 14085 && strcmp(d.loaded_name, "Tide Pools") == 0, "Tide Pools is loaded for the test (PITCH 14085)");
     tap(BTN_MENU); tap(BTN_RIGHT); tap(BTN_DOWN); tap(BTN_A);                    /* the MENU tab's second row: New blank patch */
     CHECK(tab() == TAB_PATCHES && d.pat.mode == PAT_CONFIRM_NEW, "New blank patch goes to the Patches screen and asks");
     pad_draw(&pad);                                                             /* the question box draws (the handheld shows a dialog, not a text line) */
-    CHECK(strcmp(d.loaded_name, "Glass Bells") == 0, "nothing is discarded before the answer");
+    CHECK(strcmp(d.loaded_name, "Tide Pools") == 0, "nothing is discarded before the answer");
     tap(BTN_B);
-    CHECK(d.pat.mode == PAT_NORMAL && strcmp(d.loaded_name, "Glass Bells") == 0, "B says no and keeps the patch");
+    CHECK(d.pat.mode == PAT_NORMAL && strcmp(d.loaded_name, "Tide Pools") == 0, "B says no and keeps the patch");
     desk_key(&d, 'n', MOD_CTRL);
     CHECK(d.pat.mode == PAT_CONFIRM_NEW, "Ctrl+N asks too");
     tap(BTN_A);
     CHECK(d.pat.mode == PAT_NORMAL && strcmp(d.loaded_name, "(blank)") == 0 && d.ed.text[0][0] == '\0', "A says yes: a blank patch with empty blocks");
-    CHECK(s.mem[REG_FOLD] != before && !s.pulsers[0].on, "the registers are back to the defaults and the pulsers are off");
+    CHECK(s.mem[REG_PITCH] != before && !s.pulsers[0].on, "the registers are back to the defaults and the pulsers are off");
   }
 
   /* Loading a patch replaces the editor's text, so with an edit not yet applied it asks first; with none it loads at once */

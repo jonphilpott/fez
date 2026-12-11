@@ -10,11 +10,11 @@ t=$(mktemp -d)
 conv() { sips -s format png "$1" --out "docs/shots/$2.png" >/dev/null; }
 
 # the handheld screens, each from the example patch that shows it best
-./padshot 1  "$t/gb"  >/dev/null     # Glass Bells
+./padshot 1  "$t/gb"  >/dev/null     # Tide Pools
 ./padshot 3  "$t/r30" >/dev/null     # Rule 30 Rain (the cellular automaton)
 ./padshot 5  "$t/lz"  >/dev/null     # Lorenz Walk
-./padshot 8  "$t/sm"  >/dev/null     # Step Melody (the sequencer)
-./padshot 13 "$t/dl"  >/dev/null     # Deep Loop (the buffer)
+./padshot 7  "$t/sm"  >/dev/null     # Step Melody (the sequencer)
+./padshot 11 "$t/dl"  >/dev/null     # Deep Loop (the buffer)
 conv "$t/gb_00_editor.ppm"        pad-editor
 conv "$t/gb_10_palette.ppm"       pad-palette
 conv "$t/gb_11b_palette_regs.ppm" pad-palette-regs
@@ -41,7 +41,7 @@ FEZ_SHOT_CLEAN=1 ./deskshot 3 648 380 "$t/dkc" >/dev/null
 conv "$t/dk_layout1.ppm"  desk-layout1
 conv "$t/dk_layout2.ppm"  desk-layout2
 conv "$t/dkc_layout3.ppm" desk-layout3
-FEZ_SHOT_CLEAN=1 ./deskshot 14 1296 380 "$t/dkw" >/dev/null      # layout 4 is for wide screens, so its picture is twice as wide
+FEZ_SHOT_CLEAN=1 ./deskshot 12 1296 380 "$t/dkw" >/dev/null      # layout 4 is for wide screens, so its picture is twice as wide
 conv "$t/dkw_layout4.ppm" desk-layout4
 
 # the tablet's decks (fez --tablet), at the default 426x640 picture

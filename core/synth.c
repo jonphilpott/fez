@@ -36,7 +36,7 @@ void fez_init(FezSynth *s, uint32_t seed) {
   FezRings *r = &s->rings;
 #endif
   audio_init(&s->audio, r->dly, r->buf);
-  fez_load_patch(s, 0);
+  fez_load_blank(s);   /* a neutral machine, so no example patch sets the state tests and tools start from */
 }
 
 /* Registers that every patch starts with (the buffer device and the sequencer), before the patch's own presets.
