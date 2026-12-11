@@ -1894,14 +1894,14 @@ block 2
 
 <pre class="fez"><code><span class="cmt">\ block 0: a low note, one time in three</span>
 <span class="num">3</span> <span class="op">RND</span> <span class="num">0</span> <span class="op">=</span>  <span class="num">1</span> <span class="op">JZ</span>
-  <span class="num">5</span> <span class="op">RND</span> <span class="num">13</span> <span class="op">COLOUR</span>  <span class="note">C2</span> <span class="num">8</span> <span class="op">ST</span> <span class="op">+</span> <span class="op">+</span>  <span class="reg">PITCH</span> <span class="op">!</span>
+  <span class="num">5</span> <span class="op">RND</span> <span class="num">13</span> <span class="op">COLOUR</span>  <span class="note">Ab2</span> <span class="op">+</span>  <span class="reg">PITCH</span> <span class="op">!</span>
   <span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span>
 <span class="num">1</span> <span class="op">L</span></code></pre>
 
 <ol>
   <li><code>3 RND 0 =</code> is true one time in three, when the random number is 0.</li>
   <li><code>1 JZ</code> jumps to label 1 at the end, doing nothing, the other two times in three. So this block plays rarely.</li>
-  <li><code>5 RND 13 COLOUR</code> picks one of five pentatonic notes. <code>C2 8 ST +</code> is C2 plus eight semitones, A flat, and the second <code>+</code> adds it as the root. <code>PITCH !</code> stores the note.</li>
+  <li><code>5 RND 13 COLOUR</code> picks one of five pentatonic notes. <code>Ab2 +</code> adds the root, A flat in the second octave. <code>PITCH !</code> stores the note.</li>
   <li><code>1 GATE !</code> plays it.</li>
 </ol>
 
