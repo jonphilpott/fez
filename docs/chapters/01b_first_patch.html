@@ -6,7 +6,7 @@
 
 <p>Go to the EDITOR tab and pick block 0 with <b>[</b> and <b>]</b>. Type this block. The text after a backslash is a comment, which FEZ ignores, so you can leave it out:</p>
 
-<pre class="fez">C3 PITCH !          \ the note: the C below middle C
+<pre class="fez">C3 PITCH !          \ the note: the C an octave below middle C
 .75 CXBLEND !       \ three quarters triangle wave, one quarter sine
 20000 CUTOFF !      \ how bright the note is
 26000 REL !         \ how long it takes to fade: about a second
@@ -38,13 +38,13 @@
 
 <p><a href="#stack">The stack</a>, in the language chapter, explains it in full.</p>
 
-<p>Now connect the block to pulser 0. With block 1 showing in the editor, press <b>Ctrl+1</b>. Then press <b>Ctrl+]</b> until you reach the PULSERS tab. Pulser 0's row starts with a box that says <b>off</b>. Move the cursor onto it with the arrow keys and press <b>Space</b>, and it changes to <b>ON</b>. The pulser's rate starts at 120 pulses a minute, which is two a second.</p>
+<p>Now connect the block to pulser 0. First press <b>Ctrl+Enter</b> to apply block 1, so the pulser has something to run. With block 1 still showing, press <b>Ctrl+1</b>. Then press <b>Ctrl+]</b> until you reach the PULSERS tab. Pulser 0's row starts with a box that says <b>off</b>. Move the cursor onto it with the arrow keys and press <b>Space</b>, and it changes to <b>ON</b>. The pulser's rate starts at 120 pulses a minute, which is two a second.</p>
 
 <p>You should hear two notes a second, each picked at random from the eight notes C3 to E4 of C major pentatonic. These notes all sound good together, so the tune wanders without a wrong note. To change the speed, type a new rate, such as 180, and press <b>Enter</b>. <a href="#control">Control</a> covers the pulsers.</p>
 
 <h3 id="tutorial-move">Step 3: a filter sweep and an echo</h3>
 
-<p>Every note has the same brightness. To make the sound more dynamic, use the modulation matrix to change a register over time, and use the tape delay to add an echo effect. Move to block 2, type this, and press <b>Ctrl+R</b> to run it once:</p>
+<p>Every note has the same brightness. The modulation matrix can make a register move over time, so let it sweep the filter. The tape delay adds echoes. Move to block 2, type this, and press <b>Ctrl+R</b> to run it once:</p>
 
 <pre class="fez">LFO CUTOFF 8000 ROUTE   \ let the LFO move the filter
 16000 LFORATE !         \ how fast the LFO moves

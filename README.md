@@ -43,7 +43,7 @@ The speed test (F2 setup page on a computer, Menu on the handheld) renders four 
 
 ## What is in it
 
-- **A language of 48 words** with a stack, sixteen blocks of code, sixteen scratch registers and saturating 16-bit arithmetic (numbers stick at the ends instead of wrapping, which is what you want for sound).
+- **A language of 51 words** with a stack, sixteen blocks of code, sixteen scratch registers and saturating 16-bit arithmetic (numbers stick at the ends instead of wrapping, which is what you want for sound).
 - **A voice** in the west-coast tradition: a complex oscillator with FM from a second oscillator, a wavefolder and a vactrol-style lowpass gate. A separate mod voice, never gated, runs an oscillator or noise through a Moog-style ladder filter for drones and sweeps.
 - **Space**: a tape delay (up to 12 seconds, with wow, hiss, a feedback lowpass and freeze), a stereo spring, and a fixed compressor.
 - **A buffer device** that records and replays up to 30 seconds, with grains.

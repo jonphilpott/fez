@@ -1,4 +1,4 @@
-<p>The language is small: 48 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
+<p>The language is small: 51 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
 
 <p>This chapter uses three families of registers, all kept for blocks' own use.</p>
 <table class="regs fam">
@@ -201,7 +201,42 @@ S0 @ 1 ROR S0 !      \ turn the pattern one place right</pre>
 
 <p>To go down, make the amount negative: <code>12 ST NEG</code> is an octave below. Registers hold 0 to 32767, so the top of the range is note 127 (G9).</p>
 
-<p>The word <code>COLOUR</code> works on the same scale: it gives the distance above a root note, and you add the root yourself.</p>
+<h3 id="colours">Colours: five-note scales</h3>
+
+<p>The word <code>COLOUR</code> plays a five-note scale. Its stack picture is <span class="stack">( index col -- pitch )</span>: <code>index</code> is how far up the scale to go, and <code>col</code> picks one of sixteen scales, called colours, numbered 0 to 15. Like <code>SCALE</code>, it gives the distance above a root note, and you add the root yourself. Index 0 is the root, 1 to 4 are the other four notes, and 5 is the root again an octave up, so <code>7 COLOUR</code> is the second note of the next octave. A negative index goes below the root.</p>
+
+<p>A piano divides the octave into twelve equal steps. The notes of a colour are instead <b>just intonation</b>: each is placed at a simple whole-number ratio to the root, such as 3 to 2 for a fifth. Notes tuned like this fit together without the faint beating that equal steps leave, so chords and drones from a colour sound especially clean. The price is that the notes fall between the keys of a piano. A just major third, for instance, is 3.86 semitones above the root, not 4.</p>
+
+<p>Every colour has the same shape: the root, a second note, a fourth, a fifth and a top note. The fourth (4 to 3) and the fifth (3 to 2) never change. The other two notes each have four choices, and the colour number says which:</p>
+
+<ul>
+  <li>The <b>second note</b> is chosen by dividing the colour by 4, ignoring the remainder: 0 gives a flat second (16 to 15), 1 a second (9 to 8), 2 a minor third (6 to 5) and 3 a major third (5 to 4).</li>
+  <li>The <b>top note</b> is chosen by the remainder: 0 gives a flat sixth (8 to 5), 1 a sixth (5 to 3), 2 a flat seventh (9 to 5) and 3 a seventh (15 to 8).</li>
+</ul>
+
+<p>So colour 10 is 4 &times; 2 + 2: a minor third and a flat seventh, which makes the minor pentatonic scale. To work out any colour, split its number the same way. The table lists all sixteen. Flat (&flat;) means a semitone lower than the plain note, as in a major scale. The descriptions come from reading the notes, not from a listening test, so trust your ears over them.</p>
+
+<table class="regs">
+<tr><th>colour</th><th>notes above the root</th><th>what it sounds like</th></tr>
+<tr><td>0</td><td>&flat;2, 4, 5, &flat;6</td><td>the darkest: only the fourth and fifth are not flattened</td></tr>
+<tr><td>1</td><td>&flat;2, 4, 5, 6</td><td>dark and unsettled, with a brighter top note</td></tr>
+<tr><td>2</td><td>&flat;2, 4, 5, &flat;7</td><td>dark and open, close to the Japanese insen scale</td></tr>
+<tr><td>3</td><td>&flat;2, 4, 5, 7</td><td>edgy: the scale has a semitone at both ends, so it clashes with the root</td></tr>
+<tr><td>4</td><td>2, 4, 5, &flat;6</td><td>no third, so neither major nor minor; the flat sixth leans dark</td></tr>
+<tr><td>5</td><td>2, 4, 5, 6</td><td>open and floating, with no third to tie it to major or minor</td></tr>
+<tr><td>6</td><td>2, 4, 5, &flat;7</td><td>the suspended scale: open, unresolved, neither major nor minor</td></tr>
+<tr><td>7</td><td>2, 4, 5, 7</td><td>open, with a top note that pulls up to the root</td></tr>
+<tr><td>8</td><td>&flat;3, 4, 5, &flat;6</td><td>minor and dark</td></tr>
+<tr><td>9</td><td>&flat;3, 4, 5, 6</td><td>minor with a lifted sixth, a little brighter than 8</td></tr>
+<tr><td>10</td><td>&flat;3, 4, 5, &flat;7</td><td>the minor pentatonic scale, the plain, familiar minor</td></tr>
+<tr><td>11</td><td>&flat;3, 4, 5, 7</td><td>a minor third under a major seventh: tense, as if unfinished</td></tr>
+<tr><td>12</td><td>3, 4, 5, &flat;6</td><td>major, with a shadow from the flat sixth</td></tr>
+<tr><td>13</td><td>3, 4, 5, 6</td><td>bright and sweet: a major sound with no second or seventh</td></tr>
+<tr><td>14</td><td>3, 4, 5, &flat;7</td><td>major with a flat seventh, the bluesy, relaxed sound of a dominant chord</td></tr>
+<tr><td>15</td><td>3, 4, 5, 7</td><td>the brightest: major with a major seventh, dreamy</td></tr>
+</table>
+
+<p>The keyboard device (<code>KBTYPE</code> 1) and the handheld's STICKS screen can play colours too, and the same table applies. Try the sixteen by ear: <code>5 RND 0 COLOUR C3 + PITCH !</code> on a pulser, changing the 0 and applying the block each time.</p>
 
 <h3 id="language-try">Try it: a rhythm that walks a scale</h3>
 

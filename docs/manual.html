@@ -296,7 +296,7 @@ table.keys.words th { color: var(--cyn); }
 
 <p>Go to the EDITOR tab and pick block 0 with <b>[</b> and <b>]</b>. Type this block. The text after a backslash is a comment, which FEZ ignores, so you can leave it out:</p>
 
-<pre class="fez"><code><span class="note">C3</span> <span class="reg">PITCH</span> <span class="op">!</span>          <span class="cmt">\ the note: the C below middle C</span>
+<pre class="fez"><code><span class="note">C3</span> <span class="reg">PITCH</span> <span class="op">!</span>          <span class="cmt">\ the note: the C an octave below middle C</span>
 <span class="num">.75</span> <span class="reg">CXBLEND</span> <span class="op">!</span>       <span class="cmt">\ three quarters triangle wave, one quarter sine</span>
 <span class="num">20000</span> <span class="reg">CUTOFF</span> <span class="op">!</span>      <span class="cmt">\ how bright the note is</span>
 <span class="num">26000</span> <span class="reg">REL</span> <span class="op">!</span>         <span class="cmt">\ how long it takes to fade: about a second</span>
@@ -328,13 +328,13 @@ table.keys.words th { color: var(--cyn); }
 
 <p><a href="#stack">The stack</a>, in the language chapter, explains it in full.</p>
 
-<p>Now connect the block to pulser 0. With block 1 showing in the editor, press <b>Ctrl+1</b>. Then press <b>Ctrl+]</b> until you reach the PULSERS tab. Pulser 0's row starts with a box that says <b>off</b>. Move the cursor onto it with the arrow keys and press <b>Space</b>, and it changes to <b>ON</b>. The pulser's rate starts at 120 pulses a minute, which is two a second.</p>
+<p>Now connect the block to pulser 0. First press <b>Ctrl+Enter</b> to apply block 1, so the pulser has something to run. With block 1 still showing, press <b>Ctrl+1</b>. Then press <b>Ctrl+]</b> until you reach the PULSERS tab. Pulser 0's row starts with a box that says <b>off</b>. Move the cursor onto it with the arrow keys and press <b>Space</b>, and it changes to <b>ON</b>. The pulser's rate starts at 120 pulses a minute, which is two a second.</p>
 
 <p>You should hear two notes a second, each picked at random from the eight notes C3 to E4 of C major pentatonic. These notes all sound good together, so the tune wanders without a wrong note. To change the speed, type a new rate, such as 180, and press <b>Enter</b>. <a href="#control">Control</a> covers the pulsers.</p>
 
 <h3 id="tutorial-move">Step 3: a filter sweep and an echo</h3>
 
-<p>Every note has the same brightness. To make the sound more dynamic, use the modulation matrix to change a register over time, and use the tape delay to add an echo effect. Move to block 2, type this, and press <b>Ctrl+R</b> to run it once:</p>
+<p>Every note has the same brightness. The modulation matrix can make a register move over time, so let it sweep the filter. The tape delay adds echoes. Move to block 2, type this, and press <b>Ctrl+R</b> to run it once:</p>
 
 <pre class="fez"><code><span class="reg">LFO</span> <span class="reg">CUTOFF</span> <span class="num">8000</span> <span class="op">ROUTE</span>   <span class="cmt">\ let the LFO move the filter</span>
 <span class="num">16000</span> <span class="reg">LFORATE</span> <span class="op">!</span>         <span class="cmt">\ how fast the LFO moves</span>
@@ -393,7 +393,7 @@ table.keys.words th { color: var(--cyn); }
 </section>
 <section class="chapter" id="language">
 <h2 id="language-h"><span class="num">04</span><svg class="px" style="--w:71" viewBox="0 0 71 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h1v1h-1zM24 2h1v1h-1zM24 3h1v1h-1zM24 4h1v1h-1zM24 5h1v1h-1zM24 6h4v1h-4zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h4v1h-4zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h1v1h-1zM39 1h1v1h-1zM36 2h2v1h-2zM39 2h1v1h-1zM36 3h2v1h-2zM39 3h1v1h-1zM36 4h1v1h-1zM38 4h2v1h-2zM36 5h1v1h-1zM38 5h2v1h-2zM36 6h1v1h-1zM39 6h1v1h-1zM43 1h2v1h-2zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM42 4h1v1h-1zM44 4h2v1h-2zM42 5h1v1h-1zM45 5h1v1h-1zM43 6h2v1h-2zM48 1h1v1h-1zM51 1h1v1h-1zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM49 6h2v1h-2zM55 1h2v1h-2zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h4v1h-4zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM61 1h2v1h-2zM60 2h1v1h-1zM63 2h1v1h-1zM60 3h1v1h-1zM60 4h1v1h-1zM62 4h2v1h-2zM60 5h1v1h-1zM63 5h1v1h-1zM61 6h2v1h-2zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h4v1h-4z"/></svg><span class="sr">The language</span></h2>
-<p>The language is small: 48 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
+<p>The language is small: 51 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
 
 <p>This chapter uses three families of registers, all kept for blocks' own use.</p>
 <table class="regs fam">
@@ -596,7 +596,42 @@ table.keys.words th { color: var(--cyn); }
 
 <p>To go down, make the amount negative: <code>12 ST NEG</code> is an octave below. Registers hold 0 to 32767, so the top of the range is note 127 (G9).</p>
 
-<p>The word <code>COLOUR</code> works on the same scale: it gives the distance above a root note, and you add the root yourself.</p>
+<h3 id="colours">Colours: five-note scales</h3>
+
+<p>The word <code>COLOUR</code> plays a five-note scale. Its stack picture is <span class="stack">( index col -- pitch )</span>: <code>index</code> is how far up the scale to go, and <code>col</code> picks one of sixteen scales, called colours, numbered 0 to 15. Like <code>SCALE</code>, it gives the distance above a root note, and you add the root yourself. Index 0 is the root, 1 to 4 are the other four notes, and 5 is the root again an octave up, so <code>7 COLOUR</code> is the second note of the next octave. A negative index goes below the root.</p>
+
+<p>A piano divides the octave into twelve equal steps. The notes of a colour are instead <b>just intonation</b>: each is placed at a simple whole-number ratio to the root, such as 3 to 2 for a fifth. Notes tuned like this fit together without the faint beating that equal steps leave, so chords and drones from a colour sound especially clean. The price is that the notes fall between the keys of a piano. A just major third, for instance, is 3.86 semitones above the root, not 4.</p>
+
+<p>Every colour has the same shape: the root, a second note, a fourth, a fifth and a top note. The fourth (4 to 3) and the fifth (3 to 2) never change. The other two notes each have four choices, and the colour number says which:</p>
+
+<ul>
+  <li>The <b>second note</b> is chosen by dividing the colour by 4, ignoring the remainder: 0 gives a flat second (16 to 15), 1 a second (9 to 8), 2 a minor third (6 to 5) and 3 a major third (5 to 4).</li>
+  <li>The <b>top note</b> is chosen by the remainder: 0 gives a flat sixth (8 to 5), 1 a sixth (5 to 3), 2 a flat seventh (9 to 5) and 3 a seventh (15 to 8).</li>
+</ul>
+
+<p>So colour 10 is 4 &times; 2 + 2: a minor third and a flat seventh, which makes the minor pentatonic scale. To work out any colour, split its number the same way. The table lists all sixteen. Flat (&flat;) means a semitone lower than the plain note, as in a major scale. The descriptions come from reading the notes, not from a listening test, so trust your ears over them.</p>
+
+<table class="regs">
+<tr><th>colour</th><th>notes above the root</th><th>what it sounds like</th></tr>
+<tr><td>0</td><td>&flat;2, 4, 5, &flat;6</td><td>the darkest: only the fourth and fifth are not flattened</td></tr>
+<tr><td>1</td><td>&flat;2, 4, 5, 6</td><td>dark and unsettled, with a brighter top note</td></tr>
+<tr><td>2</td><td>&flat;2, 4, 5, &flat;7</td><td>dark and open, close to the Japanese insen scale</td></tr>
+<tr><td>3</td><td>&flat;2, 4, 5, 7</td><td>edgy: the scale has a semitone at both ends, so it clashes with the root</td></tr>
+<tr><td>4</td><td>2, 4, 5, &flat;6</td><td>no third, so neither major nor minor; the flat sixth leans dark</td></tr>
+<tr><td>5</td><td>2, 4, 5, 6</td><td>open and floating, with no third to tie it to major or minor</td></tr>
+<tr><td>6</td><td>2, 4, 5, &flat;7</td><td>the suspended scale: open, unresolved, neither major nor minor</td></tr>
+<tr><td>7</td><td>2, 4, 5, 7</td><td>open, with a top note that pulls up to the root</td></tr>
+<tr><td>8</td><td>&flat;3, 4, 5, &flat;6</td><td>minor and dark</td></tr>
+<tr><td>9</td><td>&flat;3, 4, 5, 6</td><td>minor with a lifted sixth, a little brighter than 8</td></tr>
+<tr><td>10</td><td>&flat;3, 4, 5, &flat;7</td><td>the minor pentatonic scale, the plain, familiar minor</td></tr>
+<tr><td>11</td><td>&flat;3, 4, 5, 7</td><td>a minor third under a major seventh: tense, as if unfinished</td></tr>
+<tr><td>12</td><td>3, 4, 5, &flat;6</td><td>major, with a shadow from the flat sixth</td></tr>
+<tr><td>13</td><td>3, 4, 5, 6</td><td>bright and sweet: a major sound with no second or seventh</td></tr>
+<tr><td>14</td><td>3, 4, 5, &flat;7</td><td>major with a flat seventh, the bluesy, relaxed sound of a dominant chord</td></tr>
+<tr><td>15</td><td>3, 4, 5, 7</td><td>the brightest: major with a major seventh, dreamy</td></tr>
+</table>
+
+<p>The keyboard device (<code>KBTYPE</code> 1) and the handheld's STICKS screen can play colours too, and the same table applies. Try the sixteen by ear: <code>5 RND 0 COLOUR C3 + PITCH !</code> on a pulser, changing the 0 and applying the block each time.</p>
 
 <h3 id="language-try">Try it: a rhythm that walks a scale</h3>
 
@@ -1894,7 +1929,7 @@ block 2
   <dd>A ring of recorded sound, up to 30 seconds long. A write head records into it, and eight read voices play from it. See <a href="#buffer">the buffer</a>.</dd>
 
   <dt>Colour</dt>
-  <dd>One of sixteen five-note scales tuned in pure ratios, numbered 0 to 15. The word <code>COLOUR</code> gives their notes, and the keyboard and the handheld's STICKS screen can play them. Colour 10 is the minor pentatonic. See <a href="#words">the word reference</a>.</dd>
+  <dd>One of sixteen five-note scales tuned in pure ratios, numbered 0 to 15. The word <code>COLOUR</code> gives their notes, and the keyboard and the handheld's STICKS screen can play them. Colour 10 is the minor pentatonic. See <a href="#colours">Colours</a>.</dd>
 
   <dt>Device</dt>
   <dd>A part of FEZ that makes changing numbers without you writing them: the cellular automaton, the Lorenz attractor, the quantiser, the Turing machine and the keyboard. Devices write registers and can fire pulsers, but make no sound of their own. See <a href="#devices">Devices</a>.</dd>
@@ -2005,7 +2040,7 @@ block 2
   <dd>How much of a source a route adds. 32767 adds the whole source, 16384 half, and a negative weight turns the source upside down. See <a href="#matrix">the matrix</a>.</dd>
 
   <dt>Word</dt>
-  <dd>One of the language's 48 commands, such as <code>DUP</code>, <code>+</code> or <code>ROUTE</code>. Each is listed with its stack picture in <a href="#words">the word reference</a>.</dd>
+  <dd>One of the language's 51 commands, such as <code>DUP</code>, <code>+</code> or <code>ROUTE</code>. Each is listed with its stack picture in <a href="#words">the word reference</a>.</dd>
 
   <dt>Write head</dt>
   <dd>The point in the buffer where new sound is recorded. When it reaches the end it wraps round and records over the oldest sound. See <a href="#buffer">the buffer</a>.</dd>
