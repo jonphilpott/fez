@@ -1,4 +1,4 @@
-<p>FEZ is two machines joined by a set of numbers. One makes sound. The other decides, every five milliseconds, what the sound should do next. The numbers they share are called registers.</p>
+<p>FEZ has two halves that share a set of numbers, called registers. One half makes the sound. The other half runs your code every five milliseconds, and the code changes the registers, which changes what the sound does next.</p>
 
 <h3>The sound path</h3>
 
@@ -9,11 +9,11 @@
   <p class="src">Source: core/audio.c</p>
 </figure>
 
-<p>Three sources feed the mixer: a complex oscillator (a sine blended with a second wave, then bent by the wavefolder), a mod oscillator and noise. The mixer's sum goes through the lowpass gate. The gate does two jobs with one control: it sets how loud a note is and how bright. A note that fades also dulls, which is why FEZ sounds struck rather than switched.</p>
+<p>Three sources feed the mixer: a complex oscillator (a sine blended with a second wave, then bent by the wavefolder), a mod oscillator and noise. The mixer's sum goes through the lowpass gate. The gate does two jobs with one control: it sets how loud a note is and how bright. A note that gets quieter also gets duller, which is why FEZ's notes sound plucked or struck rather than switched on and off like an organ.</p>
 
 <p>The mod voice is a second path, built for slow sweeps. It runs the same mod oscillator and noise through a ladder filter of its own. The buffer device records one of four things, chosen by BWSRC: the voice after the gate, the raw complex oscillator (before MIXCX and the gate), the mod voice before its level MDLVL, or the mixer's sum before the gate. It plays the recording back into the lowpass gate (MIXBP), straight on to the effects (MIXBF), or both.</p>
 
-<p>The three paths are then added together and go through the same three effects: the tape delay, the spring and the compressor. The signal is mono until the spring, whose two tanks give each ear its own reverb, and stereo after it. The compressor has no controls. It holds the level down when the loops build up, so that a delay at full feedback cannot overload the output.</p>
+<p>The three paths are then added together and go through the same three effects: the tape delay, the spring reverb and the compressor. The signal is mono until the spring, whose two tanks give each ear its own reverb, and stereo after it. The compressor has no controls. It turns the level down when echoes pile up, so that a delay at full feedback cannot overload the output.</p>
 
 <h3>The control path</h3>
 
@@ -24,12 +24,12 @@
   <p class="src">Source: core/synth.c</p>
 </figure>
 
-<p>Four pulsers keep time, each firing as often as you set, in pulses a minute. Nothing else in FEZ happens by itself. When a pulser fires, each block that listens to it runs once.</p>
+<p>Four pulsers keep time, each firing as often as you set, in pulses a minute. A block never runs by itself: something has to start it, and usually that is a pulser. When a pulser fires, each block connected to it runs once.</p>
 
-<p>A block is a short program in FEZ's own language. It can read any register and write most of them: change a pitch, open a filter, fire another pulser, leave a number for another block to find. Between runs a block remembers only the registers, and where it stopped if it used YIELD. That is why the registers sit at the centre of the picture.</p>
+<p>A block is a short program in FEZ's own language. It can read any register and write most of them: change a pitch, open a filter, fire another pulser, leave a number for another block to find. Between runs a block keeps nothing except what it wrote to registers (and, if it used YIELD, where it stopped). Registers are how blocks keep and share numbers, which is why they sit in the middle of the picture.</p>
 
-<p>Devices add numbers that nobody typed. The cellular automaton, the Lorenz attractor, the sequencer, the Turing machine and the keyboard each write their results into registers. Some fire pulsers (the automaton, the attractor, the keyboard). Others are stepped by them (the sequencer, the Turing machine, the grains of the buffer). So a pattern in one device can become notes in another.</p>
+<p>Devices are parts of FEZ that write changing numbers into registers without you typing them. The cellular automaton, the Lorenz attractor, the sequencer, the Turing machine and the keyboard each write their results into registers. Some fire pulsers (the automaton, the attractor, the keyboard). Others are stepped by them (the sequencer, the Turing machine, the grains of the buffer). So a pattern in one device can become notes in another.</p>
 
 <p>The matrix lies between the registers and the sound. Each route takes a source, multiplies it by a weight and adds the result to a register's value. The sound reads that sum, not the number you wrote.</p>
 
-<div class="note-box">A register holds what you wrote. What you hear is that value plus whatever the matrix adds. If a knob seems to have no effect, check the matrix: a route may be adding an opposite amount.</div>
+<div class="note-box">A register holds what you wrote. What you hear is that value plus whatever the matrix adds. If changing a register seems to do nothing, check the matrix: a route may be adding an opposite amount.</div>

@@ -117,11 +117,11 @@ CACOUNT @ 10 SHL FMAMT !
   <li><code>1 GATE !</code> plays it.</li>
 </ol>
 
-<p>Block 1 is the same, but one octave higher and one time in four. Block 2 lets the loop breathe:</p>
+<p>Block 1 is the same, but one octave higher and one time in four. Block 2 changes how much goes into the loop:</p>
 
 <pre class="fez">\ block 2: let the loop breathe, one time in four
 4 RND 0 =  1 JZ
   16000 RND 6000 +  DLYIN !
 1 L</pre>
 
-<p>One time in four it picks a new input level for the delay, from 6000 to 21999, so the loop slowly swells and thins.</p>
+<p>One time in four it picks a new input level for the delay, from 6000 to 21999, so the loop slowly gets louder and quieter.</p>

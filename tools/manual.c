@@ -33,20 +33,20 @@
 typedef struct { const char *id, *title, *file, *part; } Chapter;
 static const Chapter CHAPTERS[] = {
   { "first-sound", "First sound",                  "docs/chapters/01_first_sound.html", "Learn" },
-  { "tutorial",    "A first patch",                "docs/chapters/01b_first_patch.html" },
+  { "tutorial",    "A first patch",                "docs/chapters/01b_first_patch.html", NULL },
   { "overview",    "How it fits together",         "docs/chapters/02_overview.html", "Reference" },
-  { "language",    "The language",                 "docs/chapters/03_language.html" },
-  { "voice",       "The voice",                    "docs/chapters/04_voice.html" },
-  { "control",     "Control",                      "docs/chapters/05_control.html" },
-  { "devices",     "Devices",                      "docs/chapters/06_devices.html" },
-  { "space",       "Space and time",               "docs/chapters/07_space.html" },
-  { "playing",     "Playing it",                   "docs/chapters/08_playing.html" },
-  { "handheld",    "The handheld",                 "docs/chapters/09_handheld.html" },
-  { "patches",     "Patches",                      "docs/chapters/10_patches.html" },
+  { "language",    "The language",                 "docs/chapters/03_language.html", NULL },
+  { "voice",       "The voice",                    "docs/chapters/04_voice.html", NULL },
+  { "control",     "Control",                      "docs/chapters/05_control.html", NULL },
+  { "devices",     "Devices",                      "docs/chapters/06_devices.html", NULL },
+  { "space",       "Space and time",               "docs/chapters/07_space.html", NULL },
+  { "playing",     "Playing it",                   "docs/chapters/08_playing.html", NULL },
+  { "handheld",    "The handheld",                 "docs/chapters/09_handheld.html", NULL },
+  { "patches",     "Patches",                      "docs/chapters/10_patches.html", NULL },
   { "examples",    "The example patches",          "docs/chapters/11_examples.html", "Look it up" },
-  { "glossary",    "Glossary",                     "docs/chapters/12_glossary.html" },
-  { "words",       "Word reference",               NULL },
-  { "registers",   "Register reference",           NULL },
+  { "glossary",    "Glossary",                     "docs/chapters/12_glossary.html", NULL },
+  { "words",       "Word reference",               NULL, NULL },
+  { "registers",   "Register reference",           NULL, NULL },
 };
 #define NCHAPTERS ((int)(sizeof CHAPTERS / sizeof CHAPTERS[0]))
 

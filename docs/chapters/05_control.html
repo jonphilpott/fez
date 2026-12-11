@@ -1,4 +1,4 @@
-<p>A synthesiser that only does what you tell it, when you tell it, is an instrument. One that also acts on its own is closer to a piece of music. This chapter covers the parts that make things happen in time: the pulsers (clocks), the sequencer (a row of notes), the slew generators (smoothing) and the modulation matrix (patch cables that need no cables).</p>
+<p>This chapter covers the parts that make things happen over time, so that a patch can play and change without you touching it: the pulsers (clocks), the sequencer (a row of notes), the slew generators (smoothing) and the modulation matrix (connections that let one changing value move a register, like patch cables on a modular synth).</p>
 
 <p>The registers in this chapter come in these families.</p>
 <table class="regs fam">
@@ -10,13 +10,13 @@
 <tr><td>pots</td><td><code>MP0</code> to <code>MP15</code></td><td>knobs, sticks and MIDI controllers</td></tr>
 </table>
 
-<p>Two endings recur across FEZ. A name ending in <code>PUL</code> is a mask of pulsers. For the sequencer (<code>SQPUL</code>), the Turing machine (<code>TMPUL</code>) and the grains (<code>GRPUL</code>), it holds the pulsers that move it on: each fire steps the sequencer or the Turing machine, or starts the next grain. For the keyboard (<code>KBPUL</code>) it holds the pulsers a key press fires. A device's name ending in <code>TRIG</code>, such as <code>CATRIG</code> or <code>LZTRIG</code>, holds the one pulser that device fires, with 4 for none. <code>GTRIG</code> and <code>BWTRIG</code> are different: writing to them starts something in the buffer.</p>
+<p>Two name endings appear across FEZ. A name ending in <code>PUL</code> is a mask of pulsers. For the sequencer (<code>SQPUL</code>), the Turing machine (<code>TMPUL</code>) and the grains (<code>GRPUL</code>), it holds the pulsers that move it on: each fire steps the sequencer or the Turing machine, or starts the next grain. For the keyboard (<code>KBPUL</code>) it holds the pulsers a key press fires. A device's name ending in <code>TRIG</code>, such as <code>CATRIG</code> or <code>LZTRIG</code>, holds the one pulser that device fires, with 4 for none. <code>GTRIG</code> and <code>BWTRIG</code> are different: writing to them starts something in the buffer.</p>
 
 <h3 id="pulsers">Pulsers</h3>
 
 <p>A <b>pulser</b> is a clock that ticks at a steady rate. There are four, numbered 0 to 3. Each has an on/off switch and a rate in <b>pulses per minute</b>, and both are set on the PULSERS tab. At 60 a pulser fires once a second; at 120, twice. The rate is also a register, <code>PRATE0</code> to <code>PRATE3</code> (10 to 600), so a block can change it as it plays: <code>90 180 50 P ? PRATE1 !</code> sets pulser 1 to 90 or 180, at random, each time the block runs. <b>Ctrl+P</b> switches all four off and on again without losing their settings.</p>
 
-<p>A pulser only <em>fires</em>; whatever is wired to it responds. Three kinds of thing can be wired to it:</p>
+<p>A pulser does nothing by itself when it fires: it starts whatever is connected to it. Three kinds of thing can be connected:</p>
 
 <ul>
   <li><b>Blocks.</b> Each block has a register, <code>BP0</code> to <code>BP15</code>, holding a <b>mask</b>: a number whose binary digits say which pulsers run the block. Bit 0 is pulser 0, bit 1 is pulser 1, and so on, so <code>1</code> means pulser 0, <code>2</code> means pulser 1, and <code>3</code> means both. <code>1 BP0 !</code> makes pulser 0 run block 0 every time it fires. A block runs only once per tick, even if several of its pulsers fire together.</li>
@@ -28,7 +28,7 @@
 
 <div class="handheld">The STICKS screen's four buttons, <b>A</b>, <b>B</b>, <b>X</b> and <b>Y</b>, fire pulsers 0 to 3 by hand. See <a href="#stick-page">the STICKS screen</a>.</div>
 
-<p>To run a block directly, without a pulser, write its number to <code>RUN</code>: <code>4 RUN !</code> runs block 4 at the next tick. A block that names itself runs every tick until you take the line out. This one, in block 4, sends how loud FEZ is to another program 200 times a second. Run it once to start it.</p>
+<p>To run a block directly, without a pulser, write its number to <code>RUN</code>: <code>4 RUN !</code> runs block 4 at the next tick. A block that writes its own number to <code>RUN</code> runs again every tick, until you remove that line. This one, in block 4, sends how loud FEZ is to another program 200 times a second. Run it once to start it.</p>
 
 <pre class="fez">AMP @ OSC0 !   4 RUN !</pre>
 
@@ -65,13 +65,13 @@
 
 <h3 id="matrix">The modulation matrix</h3>
 
-<p>To <b>modulate</b> is to move a setting automatically. The matrix is the switchboard that does it. A <b>route</b> joins a <b>source</b>, something that changes over time, to a <b>destination</b>, a register, with a <b>weight</b> that says how much. Each tick, FEZ computes for every register an <b>effective value</b>:</p>
+<p>To <b>modulate</b> is to move a setting automatically. The matrix does this. A <b>route</b> joins a <b>source</b>, something that changes over time, to a <b>destination</b>, a register, with a <b>weight</b> that says how much. Each tick, FEZ computes for every register an <b>effective value</b>:</p>
 
 <p class="note-box">effective value = the register's own value + (weight &divide; 32768) &times; the source, then limited to 0 to 32767.</p>
 
-<p>The sound reads the effective value. The register itself is not changed: the CTRL tab shows it, <code>CUTOFF @</code> reads it, and the sound moves around it. A weight of 32767 passes the whole source, 16384 passes half, and a negative weight turns the source upside down. You can have 16 routes. They are set in the MATRIX tab, or from code with <code>ROUTE</code>:</p>
+<p>The sound reads the effective value. The register itself is not changed: the CTRL tab shows it, <code>CUTOFF @</code> reads it, and only the sound uses the effective value. A weight of 32767 passes the whole source, 16384 passes half, and a negative weight turns the source upside down. You can have 16 routes. They are set in the MATRIX tab, or from code with <code>ROUTE</code>:</p>
 
-<pre class="fez">LFO CUTOFF 4000 ROUTE       \ the LFO sways the cutoff
+<pre class="fez">LFO CUTOFF 4000 ROUTE       \ the LFO moves the cutoff up and down
 ENV FMAMT 8000 ROUTE        \ each note starts bright
 ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
@@ -103,7 +103,7 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
 <p>The devices (CADENS, Lorenz, TM) are explained in <a href="#devices">Devices</a>. The quantiser, which can snap the effective pitch to a scale, acts after the matrix: it sees the pitch with modulation added, never the PITCH register itself.</p>
 
-<p>A good first route is the one that gives a sound life: send the slow LFO to a cutoff with a small weight. It needs no code and nothing to fire, and the sound moves on its own.</p>
+<p>A good first route makes a sound change over time: send the slow LFO to a cutoff with a small weight. It needs no code and no pulser, and the sound keeps changing until you remove the route.</p>
 
 <h3 id="control-try">Try it: an arpeggio with a wandering filter</h3>
 
@@ -124,4 +124,4 @@ LFO FOLD 8000 ROUTE        \ the LFO adds and takes away grit</pre>
 
 <pre class="fez">20000 RND CV0 !      \ a new target for the filter</pre>
 
-<p>Switch pulsers 0 and 1 on, on the PULSERS tab. You should hear a five-note C minor arpeggio, four notes a second, round and round. Every four seconds it starts to grow brighter or darker, gliding to its new brightness over two or three seconds instead of jumping. Under that, the wavefolder slowly adds and takes away grit.</p>
+<p>Switch pulsers 0 and 1 on, on the PULSERS tab. You should hear a five-note C minor arpeggio, four notes a second, round and round. Every four seconds it starts to grow brighter or darker, gliding to its new brightness over two or three seconds instead of jumping. Under that, the wavefolder slowly makes the sound rougher, then smoother again.</p>

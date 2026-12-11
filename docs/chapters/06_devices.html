@@ -1,4 +1,4 @@
-<p>A <b>device</b> is a small machine inside FEZ that produces change by itself. It has no sound of its own. It makes numbers: a row of bits that evolves, a curve that never repeats, a melody that drifts. You use those numbers by routing them through the <a href="#matrix">matrix</a>, reading them in a block, or letting a device fire a pulser when something happens. Each device has a page on the DEVICES tab (move between pages with <b>[</b> and <b>]</b>).</p>
+<p>A <b>device</b> is a part of FEZ that makes changing numbers without you writing them. Devices make no sound themselves. Each makes its numbers in its own way: a row of bits that changes every step, a smooth curve that never repeats, or a melody that changes a little each time round. You use those numbers by routing them through the <a href="#matrix">matrix</a>, reading them in a block, or letting a device fire a pulser when something happens. Each device has a page on the DEVICES tab (move between pages with <b>[</b> and <b>]</b>).</p>
 
 <p>Each device has its own family of registers, named by its first letters.</p>
 <table class="regs fam">
@@ -12,7 +12,7 @@
 
 <p>Writing to <code>CASTEP</code> or <code>TMSTEP</code> moves that device on. <code>SQSTEP</code>, the sequencer's, is different: it holds the step the sequencer is on. <a href="#control">Control</a> explains the endings <code>PUL</code> and <code>TRIG</code>.</p>
 
-<p>Here is the idea behind all of them. A sound that is perfectly steady is dull, and one that is perfectly random is noise. Music lives in between: patterns that nearly repeat. The devices are different ways of producing that.</p>
+<p>All of them aim at the same thing. A setting that never changes sounds dull, and one that changes at random sounds like noise. Most music sits in between, with patterns that nearly repeat, and each device makes such patterns in its own way.</p>
 
 <h3 id="cellular">Cellular automaton</h3>
 
@@ -27,7 +27,7 @@
   <li><code>CACOUNT</code> is the number of live cells, and <code>CADENS</code> is the same as a proportion, for the matrix. Both are read only.</li>
 </ul>
 
-<p>In this example, pulser 0 runs one generation every beat, and each birth at the watched cell fires pulser 1, which plays a note picked from the low four bits of the row. The notes come from a pentatonic colour, so they sound right together.</p>
+<p>In this example, pulser 0 runs one generation every beat, and each birth at the watched cell fires pulser 1, which plays a note picked from the low four bits of the row. The notes come from a pentatonic colour, so they all sound good together.</p>
 
 <pre class="fez">\ block 0, run by pulser 0: advance the automaton
 1 CASTEP !</pre>
@@ -41,13 +41,13 @@ CAROW @ 15 AND 13 COLOUR C3 + PITCH !
 2 BP1 !         \ pulser 1 runs block 1
 1 CATRIG !      \ a birth fires pulser 1</pre>
 
-<p>Turn pulser 0 on at 120 pulses a minute. <code>COLOUR</code> turns a number into a note of a five-note scale: the first number steps up the scale, and the second chooses the flavour, 0 to 15. The word reference explains it in full.</p>
+<p>Turn pulser 0 on at 120 pulses a minute. <code>COLOUR</code> turns a number into a note of a five-note scale: the first number steps up the scale, and the second chooses which of the sixteen scales, 0 to 15. The word reference explains it in full.</p>
 
 <figure class="shot pad"><img src="shots/pad-cellular.png" alt="The cellular automaton page on the handheld: the recent generations as a grid of squares, the watched cell marked by the grey column, and the settings (rule, tap, trigger) on the right, with the rule's legend under them."><figcaption>The cellular automaton page on the handheld. Each row of squares is one generation, with the newest at the bottom. The grey column is the watched cell. The settings are on the right, with the rule's legend under them.</figcaption></figure>
 
 <h3 id="lorenz">Lorenz attractor</h3>
 
-<p>The Lorenz attractor is three numbers that chase each other according to three equations from a weather model of 1963. The path they trace never repeats, but it stays within bounds and loops lazily round two lobes, like a butterfly's wings. That makes it a good slow, smooth, unpredictable modulator.</p>
+<p>The Lorenz attractor is three numbers that chase each other according to three equations from a weather model of 1963. The path they trace never repeats, but it stays within bounds and circles slowly round two loops, in a shape like a butterfly's wings. That makes it a good slow, smooth, unpredictable modulator.</p>
 
 <ul>
   <li><code>LZX</code>, <code>LZY</code> and <code>LZZ</code> are the three values, read only. All three are matrix sources.</li>
@@ -81,7 +81,7 @@ LFO PITCH 3000 ROUTE         \ an octave each way, in key</pre>
 
 <h3 id="turing">Turing machine</h3>
 
-<p>The Turing machine is a ring of up to 16 bits that slowly rewrites itself. At each <b>step</b> the oldest bit is taken, flipped with some chance, and put back in as the newest. If the chance is 0, nothing is ever flipped and the pattern repeats exactly. If it is a half, a coin toss, the pattern is random. In between, a melody emerges that nearly repeats and changes a little each time round. Above a half the machine locks up again: at full chance every bit flips, so the pattern comes back inverted each time round and repeats exactly over twice its length. The DEVICES page shows the chance as how random it is, not as the odds of a flip.</p>
+<p>The Turing machine is a ring of up to 16 bits that changes a little at each step. At each <b>step</b> the oldest bit is taken, flipped with some chance, and put back in as the newest. If the chance is 0, nothing is ever flipped and the pattern repeats exactly. If it is a half, a coin toss, the pattern is random. In between, you get a melody that nearly repeats and changes a little each time round. Above a half the machine locks up again: at full chance every bit flips, so the pattern comes back inverted each time round and repeats exactly over twice its length. The DEVICES page shows the chance as how random it is, not as the odds of a flip.</p>
 
 <ul>
   <li><code>TMLEN</code>: how many bits are in the loop, 2 to 16. The loop length is the length of the repeating phrase.</li>
@@ -95,7 +95,7 @@ LFO PITCH 3000 ROUTE         \ an octave each way, in key</pre>
 TMOUT PITCH 6000 ROUTE       \ the bits pick the pitch
 1 QON !  4 QSCALE !          \ keep it in key</pre>
 
-<p>Lock the pattern by setting <code>0 TMCHANCE !</code>, and loosen it a little at a time.</p>
+<p>Lock the pattern by setting <code>0 TMCHANCE !</code>, and raise it a little at a time to let it change again.</p>
 
 <h3 id="keyboard">Keyboard</h3>
 

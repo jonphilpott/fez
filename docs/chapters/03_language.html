@@ -1,4 +1,4 @@
-<p>The language is small: 48 words, a stack and some registers. It is a cousin of Forth, an old language built on a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
+<p>The language is small: 48 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
 
 <p>This chapter uses three families of registers, all kept for blocks' own use.</p>
 <table class="regs fam">
@@ -46,16 +46,16 @@
 .5          \ a fraction of full scale: .5 is 16384, half of 32768
 A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
-<p>A fraction is a number between 0 and 1 written with a point. It is stored as that fraction of 32768, so <code>.25</code> is 8192 and <code>.99</code> is 32440. Fractions are the natural way to write a register that runs from nothing to full, such as a filter cutoff. A note name is stored as a pitch; see <a href="#pitch">Pitch</a> for what that number means. A note name always includes its octave: <code>C4</code> is middle C.</p>
+<p>A fraction is a number between 0 and 1 written with a point. It is stored as that fraction of 32768, so <code>.25</code> is 8192 and <code>.99</code> is 32440. Fractions are the easiest way to set a register that runs from 0 to full, such as a filter cutoff. A note name is stored as a pitch; see <a href="#pitch">Pitch</a> for what that number means. A note name always includes its octave: <code>C4</code> is middle C.</p>
 
 <div class="handheld">You enter numbers on the palette's number dial, which takes whole numbers and four common fractions. Note names have a list of their own. <a href="#palette">Writing code without a keyboard</a> explains both.</div>
 
 
 <h3 id="tokens">Tokens and slots</h3>
 
-<p>A program is a row of <b>tokens</b> separated by spaces: a number, a note name, a register name or a word. Each token takes exactly one <b>slot</b>, which is one place in the block's memory. A block has 128 slots, and the editor shows how many you have used. There is no trick in the counting: five tokens are five slots.</p>
+<p>A program is a row of <b>tokens</b> separated by spaces: a number, a note name, a register name or a word. Each token takes exactly one <b>slot</b>, which is one place in the block's memory. A block has 128 slots, and the editor shows how many you have used. Five tokens always take five slots.</p>
 
-<p>That has a consequence for numbers. <b>A number has no sign.</b> To write -5 you write <code>5 NEG</code>: the number, then the word that changes its sign. That is two tokens and two slots, and you can see both. If you type <code>-5</code> the editor says <code>no negative numbers: write 5 NEG</code> and refuses to run the block.</p>
+<p>Because of this, <b>a number you type cannot have a minus sign.</b> To write -5 you write <code>5 NEG</code>: the number, then the word that changes its sign. That is two tokens and two slots, and you can see both. If you type <code>-5</code> the editor says <code>no negative numbers: write 5 NEG</code> and refuses to run the block.</p>
 
 <pre class="fez">5 NEG        \ -5
 .5 NEG       \ minus a half
@@ -86,7 +86,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <h3 id="multiply">Two kinds of multiply</h3>
 
-<p><code>*</code> multiplies whole numbers, as <code>+</code> and <code>-</code> add and subtract them: <code>6 7 *</code> leaves 42. Sound, however, is mostly proportions: half as loud, a quarter as bright. For that there is <code>F*</code>, the <b>fraction multiply</b>, in which 32768 stands for 1.0. So <code>.5 .5 F*</code> leaves .25 (8192), and <code>20000 .5 F*</code> leaves 10000: half of 20000. Use <code>F*</code> to scale a register by a proportion, and <code>*</code> for counting. Mixing them up is easy to spot: <code>6 7 F*</code> leaves 0, because six thirty-two-thousandths of seven thirty-two-thousandths is too small to count.</p>
+<p><code>*</code> multiplies whole numbers, as <code>+</code> and <code>-</code> add and subtract them: <code>6 7 *</code> leaves 42. Sound settings, though, are mostly proportions: half as loud, a quarter as bright. For that there is <code>F*</code>, the <b>fraction multiply</b>, in which 32768 stands for 1.0. So <code>.5 .5 F*</code> leaves .25 (8192), and <code>20000 .5 F*</code> leaves 10000: half of 20000. Use <code>F*</code> to scale a register by a proportion, and <code>*</code> for counting. Mixing them up is easy to spot: <code>6 7 F*</code> leaves 0, because six thirty-two-thousandths of seven thirty-two-thousandths is too small to count.</p>
 
 <p>To multiply and then divide by a whole number, use <code>*/</code>: <code>100 3 4 */</code> leaves 75. It keeps the full product between its two steps, so a big intermediate number does not stick.</p>
 
@@ -111,7 +111,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <h4>Scratch registers and private ones</h4>
 
-<p>You will often want somewhere to keep a number between ticks. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767. To see what one holds, put the editor's cursor on it: the line under the code shows its value as it changes, such as <code>P0 = 5 in B2</code> (block 2's P0). This works for any register you can read, such as <code>CUTOFF = 342Hz</code>.</p>
+<p>You will often want somewhere to keep a number from one run of a block to the next. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767. To see what one holds, put the editor's cursor on it: the line under the code shows its value as it changes, such as <code>P0 = 5 in B2</code> (block 2's P0). This works for any register you can read, such as <code>CUTOFF = 342Hz</code>.</p>
 
 <p>Each block also counts its own runs in <b>CTR</b>, which you can read but not write. It starts at 0, goes up by 1 each run and wraps to 0 after 32767. Applying the block sets it back to 0. That makes it a <b>clock divider</b>, a way to act on only every second, third or fourth run. This block plays a note on every fourth run:</p>
 
@@ -147,7 +147,7 @@ S0 @ 4 < 1 JNZ         \ if S0 is below 4, go back to label 1</pre>
 
 <p>The comparison <code>4 &lt;</code> leaves 1 for true or 0 for false, which is the flag that <code>JNZ</code> tests. After this runs, S0 holds 4.</p>
 
-<p>For the commonest small decision there is <code>?</code>, which picks one of two numbers: <span class="stack">( a b flag -- a or b )</span> leaves b if the flag is not zero and a if it is. And <code>SKIP</code> takes a flag and, if it is 0, skips the very next token.</p>
+<p>To choose between two numbers, use <code>?</code>: <span class="stack">( a b flag -- a or b )</span> leaves b if the flag is not zero and a if it is. And <code>SKIP</code> takes a flag and, if it is 0, skips the very next token.</p>
 
 <p>For chance there is <code>P</code>, <span class="stack">( percent -- flag )</span>: it leaves 1 that many times in a hundred and 0 otherwise, so <code>50 P</code> is a coin toss. With <code>?</code> it makes a melody that mostly stays put and sometimes leaps:</p>
 

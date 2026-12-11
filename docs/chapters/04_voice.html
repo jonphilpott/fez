@@ -14,7 +14,7 @@
 
 <h3 id="scales">How the knobs are scaled</h3>
 
-<p>Every register holds 0 to 32767, but a cutoff is a frequency and an attack is a time. FEZ spreads the 32768 steps <b>exponentially</b>, which is how ears hear: each equal step multiplies the frequency or the time by the same factor, instead of adding the same amount. So the bottom half of a cutoff knob is spent between 40 Hz and about 750 Hz, and the top half between 750 Hz and 14 kHz. Here is where five settings land:</p>
+<p>Every register holds 0 to 32767, but a cutoff is a frequency and an attack is a time. FEZ spreads the 32768 steps <b>exponentially</b>, which is how ears hear: each equal step multiplies the frequency or the time by the same factor, instead of adding the same amount. So the bottom half of the cutoff's range is spent between 40 Hz and about 750 Hz, and the top half between 750 Hz and 14 kHz. Here is where five settings land:</p>
 
 <table class="regs"><tr><th>register value</th><td>0</td><td>8192</td><td>16384</td><td>24576</td><td>32767</td></tr><tr><th>CUTOFF, MDCUT</th><td>40 Hz</td><td>173 Hz</td><td>748 Hz</td><td>3.2 kHz</td><td>14.0 kHz</td></tr><tr><th>ATK</th><td>1 ms</td><td>10 ms</td><td>100 ms</td><td>1.0 s</td><td>10 s</td></tr><tr><th>REL</th><td>10 ms</td><td>45 ms</td><td>200 ms</td><td>895 ms</td><td>4.0 s</td></tr><tr><th>LFORATE</th><td>0.01 Hz</td><td>0.067 Hz</td><td>0.45 Hz</td><td>3.0 Hz</td><td>20 Hz</td></tr><tr><th>NZTONE</th><td>100 Hz</td><td>376 Hz</td><td>1.4 kHz</td><td>5.3 kHz</td><td>20.0 kHz</td></tr><tr><th>FMAMT (depth)</th><td>0 Hz</td><td>125 Hz</td><td>500 Hz</td><td>1125 Hz</td><td>2000 Hz</td></tr></table>
 
@@ -43,7 +43,7 @@
 
 <h4>The wavefolder</h4>
 
-<p>When a wave gets louder than a limit, a wavefolder bends it back on itself instead of cutting it off. That adds harmonics, and the louder the input the more the wave folds. <code>FOLD</code> sets how hard the oscillator is driven into the folder. Low values leave the sound close to the oscillator; high values make it bright and busy.</p>
+<p>When a wave gets louder than a limit, a wavefolder bends it back on itself instead of cutting it off. That adds harmonics, and the louder the input the more the wave folds. <code>FOLD</code> sets how hard the oscillator is driven into the folder. Low values leave the wave almost unchanged; high values make it bright and buzzy.</p>
 
 <h4>The mixer</h4>
 
@@ -53,7 +53,7 @@
 
 <h4>The lowpass gate</h4>
 
-<p>Next comes the part that gives the voice its character. A <b>lowpass gate</b> is a filter and a volume control in one, and the same signal drives both. When it is open, the sound passes at full level and bright. As it closes, the sound grows quieter <em>and</em> duller at once, as a plucked string or a struck bell does. It is modelled on the vactrol, a small lamp and light-sensitive resistor used in the lowpass gates of west-coast synthesisers. The lamp lights quickly and fades slowly, and the fade slows as it nears dark. That long tail is the sound.</p>
+<p>Next comes the part that gives the voice its character. A <b>lowpass gate</b> is a filter and a volume control in one, and the same signal drives both. When it is open, the sound passes at full level and bright. As it closes, the sound grows quieter <em>and</em> duller at once, as a plucked string or a struck bell does. It is modelled on the vactrol, a small lamp and light-sensitive resistor used in the lowpass gates of west-coast synthesisers. The lamp lights quickly and fades slowly, and the fade slows as it nears dark. That long, slow fade is what gives FEZ its sound.</p>
 
 <p>You control it with five registers:</p>
 

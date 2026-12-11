@@ -1,4 +1,4 @@
-<p>This chapter is about the end of the signal path: the effects that make a sound last, and the buffer that records it. FEZ is built for slow music in the manner of Fripp and Eno, where a few notes are played into a tape loop and come round again, quieter and darker, for minutes. The effects and the buffer are the instruments for that.</p>
+<p>This chapter is about the end of the signal path: the effects that add echoes and reverb, and the buffer that records the sound. FEZ is built for slow music in the manner of Fripp and Eno, where a few notes are played into a tape loop and come round again, quieter and darker, for minutes. The effects and the buffer are built for that.</p>
 
 <p>The order matters. The voice, the mod voice and whatever the buffer plays back all go into the <b>tape delay</b>. Its output goes into the <b>spring reverb</b>, then a <b>compressor</b>, then the master <code>LEVEL</code>. The figure in <a href="#overview">the overview</a> shows it.</p>
 
@@ -15,7 +15,7 @@
 
 <h3 id="delay">The tape delay</h3>
 
-<p>A delay repeats a sound after a time. A <b>tape delay</b> does it with a loop of tape: each time round, the sound is copied back, a little duller and a little less steady. FEZ's delay keeps these faults on purpose.</p>
+<p>A delay repeats a sound after a time. A <b>tape delay</b> does it with a loop of tape: each time round, the sound is copied back, a little duller and a little less steady. FEZ's delay copies these imperfections on purpose.</p>
 
 <ul>
   <li><code>DLYTIME</code>: the length of the loop, from 0 to 12 seconds. The scale is linear, 0.37 ms per step, so 19930 is 7.3 seconds. The default, 814, is 0.3 seconds.</li>
@@ -38,7 +38,7 @@
 
 <h3 id="spring">The spring reverb</h3>
 
-<p>A reverb adds the sense of a room. A <b>spring</b> reverb was originally a coiled spring in a guitar amplifier, and has a bright, springy, slightly metallic ring. FEZ's is made of two short loops, one for each ear, tuned apart so that the left and right sounds differ.</p>
+<p>A reverb makes a sound seem to be playing in a room. A <b>spring</b> reverb was originally a coiled spring in a guitar amplifier, and has a bright, springy, slightly metallic ring. FEZ's is made of two short loops, one for each ear, tuned apart so that the left and right sounds differ.</p>
 
 <ul>
   <li><code>SPRMIX</code>: how much of the reverb you hear. A blank patch starts at 0, dry.</li>
@@ -48,7 +48,7 @@
   <li><code>SPRTYPE</code>: which reverb it is, the spring or <b>Fezverb</b> (below). It is a switch: below half is the spring, half and above is Fezverb. A blank patch, and any patch older than this register, uses the spring.</li>
 </ul>
 
-<p><b>Fezverb</b> is a room rather than a spring. It began as a reverb patch in Pure Data. The sound first waits 120 milliseconds (the <b>pre-delay</b>, the gap before a big room answers), then passes through four <b>combs</b> side by side. A comb is a delay that feeds its own output back in, so a sound repeats every few tens of milliseconds, a little quieter and duller each time; four of them at nearby lengths blur into one dense tail. Each comb's length drifts slowly, so the tail never rings on fixed pitches. A little of the tail also returns to the start, which thickens it. Each ear has its own four combs, a little longer on the right, so the two sides differ as the spring's two loops do. The same knobs work it, with two that mean something different:</p>
+<p><b>Fezverb</b> sounds like a room rather than a spring. It began as a reverb patch in Pure Data. The sound first waits 120 milliseconds (the <b>pre-delay</b>, the gap before a big room answers), then passes through four <b>combs</b> side by side. A comb is a delay that feeds its own output back in, so a sound repeats every few tens of milliseconds, a little quieter and duller each time; four of them at nearby lengths blur into one dense tail. Each comb's length drifts slowly, so the tail never rings on fixed pitches. A little of the tail also returns to the start, which thickens it. Each ear has its own four combs, a little longer on the right, so the two sides differ as the spring's two loops do. The same knobs work it, with two that mean something different:</p>
 
 <ul>
   <li><code>SPRDEC</code>: how much each comb feeds back, so again how long the tail lasts.</li>
@@ -59,7 +59,7 @@
 
 <h3 id="compressor">The compressor</h3>
 
-<p>Stacked loops can build up into something loud. A <b>compressor</b> turns down the loud parts, so the quiet parts can stay clear. FEZ's has no controls: it works above -10 dB, reduces the excess to an eighth, and reacts in 3 milliseconds. Its job is to keep a thick patch from overloading the output, not to change the sound. If the CLIP light still comes on, lower <code>LEVEL</code>.</p>
+<p>Echoes on top of echoes can get very loud. A <b>compressor</b> turns down the loud parts, so the quiet parts can stay clear. FEZ's has no controls: it works above -10 dB, reduces the excess to an eighth, and reacts in 3 milliseconds. Its job is to keep a thick patch from overloading the output, not to change the sound. If the CLIP light still comes on, lower <code>LEVEL</code>.</p>
 
 <h3 id="buffer">The buffer</h3>
 
@@ -97,7 +97,7 @@
 
 <h3 id="loop-patch">A tape-loop patch, step by step</h3>
 
-<p>Here is the heart of Deep Loop. The voice plays rarely, softly and slowly. The buffer records the voice, and four read voices play it back from 9, 14, 21 and 27 seconds ago, so old phrases return to the delay at distances that never line up.</p>
+<p>Here is how Deep Loop works. The voice plays rarely, softly and slowly. The buffer records the voice, and four read voices play it back from 9, 14, 21 and 27 seconds ago, so old phrases come back into the delay at times that never line up.</p>
 
 <pre class="fez">\ the buffer records the voice, 30 seconds of it
 30000 BUFMS !

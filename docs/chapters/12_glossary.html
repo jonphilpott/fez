@@ -14,7 +14,7 @@
   <dd>One of sixteen five-note scales tuned in pure ratios, numbered 0 to 15. The word <code>COLOUR</code> gives their notes, and the keyboard and the handheld's STICKS screen can play them. Colour 10 is the minor pentatonic. See <a href="#words">the word reference</a>.</dd>
 
   <dt>Device</dt>
-  <dd>A small machine inside FEZ that makes numbers by itself: the cellular automaton, the Lorenz attractor, the quantiser, the Turing machine and the keyboard. Devices write registers and can fire pulsers, but make no sound of their own. See <a href="#devices">Devices</a>.</dd>
+  <dd>A part of FEZ that makes changing numbers without you writing them: the cellular automaton, the Lorenz attractor, the quantiser, the Turing machine and the keyboard. Devices write registers and can fire pulsers, but make no sound of their own. See <a href="#devices">Devices</a>.</dd>
 
   <dt>Effective value</dt>
   <dd>A register's own value plus whatever the matrix adds to it. The sound reads the effective value, while the register keeps the number you wrote. See <a href="#matrix">the matrix</a>.</dd>
@@ -35,7 +35,7 @@
   <dd>A number written with a point, such as <code>.5</code>. It is stored as that share of 32768, so <code>.5</code> is 16384. See <a href="#numbers">Numbers</a>.</dd>
 
   <dt>Gate</dt>
-  <dd>The on-switch of a note. Writing any number but 0 to <code>GATE</code> lights the lamp of the lowpass gate and starts the envelope. See <a href="#voice-path">the voice</a>.</dd>
+  <dd>The on-switch of a note. Writing any number but 0 to <code>GATE</code> opens the lowpass gate and starts the envelope. See <a href="#voice-path">the voice</a>.</dd>
 
   <dt>Grain</dt>
   <dd>A short snippet of the buffer played by a read voice, faded in and out so that it does not click. Many grains close together make a cloud of sound. See <a href="#buffer">the buffer</a>.</dd>
@@ -47,10 +47,10 @@
   <dd>A numbered place in a block that a jump can go to. <code>3 L</code> marks label 3, and <code>3 JMP</code> jumps there. See <a href="#flow">Making decisions and loops</a>.</dd>
 
   <dt>LFO</dt>
-  <dd>A low-frequency oscillator: a slow wave, from one sway every 100 seconds to 20 a second (<code>LFORATE</code>). It is a matrix source, used to make a setting sway. See <a href="#matrix">the matrix</a>.</dd>
+  <dd>A low-frequency oscillator: a slow wave, from one cycle every 100 seconds to 20 a second (<code>LFORATE</code>). It is a matrix source, used to move a setting up and down. See <a href="#matrix">the matrix</a>.</dd>
 
   <dt>Lowpass gate</dt>
-  <dd>A filter and a volume control in one, driven by the same signal, so a note that fades also grows duller. It gives the voice its struck sound. See <a href="#voice-path">the voice</a>.</dd>
+  <dd>A filter and a volume control in one, driven by the same signal, so a note that fades also grows duller. It makes notes sound plucked or struck. See <a href="#voice-path">the voice</a>.</dd>
 
   <dt>Mask</dt>
   <dd>A number whose binary digits are separate on-off switches, bit 0 for the first thing, bit 1 for the second, and so on. <code>BP0</code>, which says which pulsers run block 0, is a mask: 1 is pulser 0, 2 is pulser 1, and 3 is both. See <a href="#pulsers">Pulsers</a>.</dd>
@@ -71,7 +71,7 @@
   <dd>One of the sixteen registers <code>MP0</code> to <code>MP15</code>, moved from outside: by a MIDI controller, a gamepad's sticks, the handheld's sticks or another program. They are matrix sources. See <a href="#setup">Sound output, MIDI and OSC</a>.</dd>
 
   <dt>Pulser</dt>
-  <dd>One of the four clocks, numbered 0 to 3, each firing at its own rate in pulses a minute. A pulser runs the blocks and devices wired to it. See <a href="#pulsers">Pulsers</a>.</dd>
+  <dd>One of the four clocks, numbered 0 to 3, each firing at its own rate in pulses a minute. A pulser runs the blocks and devices connected to it. See <a href="#pulsers">Pulsers</a>.</dd>
 
   <dt>Quantise</dt>
   <dd>To round to the nearest allowed value. The quantiser rounds the pitch the voice plays to the nearest note of a scale. See <a href="#quantiser">the quantiser</a>.</dd>
