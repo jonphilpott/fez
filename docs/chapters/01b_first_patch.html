@@ -7,12 +7,12 @@
 <p>Go to the EDITOR tab and pick block 0 with <b>[</b> and <b>]</b>. Type this block. The text after a backslash is a comment, which FEZ ignores, so you can leave it out:</p>
 
 <pre class="fez">C3 PITCH !          \ the note: the C below middle C
-.75 CXBLEND !       \ three quarters complex oscillator, one quarter sine
+.75 CXBLEND !       \ three quarters triangle wave, one quarter sine
 20000 CUTOFF !      \ how bright the note is
 26000 REL !         \ how long it takes to fade: about a second
 1 GATE !            \ play the note</pre>
 
-<p>Each line stores a number in a register. The number comes first, then the register's name, then <code>!</code>, which means store. Press <b>Ctrl+R</b> to apply the block and run it once.</p>
+<p>Each line stores a number in a register. The number comes first, then the register's name, then <code>!</code>, which means store. The oscillator blends a sine with a second wave, which is a triangle unless you change <code>CXWAVE</code>, and <code>CXBLEND</code> sets how much of each you hear. Press <b>Ctrl+R</b> to apply the block and run it once.</p>
 
 <p>On the handheld and the tablet you build code from lists of words, and there is no way to type a comment, so leave the comments out there.</p>
 
@@ -25,16 +25,18 @@
 <pre class="fez">8 RND 4 SCALE C3 + PITCH !
 1 GATE !</pre>
 
-<p>The first line picks a note at random. Read it from left to right:</p>
+<p>The first line picks a note at random. To follow it, you need one idea from FEZ's language: the <b>stack</b>. The stack is a pile of numbers. A number you write goes on top of the pile, and a word takes the numbers it needs from the top and puts its answer back. That is how each word hands its result to the next one.</p>
+
+<p>Read the line from left to right. After each step is what the stack holds:</p>
 
 <ol>
-  <li><code>8 RND</code> picks a whole number from 0 to 7.</li>
-  <li><code>4 SCALE</code> turns that number into a note of scale 4, the major pentatonic. 0 gives the first note of the scale, and 5 gives the same note an octave higher.</li>
-  <li><code>C3 +</code> starts the scale on C3.</li>
-  <li><code>PITCH !</code> stores the note. The second line plays it.</li>
+  <li><code>8 RND</code> picks a whole number from 0 to 7. Say it picks 5. Stack: <span class="stack">5</span>.</li>
+  <li><code>4 SCALE</code> turns that number into a note of scale 4, the major pentatonic, counted up from the bottom of the scale. 0 gives the first note, and 5 gives the same note an octave higher. Stack: <span class="stack">3072</span>, which is twelve semitones in FEZ's pitch units.</li>
+  <li><code>C3 +</code> adds C3, so the scale starts on C3. Stack: <span class="stack">C4</span>.</li>
+  <li><code>PITCH !</code> stores the note. The stack is now empty, and the second line plays the note.</li>
 </ol>
 
-<p>Each word passes its result on to the next one. <a href="#stack">The stack</a>, in the language chapter, explains how.</p>
+<p><a href="#stack">The stack</a>, in the language chapter, explains it in full.</p>
 
 <p>Now connect the block to pulser 0. With block 1 showing in the editor, press <b>Ctrl+1</b>. Then press <b>Ctrl+]</b> until you reach the PULSERS tab. Pulser 0's row starts with a box that says <b>off</b>. Move the cursor onto it with the arrow keys and press <b>Space</b>, and it changes to <b>ON</b>. The pulser's rate starts at 120 pulses a minute, which is two a second.</p>
 
