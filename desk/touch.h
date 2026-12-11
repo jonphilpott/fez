@@ -20,8 +20,9 @@ typedef enum { CTL_PAGE, CTL_SLIDER, CTL_PULSE, CTL_GATE, CTL_MUTE, CTL_BANK, CT
   CTL_UNDO, CTL_LIST, CTL_WORD, CTL_GROUP, CTL_REG, CTL_OCTAVE, CTL_NOTE, CTL_PRESET, CTL_KEY, CTL_NUMBER, CTL_SHIFT,
   CTL_NEWLINE, CTL_TOKEN, CTL_DROP, CTL_MENU,
   CTL_QUIT, CTL_CIRCLE,
-  CTL_RUNS, CTL_RUN, CTL_GO } CtlKind;      /* DROP: the PAGE button; MENU: the menu's n-th row; QUIT: 0 no, 1 yes, 2 the question;
-                              CIRCLE is not on the deck: the STICKS screen's circle (x, y its centre in the picture, w its radius) */
+  CTL_RUNS, CTL_RUN, CTL_GO, CTL_DRAG } CtlKind;   /* DROP: the PAGE button; MENU: the menu's n-th row; QUIT: 0 no, 1 yes, 2 the question;
+                              CIRCLE is not on the deck: the STICKS screen's circle (x, y its centre in the picture, w its radius);
+                              nor is DRAG: a finger dragging a CTRL bar (x, y where it landed; see desk_drag) */
 enum { KEY_RUB = 10, KEY_PUT = 11 };
 enum { DROP_NONE, DROP_PAGES, DROP_MENU, DROP_QUIT, DROP_RUNS };   /* RUNS: the editor's "which pulsers run this block" */
 
@@ -51,7 +52,7 @@ typedef struct {
 } Touch;
 
 /* The size of the whole picture for a screen of screen_w x screen_h real pixels. */
-int touch_scale(int screen_w, int screen_h);   /* how many whole times 400x600 fits, at least 1 */
+int touch_scale(int screen_w, int screen_h);   /* how many whole times 600 fits in the short side, at least 1 */
 void touch_size(int screen_w, int screen_h, int *w, int *h);
 /* The editor's own deck is showing: EDIT, on the editor, with no menu or palette open on the screen above. */
 int touch_coding(const Touch *t);

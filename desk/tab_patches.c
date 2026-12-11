@@ -215,6 +215,8 @@ void tab_patches_draw(Desk *d, View *v) {
     }
   }
   if (n > vis) view_scrollbar(v, top, vis, n, top_rows, vis);
+  d->list.tab = TAB_PATCHES; d->list.x = v->x; d->list.y = v->y + top_rows * v->rh; d->list.rh = v->rh;   /* for a finger (tab_patches_tap) */
+  d->list.top = top; d->list.rows = vis;
   if (n == 0) view_text(v, 0, top_rows, sub == SUB_MINE && !d->pat.nuser ? desk_buttons(d) ? "none yet: X saves one" : "none yet: Ctrl+S saves one" : "no match", COL_DIM);
 
   /* the selected patch's text */
@@ -353,4 +355,22 @@ void tab_patches_text(Desk *d, int ch) {
   if (d->pat.mode != PAT_NORMAL || ch < 32 || ch > 126) return;
   if (d->pat.flen < (int)sizeof d->pat.filter - 1) { d->pat.filter[d->pat.flen++] = (char)ch; d->pat.filter[d->pat.flen] = '\0'; }
   d->pat.sel[d->pat.sub] = 0;
+}
+
+/* A finger: on the header, MY PATCHES or EXAMPLES (they are drawn from columns 0 and 15); on a patch, pick it; on the picked
+   one again, load it, exactly as Enter does (asking first if blocks are not applied). Nothing while a question is open. */
+void tab_patches_tap(Desk *d, int x, int y) {
+  if (d->list.tab != TAB_PATCHES || d->pat.mode != PAT_NORMAL) return;
+  int head = d->list.y - 2 * d->list.rh;                       /* the header row, above the filter row */
+  if (y >= head && y < head + d->list.rh) {
+    int sub = x < d->list.x + 15 * GFX_CELL_W * d->scale ? SUB_MINE : SUB_EXAMPLES;
+    if (sub != d->pat.sub) set_sub(d, sub);
+    return;
+  }
+  if (y < d->list.y) return;
+  int r = (y - d->list.y) / d->list.rh;
+  if (r >= d->list.rows) return;
+  int *sel = &d->pat.sel[d->pat.sub];
+  if (d->list.top + r == *sel) tab_patches_key(d, KEY_ENTER, 0);
+  else *sel = d->list.top + r;
 }

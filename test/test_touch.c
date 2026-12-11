@@ -8,7 +8,7 @@ static FezSynth s;
 static Desk d;
 static Pad pad;
 static Touch t;
-static uint32_t px[600 * 900];          /* the biggest picture tested: a 600x900 window at 1 */
+static uint32_t px[640 * 960];          /* the biggest picture tested: a Surface Go 2 at 2 */
 
 /* The first control of a kind and number on the open page, and its middle in picture pixels. */
 /* The chips on the editor's first row, found in the picture rather than worked out from their sizes: along the row of their top
@@ -96,14 +96,15 @@ void test_touch(void) {
 
   /* the picture's size on the two tablets and in a desktop window */
   int w, h;
-  touch_size(1280, 1920, &w, &h); CHECK(w == 426, "touch: Surface Go 2 is 3x"); CHECK(h == 640, "touch: Surface Go 2 height");
-  touch_size(1200, 1920, &w, &h); CHECK(w == 400 && h == 640, "touch: FZ-G1 is 3x");
-  touch_size(600, 900, &w, &h);   CHECK(w == 600 && h == 900, "touch: a 600x900 window shows 600x900 at 1, not 400x600 at 1.5");
-  touch_size(800, 1200, &w, &h);  CHECK(w == 400 && h == 600, "touch: an 800x1200 window shows 400x600 at 2");
+  touch_size(1280, 1920, &w, &h); CHECK(w == 640 && h == 960, "touch: Surface Go 2 is 2x");
+  touch_size(1920, 1280, &w, &h); CHECK(w == 960 && h == 640, "touch: Surface Go 2 on its side is 2x too");
+  touch_size(1200, 1920, &w, &h); CHECK(w == 600 && h == 960, "touch: FZ-G1 is 2x");
+  touch_size(800, 1200, &w, &h);  CHECK(w == 800 && h == 1200, "touch: an 800x1200 window shows 800x1200 at 1, not 400x600 at 1.5");
+  touch_size(400, 600, &w, &h);   CHECK(w == 400 && h == 600, "touch: the smallest window is 400x600 at 1");
 
-  check_layouts(600, 900);
-  check_layouts(400, 640);
-  check_layouts(426, 640);                /* (last: the tests below are on the Surface's picture) */
+  check_layouts(400, 600);                /* the smallest: labels are tightest here */
+  check_layouts(600, 960);
+  check_layouts(640, 960);                /* (last: the tests below are on the Surface's picture) */
 
   /* two fingers at once: one holds a pulser pad while the other moves a slider */
   int x, y, sx, sy;
@@ -156,7 +157,7 @@ void test_touch(void) {
   /* the editor's deck: words go in, a number is keyed, and SELECT does not start a new line when let go */
 #define TAP(kind, arg) do { find_ctl(kind, arg, &x, &y); touch_down(&t, 1, x, y); touch_up(&t, 1); } while (0)
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
-  CHECK(d.cv.h == 320 && t.cv.h == 320, "touch: the editor splits the picture in half");
+  CHECK(d.cv.h == 480 && t.cv.h == 480, "touch: the editor splits the picture in half");
   d.ed.text[d.ed.blk][0] = '\0'; d.ed.cursor = 0; d.ed.anchor = -1;
   TAP(CTL_LIST, PT_NUMS);
   TAP(CTL_KEY, 4); TAP(CTL_KEY, 0); TAP(CTL_KEY, 0); TAP(CTL_KEY, 0); TAP(CTL_KEY, KEY_PUT);
@@ -323,6 +324,63 @@ void test_touch(void) {
     touch_down(&t, 1, d.ed.grid_x + 10 * d.ed.grid_pitch + 2, d.ed.grid_y + d.ed.grid_h - 1); touch_up(&t, 1);
     CHECK(d.ed.blk == 10, "touch: and the whole band under the cells counts, not only the cells"); }
 
+  /* the scope's strip, and the screen taking fingers: the tab bar, a CTRL row and its bar, the patch lists */
+  pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t); desk_draw(&d);
+  CHECK(d.layouts[d.layout].tab[1] == TAB_SCOPE && d.rect[1].y == 0 && d.rect[0].y == d.rect[1].h, "touch: the scope has a strip over the screen");
+  CHECK(!desk_tab_shown(&d, TAB_SCOPE), "touch: so there is no SCOPE screen");
+  /* the scope's list of changes: a register written shows; the LFO, which moves by itself, does not; a patch load is not listed */
+  { int cut = -1, lfo = -1, fold = -1;
+    for (int i = 0; i < d.nregs; i++) { if (d.regs[i].addr == REG_CUTOFF) cut = i; if (d.regs[i].addr == REG_LFO) lfo = i; if (d.regs[i].addr == REG_FOLD) fold = i; }
+    desk_tick(&d, 20);
+    regview_write(&s, REG_CUTOFF, fez_reg_read(&s, REG_CUTOFF) ^ 1024);
+    fez_tick(&s, 5); desk_tick(&d, 20);
+    CHECK(d.chg.at[cut] > 0 && d.chg.at[lfo] == 0, "touch: the scope lists a changed register, not the LFO");
+    desk_patches_loaded_example(&d, 0); desk_reload_editor(&d); d.chg.at[fold] = 0; desk_tick(&d, 20);
+    CHECK(d.chg.at[fold] == 0, "touch: a patch load is not listed as changes"); }
+  { int k = -1;
+    for (int i = 0; i < d.bar.n; i++) if (d.bar.tab[i] == TAB_CTRL) k = i;
+    CHECK(k >= 0 && d.bar.y == d.rect[0].y, "touch: CTRL is on the tab bar");
+    touch_down(&t, 1, (d.bar.x0[k] + d.bar.x1[k]) / 2, d.bar.y + d.bar.h / 2); touch_up(&t, 1);
+    CHECK(d.layouts[d.layout].tab[0] == TAB_CTRL, "touch: a name on the tab bar goes to that screen"); }
+  touch_tick(&t); desk_draw(&d);
+  { int r = 0, row = -1;
+    for (; r < d.list.rows && row < 0; r++) {                  /* the first row on show with a bar */
+      int c = d.crow[d.list.top + r];
+      if (c >= 0 && !d.regs[c].ro && !d.regs[c].wo && !d.regs[c].is_signed && d.regs[c].addr < REG_P0) row = d.list.top + r;
+    }
+    int a = d.regs[d.crow[row]].addr, from = fez_reg_read(&s, a);
+    int ty = d.list.y + (row - d.list.top) * d.list.rh + d.list.rh / 2, tx = d.list.x + 100;
+    touch_down(&t, 1, tx, ty);
+    CHECK(d.vl.sel == row && fez_reg_read(&s, a) == from, "touch: a finger on a CTRL row picks it and changes nothing");
+    touch_move(&t, 1, tx + 2, ty);
+    CHECK(fez_reg_read(&s, a) == from, "touch: a little wobble changes nothing");
+    touch_move(&t, 1, tx - d.list.bar_w, ty);
+    CHECK(fez_reg_read(&s, a) == 0, "touch: dragged a bar's width left, the value is 0");
+    touch_up(&t, 1);
+    touch_move(&t, 1, tx + d.list.bar_w, ty);
+    CHECK(fez_reg_read(&s, a) == 0, "touch: after lifting, nothing follows"); }
+  pad_goto(&pad, TAB_PATCHES); desk_reload_editor(&d); d.pat.sub = SUB_MINE; touch_tick(&t); desk_draw(&d);
+  { int head = d.list.y - 2 * d.list.rh + 1;
+    touch_down(&t, 1, d.list.x + 17 * GFX_CELL_W * d.scale, head); touch_up(&t, 1);
+    CHECK(d.pat.sub == SUB_EXAMPLES, "touch: EXAMPLES on the header shows them");
+    desk_draw(&d);
+    int y2 = d.list.y + 2 * d.list.rh + 1, want = d.list.top + 2;
+    touch_down(&t, 1, d.list.x + 10, y2); touch_up(&t, 1);
+    CHECK(d.pat.sel[SUB_EXAMPLES] == want && !d.loaded_user, "touch: a finger on a patch picks it");
+    char was[PATCH_NAME_MAX]; snprintf(was, sizeof was, "%s", d.loaded_name);
+    desk_draw(&d);
+    touch_down(&t, 1, d.list.x + 10, d.list.y + (want - d.list.top) * d.list.rh + 1); touch_up(&t, 1);
+    CHECK(strcmp(was, d.loaded_name) != 0, "touch: the picked patch again loads it"); }
+  /* a screen with no actions leaves their row and its dead buttons out, so its deck is shorter */
+  pad_goto(&pad, TAB_DEVICES); d.dev.sub = DEV_CELLULAR; t.page = DECK_EDIT; touch_tick(&t);
+  { int tall = t.cv.h;
+    d.dev.sub = DEV_LORENZ; touch_tick(&t);
+    TouchCtl c[TOUCH_CTLS];
+    int n = touch_layout(&t, DECK_EDIT, c), dead = 0;
+    for (int i = 0; i < n; i++) dead |= c[i].kind == CTL_ACTION || (c[i].kind == CTL_BUTTON && c[i].arg == BTN_B);
+    CHECK(!dead && t.cv.h < tall, "touch: no action row or dead buttons on LORENZ, and a shorter deck"); }
+  d.dev.sub = 0;
+
   /* the editor deck's RUNS ON button shows this block's pulsers; its pop-up ticks them */
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
   s.mem[REG_BP0 + d.ed.blk] = 5;
@@ -368,7 +426,7 @@ void test_touch(void) {
     if (i % 5000 == 2500) { touch_release_all(&t); pad_goto(&pad, TAB_STICKS); t.page = DECK_PLAY; touch_tick(&t); desk_draw(&d); }   /* and on STICKS */
     if (i % 5000 == 0) { touch_release_all(&t); pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t); }   /* time on the editor's deck too */
     r = r * 1103515245u + 12345u;
-    x = (int)(r >> 8) % t.cv.w; y = (int)(r >> 20) % 640;
+    x = (int)(r >> 8) % t.w; y = (int)(r >> 20) % t.h;
     if (what == 0) touch_down(&t, id, x, y);
     else if (what == 1) touch_up(&t, id);
     else if (what == 2) touch_move(&t, id, x, y);

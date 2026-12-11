@@ -1,7 +1,10 @@
-/* The SCOPE tab: the output waveform. The audio thread copies every sample it renders into a ring buffer
-   (d->scope); here we find a rising zero crossing so a steady tone holds still, and draw the next stretch. */
+/* The SCOPE tab, information only: the output waveform on the left, and on the right the registers that changed lately.
+   The waveform: the audio thread copies every sample it renders into a ring buffer (d->scope); here we find a rising zero
+   crossing so a steady tone holds still, and draw the next stretch.
+   The changes: see changes_watch below. */
 #include "desk.h"
 #include <stdio.h>
+#include <string.h>
 
 #define SHOWN   1024            /* samples across the screen: 21 ms at 48 kHz */
 #define SEARCH  2048            /* how far back we look for a trigger point */
@@ -39,9 +42,10 @@ static void draw_lane(Desk *d, int px, int py, int pw, int ph, int ch, unsigned 
   gfx_text(cv, px + 2, py + 1, ch ? "R" : "L", sc, gfx_colour(colour));
 }
 
-void tab_scope_draw(Desk *d, View *v) {
+static void draw_scope(Desk *d, View *v) {
   char info[64];
   snprintf(info, sizeof info, "%.0f ms  peak %.2f", SHOWN * 1000.0 / FEZ_SAMPLE_RATE, d->peak);
+  if ((int)strlen(info) > v->cols - 8) snprintf(info, sizeof info, "peak %.2f", d->peak);   /* narrow: the time across never changes, so it goes first */
   view_text(v, 0, 0, "SCOPE", COL_AMB);
   view_text_right(v, 8, v->cols - 8, 0, info, COL_DIM);
   if (!d->scope || !d->scope_head) return;
@@ -61,6 +65,75 @@ void tab_scope_draw(Desk *d, View *v) {
   int gap = 3, lane = (ph - gap) / 2;
   draw_lane(d, px, py, pw, lane, 0, start, COL_GRN);
   draw_lane(d, px, py + lane + gap, pw, lane, 1, start, COL_CYN);
+}
+
+/* ---------------------------------------------------------------- the registers that changed lately
+
+   A block writing CUTOFF, a pot moving, a pulser's rate set by code: they all show here, newest first, each with its value
+   as the CTRL tab shows it, so you can see what a patch is doing. An entry stays, dim, until newer ones push it out of sight. Once a frame (changes_watch, from desk_tick, whichever tab
+   is in front) every register in the CTRL list is read and compared with the frame before; a difference stamps the time.
+   A block writing the value a register already holds changes nothing, so it does not show.
+
+   Registers that move by themselves all the time (LFO, ENV, NOISE, the Lorenz and automaton outputs, ...) are the read-only
+   ones, and they would fill the list, so they are left out. LEVEL and the pots are read-only too, but only to blocks: a person
+   moves them, so they stay in. */
+#define FRESH_MS 1000.0         /* younger than this: drawn in the movement colour */
+#define DIM_MS 4000.0           /* older than this: dim. It stays listed until newer changes push it off the end */
+#define BURST 24                /* more changes than this in one frame is a patch load, not playing: not listed */
+#define COL_W 18                /* characters per column: a name (up to 8), a space, a value (up to 7), and a gap */
+
+static int watched(const RegEntry *e) {
+  return !e->wo && (!e->ro || e->addr == REG_LEVEL || (e->addr >= REG_MP0 && e->addr <= REG_MP15));
+}
+
+void changes_watch(Desk *d) {
+  int changed[MAX_LIST], n = 0;
+  for (int i = 0; i < d->nregs; i++) {
+    int v = regview_read(d->synth, d->regs[i].addr);
+    if (d->chg.seeded && v != d->chg.last[i] && watched(&d->regs[i])) changed[n++] = i;
+    d->chg.last[i] = v;
+  }
+  d->chg.seeded = 1;                                    /* the first look only learns the values: nothing has "changed" yet */
+  if (n > BURST) return;   /* ponytail: a guess at a patch load; a hook from the loaders if a big block write ever goes missing */
+  for (int k = 0; k < n; k++) d->chg.at[changed[k]] = d->now_ms + 1;   /* + 1: 0 means never, and the clock starts at 0 */
+}
+
+static void draw_changes(Desk *d, View *v) {
+  /* 1. every register that has changed, newest first (an insertion sort: there are at most a few dozen) */
+  int list[MAX_LIST], n = 0;
+  for (int i = 0; i < d->nregs; i++) {
+    double at = d->chg.at[i];
+    if (at <= 0) continue;                              /* never changed */
+    int k = n++;
+    while (k > 0 && d->chg.at[list[k - 1]] < at) { list[k] = list[k - 1]; k--; }
+    list[k] = i;
+  }
+  view_text(v, 0, 0, "WRITE LOG", COL_AMB);
+
+  /* 2. down the first column, then the next, as many as fit; older ones fade, and the oldest fall off the end */
+  int rows = v->rows - 1, cols = v->cols / COL_W;
+  if (rows < 1) return;
+  if (cols < 1) cols = 1;
+  for (int k = 0; k < n && k < rows * cols; k++) {
+    int i = list[k], col = (k / rows) * COL_W, row = 1 + k % rows;
+    double age = d->now_ms + 1 - d->chg.at[i];
+    int ink = age < FRESH_MS ? COL_MAG : age < DIM_MS ? COL_FG : COL_DIM;
+    char buf[24];
+    ctrl_value_text(d, buf, sizeof buf, d->regs[i].addr, d->chg.last[i]);
+    view_text(v, col, row, d->regs[i].name, ink);
+    view_text_right(v, col + 9, 7, row, buf, ink);
+  }
+}
+
+/* Split down the middle: each half is a View of its own, so both draw as if they had the tile, with a rule between. */
+void tab_scope_draw(Desk *d, View *v) {
+  View left = *v, right = *v;
+  int half = (v->cols / 2) * v->cw;                     /* on a cell boundary, so the right half's text lines up */
+  left.w = half - v->cw; left.cols = left.w / v->cw;
+  right.x = v->x + half; right.w = v->w - half; right.cols = right.w / v->cw;
+  draw_scope(d, &left);
+  gfx_fill(&d->cv, v->x + half - v->cw / 2 - 1, v->y, 1, v->h, gfx_colour(COL_LINE));
+  draw_changes(d, &right);
 }
 
 void tab_scope_key(Desk *d, int key, int mods) { (void)d; (void)key; (void)mods; }

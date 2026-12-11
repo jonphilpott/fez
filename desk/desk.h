@@ -187,6 +187,13 @@ typedef struct Desk {
   int tablet;                    /* the handheld UI with a touch deck: unlike the Brick it has the help (F1) and setup (F2) pages */
   int typing;                    /* the tablet: a real keyboard was used last, so the editor and hints behave as on the desktop */
   const char *hint_override;     /* if set, the status bar shows this instead of the tab's own key hint (the handheld's button hints) */
+  /* A finger on the tablet's screen (desk_tap) needs to know where things were last drawn: the focused tile's tab bar (each
+     name's span; "<" and ">" count as the hidden tab next to them), and the list on CTRL or PATCHES. `drag` is a CTRL bar
+     being dragged: the register, its value when the finger landed, and the bar's width in pixels (0: no drag). */
+  struct { int y, h, n, tab[TAB_COUNT + 2], x0[TAB_COUNT + 2], x1[TAB_COUNT + 2]; } bar;
+  struct { int tab, x, y, rh, top, rows, bar_w; } list;   /* y: the first row's top; top: the first row's number; rows: how many show */
+  struct { int addr, from, w; } drag;
+  struct { int last[MAX_LIST]; double at[MAX_LIST]; int seeded; } chg;   /* the SCOPE tab's changes: each CTRL register's value at the last look, and when it last changed (now_ms + 1; 0 never) */
 
   /* the audio thread's copy of the output, for the scope */
   const float *scope;                       /* 2 * SCOPE_RING floats, interleaved: frame n is scope[2 * (n & (SCOPE_RING - 1))] (left) and the next float (right) */
@@ -281,6 +288,13 @@ void desk_editor_snap(Desk *d);   /* back to buttons: move the editor's cursor t
 int  desk_editor_chip(Desk *d, int *start, int *len);
 int  desk_editor_replace(Desk *d, const char *word);
 void desk_editor_tap(Desk *d, int x, int y);
+/* The tablet: a finger landed on the screen at picture pixel x, y. On the tab bar it returns that tab, for the caller to go to
+   (through pad_goto, which tidies up); elsewhere the screen takes it (a chip, a CTRL row, a patch) and it returns -1.
+   desk_drag: that finger has moved dx pixels sideways since it landed (on a CTRL row, the bar follows it). */
+int  desk_tap(Desk *d, int x, int y);
+void desk_drag(Desk *d, int dx);
+void tab_ctrl_tap(Desk *d, int x, int y);      /* select the row; start a drag on its bar */
+void tab_patches_tap(Desk *d, int x, int y);   /* pick a list or a patch; the picked patch again loads it */
 void desk_say(Desk *d, const char *msg);
 void desk_bench_ask(Desk *d);                           /* start the speed test (main.c runs it a frame later, so the message shows first) */
 const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (only once it has run) */
@@ -343,6 +357,8 @@ int desk_osc_encode(unsigned char out[OSC_MSG], int n, int value);   /* the mess
 void ctrl_build_rows(Desk *d);            /* once, after d->regs is filled: the CTRL list with its headings */
 const char *ctrl_heading_name(int h);     /* the name of group heading h, where a heading row in d->crow is stored as -(h + 1) */
 void tab_scope_draw(Desk *d, View *v);    void tab_scope_key(Desk *d, int key, int mods);    void tab_scope_text(Desk *d, int ch);
+void changes_watch(Desk *d);              /* once per frame: note which registers changed (for the SCOPE tab's list) */
+void ctrl_value_text(Desk *d, char *buf, size_t n, int a, int v);   /* a register's value as CTRL shows it */
 void tab_delay_draw(Desk *d, View *v);    void tab_delay_key(Desk *d, int key, int mods);    void tab_delay_text(Desk *d, int ch);    /* in tab_devices.c */
 void tab_keys_draw(Desk *d, View *v);     void tab_keys_key(Desk *d, int key, int mods);     void tab_keys_text(Desk *d, int ch);     /* in tab_devices.c */
 void tab_sticks_draw(Desk *d, View *v);   void tab_sticks_key(Desk *d, int key, int mods);   void tab_sticks_text(Desk *d, int ch);   /* in tab_devices.c */

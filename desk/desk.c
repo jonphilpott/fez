@@ -28,7 +28,7 @@ static const TabDef TABS[TAB_COUNT] = {
   { "MATRIX",  tab_matrix_draw,  tab_matrix_key,  tab_matrix_text,  "Left/Right cell  Enter pick/adjust  type a weight  Backspace delete route" },
   { "KEYS",    tab_keys_draw,    tab_keys_key,    tab_keys_text,    "Z S X D C V... and Q 2 W 3 E... play  Space all off  Up/Down Left/Right settings" },
   { "STICKS",  tab_sticks_draw,  tab_sticks_key,  tab_sticks_text,  "left stick plays  A B X Y fire P0 to P3" },
-  { "SCOPE",   tab_scope_draw,   tab_scope_key,   tab_scope_text,   "the output waveform, triggered on a rising edge" },
+  { "SCOPE",   tab_scope_draw,   tab_scope_key,   tab_scope_text,   "the output waveform, and the registers that changed lately" },
 };
 
 /* ---------------------------------------------------------------- layouts */
@@ -117,7 +117,7 @@ int desk_contains_nocase(const char *hay, const char *needle) {
 
 void desk_say(Desk *d, const char *msg) { snprintf(d->msg, sizeof d->msg, "%s", msg); d->msg_since = d->now_ms; d->msg_until = d->now_ms + 1600; }
 void desk_tick(Desk *d, double dt_ms) {
-  d->now_ms += dt_ms; editor_watch_blocks(d); devices_watch(d);
+  d->now_ms += dt_ms; editor_watch_blocks(d); devices_watch(d); changes_watch(d);
   play_keys_tick(&d->keys, d->synth, dt_ms);                   /* a KEYS swell opens and closes whichever tab is in front */
   if (d->layouts[d->layout].tab[d->focus] != TAB_STICKS) {
     if (play_stick_active(&d->stick)) tab_devices_stick_release(d);   /* STICKS left the front while playing: let go */
@@ -257,17 +257,47 @@ void desk_hand_size(int screen_w, int screen_h, int *w, int *h, int *scale) {
 }
 
 /* KEYS plays the computer keyboard as a piano, which a handheld does not have; STICKS plays a gamepad's left stick: always
-   on the handheld, and on the desktop while a gamepad is plugged in. */
-int desk_tab_shown(const Desk *d, int t) { return t == TAB_KEYS ? !d->handheld : t == TAB_STICKS ? d->handheld || d->gamepads > 0 : 1; }
+   on the handheld, and on the desktop while a gamepad is plugged in. The tablet shows the scope all the time, in a strip of
+   its own (touch_init), so it has no SCOPE screen. */
+int desk_tab_shown(const Desk *d, int t) {
+  return t == TAB_KEYS ? !d->handheld : t == TAB_STICKS ? d->handheld || d->gamepads > 0 : t == TAB_SCOPE ? !d->tablet : 1;
+}
+
+/* The tablet: a finger on the screen. The places come from the last drawing (d->bar, d->list, the editor's chips), so what
+   a finger finds is what it saw. */
+int desk_tap(Desk *d, int x, int y) {
+  d->drag.w = 0;                                               /* a new finger: no drag until a CTRL bar starts one */
+  if (y >= d->bar.y && y < d->bar.y + d->bar.h)
+    for (int i = 0; i < d->bar.n; i++) if (x >= d->bar.x0[i] && x < d->bar.x1[i]) return d->bar.tab[i];
+  switch (d->layouts[d->layout].tab[d->focus]) {
+    case TAB_EDITOR:  desk_editor_tap(d, x, y); break;
+    case TAB_CTRL:    tab_ctrl_tap(d, x, y); break;
+    case TAB_PATCHES: tab_patches_tap(d, x, y); break;
+    default: break;
+  }
+  return -1;
+}
+
+/* Relative, not absolute: the value moves by how far the finger has gone, so landing on a row never changes it. The whole
+   bar's width is the whole range. A few pixels of wobble are ignored, so a tap stays a tap. */
+void desk_drag(Desk *d, int dx) {
+  if (!d->drag.w || d->layouts[d->layout].tab[d->focus] != TAB_CTRL) return;
+  if (dx > -4 && dx < 4) dx = 0;
+  regview_write(d->synth, d->drag.addr, fez_clamp(d->drag.from + dx * 32767 / d->drag.w, 0, 32767));
+}
 
 static void draw_tile(Desk *d, int i) {
   Canvas *cv = &d->cv;
   int tab = d->layouts[d->layout].tab[i], focused = i == d->focus;
   int x = d->rect[i].x, y = d->rect[i].y, w = d->rect[i].w, h = d->rect[i].h;
-  int s = d->scale, th = GFX_CELL_H * s + 3;                       /* title bar height */
+  /* The tablet's scope strip is a tile that is never focused: it has no tab bar, as nothing there can change it */
+  int bare = d->handheld && !focused;
+  int s = d->scale, th = bare ? 0 : GFX_CELL_H * s + 3;            /* title bar height */
 
   gfx_clip(cv, x, y, w, h);
   gfx_fill(cv, x, y, w, h, gfx_colour(COL_BG));
+  if (focused) { d->bar.n = 0; d->bar.y = y; d->bar.h = th; }     /* where each tab name lands, for a finger (desk_tap) */
+  if (!bare) {
 
   /* 1. the title bar: the tabs that fit, always including the showing one. When some are hidden, "<" and ">" mark which side.
      Each tab is its name plus one cell of padding. We start with the showing tab and add its neighbours (right first, then
@@ -283,15 +313,19 @@ static void draw_tile(Desk *d, int i) {
     if (first > 0 && used + (int)strlen(TABS[list[first - 1]].name) + 1 <= room - (last + 1 < n ? 1 : 0)) { first--; used += (int)strlen(TABS[list[first]].name) + 1; grew = 1; }
   }
   int px = x + 4;
-  if (first > 0) { gfx_text(cv, px, y + 2, "<", s, gfx_colour(COL_DIM)); px += cw; }
+#define BAR_SPAN(t, from, to) do { if (focused) { int k = d->bar.n++; d->bar.tab[k] = (t); d->bar.x0[k] = (from); d->bar.x1[k] = (to); } } while (0)
+  if (first > 0) { gfx_text(cv, px, y + 2, "<", s, gfx_colour(COL_DIM)); BAR_SPAN(list[first - 1], px, px + cw); px += cw; }
   for (int i = first; i <= last; i++) {
     int t = list[i], len = (int)strlen(TABS[t].name), tw = (len + 1) * cw;
     if (t == tab) gfx_fill(cv, px, y + 1, tw, th - 1, gfx_colour(focused ? COL_AMBD : COL_SEL));
     gfx_text(cv, px + cw / 2, y + 2, TABS[t].name, s, gfx_colour(t == tab ? (focused ? COL_AMB : COL_FG) : COL_DIM));
+    BAR_SPAN(t, px, px + tw);
     px += tw;
   }
-  if (last + 1 < n) gfx_text(cv, px, y + 2, ">", s, gfx_colour(COL_DIM));
+  if (last + 1 < n) { gfx_text(cv, px, y + 2, ">", s, gfx_colour(COL_DIM)); BAR_SPAN(list[last + 1], px, px + cw); }
+#undef BAR_SPAN
   gfx_fill(cv, x, y + th - 1, w, 1, gfx_colour(focused ? COL_AMB : COL_LINE));   /* the line under the tabs: amber on the focused tile */
+  }
 
   /* 2. the tab's own content, in a view inside the tile */
   View v;
@@ -437,6 +471,7 @@ void desk_draw(Desk *d) {
 /* Move focus to the nearest tile in a direction. "Nearest" is measured between tile centres, counting sideways
    distance double so that Ctrl+Right prefers the tile straight across over one far above or below. */
 static void move_focus(Desk *d, int dx, int dy) {
+  if (d->handheld) return;                                     /* one screen (the tablet's scope strip is never focused) */
   int n = d->layouts[d->layout].ntiles, best = -1, best_cost = 0;
   int fx = d->rect[d->focus].x + d->rect[d->focus].w / 2, fy = d->rect[d->focus].y + d->rect[d->focus].h / 2;
   for (int i = 0; i < n; i++) {

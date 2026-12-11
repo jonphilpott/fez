@@ -121,7 +121,7 @@
 <tr><td>Matrix</td><td>pick or adjust a cell</td><td>cancel</td><td>delete the route</td></tr>
 <tr><td>Sticks</td><td>fire pulser 0</td><td>fire pulser 1</td><td>fire pulser 2 (Y fires pulser 3)</td></tr>
 <tr><td>Devices, Buffer, Pulsers, Sequencer</td><td>Enter: pick or adjust</td><td>Esc: cancel</td><td>Space: the screen's main action (step, freeze, toggle)</td></tr>
-<tr><td>Scope</td><td colspan="3">a picture of the sound; no actions</td></tr>
+<tr><td>Scope</td><td colspan="3">a picture of the sound, and the registers that changed lately; no actions</td></tr>
 </table>
 
 <figure class="shot pad"><img src="shots/pad-patches.png" alt="The Patches screen"><figcaption>The Patches screen: the two lists (MY PATCHES and EXAMPLES) with the description of the picked patch below.</figcaption></figure>
@@ -203,13 +203,13 @@
 
 <p><b>This part of FEZ is experimental.</b> It is a first version, made for Linux tablets, and the layout of its controls, and what it leaves out, will change. The handheld and the desktop app are the finished ones.</p>
 
-<p>Start FEZ with <code>fez --tablet</code> on a tablet, such as a Surface Go 2 or a Panasonic FZ-G1 running Linux. The handheld's screens fill the top of the picture and a deck of touch controls fills the bottom, so the instrument can be played and programmed with fingers alone. A fix to a handheld screen is a fix here too, since the tablet shows the same screens. The window opens at 800 by 1200 pixels, or at 400 by 600 if the screen is too small for that, and the picture is always enlarged by a whole number, so the letters stay even. Turn the tablet and the picture is redrawn to fit. <b>Ctrl+F</b> takes the window full screen.</p>
+<p>Start FEZ with <code>fez --tablet</code> on a tablet, such as a Surface Go 2 or a Panasonic FZ-G1 running Linux. The handheld's screens fill the top of the picture, under a strip that always shows the scope and the registers that changed lately, and a deck of touch controls fills the bottom, so the instrument can be played and programmed with fingers alone. Because the scope is always in view, the tablet has no SCOPE screen. A fix to a handheld screen is a fix here too, since the tablet shows the same screens. The window opens at 800 by 1200 pixels, or at 400 by 600 if the screen is too small for that, and the picture is always enlarged by a whole number, so the letters stay even. Turn the tablet and the picture is redrawn to fit. <b>Ctrl+F</b> takes the window full screen.</p>
 
 <p>The deck has two pages, chosen by the two wide buttons at its top, <b>PLAY</b> and <b>EDIT</b>. It opens on EDIT.</p>
 
 <ul>
   <li><b>PLAY</b> is for performing. It has eight sliders for the modulation pots, MP0 to MP7, and a <b>BANK</b> button that swaps them for MP8 to MP15. Under them are four large pads, P0 to P3, that fire the pulsers, and the buttons <b>GATE</b> (play one note), <b>MUTE</b> and <b>PULSERS</b> (all on or off).</li>
-  <li><b>EDIT</b> is for everything else. It has the handheld's D-pad and its four face buttons, A, B, X and Y, each labelled with what it does on the screen in view, and above them any extra actions that screen has. <b>PAGE</b> opens the list of screens (DEVICES appears as its four pages, LORENZ to QUANTISER) and the menu. <b>GATE</b> plays a note from any screen.</li>
+  <li><b>EDIT</b> is for everything else. It has the handheld's D-pad and its four face buttons, A, B, X and Y, each labelled with what it does on the screen in view, and above them any extra actions that screen has. A button that does nothing on the screen in view is left out, and so is the row of actions when there are none, which leaves more of the picture to the screen. <b>PAGE</b> opens the list of screens (DEVICES appears as its four pages, LORENZ to QUANTISER) and the menu. <b>GATE</b> plays a note from any screen.</li>
 </ul>
 
 <figure class="shot tab"><img src="shots/tablet-play.png" alt="The tablet's PLAY deck"><figcaption>The PLAY deck, under the scope: eight pot sliders, four pulser pads, and the gate, mute and pulsers buttons.</figcaption></figure>
@@ -217,6 +217,8 @@
 <p>On the editor the EDIT deck turns into a way to write code by touch. A row of lists, STACK, MATHS, CHANCE, LOGIC, MEM, FLOW, NOTES, NUMS, REGS and SCRATCH, holds the words; tap one and it goes into the block at the cursor, or takes the place of the selected chip. A finger on a chip on the screen selects it; on the chip that is already selected it moves the cursor to the gap after it, and on empty space it goes to the nearest gap. A finger on the row of block cells at the top picks that block. REGS is sorted into the same groups as the CTRL screen, and a piano and a number keypad are on the deck too. Along the bottom are the cursor arrows, <b>SELECT</b> (hold it, then move, to select text), <b>DELETE</b>, <b>NEW LINE</b>, <b>RUNS ON</b> (which pulsers run the block), <b>APPLY</b> and <b>RUN</b>. <b>&lt; BLOCK</b> and <b>BLOCK &gt;</b> move between blocks and <b>UNDO</b> takes back the last change.</p>
 
 <figure class="shot tab"><img src="shots/tablet-editor.png" alt="The tablet's EDIT deck on the editor"><figcaption>The EDIT deck on the editor: lists of words to tap, and the buttons for moving, deleting and running.</figcaption></figure>
+
+<p>The screen takes fingers too. Tap a name on the tab bar to go to that screen. On the CTRL screen, a finger on a row selects it; then drag it sideways and the value follows, a bar's width covering the whole range. On the PATCHES screen, tap MY PATCHES or EXAMPLES to show that list, tap a patch to select it, and tap it again to load it.</p>
 
 <p>Elsewhere the EDIT deck presses the same buttons as the handheld, so the chapter above describes each screen. Two things differ. On the STICKS screen a finger dragged inside the circle plays the notes, as the left stick does, and the D-pad edits the screen's settings instead of playing. And the menu is a grid of buttons on the deck; Quit asks first.</p>
 

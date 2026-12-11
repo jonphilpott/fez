@@ -6,12 +6,18 @@
 
 /* ---------------------------------------------------------------- sizes */
 
-/* The picture is the screen divided by a scale: how many whole times 400x600 fits in it (3 on a 1920x1280 or
-   1920x1200 tablet), and at least 1. Whole numbers only, so every pixel of the font is the same size: at 1.5, every other
-   pixel was drawn twice and the letters looked uneven. A window between one and two times 400x600 therefore shows a
-   bigger picture at 1, not the tablet's at 1.5. */
+#define DECK_W 250               /* the deck tables' units (see "the deck pages" below) */
+#define DECK_H 144
+#define ACTION_ROW 20            /* the screen's actions take this much of EDIT_PAGE, from y 23 */
+#define CODE_H 179               /* the editor's deck is taller (see "the editor's deck") */
+
+/* The picture is the screen divided by a scale: how many whole times 600 pixels fit in the screen's short side (2 on a
+   1920x1280 or 1920x1200 tablet, either way up), and at least 1. 3, which 400x600 gave, made the text bigger than it needs
+   to be and left the screens cramped (Jon, 11 Dec 2026). Whole numbers only, so every pixel of the font is the same size:
+   at 1.5, every other pixel was drawn twice and the letters looked uneven. A window between one and two times 600 across
+   therefore shows a bigger picture at 1, not the tablet's at 1.5. */
 int touch_scale(int screen_w, int screen_h) {
-  int scale = screen_w / 400 < screen_h / 600 ? screen_w / 400 : screen_h / 600;
+  int scale = (screen_w < screen_h ? screen_w : screen_h) / 600;
   return scale < 1 ? 1 : scale;
 }
 
@@ -30,10 +36,13 @@ static int circle_live(const Touch *t);
 
 int touch_coding(const Touch *t) { return touch_page(t) == DECK_EDIT && !pad_overlay(t->pad) && cur_screen(t) == TAB_EDITOR && !t->pad->pick.open; }
 
-/* Share the picture out: the editor's deck needs half of it, the others 40 percent. */
+static int deck_units(const Touch *t, int page);
+
+/* Share the picture out: the editor's deck needs half of it, the others 40 percent, less when a row is left out
+   (deck_units), so the screen gets what the deck does not use. */
 static void fit(Touch *t) {
   if (!t->pixels) return;
-  int top = t->h * (touch_coding(t) ? 50 : 60) / 100;
+  int top = touch_coding(t) ? t->h / 2 : t->h - t->h * 40 * deck_units(t, touch_page(t)) / (100 * DECK_H);
   if (top == t->top && t->d->cv.px == t->pixels && t->d->cv.w == t->w && t->d->cv.h == top) return;
   t->top = top;
   desk_set_canvas(t->d, t->pixels, t->w, top);
@@ -55,10 +64,8 @@ void touch_tick(Touch *t) {
 
 /* ---------------------------------------------------------------- the deck pages */
 
-/* Each page is one table, in its own units: a deck DECK_W wide and DECK_H high. touch_layout stretches it to
-   the real deck. To move or resize a control, edit its row: drawing and touching follow. */
-#define DECK_W 250
-#define DECK_H 144
+/* Each page is one table, in its own units: a deck DECK_W wide and DECK_H high (defined at the top). touch_layout
+   stretches it to the real deck. To move or resize a control, edit its row: drawing and touching follow. */
 
 #define SLIDER(n, x) { CTL_SLIDER, n, x, 22, 27, 79 }
 #define TABS { CTL_PAGE, DECK_PLAY, 3, 4, 121, 15 }, { CTL_PAGE, DECK_EDIT, 126, 4, 121, 15 }
@@ -95,12 +102,14 @@ static void add(TouchCtl *out, int *n, CtlKind kind, int arg, int x, int y, int 
    four pages, each its own instrument, so CELLULAR is two taps from anywhere. height: the deck's, in table units. */
 #define DEVICE_PAGE(page) (100 + (page))     /* a CTL_SCREEN's arg for a DEVICES page (a screen's is its TAB_, MENU's -1) */
 
-static void add_screens(TouchCtl *out, int *n, int height) {
+static void add_screens(const Touch *t, TouchCtl *out, int *n, int height) {
   static const int GO[] = { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, DEVICE_PAGE(DEV_LORENZ), DEVICE_PAGE(DEV_CELLULAR),
                             DEVICE_PAGE(DEV_TURING), DEVICE_PAGE(DEV_QUANTISER), TAB_DELAY, TAB_BUFFER, TAB_PULSERS,
                             TAB_SEQ, TAB_MATRIX, TAB_STICKS, TAB_SCOPE, -1 };
-  int count = (int)(sizeof GO / sizeof *GO), step = (height - 23) / ((count + 1) / 2);
-  for (int i = 0; i < count; i++) add(out, n, CTL_SCREEN, GO[i], 125 + 62 * (i % 2), 23 + step * (i / 2), 60, step - 2);
+  int go[sizeof GO / sizeof *GO], count = 0;                   /* the screens this tablet has (no SCOPE: it is always on show) */
+  for (unsigned i = 0; i < sizeof GO / sizeof *GO; i++) if (GO[i] < 0 || GO[i] >= DEVICE_PAGE(0) || desk_tab_shown(t->d, GO[i])) go[count++] = GO[i];
+  int step = (height - 23) / ((count + 1) / 2);
+  for (int i = 0; i < count; i++) add(out, n, CTL_SCREEN, go[i], 125 + 62 * (i % 2), 23 + step * (i / 2), 60, step - 2);
 }
 
 /* Is a PAGE list entry the screen (and page) showing now? */
@@ -127,13 +136,29 @@ static void add_quit(TouchCtl *out, int *n) {
   add(out, n, CTL_QUIT, 0, 167, 48, 80, 34);
 }
 
+static int enabled(const Touch *t, const TouchCtl *c);
+
+/* The EDIT deck of a screen with no actions of its own leaves their row out, and everything below moves up into it. */
+static int no_action_row(const Touch *t, int page) {
+  const char *labels[MAX_ROW];
+  return page == DECK_EDIT && pad_deck_actions(t->pad, labels, MAX_ROW) == 0;
+}
+
+/* The page's height in table units (touch_layout stretches them to the deck, fit gives the deck its share of the picture). */
+static int deck_units(const Touch *t, int page) {
+  if (page == DECK_EDIT && touch_coding(t)) return CODE_H;
+  return no_action_row(t, page) ? DECK_H - ACTION_ROW : DECK_H;
+}
+
 static int page_layout(const Touch *t, int page, TouchCtl *out) {
   const char *labels[MAX_ROW];
-  int n = 0;
+  int n = 0, lift = no_action_row(t, page) ? ACTION_ROW : 0;
   for (int i = 0; i < PAGES[page].n; i++) {
     TouchCtl c = PAGES[page].c[i];
     /* with the PAGE list open, only the top row stays */
     if (page == DECK_EDIT && t->drop && c.kind != CTL_PAGE && c.kind != CTL_DROP) continue;
+    if (lift && c.kind == CTL_ACTION) continue;
+    if (c.y > 23) c.y -= lift;
     int parts = 1;
     if (c.kind == CTL_ACTION) parts = pad_deck_actions(t->pad, labels, MAX_ROW);
     for (int k = 0; k < (parts ? parts : 1); k++) {
@@ -149,11 +174,12 @@ static int page_layout(const Touch *t, int page, TouchCtl *out) {
         o.arg = parts ? k : -1;
         if (parts) { o.x = c.x + k * (c.w + 2) / parts; o.w = c.x + (k + 1) * (c.w + 2) / parts - 2 - o.x; }
       }
+      if (o.kind == CTL_BUTTON && !enabled(t, &o)) continue;   /* a button that does nothing on this screen is left out */
       if (n < TOUCH_CTLS) out[n++] = o;
     }
   }
-  if (page == DECK_EDIT && t->drop == DROP_PAGES) add_screens(out, &n, DECK_H);
-  if (page == DECK_EDIT && t->drop == DROP_MENU) add_menu(t, out, &n, DECK_H);
+  if (page == DECK_EDIT && t->drop == DROP_PAGES) add_screens(t, out, &n, DECK_H - lift);
+  if (page == DECK_EDIT && t->drop == DROP_MENU) add_menu(t, out, &n, DECK_H - lift);
   if (page == DECK_EDIT && t->drop == DROP_QUIT) add_quit(out, &n);
   return n;
 }
@@ -162,7 +188,6 @@ static int page_layout(const Touch *t, int page, TouchCtl *out) {
 
    The same idea in a deck CODE_H high (it gets more of the picture). The top and bottom rows are fixed; what is between
    them depends on the word list chosen, so it is worked out here from the palette's lists (pad.c). */
-#define CODE_H 179
 #define BODY_Y 41                /* the part that changes: from here ... */
 #define BODY_H 110               /* ... this far down */
 
@@ -184,7 +209,7 @@ static int code_layout(const Touch *t, TouchCtl *out) {
   add(out, &n, CTL_UNDO, 0, 159, 4, 30, 15);            add(out, &n, CTL_BUTTON, BTN_START, 191, 4, 29, 15);
   add(out, &n, CTL_DROP, 0, 222, 4, 25, 15);
   /* the PAGE list or the menu takes the place of everything below */
-  if (t->drop == DROP_PAGES) { add_screens(out, &n, CODE_H); return n; }
+  if (t->drop == DROP_PAGES) { add_screens(t, out, &n, CODE_H); return n; }
   if (t->drop == DROP_MENU) { add_menu(t, out, &n, CODE_H); return n; }
   if (t->drop == DROP_QUIT) { add_quit(out, &n); return n; }
   /* 2) the ten word lists */
@@ -207,7 +232,7 @@ static int code_layout(const Touch *t, TouchCtl *out) {
     grid(out, &n, CTL_REG, first, count, count > 18 ? 8 : 6, BODY_Y + 44, BODY_H - 44 + 2, 22);   /* eight columns for the long groups */
   } else {
     int count = wordpick_list_count(&t->pad->pick, t->list), cols = t->list == PT_SCRATCH ? 8 : 6;
-    grid(out, &n, CTL_WORD, 0, count, cols, BODY_Y, BODY_H, 23);
+    grid(out, &n, CTL_WORD, 0, count, cols, BODY_Y, BODY_H, 40);   /* short lists get taller buttons, not empty space */
   }
   /* 4) the bottom row; the register page has @ and ! where NEW LINE is */
   static const Button ARROWS[4] = { BTN_LEFT, BTN_UP, BTN_DOWN, BTN_RIGHT };
@@ -235,7 +260,7 @@ int touch_layout(const Touch *t, int page, TouchCtl *out) {
   int n = coding ? code_layout(t, out) : page_layout(t, page, out);
   /* From the tables' units to pixels. Both edges are scaled and the size taken from them, so rounding can never make two
      neighbours overlap. */
-  int w = t->cv.w, h = t->cv.h, units = coding ? CODE_H : DECK_H;
+  int w = t->cv.w, h = t->cv.h, units = deck_units(t, page);
   for (int i = 0; i < n; i++) {
     TouchCtl *o = &out[i];
     int x1 = (o->x + o->w) * w / DECK_W, y1 = (o->y + o->h) * h / units;
@@ -285,7 +310,7 @@ const char *touch_label(const Touch *t, const TouchCtl *c) {
     case CTL_MUTE:    return "MUTE";
     case CTL_BANK:    return t->bank ? "BANK\nMP8-15" : "BANK\nMP0-7";
     case CTL_PULSERS: return desk_pulsers_running(t->d) ? "PULSERS\nON" : "PULSERS\nOFF";
-    case CTL_CIRCLE:  return "";
+    case CTL_CIRCLE:  case CTL_DRAG: return "";
     case CTL_RUNS: {                                             /* the pulsers' numbers, a dash for one not ticked */
       static char b[16];
       snprintf(b, sizeof b, "RUNS ON\n");
@@ -343,6 +368,13 @@ void touch_init(Touch *t, Desk *d, Pad *pad) {
   memset(t, 0, sizeof *t);
   t->d = d; t->pad = pad;
   d->tablet = 1;
+  /* The scope in a strip over the screen, as layout 1 keeps it beside the editor on the desktop. It is tile 1, never focused,
+     so every "current screen" (tab[focus]) is still tile 0's, and desk.c draws it without a tab bar. */
+  Layout *l = &d->layouts[LAYOUT_HAND];
+  l->ntiles = 2;
+  l->rect[0] = (Frac){ 0, 180, 1000, 1000 }; l->rect[1] = (Frac){ 0, 0, 1000, 180 };
+  l->tab[1] = TAB_SCOPE;
+  if (l->tab[0] == TAB_SCOPE) l->tab[0] = TAB_PATCHES;
   pad->dpad_edits = 1;                                         /* the circle plays, so the D-pad is free for the settings */
   t->page = DECK_EDIT;                                         /* the deck opens on EDIT (Jon, 8 Dec 2026) */
   t->list = PT_STACK; t->octave = 3;
@@ -465,7 +497,7 @@ static void press(Touch *t, const TouchCtl *c, int y) {
     case CTL_PRESET:  wordpick_insert(&t->pad->pick, wordpick_preset(c->arg)); break;
     case CTL_TOKEN:   wordpick_insert(&t->pad->pick, c->arg ? "!" : "@"); break;
     case CTL_NUMBER:  break;                                     /* only shows what has been keyed */
-    case CTL_CIRCLE:  break;                                     /* not on a deck page: see touch_circle */
+    case CTL_CIRCLE:  case CTL_DRAG: break;                      /* not on a deck page: see touch_circle and touch_move */
     case CTL_KEY:
       if (c->arg == KEY_PUT) {
         char b[8]; snprintf(b, sizeof b, "%d", t->number);
@@ -495,11 +527,17 @@ void touch_down(Touch *t, long long id, int x, int y) {
   for (int i = 0; i < TOUCH_FINGERS && !f; i++) if (!t->finger[i].down) f = &t->finger[i];
   if (!f) return;                                              /* more fingers than we follow */
   f->down = 1; f->id = id; f->has = 0;
-  /* 2) on the screen above the deck only the STICKS circle and the editor's chips answer; below it, the control under the finger */
+  /* 2) on the screen above the deck: the tab bar, the STICKS circle, or whatever the screen takes (desk_tap); below it, the
+        control under the finger */
   if (y < t->top) {
-    if (cur_screen(t) == TAB_EDITOR && !pad_overlay(t->pad) && !t->pad->pick.open) desk_editor_tap(t->d, x, y);   /* a chip or a gap */
-    else touch_circle(t, f, x, y);
     t->drop = DROP_NONE;
+    if (pad_overlay(t->pad) || t->pad->pick.open) return;     /* a menu, question or page is over the screen: the deck drives it */
+    int tab = desk_tap(t->d, x, y);
+    if (tab >= 0) {                                            /* the tab bar: what other fingers hold belongs to the screen being left */
+      for (int i = 0; i < TOUCH_FINGERS; i++) let_go(t, &t->finger[i]);
+      pad_goto(t->pad, tab);
+    } else if (t->d->drag.w) { f->has = 1; f->ctl = (TouchCtl){ CTL_DRAG, 0, x, y, 0, 0 }; }   /* a CTRL bar: it follows the finger */
+    else touch_circle(t, f, x, y);
     return;
   }
   TouchCtl c[TOUCH_CTLS];
@@ -523,6 +561,7 @@ void touch_move(Touch *t, long long id, int x, int y) {
   if (!f || !f->has) return;
   if (f->ctl.kind == CTL_SLIDER) slide(t, &f->ctl, y);
   if (f->ctl.kind == CTL_CIRCLE && circle_live(t)) push_stick(t, &f->ctl, x, y);
+  if (f->ctl.kind == CTL_DRAG) desk_drag(t->d, x - f->ctl.x);
 }
 
 void touch_up(Touch *t, long long id) {

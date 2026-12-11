@@ -1,5 +1,5 @@
 /* Draws the tablet UI (fez --tablet) to PPM files without a window: ./tabshot PATCH OUTPREFIX [W H]
-   The PLAY deck, the EDIT deck on each screen, and the menu. W H is the picture, by default 426x640 (a Surface Go 2 at 3x); 400 640 is the FZ-G1. */
+   The PLAY deck, the EDIT deck on each screen, and the menu. W H is the picture, by default 640x960 (a Surface Go 2 at 2x); 600 960 is the FZ-G1. */
 #include <stdio.h>
 #include <stdlib.h>
 #include "touch.h"
@@ -30,7 +30,7 @@ static void shot(const char *prefix, const char *name) {
 int main(int argc, char **argv) {
   int patch = argc > 1 ? atoi(argv[1]) : 1;
   const char *prefix = argc > 2 ? argv[2] : "tab";
-  int w = argc > 4 ? atoi(argv[3]) : 426, h = argc > 4 ? atoi(argv[4]) : 640;
+  int w = argc > 4 ? atoi(argv[3]) : 640, h = argc > 4 ? atoi(argv[4]) : 960;
   if (w < 400 || h < 600 || w > 1024 || h > 1024) { fprintf(stderr, "size: 400x600 to 1024x1024\n"); return 1; }
   { const char *e = getenv("FEZ_MONO"); if (e) gfx_mono = e[0] == 'w' ? 1 : e[0] == 'a' ? 2 : e[0] == 'g' ? 3 : 0; }
   fez_init(&synth, 1);
@@ -48,7 +48,7 @@ int main(int argc, char **argv) {
     head += 480; desk.peak = 0.3f;
   }
   desk.cpu = 0.35f; desk.cpu_peak = 0.5f; desk.now_ms = 1000;
-  desk.layouts[LAYOUT_HAND].tab[0] = TAB_SCOPE;
+  desk.layouts[LAYOUT_HAND].tab[0] = TAB_CTRL;
   static const int POTS[8] = { 16000, 22000, 8000, 19000, 12000, 26000, 5000, 15000 };   /* so the sliders show something */
   for (int i = 0; i < 8; i++) fez_set_pot(&synth, i, POTS[i]);
   touch.page = DECK_PLAY; shot(prefix, "play");

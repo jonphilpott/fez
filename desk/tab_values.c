@@ -26,6 +26,15 @@ static void fmt_value(Desk *d, char *buf, size_t n, int a, int v) {
   else regview_fmt_param(buf, n, a, v);
 }
 
+/* A register's value as the CTRL list shows it: in units where it has them (unless CTRL is set to raw), else the number.
+   The SCOPE tab's list of changes shows values this way too. */
+void ctrl_value_text(Desk *d, char *buf, size_t n, int a, int v) {
+  char tmp[16];
+  int par = d->synth->param_index[a] >= 0 && a != REG_GATE;
+  int units = (par || regview_fmt_device(tmp, sizeof tmp, d->synth, a, v)) && !d->ctl_raw;   /* buffer voices and slew times are not parameters, but have units too */
+  if (units) fmt_value(d, buf, n, a, v); else snprintf(buf, n, "%d", v);
+}
+
 static void scroll_to_selection(ValueList *l, int n, int vis) {
   l->top = fez_clamp(l->sel - vis / 2, 0, n > vis ? n - vis : 0);
 }
@@ -134,9 +143,7 @@ void tab_ctrl_draw(Desk *d, View *v) {
     if (e->wo) view_text_right(v, val_col, valw, row, "-", COL_FG);
     else if (sel && l->in.editing) { entry_text(l, buf, sizeof buf); view_text_right(v, val_col, valw, row, buf, COL_AMB); }
     else {
-      char tmp[16];
-      int units = (par || regview_fmt_device(tmp, sizeof tmp, s, a, base)) && !d->ctl_raw;   /* buffer voices and slew times are not parameters, but have units too */
-      if (units) fmt_value(d, buf, sizeof buf, a, base); else snprintf(buf, sizeof buf, "%d", base);
+      ctrl_value_text(d, buf, sizeof buf, a, base);
       view_text_right(v, val_col, valw, row, buf, sel ? COL_AMB : COL_FG);
     }
     if (show_now && par && eff != base) {
@@ -147,6 +154,23 @@ void tab_ctrl_draw(Desk *d, View *v) {
   }
   view_scrollbar(v, l->top, vis, n, 1, vis);
   draw_help(v, d->regs[d->crow[l->sel]].name);
+  d->list.tab = TAB_CTRL; d->list.x = v->x; d->list.y = v->y + v->rh; d->list.rh = v->rh;   /* for a finger (tab_ctrl_tap) */
+  d->list.top = l->top; d->list.rows = n - l->top < vis ? n - l->top : vis; d->list.bar_w = bar_cols * v->cw;
+}
+
+/* A finger on a row selects it (the list then centres it, as Up/Down do, so a tap near the bottom scrolls down). On a row
+   with a bar, the finger can then drag the value sideways (desk_drag). */
+void tab_ctrl_tap(Desk *d, int x, int y) {
+  (void)x;
+  if (d->list.tab != TAB_CTRL || y < d->list.y) return;
+  int r = (y - d->list.y) / d->list.rh, row = d->list.top + r;
+  if (r >= d->list.rows || is_heading(d, row)) return;
+  entry_clear(&d->vl.in);
+  d->vl.sel = row;
+  const RegEntry *e = &d->regs[d->crow[row]];
+  if (!locked(e) && !e->wo && !e->is_signed && e->addr < REG_P0) {   /* the rows that draw a bar */
+    d->drag.addr = e->addr; d->drag.from = regview_read(d->synth, e->addr); d->drag.w = d->list.bar_w;
+  }
 }
 
 /* Step the selected register by dir (+1 or -1); size is STEP_TAP, STEP_HELD or STEP_COARSE (desk_step_size). */
