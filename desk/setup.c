@@ -45,8 +45,8 @@ void setup_defaults(Setup *s) {
 }
 
 int setup_write(const Setup *s, char *out, int cap) {
-  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nscreen %s\ntextsize %d\nlayout %d\nosc %d\noscout %s %d\nbuffer %d\n",
-                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, GFX_MONO_NAMES[s->mono], s->scale, s->layout + 1,
+  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nbigtext %d\nscreen %s\ntextsize %d\nlayout %d\nosc %d\noscout %s %d\nbuffer %d\n",
+                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, s->big_text, GFX_MONO_NAMES[s->mono], s->scale, s->layout + 1,
                    s->osc_port, s->osc_out_host, s->osc_out_port, s->audio_buf);
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
@@ -75,6 +75,7 @@ void setup_read(Setup *s, const char *text) {
     else if (sscanf(line, "channel %d", &ch) == 1) s->chan = fez_clamp(ch, 0, 16);
     else if (sscanf(line, "padswap %d", &ch) == 1) s->pad_swap = ch != 0;
     else if (sscanf(line, "switchp3 %d", &ch) == 1) s->switch_p3 = ch != 0;
+    else if (sscanf(line, "bigtext %d", &ch) == 1) s->big_text = ch != 0;
     else if (sscanf(line, "oscout %15s %d", a, &ch) == 2) { snprintf(s->osc_out_host, sizeof s->osc_out_host, "%s", a); s->osc_out_port = fez_clamp(ch, 0, 65535); }
     else if (sscanf(line, "buffer %d", &ch) == 1) { if (ch >= AUDIO_BUF_MIN && ch <= AUDIO_BUF_MAX && (ch & (ch - 1)) == 0) s->audio_buf = ch; }   /* SDL wants a power of two; anything else keeps 512 */
     else if (sscanf(line, "textsize %d", &ch) == 1) s->scale = fez_clamp(ch, 0, 4);              /* 0 = automatic */

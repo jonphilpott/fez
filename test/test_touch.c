@@ -96,13 +96,19 @@ void test_touch(void) {
 
   /* the picture's size on the two tablets and in a desktop window */
   int w, h;
-  touch_size(1280, 1920, &w, &h); CHECK(w == 640 && h == 960, "touch: Surface Go 2 is 2x");
-  touch_size(1920, 1280, &w, &h); CHECK(w == 960 && h == 640, "touch: Surface Go 2 on its side is 2x too");
-  touch_size(1200, 1920, &w, &h); CHECK(w == 600 && h == 960, "touch: FZ-G1 is 2x");
-  touch_size(800, 1200, &w, &h);  CHECK(w == 800 && h == 1200, "touch: an 800x1200 window shows 800x1200 at 1, not 400x600 at 1.5");
-  touch_size(400, 600, &w, &h);   CHECK(w == 400 && h == 600, "touch: the smallest window is 400x600 at 1");
+  touch_size(1280, 1920, 0, &w, &h); CHECK(w == 640 && h == 960, "touch: Surface Go 2 is 2x");
+  touch_size(1920, 1280, 0, &w, &h); CHECK(w == 960 && h == 640, "touch: Surface Go 2 on its side is 2x too");
+  touch_size(1200, 1920, 0, &w, &h); CHECK(w == 600 && h == 960, "touch: FZ-G1 is 2x");
+  touch_size(800, 1200, 0, &w, &h);  CHECK(w == 800 && h == 1200, "touch: an 800x1200 window shows 800x1200 at 1, not 400x600 at 1.5");
+  touch_size(400, 600, 0, &w, &h);   CHECK(w == 400 && h == 600, "touch: the smallest window is 400x600 at 1");
+  /* large text: one scale more, while the picture stays at least 400 by 600 */
+  touch_size(1280, 1920, 1, &w, &h); CHECK(w == 426 && h == 640, "touch: large text on a Surface Go 2 is 3x");
+  touch_size(1920, 1280, 1, &w, &h); CHECK(w == 640 && h == 426, "touch: and on its side");
+  touch_size(1200, 1920, 1, &w, &h); CHECK(w == 400 && h == 640, "touch: large text on an FZ-G1 is 3x");
+  touch_size(600, 900, 1, &w, &h);   CHECK(w == 600 && h == 900, "touch: large text that would not fit stays at 1");
 
   check_layouts(400, 600);                /* the smallest: labels are tightest here */
+  check_layouts(640, 426);                /* large text, on its side: the shortest deck */
   check_layouts(600, 960);
   check_layouts(640, 960);                /* (last: the tests below are on the Surface's picture) */
 
@@ -196,14 +202,11 @@ void test_touch(void) {
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
   TAP(CTL_DROP, 0); TAP(CTL_SCREEN, -1);
   CHECK(t.drop == DROP_MENU && !pad_overlay(&pad), "touch: MENU opens on the deck");
-  { int box = 0, undo = 0;
+  { int undo = 0;
     for (int i = 0; i < pad_menu_count(&pad); i++) {
-      if (strstr(pad_menu_label(&pad, i), "Runs on P2")) box = i;
+      CHECK(!strstr(pad_menu_label(&pad, i), "Runs on"), "touch: no Runs on rows in the tablet's menu (the deck's RUNS ON does it)");
       if (!strcmp(pad_menu_label(&pad, i), "Undo")) undo = i;
     }
-    int bp = s.mem[REG_BP0 + d.ed.blk];
-    TAP(CTL_MENU, box);
-    CHECK(s.mem[REG_BP0 + d.ed.blk] == (bp ^ 4) && t.drop == DROP_MENU, "touch: a menu checkbox ticks and stays");
     TAP(CTL_MENU, undo);
     CHECK(t.drop == DROP_NONE && !pad_overlay(&pad), "touch: a menu action closes the menu"); }
   /* Patches: New blank patch is listed once */
@@ -212,6 +215,20 @@ void test_touch(void) {
     for (int i = 0; i < pad_menu_count(&pad); i++) news += !strcmp(pad_menu_label(&pad, i), "New blank patch");
     CHECK(news == 1, "touch: New blank patch is in the Patches menu once"); }
   pad_goto(&pad, TAB_EDITOR); touch_tick(&t);
+
+  /* the editor's menu has no Reference (it opens the handheld's palette); Text toggles large text and stays open */
+  TAP(CTL_DROP, 0); TAP(CTL_SCREEN, -1);
+  { int text = -1;
+    for (int i = 0; i < pad_menu_count(&pad); i++) {
+      CHECK(strcmp(pad_menu_label(&pad, i), "Reference"), "touch: no Reference on the tablet");
+      if (!strncmp(pad_menu_label(&pad, i), "Text: ", 6)) text = i;
+    }
+    CHECK(text >= 0 && !d.setup.big_text, "touch: the menu has Text");
+    TAP(CTL_MENU, text);
+    CHECK(d.setup.big_text && t.drop == DROP_MENU && !strcmp(pad_menu_label(&pad, text), "Text: large"), "touch: Text makes it large and stays");
+    TAP(CTL_MENU, text);
+    CHECK(!d.setup.big_text, "touch: and back"); }
+  TAP(CTL_DROP, 0);
 
   /* Setup from the menu: the deck drives it; F1 and F2 work from a keyboard */
   TAP(CTL_DROP, 0); TAP(CTL_SCREEN, -1);

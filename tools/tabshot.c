@@ -31,7 +31,7 @@ int main(int argc, char **argv) {
   int patch = argc > 1 ? atoi(argv[1]) : 1;
   const char *prefix = argc > 2 ? argv[2] : "tab";
   int w = argc > 4 ? atoi(argv[3]) : 640, h = argc > 4 ? atoi(argv[4]) : 960;
-  if (w < 400 || h < 600 || w > 1024 || h > 1024) { fprintf(stderr, "size: 400x600 to 1024x1024\n"); return 1; }
+  if ((w < h ? w < 400 || h < 600 : w < 600 || h < 400) || w > 1024 || h > 1024) { fprintf(stderr, "size: 400x600 (or 600x400) to 1024x1024\n"); return 1; }
   { const char *e = getenv("FEZ_MONO"); if (e) gfx_mono = e[0] == 'w' ? 1 : e[0] == 'a' ? 2 : e[0] == 'g' ? 3 : 0; }
   fez_init(&synth, 1);
   desk_init(&desk, &synth);

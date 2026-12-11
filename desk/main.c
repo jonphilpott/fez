@@ -738,7 +738,7 @@ int main(int argc, char **argv) {
   int win_w = 1024, win_h = brick_mode ? 768 : 600;          /* the handheld's is 4 x 256x192; 1024x600 is the Pi LCD */
   if (tablet_mode) {                                         /* a tablet held upright: 400x600 times 2, or 1 if that does not fit */
     SDL_Rect usable;                                         /* the screen (a whole number, so the picture is not scaled by a fraction) */
-    int k = SDL_GetDisplayUsableBounds(0, &usable) == 0 ? touch_scale(usable.w, usable.h) : 1;
+    int k = SDL_GetDisplayUsableBounds(0, &usable) == 0 ? touch_scale(usable.w, usable.h, 0) : 1;
     if (k > 2) k = 2;                                        /* at most 800x1200: a window, not the whole screen (Ctrl+F for that) */
     win_w = 400 * k; win_h = 600 * k;
   }
@@ -938,7 +938,7 @@ int main(int argc, char **argv) {
     if (brick_mode) {                                        /* the handheld: a picture sized for the screen's real pixels, which SDL scales up */
       int ow, oh, k;
       SDL_GetRendererOutputSize(ren, &ow, &oh);
-      if (tablet_mode) touch_size(ow, oh, &w, &h);
+      if (tablet_mode) touch_size(ow, oh, desk.setup.big_text, &w, &h);   /* the menu's "Text" row changes it at once */
       else desk_hand_size(ow, oh, &w, &h, &k);
       if (w != pw || h != ph) SDL_RenderSetLogicalSize(ren, w, h);
     }

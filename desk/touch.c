@@ -15,18 +15,25 @@
    1920x1280 or 1920x1200 tablet, either way up), and at least 1. 3, which 400x600 gave, made the text bigger than it needs
    to be and left the screens cramped (Jon, 11 Dec 2026). Whole numbers only, so every pixel of the font is the same size:
    at 1.5, every other pixel was drawn twice and the letters looked uneven. A window between one and two times 600 across
-   therefore shows a bigger picture at 1, not the tablet's at 1.5. */
-int touch_scale(int screen_w, int screen_h) {
-  int scale = (screen_w < screen_h ? screen_w : screen_h) / 600;
-  return scale < 1 ? 1 : scale;
+   therefore shows a bigger picture at 1, not the tablet's at 1.5.
+   big (the menu's "Text: large", for anyone who finds the text too small): one scale more, if the picture still has 400
+   pixels on its short side and 600 on its long one, the smallest the deck is laid out for (3 on the tablets: 426x640). */
+int touch_scale(int screen_w, int screen_h, int big) {
+  int shrt = screen_w < screen_h ? screen_w : screen_h, lng = screen_w < screen_h ? screen_h : screen_w;
+  int scale = shrt / 600;
+  if (scale < 1) scale = 1;
+  if (big && shrt / (scale + 1) >= 400 && lng / (scale + 1) >= 600) scale++;
+  return scale;
 }
 
-void touch_size(int screen_w, int screen_h, int *w, int *h) {
-  int scale = touch_scale(screen_w, screen_h);
+void touch_size(int screen_w, int screen_h, int big, int *w, int *h) {
+  int scale = touch_scale(screen_w, screen_h, big);
   *w = screen_w / scale;                         /* rounded down, so the picture never needs more than the screen */
   *h = screen_h / scale;
-  if (*w < 400) *w = 400;                        /* (only a window smaller than 400x600, which main.c does not allow) */
-  if (*h < 600) *h = 600;
+  /* (only a window smaller than 400x600 either way up, which main.c does not allow) */
+  int up = *w <= *h, sw = up ? 400 : 600, sh = up ? 600 : 400;
+  if (*w < sw) *w = sw;
+  if (*h < sh) *h = sh;
 }
 
 static int cur_screen(const Touch *t) { return t->d->layouts[t->d->layout].tab[t->d->focus]; }

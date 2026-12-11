@@ -52,8 +52,8 @@ typedef struct {
 } Touch;
 
 /* The size of the whole picture for a screen of screen_w x screen_h real pixels. */
-int touch_scale(int screen_w, int screen_h);   /* how many whole times 600 fits in the short side, at least 1 */
-void touch_size(int screen_w, int screen_h, int *w, int *h);
+int touch_scale(int screen_w, int screen_h, int big);   /* how many whole times 600 fits in the short side, at least 1; big: one more if it fits */
+void touch_size(int screen_w, int screen_h, int big, int *w, int *h);
 /* The editor's own deck is showing: EDIT, on the editor, with no menu or palette open on the screen above. */
 int touch_coding(const Touch *t);
 /* Call once a frame after pad_tick, before drawing: the screen and deck split follows what is showing. */

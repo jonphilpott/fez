@@ -112,6 +112,7 @@ typedef struct {
   int osc_port;                              /* the UDP port OSC arrives on, on 127.0.0.1 only; 0 = off */
   char osc_out_host[16];                     /* where OSC0..OSC15 are sent: an IPv4 address such as 192.168.1.20 */
   int osc_out_port;                          /* ... and the UDP port there; 0 = off */
+  int big_text;                              /* the tablet: 1 draws everything one whole-number scale larger (touch_scale); the menu's "Text" row */
   int audio_buf;                             /* the audio buffer in frames: a power of two, AUDIO_BUF_MIN..AUDIO_BUF_MAX. Smaller = less delay
                                                 between a key and its sound; larger = more slack for a driver that distorts (a Pi's headphone jack) */
 } Setup;
