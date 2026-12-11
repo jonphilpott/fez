@@ -45,6 +45,11 @@ static void fit(Touch *t) {
   int top = touch_coding(t) ? t->h / 2 : t->h - t->h * 40 * deck_units(t, touch_page(t)) / (100 * DECK_H);
   if (top == t->top && t->d->cv.px == t->pixels && t->d->cv.w == t->w && t->d->cv.h == top) return;
   t->top = top;
+  /* The scope's tile (1): a strip over the screen when the tablet is upright; turned on its side, a column on the right, as a
+     strip would be too short for the waves to move (desk_set_canvas works the tiles' pixels out from these) */
+  Layout *l = &t->d->layouts[LAYOUT_HAND];
+  if (t->w > t->h) { l->rect[0] = (Frac){ 0, 0, 650, 1000 }; l->rect[1] = (Frac){ 650, 0, 1000, 1000 }; }
+  else             { l->rect[0] = (Frac){ 0, 180, 1000, 1000 }; l->rect[1] = (Frac){ 0, 0, 1000, 180 }; }
   desk_set_canvas(t->d, t->pixels, t->w, top);
   t->cv.px = t->pixels + (size_t)t->w * (size_t)top;
   t->cv.w = t->w; t->cv.h = t->h - top;
@@ -368,11 +373,10 @@ void touch_init(Touch *t, Desk *d, Pad *pad) {
   memset(t, 0, sizeof *t);
   t->d = d; t->pad = pad;
   d->tablet = 1;
-  /* The scope in a strip over the screen, as layout 1 keeps it beside the editor on the desktop. It is tile 1, never focused,
-     so every "current screen" (tab[focus]) is still tile 0's, and desk.c draws it without a tab bar. */
+  /* The scope always on show, as layout 1 keeps it beside the editor on the desktop. It is tile 1, never focused, so every
+     "current screen" (tab[focus]) is still tile 0's, and desk.c draws it without a tab bar. Where it goes: fit. */
   Layout *l = &d->layouts[LAYOUT_HAND];
   l->ntiles = 2;
-  l->rect[0] = (Frac){ 0, 180, 1000, 1000 }; l->rect[1] = (Frac){ 0, 0, 1000, 180 };
   l->tab[1] = TAB_SCOPE;
   if (l->tab[0] == TAB_SCOPE) l->tab[0] = TAB_PATCHES;
   pad->dpad_edits = 1;                                         /* the circle plays, so the D-pad is free for the settings */

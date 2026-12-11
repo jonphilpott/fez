@@ -89,6 +89,7 @@ void desk_init(Desk *d, FezSynth *synth) {
 void desk_set_scale(Desk *d, int scale) {
   d->scale_user = scale < 0 ? 0 : scale > 4 ? 4 : scale;
   d->scale = d->scale_user ? d->scale_user : (d->cv.w / 480 < 1 ? 1 : d->cv.w / 480 > 4 ? 4 : d->cv.w / 480);
+  if (d->handheld) d->scale = 1;     /* the handheld's screens are laid out for 1; a tablet on its side is 960 wide, which would give 2 */
   compute_rects(d);
 }
 

@@ -328,6 +328,9 @@ void test_touch(void) {
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t); desk_draw(&d);
   CHECK(d.layouts[d.layout].tab[1] == TAB_SCOPE && d.rect[1].y == 0 && d.rect[0].y == d.rect[1].h, "touch: the scope has a strip over the screen");
   CHECK(!desk_tab_shown(&d, TAB_SCOPE), "touch: so there is no SCOPE screen");
+  touch_set_canvas(&t, px, 960, 640); touch_tick(&t);           /* on its side: a column on the right, full height, text still at 1 */
+  CHECK(d.rect[1].x == d.rect[0].w && d.rect[1].y == 0 && d.rect[1].h == d.rect[0].h && d.scale == 1, "touch: on its side the scope is a column");
+  touch_set_canvas(&t, px, 640, 960); touch_tick(&t); desk_draw(&d);
   /* the scope's list of changes: a register written shows; the LFO, which moves by itself, does not; a patch load is not listed */
   { int cut = -1, lfo = -1, fold = -1;
     for (int i = 0; i < d.nregs; i++) { if (d.regs[i].addr == REG_CUTOFF) cut = i; if (d.regs[i].addr == REG_LFO) lfo = i; if (d.regs[i].addr == REG_FOLD) fold = i; }

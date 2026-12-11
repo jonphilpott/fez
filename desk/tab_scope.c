@@ -125,15 +125,24 @@ static void draw_changes(Desk *d, View *v) {
   }
 }
 
-/* Split down the middle: each half is a View of its own, so both draw as if they had the tile, with a rule between. */
+/* Split in two along the longer side: side by side in a wide tile, the scope above the log in a tall one (the tablet on its
+   side), so the waves always get the tile's full height or a good share of a tall one. Each half is a View of its own, so both
+   draw as if they had the tile, with a rule between. The split is on a cell boundary, so the second half's text lines up. */
 void tab_scope_draw(Desk *d, View *v) {
-  View left = *v, right = *v;
-  int half = (v->cols / 2) * v->cw;                     /* on a cell boundary, so the right half's text lines up */
-  left.w = half - v->cw; left.cols = left.w / v->cw;
-  right.x = v->x + half; right.w = v->w - half; right.cols = right.w / v->cw;
-  draw_scope(d, &left);
-  gfx_fill(&d->cv, v->x + half - v->cw / 2 - 1, v->y, 1, v->h, gfx_colour(COL_LINE));
-  draw_changes(d, &right);
+  View a = *v, b = *v;
+  if (v->h > v->w) {
+    int half = (v->rows / 2) * v->rh;
+    a.h = half - v->rh / 2; a.rows = a.h / v->rh;
+    b.y = v->y + half; b.h = v->h - half; b.rows = b.h / v->rh;
+    gfx_fill(&d->cv, v->x, v->y + half - v->rh / 4 - 1, v->w, 1, gfx_colour(COL_LINE));
+  } else {
+    int half = (v->cols / 2) * v->cw;
+    a.w = half - v->cw; a.cols = a.w / v->cw;
+    b.x = v->x + half; b.w = v->w - half; b.cols = b.w / v->cw;
+    gfx_fill(&d->cv, v->x + half - v->cw / 2 - 1, v->y, 1, v->h, gfx_colour(COL_LINE));
+  }
+  draw_scope(d, &a);
+  draw_changes(d, &b);
 }
 
 void tab_scope_key(Desk *d, int key, int mods) { (void)d; (void)key; (void)mods; }
