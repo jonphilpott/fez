@@ -28,13 +28,13 @@
 /* ---------------------------------------------------------------- the chapters, in order */
 
 /* file: the hand-written prose. A chapter with no file is generated from the tables, and its id says which.
-   part: set on the first chapter of each of the manual's three parts (learning it, the reference, and things to look up);
+   part: set on the first chapter of each of the manual's three parts (Learn, Guide and Reference);
    the contents list and the page both show it above that chapter. */
 typedef struct { const char *id, *title, *file, *part; } Chapter;
 static const Chapter CHAPTERS[] = {
   { "first-sound", "First sound",                  "docs/chapters/01_first_sound.html", "Learn" },
   { "tutorial",    "A first patch",                "docs/chapters/01b_first_patch.html", NULL },
-  { "overview",    "How it fits together",         "docs/chapters/02_overview.html", "Reference" },
+  { "overview",    "How it fits together",         "docs/chapters/02_overview.html", "Guide" },
   { "language",    "The language",                 "docs/chapters/03_language.html", NULL },
   { "voice",       "The voice",                    "docs/chapters/04_voice.html", NULL },
   { "control",     "Control",                      "docs/chapters/05_control.html", NULL },
@@ -43,7 +43,7 @@ static const Chapter CHAPTERS[] = {
   { "playing",     "Playing it",                   "docs/chapters/08_playing.html", NULL },
   { "handheld",    "The handheld",                 "docs/chapters/09_handheld.html", NULL },
   { "patches",     "Patches",                      "docs/chapters/10_patches.html", NULL },
-  { "examples",    "The example patches",          "docs/chapters/11_examples.html", "Look it up" },
+  { "examples",    "The example patches",          "docs/chapters/11_examples.html", "Reference" },
   { "glossary",    "Glossary",                     "docs/chapters/12_glossary.html", NULL },
   { "words",       "Word reference",               NULL, NULL },
   { "registers",   "Register reference",           NULL, NULL },
