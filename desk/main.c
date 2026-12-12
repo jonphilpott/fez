@@ -549,7 +549,11 @@ static int deck_event(const SDL_Event *ev, int w, int h) {
          so any that arrive are a pen reported that way, and skipping them left such pens dead. */
       if (ev->button.button != SDL_BUTTON_LEFT) return 1;
       if (ev->type == SDL_MOUSEBUTTONDOWN) {
-        if (ev->button.which == SDL_TOUCH_MOUSEID && SDL_GetTicks() - last_finger_ms < 300) return 1;   /* the finger's echo */
+        /* The echo is the finger's. SDL sends the click BEFORE the finger event, so look ahead in the queue as well as back. */
+        if (ev->button.which == SDL_TOUCH_MOUSEID) {
+          SDL_Event next;
+          if (SDL_GetTicks() - last_finger_ms < 300 || SDL_PeepEvents(&next, 1, SDL_PEEKEVENT, SDL_FINGERDOWN, SDL_FINGERDOWN) > 0) return 1;
+        }
         mouse_is_down = 1;
       } else if (!mouse_is_down) return 1;                     /* the echo's release (its press was skipped) */
       else mouse_is_down = 0;
