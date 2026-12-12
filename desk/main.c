@@ -983,6 +983,7 @@ int main(int argc, char **argv) {
     if (tablet_mode) touch_draw(&touch);
     Canvas whole = { pixels, pw, ph, 0, 0, pw, ph };         /* (on the tablet the desk has only the top of the picture) */
     gfx_mono_pass(&whole);
+    if (desk.setup.glow) gfx_phosphor(&whole);
     double draw_secs = (double)(SDL_GetPerformanceCounter() - draw_t0) / (double)SDL_GetPerformanceFrequency();
     {                                                        /* the lock just held, kept as the worst for CPU_PEAK_HOLD seconds */
       double held = (double)(lock_t1 - lock_t0) / (double)SDL_GetPerformanceFrequency();

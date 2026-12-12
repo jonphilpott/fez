@@ -106,6 +106,7 @@ typedef struct {
                                                 needs it; 0 for an Xbox-style pad). A checkbox in the handheld's Menu. */
   int switch_p3;                             /* 1: the handheld's slide switch sets pot MP4 and each flip fires pulser P3; 0 (the default): a flip
                                                 does nothing in FEZ. A checkbox in the handheld's Menu. */
+  int glow;                                  /* 1 = phosphor glow: trails and a soft halo (gfx_phosphor), by CPU, so off by default */
   int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */
   int scale;                                 /* the desktop's text scale at start: 0 = pick from the window size, else 1..4 */
   int layout;                                /* the desktop's layout at start: 0..DESK_LAYOUTS-1 (shown and saved as 1..5) */

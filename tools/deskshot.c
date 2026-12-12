@@ -47,6 +47,7 @@ int main(int argc, char **argv) {
   for (int l = 0; l < DESK_LAYOUTS; l++) {
     desk_draw(&desk);
     gfx_mono_pass(&desk.cv);
+    if (getenv("FEZ_GLOW")) gfx_phosphor(&desk.cv);   /* one frame: shows the halo, not the trail */
     static const char *names[] = { "layout1", "layout2", "layout3", "layout4", "layout5" };
     dump(prefix, names[l], px, w, h);
     desk_key(&desk, KEY_TAB, MOD_CTRL);                 /* next layout */

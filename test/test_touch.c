@@ -241,9 +241,10 @@ void test_touch(void) {
     CHECK(d.setup.mono != mono, "touch: Right changes the theme");
     d.setup.mono = mono;
     TAP(CTL_BUTTON, BTN_DOWN);
-    CHECK(d.setup_row == row + 3, "touch: setup skips the text size and layout rows");
+    TAP(CTL_BUTTON, BTN_DOWN);                                /* the glow row, then past the text size and layout rows */
+    CHECK(d.setup_row == row + 4, "touch: setup skips the text size and layout rows");
     TAP(CTL_BUTTON, BTN_R2);
-    CHECK(d.setup_row > row + 3, "touch: NEXT changes the setup tab");
+    CHECK(d.setup_row > row + 4, "touch: NEXT changes the setup tab");
     TAP(CTL_BUTTON, BTN_B);
     CHECK(!d.setup_open, "touch: B closes setup"); }
   touch_tick(&t);

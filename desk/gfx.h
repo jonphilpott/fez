@@ -38,4 +38,8 @@ extern int gfx_mono;
 extern const char *const GFX_MONO_NAMES[GFX_MONO_MODES];   /* "colour", "white", "amber", "green" */
 void gfx_mono_pass(Canvas *c);
 
+/* Phosphor glow (Setup.glow): run on the finished picture, after gfx_mono_pass. Each pixel fades over a few frames instead
+   of vanishing, so anything that moves leaves a short trail, and bright pixels bleed a little into their neighbours. */
+void gfx_phosphor(Canvas *c);
+
 #endif

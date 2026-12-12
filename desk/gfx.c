@@ -131,3 +131,94 @@ void gfx_mono_pass(Canvas *c) {
     c->px[i] = last_out;
   }
 }
+
+/* Phosphor glow, done on the CPU because the app draws into a pixel array and has no shader stage. (A real shader would
+   need OpenGL, which SDL's renderer does not give us, and would be a separate path for macOS, the Pi and the Brick: the
+   very dependency trouble this project avoids. The same blur done at a quarter size costs little here.) Two steps:
+   1) Persistence: a real phosphor keeps glowing after the beam has passed. We keep the last picture in `prev`, fade it
+      (PERSIST/256 a frame, about 60 percent: a tail of roughly a tenth of a second at 60 frames a second), and each
+      channel of the new picture is the brighter of the new pixel and the faded old one. `prev` holds this result.
+   2) Halo (bloom): shrink `prev` to a quarter of its width and height (each small pixel is the average of a 4x4 block),
+      blur that small picture, and stretch it back up smoothly. Blurring the small picture is cheap and, because each
+      small pixel covers 4 real ones, a three-pixel blur there spreads light about 12 real pixels. Then each pixel gets
+      the halo by a "screen" blend (self + halo * (1 - self)): a lit pixel, such as text, hardly changes, and the glow shows
+      in the dark around it, so the text keeps its contrast. The halo is read from `prev`, never from the picture being
+      changed, so it does not feed back into the next frame's trail.
+   The buffers are static and remade when the picture's size changes. */
+#define PERSIST 136                                      /* 154/256: about 40 percent lost a frame */
+#define HALO_SHRINK 2                                    /* the halo is worked out at 1/4 size in each direction */
+#define HALO_GAIN 1                                      /* the small picture is multiplied by this before blending (text is mostly dark between strokes, so it needs a lift) */
+
+/* One channel (sh = 0, 8 or 16) of the small picture, blurred along one direction: out = (a + 2*b + c) / 4 of the three
+   neighbours, the edges repeating themselves. `step` is 1 to blur across, `lw` to blur down. */
+static void halo_blur(const uint32_t *in, uint32_t *out, int lw, int lh, int across) {
+  for (int y = 0; y < lh; y++) for (int x = 0; x < lw; x++) {
+    int i = y * lw + x;
+    int a = across ? (x > 0 ? i - 1 : i) : (y > 0 ? i - lw : i);
+    int b = across ? (x < lw - 1 ? i + 1 : i) : (y < lh - 1 ? i + lw : i);
+    uint32_t o = 0;
+    for (int sh = 0; sh <= 16; sh += 8) o |= ((((in[a] >> sh) & 255) + 2 * ((in[i] >> sh) & 255) + ((in[b] >> sh) & 255)) / 4) << sh;
+    out[i] = o;
+  }
+}
+
+/* The smooth stretch-up: small pixel j is centred at real pixel 4j + 1.5, so real pixel x lies (x - 2) / 4 small pixels
+   along. This gives the small pixel on its left (clamped to the picture) and how far, in quarters, towards the next. */
+static void halo_at(int x, int n, int *j0, int *j1, int *frac) {
+  int t = x - 2 + HALO_SHRINK;                               /* shifted up so it is never negative before the divide */
+  *j0 = t / HALO_SHRINK - 1; *frac = t % HALO_SHRINK; *j1 = *j0 + 1;
+  if (*j0 < 0) *j0 = 0;
+  if (*j1 > n - 1) *j1 = n - 1;
+  if (*j0 > n - 1) *j0 = n - 1;
+}
+
+void gfx_phosphor(Canvas *c) {
+  static uint32_t *prev, *lo, *tmp; static int pw, ph;
+  int w = c->w, h = c->h, lw = (w + HALO_SHRINK - 1) / HALO_SHRINK, lh = (h + HALO_SHRINK - 1) / HALO_SHRINK;
+  if (w != pw || h != ph) {
+    free(prev); free(lo); free(tmp);
+    prev = calloc((size_t)w * (size_t)h, sizeof *prev);
+    lo = calloc((size_t)lw * (size_t)lh, sizeof *lo); tmp = calloc((size_t)lw * (size_t)lh, sizeof *tmp);
+    pw = w; ph = h;
+  }
+  if (!prev || !lo || !tmp) return;
+  /* 1) persistence */
+  for (int i = 0; i < w * h; i++) {
+    uint32_t cur = c->px[i], old = prev[i], out = 0xff000000u;
+    for (int sh = 0; sh <= 16; sh += 8) {                    /* blue, green, red */
+      uint32_t a = (cur >> sh) & 255, b = (((old >> sh) & 255) * PERSIST) >> 8;
+      out |= (a > b ? a : b) << sh;
+    }
+    prev[i] = out;
+  }
+  /* 2) halo: average each 4x4 block into the small picture... */
+  for (int ly = 0; ly < lh; ly++) for (int lx = 0; lx < lw; lx++) {
+    uint32_t sum[3] = { 0, 0, 0 }, n = 0;
+    for (int y = ly * HALO_SHRINK; y < (ly + 1) * HALO_SHRINK && y < h; y++)
+      for (int x = lx * HALO_SHRINK; x < (lx + 1) * HALO_SHRINK && x < w; x++, n++)
+        for (int k = 0; k < 3; k++) sum[k] += (prev[y * w + x] >> (8 * k)) & 255;
+    uint32_t o = 0;
+    for (int k = 0; k < 3; k++) o |= (sum[k] / n) << (8 * k);
+    lo[ly * lw + lx] = o;
+  }
+  /* ... blur it three times each way (a bigger spread than one pass, still smooth) ... */
+  for (int pass = 0; pass < 3; pass++) { halo_blur(lo, tmp, lw, lh, 1); halo_blur(tmp, lo, lw, lh, 0); }
+  /* ... and blend the stretched-up result over every pixel. */
+  for (int y = 0; y < h; y++) {
+    int y0, y1, fy; halo_at(y, lh, &y0, &y1, &fy);
+    for (int x = 0; x < w; x++) {
+      int x0, x1, fx; halo_at(x, lw, &x0, &x1, &fx);
+      uint32_t out = 0xff000000u;
+      for (int sh = 0; sh <= 16; sh += 8) {
+        /* bilinear: blend left/right on both rows, then the rows; weights are in quarters, so divide by 16 at the end */
+        uint32_t top = ((lo[y0 * lw + x0] >> sh) & 255) * (HALO_SHRINK - fx) + ((lo[y0 * lw + x1] >> sh) & 255) * fx;
+        uint32_t bot = ((lo[y1 * lw + x0] >> sh) & 255) * (HALO_SHRINK - fx) + ((lo[y1 * lw + x1] >> sh) & 255) * fx;
+        uint32_t halo = (top * (HALO_SHRINK - fy) + bot * fy) * HALO_GAIN / (HALO_SHRINK * HALO_SHRINK);
+        if (halo > 255) halo = 255;
+        uint32_t self = (prev[y * w + x] >> sh) & 255;
+        out |= (self + halo * (255 - self) / 255) << sh;       /* "screen" blend */
+      }
+      c->px[y * w + x] = out;
+    }
+  }
+}
