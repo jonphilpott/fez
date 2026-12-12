@@ -29,6 +29,7 @@ static const Setting TAPE[] = {
   { "SOURCE",  REG_BWSRC, 0, 3, 1, 1 },          /* BWSRC */
   { "IN",      REG_BIN, 0, 32767, 512, 4096 }, /* BIN */
   { "FEEDBACK",REG_BWFB, 0, 32767, 512, 4096 }, /* BWFB */
+  { "KEEP",    REG_BWKP, 0, 32767, 512, 4096 }, /* BWKP */
   { "WINDOW",  REG_GWIN, 0, 32767, 512, 4096 }, /* GWIN */
   { "ONE-SHOT",REG_BWLEN, 1, 32767, 512, 4096 }, /* BWLEN */
   { "TO FX",   REG_MIXBF, 0, 32767, 512, 4096 }, /* MIXBF: the mixer's own registers, here so the tape's level is at hand */

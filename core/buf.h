@@ -15,6 +15,7 @@ typedef struct {
   int mode;            /* 0 frozen, 1 running, 2 one-shot */
   double fb;           /* feedback from the voices back into the write head, 0..1 */
   double bin;          /* record level, 0..1 */
+  double keep;         /* how much of the old tape under the head survives a write (BWKP), 0..1 */
   int ms;              /* buffer length in milliseconds */
   int bwlen;           /* one-shot length, 1..32767 (fraction of the buffer) */
   double win;          /* grain window: 0 rectangular .. 1 Hann */

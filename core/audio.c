@@ -244,6 +244,7 @@ static void service_events(FezSynth *s) {
   c.mode = s->mem[REG_BWMODE];
   c.fb = s->eff[REG_BWFB] / 32767.0;
   c.bin = s->mem[REG_BIN] / 32767.0;
+  c.keep = s->eff[REG_BWKP] / 32767.0;
   c.ms = s->mem[REG_BUFMS];
   c.bwlen = s->mem[REG_BWLEN];
   c.win = s->mem[REG_GWIN] / 32767.0;

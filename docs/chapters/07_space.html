@@ -7,7 +7,7 @@
 <tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
 <tr><td>DLY</td><td><code>DLYTIME</code>, <code>DLYFB</code>, <code>DLYMIX</code>, <code>DLYIN</code>, <code>DLYLP</code>, <code>DLYWOB</code>, <code>DLYNZ</code>, <code>DLYFRZ</code></td><td>the tape delay</td></tr>
 <tr><td>SPR</td><td><code>SPRMIX</code>, <code>SPRDEC</code>, <code>SPRWID</code>, <code>SPRTONE</code>, <code>SPRTYPE</code></td><td>the spring reverb, and Fezverb</td></tr>
-<tr><td>BW and BUF</td><td><code>BUFMS</code>, <code>BIN</code>, <code>BWMODE</code>, <code>BWSRC</code>, <code>BWFB</code>, <code>BWLEN</code>, <code>BWTRIG</code>, <code>BWPOS</code>, <code>BWSTAT</code></td><td>the buffer's length and its write head: what it records and how</td></tr>
+<tr><td>BW and BUF</td><td><code>BUFMS</code>, <code>BIN</code>, <code>BWMODE</code>, <code>BWSRC</code>, <code>BWFB</code>, <code>BWKP</code>, <code>BWLEN</code>, <code>BWTRIG</code>, <code>BWPOS</code>, <code>BWSTAT</code></td><td>the buffer's length and its write head: what it records and how</td></tr>
 <tr><td>G, with a voice number</td><td><code>GPOS0</code>, <code>GRATE0</code>, <code>GLEN0</code>, <code>GLVL0</code>, <code>GFLG0</code>, and the same for voices 1 to 7</td><td>each of the eight read voices</td></tr>
 <tr><td>G, for all voices</td><td><code>GTRIG</code>, <code>GSTOP</code>, <code>GWIN</code>, <code>GRPUL</code></td><td>starting and stopping grains, and their fade</td></tr>
 <tr><td>MIXB</td><td><code>MIXBF</code>, <code>MIXBP</code></td><td>where the buffer's playback goes</td></tr>
@@ -72,6 +72,7 @@
   <li><code>BWSRC</code>: what the head hears. 0, the default, is the voice after the gate, exactly as you hear it. 1 is the raw complex oscillator: after the wavefolder but before <code>MIXCX</code> and the gate, so a steady tone with no envelope. 2 is the mod voice after its ladder filter, before its level <code>MDLVL</code>. 3 is the mixer's sum (the complex oscillator, mod oscillator and noise at their <code>MIXCX</code>, <code>MIXMD</code> and <code>MIXNZ</code> levels), before the gate. Sources 1 and 2 are taken before the levels you hear, so <code>MIXCX</code> 0 or <code>MDLVL</code> 0 silences that sound in your ears but not on the tape; with <code>MIXBF</code> up you hear only the buffer's playback. To record a sound shaped by the gate, use 0.</li>
   <li><code>BIN</code>: the record level.</li>
   <li><code>BWFB</code>: feedback from the read voices back into the head, so that sounds keep going round. It is soft clipped, so 100 percent is safe.</li>
+  <li><code>BWKP</code>: keep, how much of the old tape under the head survives a write. 0, the default, overwrites it as always. Halfway, each write is an even mix of the new sound and the old, so a take fades into what was there. At full, the head writes back what it finds and the tape does not change. Unlike <code>BWFB</code>, which feeds back what the read voices play, wherever they are, keep looks only at the spot being written.</li>
   <li>A <b>one-shot</b> records once from wherever the head is, for the length <code>BWLEN</code> (a proportion of the buffer, full by default), writing over what was there; anything past that length is kept, so takes can be layered. Write any non-zero number to <code>BWTRIG</code> to start one.</li>
 </ul>
 

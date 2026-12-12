@@ -133,6 +133,29 @@ void test_audio(void) {
     fez_render_stereo(&s, buf, 480);
     CHECK(b->state == 1 && fez_reg_read(&s, REG_BWSTAT) == 1, "1 BWMODE ! after a one-shot starts the head again"); }
 
+  /* BWKP (keep) crossfades the write between the new sound and the old tape under the head: 0 overwrites, full leaves the
+     tape exactly as it was (even loud samples: the clip is not applied to the old part) */
+  { static float buf[2 * 4800], a[4800];
+    fez_init(&s, 1); fez_load_blank(&s);
+    fez_reg_write(&s, REG_BUFMS, 100); fez_reg_write(&s, REG_BWSRC, 1);
+    for (int i = 0; i < 4; i++) fez_render_stereo(&s, buf, 4800);                          /* the tape holds a drone */
+    fez_reg_write(&s, REG_BWMODE, 0);                                                      /* freeze the head, and look at the tape */
+    fez_render_stereo(&s, buf, 480);
+    const BufEngine *e = &s.audio.buf;
+    for (int i = 0; i < e->len && i < 4800; i++) a[i] = e->buf[i];
+    fez_reg_write(&s, REG_BWKP, 32767); fez_reg_write(&s, REG_BIN, 0);                     /* full keep; the new sound is silence */
+    fez_reg_write(&s, REG_BWMODE, 1);
+    for (int i = 0; i < 4; i++) fez_render_stereo(&s, buf, 4800);
+    int same = 1;
+    for (int i = 0; i < e->len && i < 4800; i++) same &= e->buf[i] == a[i];
+    CHECK(same, "BWKP at full leaves the tape exactly as it was");
+    fez_reg_write(&s, REG_BWKP, 0);                                                        /* no keep: the silence overwrites */
+    for (int i = 0; i < 4; i++) fez_render_stereo(&s, buf, 4800);
+    int silent = 1;
+    for (int i = 0; i < e->len; i++) silent &= e->buf[i] == 0;
+    CHECK(silent, "BWKP at 0 overwrites the tape (silence in, silence out)");
+  }
+
   /* MDTRACK: off, MDPITCH is the mod oscillator's own pitch; on, an interval above PITCH (C4 none, G4 a fifth) */
   { static float buf[2 * 4800];
     fez_init(&s, 1); fez_load_blank(&s);

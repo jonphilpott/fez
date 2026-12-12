@@ -168,12 +168,16 @@ double buf_process(BufEngine *e, double x) {
   if (e->state != 0) {                                         /* the head writes unless frozen */
     /* The DC blocker sits on the feedback alone: round the loop an offset could otherwise grow until the soft clip below
        pins it, the tape full of -1s. The input is written untouched, so a recording is exact. */
-    double w = x * c->bin + dc_block(&e->dc, sum) * c->fb;
+    double w = x * c->bin + dc_block(&e->dc, sum) * c->fb;     /* what is to be written */
     /* Soft clip every write: above 0.8 the signal bends toward 1.0. Feedback is not only BWFB: the buffer can also loop
        back to itself through the gate (MIXBP into the gate, and BWSRC 0 taking the gate's output), so the clip must not
        depend on BWFB. Without it that loop grows to infinity, and then NaN, which sticks in the filters. */
     double a = fabs(w);
     if (a > 0.8) w = (w < 0 ? -1 : 1) * (0.8 + 0.2 * fez_tanh((a - 0.8) * 5.0));
+    /* KEEP (BWKP): crossfade from the new sound to what the tape already holds under the head, 0 = all new (an overwrite),
+       1 = all old (the tape is left as it was). The blend comes AFTER the clip on purpose: the old sample was clipped when
+       it was written, and clipping it again would wear loud samples down a little on every pass, even at full keep. */
+    if (c->keep > 0) w += (e->buf[e->wp] - w) * c->keep;
     e->buf[e->wp] = (float)w;
     if (e->state == 2 && --e->rec_left <= 0) e->state = 0;
   }
