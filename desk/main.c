@@ -521,6 +521,12 @@ static void picture_pos(const SDL_Event *ev, int w, int h, int *x, int *y) {
   }
 }
 
+/* When a finger last touched the screen. A touch can reach us twice, as a finger and as a mouse click SDL marks as made by
+   touch; pressing twice makes PAGE open and shut at once. A click so marked is skipped while fingers are about (0.3 s),
+   which leaves a stylus, that sends only the click, working. */
+static Uint32 last_finger_ms;
+static int mouse_is_down;       /* the mouse (or stylus) went down on the deck and has not come up */
+
 #define MOUSE_FINGER -1        /* the mouse's finger number (SDL's finger ids are not negative in practice) */
 
 /* Returns 1 if the event was a finger's or the mouse's (or one that ends them). FEZ_TOUCH_LOG=1 prints each. */
@@ -533,6 +539,7 @@ static int deck_event(const SDL_Event *ev, int w, int h) {
         if (getenv("FEZ_TOUCH_LOG") && ev->type == SDL_FINGERDOWN) fprintf(stderr, "ignored a finger: its device is not a touch screen\n");
         return 1;
       }
+      last_finger_ms = SDL_GetTicks();
       id = (long long)ev->tfinger.fingerId;
       what = ev->type == SDL_FINGERDOWN ? "down" : ev->type == SDL_FINGERUP ? "up" : "move";
       break;
@@ -541,10 +548,15 @@ static int deck_event(const SDL_Event *ev, int w, int h) {
          (SDL_TOUCH_MOUSEID) are no longer skipped: the hint set in main() already stops a real touch becoming a click,
          so any that arrive are a pen reported that way, and skipping them left such pens dead. */
       if (ev->button.button != SDL_BUTTON_LEFT) return 1;
+      if (ev->type == SDL_MOUSEBUTTONDOWN) {
+        if (ev->button.which == SDL_TOUCH_MOUSEID && SDL_GetTicks() - last_finger_ms < 300) return 1;   /* the finger's echo */
+        mouse_is_down = 1;
+      } else if (!mouse_is_down) return 1;                     /* the echo's release (its press was skipped) */
+      else mouse_is_down = 0;
       id = MOUSE_FINGER; what = ev->type == SDL_MOUSEBUTTONDOWN ? "down" : "up";
       break;
     case SDL_MOUSEMOTION:
-      if (!(ev->motion.state & SDL_BUTTON_LMASK)) return 1;           /* moving with no button down is hovering */
+      if (!(ev->motion.state & SDL_BUTTON_LMASK) || !mouse_is_down) return 1;   /* hovering, or an echo of a finger */
       id = MOUSE_FINGER; what = "move";
       break;
     case SDL_WINDOWEVENT:
