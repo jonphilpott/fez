@@ -810,6 +810,20 @@ const PatchDef PATCH_TABLE[] = {
     {30,36653,0,4}, {3904,15291,1},
     29696
   },
+  {
+    "Random Tone",
+    "A new random voice every two seconds. Pulser 1 (60 a minute) runs block 0, which writes a random value into each of eight voice registers, one after another, by looping over a counter in S0 and reading the register list from the FOLD address up, then randomises DRIVE too. Pulser 0 (120 a minute) runs block 1: it plays a random degree of colour 12 over C3, opens the gate, and re-sets the echo, the Fezverb, a low drone on the mod voice and a random mod cutoff.",
+    "Every note has a different timbre, some bright, some dull, some fat with drive, over a low drone and a smeared echo.",
+    { {REG_PITCH,13563}, {REG_CUTOFF,7952}, {REG_ATK,23346}, {REG_REL,23874}, {REG_LFORATE,29675}, {REG_LFOWAVE,16991}, {REG_FMAMT,6257}, {REG_CXWAVE,26007}, {REG_CXBLEND,11851}, {REG_CV1,32767}, {REG_DRIVE,27667}, {REG_MDPITCH,9216}, {REG_MDWAVE,30000}, {REG_MDCUT,12694}, {REG_MDLVL,18000}, {REG_DLYTIME,2048}, {REG_DLYFB,16384}, {REG_DLYMIX,16384}, {REG_DLYLP,32767}, {REG_SPRMIX,16384}, {REG_SPRDEC,32767}, {REG_SPRTYPE,32767}, {REG_S1,102}, {REG_S2,32767}, {REG_S4,32767}, {REG_S9,32767}, {REG_BP0,2}, {REG_BP1,1} },
+    { "\\ loop to write random values to all the voice parameters.\n8 S0 !\n1 L\nS0 @ DUP 2 JZ\nFOLD + \n32767 RND SWAP !\nS0 DEC 1 JMP\n2 L\n\\ tweak the mix drive too\n32767 RND DRIVE !\nDROP",
+      "10 RND 12 COLOUR C3 + PITCH !\n1 GATE !\n\\ setup delays.\n32767 SPRTYPE !\n16384 DUP DUP DUP SPRMIX ! DLYMIX ! DLYFB ! 3 SHR DLYTIME !\n\\ drone voice\nC2 MDPITCH !\n18000 MDLVL !\n30000 MDWAVE !\n2000 12000 RND + MDCUT !",
+      "", "", "", "", "", "", "", "", "", "", "", "", "", "" },
+    { {1,120,1}, {1,60,0}, {0,120,0}, {0,120,0} },
+    0, { { 0 } },
+    0, { 0 },
+    {30,10836,0,4}, {8000,15291,4},
+    16384
+  },
 };
 const int PATCH_COUNT = (int)(sizeof PATCH_TABLE / sizeof PATCH_TABLE[0]);   /* counted by the compiler, so a new patch cannot leave it stale */
 
