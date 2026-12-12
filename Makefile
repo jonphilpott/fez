@@ -33,6 +33,10 @@ TESTS := $(wildcard test/*.c)
 render: $(CORE) tools/render.c core/*.h
 	$(CC) $(CFLAGS) -Icore $(CORE) tools/render.c -o $@ -lm
 
+# Runs a patch with no sound card and writes the synth's state as a Lua table (see tools/dump.c): ./dump PATCH [SECONDS [OUT.lua [SNAPSHOTS]]]
+dump: $(CORE) tools/dump.c core/*.h
+	$(CC) $(CFLAGS) -Icore $(CORE) tools/dump.c -o $@ -lm
+
 # the tests also build the UI code (everything in desk/ except the SDL shell), to test the handheld controls
 test_core: $(CORE) $(DESK) $(TESTS) core/*.h desk/*.h test/test.h
 	$(CC) $(CFLAGS) -Icore -Idesk -Itest $(CORE) $(UI) $(TESTS) -o $@ -lm
@@ -90,7 +94,7 @@ uninstall-lib:
 	rm -rf $(DESTDIR)$(PREFIX)/lib/libfez.a $(DESTDIR)$(PREFIX)/lib/pkgconfig/fez.pc $(DESTDIR)$(PREFIX)/include/fez
 
 clean:
-	rm -rf fez fez_mac demo deskshot padshot tabshot test_core render tools/manual_gen dist *.dSYM *.ppm obj libfez.a
+	rm -rf fez fez_mac demo deskshot padshot tabshot test_core render dump tools/manual_gen dist *.dSYM *.ppm obj libfez.a
 
 # Cross-build for the TrimUI Brick: run inside the toolchain container (brick/build.sh does that). The container's environment
 # supplies CC (an aarch64 compiler) and pkg-config pointing at the Brick's own SDL2. Output goes to dist/, so it never overwrites
