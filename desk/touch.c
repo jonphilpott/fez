@@ -353,7 +353,7 @@ const char *touch_label(const Touch *t, const TouchCtl *c) {
     case CTL_OCTAVE:  { static const char *const O[5] = { "OCTAVE 1", "OCTAVE 2", "OCTAVE 3", "OCTAVE 4", "OCTAVE 5" }; return O[c->arg - 1]; }
     case CTL_NOTE:    return wordpick_list_word(&t->pad->pick, PT_NOTES, (t->octave - 1) * 12 + c->arg);
     case CTL_PRESET:  return wordpick_preset(c->arg);
-    case CTL_KEY:     { static const char *const K[12] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "RUB OUT", "PUT IN" }; return K[c->arg]; }
+    case CTL_KEY:     { static const char *const K[12] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "DEL", "PUT IN" }; return K[c->arg]; }
     case CTL_NUMBER:  { static char b[8]; if (!t->keyed) return ""; snprintf(b, sizeof b, "%d", t->number); return b; }
     case CTL_SHIFT:   return "SELECT\n(hold)";
     case CTL_NEWLINE: return "NEW LINE";

@@ -537,12 +537,14 @@ static int deck_event(const SDL_Event *ev, int w, int h) {
       what = ev->type == SDL_FINGERDOWN ? "down" : ev->type == SDL_FINGERUP ? "up" : "move";
       break;
     case SDL_MOUSEBUTTONDOWN: case SDL_MOUSEBUTTONUP:
-      /* SDL also sends a touch as a mouse click; the finger event has dealt with it */
-      if (ev->button.which == SDL_TOUCH_MOUSEID || ev->button.button != SDL_BUTTON_LEFT) return 1;
+      /* A stylus (or anything else SDL reports as a mouse) presses like a finger. Clicks SDL marks as made by touch
+         (SDL_TOUCH_MOUSEID) are no longer skipped: the hint set in main() already stops a real touch becoming a click,
+         so any that arrive are a pen reported that way, and skipping them left such pens dead. */
+      if (ev->button.button != SDL_BUTTON_LEFT) return 1;
       id = MOUSE_FINGER; what = ev->type == SDL_MOUSEBUTTONDOWN ? "down" : "up";
       break;
     case SDL_MOUSEMOTION:
-      if (ev->motion.which == SDL_TOUCH_MOUSEID || !(ev->motion.state & SDL_BUTTON_LMASK)) return 1;
+      if (!(ev->motion.state & SDL_BUTTON_LMASK)) return 1;           /* moving with no button down is hovering */
       id = MOUSE_FINGER; what = "move";
       break;
     case SDL_WINDOWEVENT:

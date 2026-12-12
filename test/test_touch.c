@@ -170,7 +170,7 @@ void test_touch(void) {
   TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9);
   CHECK(t.number == 32767, "touch: a keyed number stops at 32767");
   TAP(CTL_KEY, 9); TAP(CTL_KEY, KEY_RUB);
-  CHECK(t.number == 3276, "touch: one RUB OUT takes off a digit, however many keys went past 32767");
+  CHECK(t.number == 3276, "touch: one DEL takes off a digit, however many keys went past 32767");
   TAP(CTL_KEY, KEY_RUB); TAP(CTL_KEY, KEY_RUB); TAP(CTL_KEY, KEY_RUB); TAP(CTL_KEY, KEY_RUB);
   CHECK(!t.keyed && t.number == 0, "touch: rubbed out to nothing");
   TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9); TAP(CTL_KEY, 9);
