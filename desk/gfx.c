@@ -145,7 +145,7 @@ void gfx_mono_pass(Canvas *c) {
       in the dark around it, so the text keeps its contrast. The halo is read from `prev`, never from the picture being
       changed, so it does not feed back into the next frame's trail.
    The buffers are static and remade when the picture's size changes. */
-#define PERSIST 136                                      /* 136/256: about 47 percent lost a frame */
+#define PERSIST 154
 #define HALO_SHRINK 2                                    /* the halo is worked out at 1/HALO_SHRINK size in each direction */
 #define HALO_GAIN 1                                      /* the small picture is multiplied by this before blending (text is mostly dark between strokes, so it needs a lift) */
 
