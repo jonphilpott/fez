@@ -393,7 +393,7 @@ table.keys.words th { color: var(--cyn); }
 </section>
 <section class="chapter" id="language">
 <h2 id="language-h"><span class="num">04</span><svg class="px" style="--w:71" viewBox="0 0 71 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h1v1h-1zM24 2h1v1h-1zM24 3h1v1h-1zM24 4h1v1h-1zM24 5h1v1h-1zM24 6h4v1h-4zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h4v1h-4zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h1v1h-1zM39 1h1v1h-1zM36 2h2v1h-2zM39 2h1v1h-1zM36 3h2v1h-2zM39 3h1v1h-1zM36 4h1v1h-1zM38 4h2v1h-2zM36 5h1v1h-1zM38 5h2v1h-2zM36 6h1v1h-1zM39 6h1v1h-1zM43 1h2v1h-2zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM42 4h1v1h-1zM44 4h2v1h-2zM42 5h1v1h-1zM45 5h1v1h-1zM43 6h2v1h-2zM48 1h1v1h-1zM51 1h1v1h-1zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM49 6h2v1h-2zM55 1h2v1h-2zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h4v1h-4zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM61 1h2v1h-2zM60 2h1v1h-1zM63 2h1v1h-1zM60 3h1v1h-1zM60 4h1v1h-1zM62 4h2v1h-2zM60 5h1v1h-1zM63 5h1v1h-1zM61 6h2v1h-2zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h4v1h-4z"/></svg><span class="sr">The language</span></h2>
-<p>The language is small: 51 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
+<p>The language is small: 52 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
 
 <p>This chapter uses three families of registers, all kept for blocks' own use.</p>
 <table class="regs fam">
@@ -541,6 +541,16 @@ table.keys.words th { color: var(--cyn); }
 <span class="reg">S0</span> <span class="op">@</span> <span class="num">4</span> <span class="op">&lt;</span> <span class="num">1</span> <span class="op">JNZ</span>         <span class="cmt">\ if S0 is below 4, go back to label 1</span></code></pre>
 
 <p>The comparison <code>4 &lt;</code> leaves 1 for true or 0 for false, which is the flag that <code>JNZ</code> tests. After this runs, S0 holds 4.</p>
+
+<p>Counting down is common enough to have a word of its own. <code>DJNZ</code> (the name is from an old chip: "decrement, jump if not zero") takes 1 from a register and jumps to a label while the register is still above 0. Its stack picture is <span class="stack">( addr n -- )</span>: the register, then the label.</p>
+
+<pre class="fez"><code><span class="num">3</span> <span class="reg">S0</span> <span class="op">!</span>                 <span class="cmt">\ the loop runs 3 times</span>
+<span class="num">0</span> <span class="reg">S1</span> <span class="op">!</span>
+<span class="num">1</span> <span class="op">L</span>                    <span class="cmt">\ label 1: the top of the loop</span>
+<span class="reg">S1</span> <span class="op">INC</span>                 <span class="cmt">\ the body: count the passes</span>
+<span class="reg">S0</span> <span class="num">1</span> <span class="op">DJNZ</span>              <span class="cmt">\ take 1 from S0; if it is still above 0, go back to label 1</span></code></pre>
+
+<p>After this runs, S1 holds 3. A counter that starts at 0 or below does not jump, so the body runs once and the loop stops, rather than counting down through the negative numbers.</p>
 
 <p>To choose between two numbers, use <code>?</code>: <span class="stack">( a b flag -- a or b )</span> leaves b if the flag is not zero and a if it is. And <code>SKIP</code> takes a flag and, if it is 0, skips the very next token.</p>
 
@@ -2042,7 +2052,7 @@ block 2
   <dd>How much of a source a route adds. 32767 adds the whole source, 16384 half, and a negative weight turns the source upside down. See <a href="#matrix">the matrix</a>.</dd>
 
   <dt>Word</dt>
-  <dd>One of the language's 51 commands, such as <code>DUP</code>, <code>+</code> or <code>ROUTE</code>. Each is listed with its stack picture in <a href="#words">the word reference</a>.</dd>
+  <dd>One of the language's 52 commands, such as <code>DUP</code>, <code>+</code> or <code>ROUTE</code>. Each is listed with its stack picture in <a href="#words">the word reference</a>.</dd>
 
   <dt>Write head</dt>
   <dd>The point in the buffer where new sound is recorded. When it reaches the end it wraps round and records over the oldest sound. See <a href="#buffer">the buffer</a>.</dd>
@@ -2102,6 +2112,7 @@ block 2
 <div class="ref ref-row" id="w-BSET"><span class="name">BSET</span><span class="stack">( n addr -- )</span><p>Set bit n of a register to 1 and leave the other bits alone: 2 SQEN BSET turns step 2 on. Bits count from 0 to 15; only the low four bits of n count.</p></div>
 <div class="ref ref-row" id="w-BCLR"><span class="name">BCLR</span><span class="stack">( n addr -- )</span><p>Clear bit n of a register to 0 and leave the other bits alone: 2 SQEN BCLR turns step 2 off.</p></div>
 <div class="ref ref-row" id="w-BFLP"><span class="name">BFLP</span><span class="stack">( n addr -- )</span><p>Flip bit n of a register, 0 to 1 or 1 to 0: 0 BP3 BFLP puts block 3 on pulser 0, or takes it off.</p></div>
+<div class="ref ref-row" id="w-DJNZ"><span class="name">DJNZ</span><span class="stack">( addr n -- )</span><p>Take 1 from a register, then jump to label n if it is still above 0, so a loop that counts down closes in one word: 5 S0 ! 1 L (body) S0 1 DJNZ runs the body 5 times. A register that starts at 0 or below does not jump, so the loop runs once and stops. (The name is the Z80 chip's: decrement, jump if not zero.)</p></div>
 </section>
 <section class="chapter" id="registers">
 <h2 id="registers-h"><span class="num">15</span><svg class="px" style="--w:107" viewBox="0 0 107 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM6 1h4v1h-4zM6 2h1v1h-1zM6 3h3v1h-3zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM12 4h1v1h-1zM14 4h2v1h-2zM12 5h1v1h-1zM15 5h1v1h-1zM13 6h2v1h-2zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM19 6h3v1h-3zM25 1h2v1h-2zM24 2h1v1h-1zM27 2h1v1h-1zM25 3h1v1h-1zM26 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM25 6h2v1h-2zM31 1h3v1h-3zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1zM32 5h1v1h-1zM32 6h1v1h-1zM36 1h4v1h-4zM36 2h1v1h-1zM36 3h3v1h-3zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4zM42 1h3v1h-3zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM42 4h3v1h-3zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h1v1h-1zM45 6h1v1h-1zM54 1h3v1h-3zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h3v1h-3zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM60 1h4v1h-4zM60 2h1v1h-1zM60 3h3v1h-3zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h1v1h-1zM72 1h4v1h-4zM72 2h1v1h-1zM72 3h3v1h-3zM72 4h1v1h-1zM72 5h1v1h-1zM72 6h4v1h-4zM78 1h3v1h-3zM78 2h1v1h-1zM81 2h1v1h-1zM78 3h1v1h-1zM81 3h1v1h-1zM78 4h3v1h-3zM78 5h1v1h-1zM81 5h1v1h-1zM78 6h1v1h-1zM81 6h1v1h-1zM84 1h4v1h-4zM84 2h1v1h-1zM84 3h3v1h-3zM84 4h1v1h-1zM84 5h1v1h-1zM84 6h4v1h-4zM90 1h1v1h-1zM93 1h1v1h-1zM90 2h2v1h-2zM93 2h1v1h-1zM90 3h2v1h-2zM93 3h1v1h-1zM90 4h1v1h-1zM92 4h2v1h-2zM90 5h1v1h-1zM92 5h2v1h-2zM90 6h1v1h-1zM93 6h1v1h-1zM97 1h2v1h-2zM96 2h1v1h-1zM99 2h1v1h-1zM96 3h1v1h-1zM96 4h1v1h-1zM96 5h1v1h-1zM99 5h1v1h-1zM97 6h2v1h-2zM102 1h4v1h-4zM102 2h1v1h-1zM102 3h3v1h-3zM102 4h1v1h-1zM102 5h1v1h-1zM102 6h4v1h-4z"/></svg><span class="sr">Register reference</span></h2>

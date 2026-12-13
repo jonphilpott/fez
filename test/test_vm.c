@@ -193,6 +193,12 @@ void test_vm(void) {
   CHECK(run_and_read("0x1234 16 ROR S0 !", REG_S0) == 0x1234, "ROL and ROR use the low four bits of n: 16 is 0");
   CHECK(run_and_read("0x1234 5 ROL 5 ROR S0 !", REG_S0) == 0x1234, "ROR undoes ROL");
   CHECK(run_and_read("0x1234 3 ROL S1 ! 0x1234 13 ROR S0 !", REG_S0) == run_and_read("0x1234 3 ROL S0 !", REG_S0), "ROL n is ROR 16-n");
+  /* DJNZ: ( addr n -- ) takes 1 from the register and jumps to label n while it is still above 0 */
+  CHECK(run_and_read("5 S0 ! 0 S1 ! 1 L S1 INC S0 1 DJNZ S1 @ S0 !", REG_S0) == 5, "DJNZ: a loop from 5 runs its body 5 times");
+  CHECK(run_and_read("0 S0 ! 0 S1 ! 1 L S1 INC S0 1 DJNZ S1 @ S0 !", REG_S0) == 1, "DJNZ: a counter at 0 runs the body once and stops (no 32000-pass trap)");
+  CHECK(run_and_read("3 NEG S0 ! 0 S1 ! 1 L S1 INC S0 1 DJNZ S1 @ S0 !", REG_S0) == 1, "DJNZ: a negative counter runs the body once and stops");
+  CHECK(run_and_read("0 CUTOFF ! 0 S1 ! 1 L S1 INC CUTOFF 1 DJNZ S1 @ S0 !", REG_S0) == 1, "DJNZ: a register that cannot go below 0 stops there");
+  CHECK(run_and_read("1 S0 ! 0 S1 ! 1 L S1 INC S0 2 DJNZ S1 @ S0 !", REG_S0) == 1, "DJNZ: no jump at 0, so an unused label is no fault");
   /* BSET, BCLR, BFLP: one bit of a register, the rest untouched, bit 15 included */
   CHECK(run_and_read("5 S0 ! 1 S0 BSET", REG_S0) == 7, "BSET sets one bit");
   CHECK(run_and_read("7 S0 ! 1 S0 BCLR", REG_S0) == 5, "BCLR clears one bit");

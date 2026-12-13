@@ -13,7 +13,7 @@ const char *const OP_NAMES[OP_COUNT] = {
   "DUP", "DROP", "SWAP", "OVER", "ROT", "+", "-", "*", "F*", "/", "*/", "NEG", "ABS", "MIN",
   "MAX", "MOD", "AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<", "@", "!",
   "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD", "TRIG", "ROUTE", "RND", "ST", "HZ",
-  "COLOUR", "?", "SCALE", "P", "INC", "DEC", "BSET", "BCLR", "BFLP"
+  "COLOUR", "?", "SCALE", "P", "INC", "DEC", "BSET", "BCLR", "BFLP", "DJNZ"
 };
 
 /* ---------------------------------------------------------------- small integer helpers */
@@ -291,6 +291,15 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
         POP(a);
         x = vm->host.read(vm->host.ctx, a, b, vm->fault);
         if (*vm->fault == f0) vm->host.write(vm->host.ctx, a, sat(x + (op == OP_INC ? 1 : -1)), b, vm->fault);   /* no write if the read failed */
+        break;
+      }
+      case OP_DJNZ: {                                 /* ( addr n -- ): DEC the register, then jump to label n while it is above 0 */
+        POP(a); POP(d);                               /* a = the label, d = the register's address */
+        x = vm->host.read(vm->host.ctx, d, b, vm->fault);
+        if (*vm->fault != f0) break;                  /* a failed read: no write and no jump */
+        vm->host.write(vm->host.ctx, d, sat(x - 1), b, vm->fault);
+        x = vm->host.read(vm->host.ctx, d, b, vm->fault);   /* read it back: the register's own limits may have changed it */
+        if (*vm->fault == f0 && x > 0) { if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL); ip = c->labels[a]; }
         break;
       }
       case OP_BSET:                                   /* ( n addr -- ): set, clear or flip bit n of a register */

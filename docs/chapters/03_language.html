@@ -1,4 +1,4 @@
-<p>The language is small: 51 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
+<p>The language is small: 52 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
 
 <p>This chapter uses three families of registers, all kept for blocks' own use.</p>
 <table class="regs fam">
@@ -146,6 +146,16 @@ S0 @ 1 + S0 !          \ add one
 S0 @ 4 < 1 JNZ         \ if S0 is below 4, go back to label 1</pre>
 
 <p>The comparison <code>4 &lt;</code> leaves 1 for true or 0 for false, which is the flag that <code>JNZ</code> tests. After this runs, S0 holds 4.</p>
+
+<p>Counting down is common enough to have a word of its own. <code>DJNZ</code> (the name is from an old chip: "decrement, jump if not zero") takes 1 from a register and jumps to a label while the register is still above 0. Its stack picture is <span class="stack">( addr n -- )</span>: the register, then the label.</p>
+
+<pre class="fez">3 S0 !                 \ the loop runs 3 times
+0 S1 !
+1 L                    \ label 1: the top of the loop
+S1 INC                 \ the body: count the passes
+S0 1 DJNZ              \ take 1 from S0; if it is still above 0, go back to label 1</pre>
+
+<p>After this runs, S1 holds 3. A counter that starts at 0 or below does not jump, so the body runs once and the loop stops, rather than counting down through the negative numbers.</p>
 
 <p>To choose between two numbers, use <code>?</code>: <span class="stack">( a b flag -- a or b )</span> leaves b if the flag is not zero and a if it is. And <code>SKIP</code> takes a flag and, if it is 0, skips the very next token.</p>
 
