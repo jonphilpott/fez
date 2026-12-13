@@ -73,6 +73,8 @@ check: test $(B)/render $(B)/ubsan_test $(B)/ubsan_render
 	$(B)/ubsan_render all > /dev/null
 	$(B)/ubsan_render 12 20 $(B)/stress.wav stress > /dev/null
 	@rm -f $(B)/stress.wav
+	@# the developer's guide names every source file, so its file-by-file section cannot fall behind unnoticed
+	@for f in core/*.[ch] desk/*.[ch] tools/*.c test/*.[ch]; do grep -qF "$$(basename $$f)" docs/DEVELOPING.md || { echo "docs/DEVELOPING.md does not mention $$f"; exit 1; }; done
 	@echo "check ok"
 
 # Short names: make fez, make render and so on build the file in build/.

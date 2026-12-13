@@ -22,7 +22,9 @@ functions). No libraries beyond libc, libm and SDL2 (the apps only). No iOS code
              tab_*.c one screen each (tab_play.c: KEYS and STICKS).
     test/    test_*.c, one binary (build/test_core)
     tools/   render.c (offline render, level check), deskshot.c, padshot.c, tabshot, manual.c, demo.c, shots.sh
-    docs/    the manual: chapters/*.html are hand-written; manual.html and quickstart.html are GENERATED (make manual)
+    docs/    the manual: chapters/*.html are hand-written; manual.html and quickstart.html are GENERATED (make manual).
+             DEVELOPING.md is the guide for human developers: a new or renamed source file gets an entry there (make check
+             fails otherwise), and a change to a recipe's steps changes the recipe.
     brick/   TrimUI Brick builds (NextUI, KNULLI, stock), via Docker: brick/build.sh
     build/   everything built goes here (git-ignored)
 
@@ -47,7 +49,7 @@ judged by ear: render catches silence, clipping, NaN and runaway feedback, nothi
   and `HELP_TABLE` in tables.c. Patches store names, so moving a register breaks nothing.
 - The tables are the single source of truth: names, defaults, ranges, help (49 characters at most; tested), matrix sources
   (`SRC_TABLE`). The manual's references are generated from them and from words.c.
-- A new CTRL group heading is one line in `GROUPS` in desk/tab_values.c.
+- A new CTRL group heading is one line in `REG_GROUPS` in core/regview.c.
 - Patch files store route sources by name. A change to a default or a meaning needs a patch file version bump and a
   conversion in `patchfile_read` so old files sound as they did. Every example patch must survive write and read (tested).
 - Every matrix destination is read through `eff`; a test routes to each new kind.

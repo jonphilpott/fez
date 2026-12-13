@@ -65,6 +65,9 @@ With Nix, `nix develop` gives a shell with the compiler, make and SDL2 for the c
 
 Patches and recordings live in `~/FEZ/` (`patches/` and `recordings/`).
 
+To change the code, start with the [developer's guide](docs/DEVELOPING.md): how the pieces fit, recipes for common changes,
+and a note on every source file.
+
 **As a library**: `make lib` builds `libfez.a`, the core and the screens without FEZ's own window, sound or MIDI, for a
 program that brings its own. `make install-lib` (with `PREFIX=` like `make install`) puts it, the headers and `fez.pc`
 in place, so that program builds with `pkg-config --cflags --libs fez`.
