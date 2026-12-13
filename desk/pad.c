@@ -78,7 +78,7 @@ static int goto_tab(const Pad *p, int row) { for (int t = 0; t < TAB_COUNT; t++)
 static int goto_row(const Pad *p, int tab) { int r = 0; for (int t = 0; t < tab; t++) r += desk_tab_shown(p->d, t); return r; }
 
 /* The MENU tab's rows. (The other tab, ACTIONS, lists what the current screen can do; see ACTIONS above.) */
-enum { MM_GOTO, MM_NEW, MM_RECORD, MM_PULSERS, MM_SWAP, MM_SCREEN, MM_TEXT, MM_SWITCH, MM_SPEED, MM_HELP, MM_QUIT, MM_CLOSE, MM_COUNT };
+enum { MM_GOTO, MM_NEW, MM_RECORD, MM_PULSERS, MM_SWAP, MM_SCREEN, MM_GLOW, MM_TEXT, MM_SWITCH, MM_SPEED, MM_HELP, MM_QUIT, MM_CLOSE, MM_COUNT };
 static const char *main_label(const Pad *p, int row) {
   switch (row) {
     case MM_GOTO: return "Go to screen";
@@ -88,6 +88,7 @@ static const char *main_label(const Pad *p, int row) {
     case MM_SWAP: return p->d->setup.pad_swap ? "[x] Swap A/B and X/Y" : "[ ] Swap A/B and X/Y";
     case MM_SCREEN: { static char b[32]; snprintf(b, sizeof b, "Screen: %s", GFX_MONO_NAMES[p->d->setup.mono]); return b; }
     case MM_TEXT: return p->d->setup.big_text ? "Text: large" : "Text: normal";
+    case MM_GLOW: return p->d->setup.glow ? "[x] Glow (phosphor)" : "[ ] Glow (phosphor)";
     case MM_SWITCH: return p->d->setup.switch_p3 ? "[x] Switch fires P3" : "[ ] Switch fires P3";
     case MM_SPEED: { static char b[40]; if (p->d->bench_score > 0) snprintf(b, sizeof b, "Speed test: %.1fx", p->d->bench_score); else snprintf(b, sizeof b, "Speed test"); return b; }   /* short: the menu is 150 pixels wide */
     case MM_HELP: return "Button help";
@@ -194,6 +195,10 @@ static void menu_key(Pad *p, Button b) {
         break;
       case MM_SCREEN:                                                 /* colour, white, amber, green in turn; the menu stays open to see each */
         d->setup.mono = (d->setup.mono + 1) % GFX_MONO_MODES;
+        if (d->setup_apply) d->setup_apply(d, SETUP_SAVE);
+        break;
+      case MM_GLOW:                                                   /* phosphor trails and halo (gfx_phosphor, run by main.c); the menu stays open to see it */
+        d->setup.glow = !d->setup.glow;
         if (d->setup_apply) d->setup_apply(d, SETUP_SAVE);
         break;
       case MM_TEXT:                                                   /* the tablet's picture one scale larger or back (main.c sizes it every frame); stays open */
