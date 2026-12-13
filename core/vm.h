@@ -12,7 +12,7 @@
 #define NUM_BLOCKS  16
 #define STACK_DEPTH 16
 #define BLOCK_SRC_MAX 1280   /* source text kept per block: 128 slots at up to 9 characters each, plus slack */
-#define STEP_CAP    256      /* a block may execute this many slots per run; stops endless loops */
+#define STEP_CAP    512      /* a block may execute this many slots per run; stops endless loops */
 
 /* Fault bits, OR-ed into a block's `fault` field. The value 8 (bit 3) is unused on purpose: saturation is not a fault. */
 enum {

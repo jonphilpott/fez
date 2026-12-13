@@ -126,7 +126,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <p>FEZ works in steps called <b>ticks</b>. One tick is five milliseconds, so there are 200 a second. In each tick the pulsers that are due fire, the blocks they started run, and the registers settle on their new values for the sound to read. A block can change anything as often as it likes; what you hear is the state at the end of each tick. Blocks run <em>between</em> stretches of sound, never during one, so a block cannot make the sound glitch by running late.</p>
 
-<p>A block also has a safety limit of 256 steps per run. A loop that never ends stops there and is reported as a fault, instead of freezing the instrument.</p>
+<p>A block also has a safety limit of 512 steps per run. A loop that never ends stops there and is reported as a fault, instead of freezing the instrument.</p>
 
 
 <h3 id="faults">When something goes wrong</h3>

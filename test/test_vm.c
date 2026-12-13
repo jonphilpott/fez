@@ -198,6 +198,12 @@ void test_vm(void) {
   CHECK(run_and_read("0 S0 ! 0 S1 ! 1 L S1 INC S0 1 DJNZ S1 @ S0 !", REG_S0) == 1, "DJNZ: a counter at 0 runs the body once and stops (no 32000-pass trap)");
   CHECK(run_and_read("3 NEG S0 ! 0 S1 ! 1 L S1 INC S0 1 DJNZ S1 @ S0 !", REG_S0) == 1, "DJNZ: a negative counter runs the body once and stops");
   CHECK(run_and_read("0 CUTOFF ! 0 S1 ! 1 L S1 INC CUTOFF 1 DJNZ S1 @ S0 !", REG_S0) == 1, "DJNZ: a register that cannot go below 0 stops there");
+
+  /* the step cap: a loop that never ends stops after STEP_CAP slots with a fault; a long loop under it runs to the end.
+     90 passes of 5 slots, plus 12 around them, is 462: over the old cap of 256, under 512. */
+  { char want[64]; snprintf(want, sizeof want, "over %d steps: a loop that never ends?", STEP_CAP);
+    CHECK(!strcmp(why_of("1 L 1 JMP"), want), "an endless loop stops at the step cap and says so"); }
+  CHECK(run_and_read("90 S0 ! 0 S1 ! 1 L S1 INC S0 1 DJNZ S1 @ S0 !", REG_S0) == 90, "a 90-pass loop (462 steps) runs to the end");
   CHECK(run_and_read("1 S0 ! 0 S1 ! 1 L S1 INC S0 2 DJNZ S1 @ S0 !", REG_S0) == 1, "DJNZ: no jump at 0, so an unused label is no fault");
   /* BSET, BCLR, BFLP: one bit of a register, the rest untouched, bit 15 included */
   CHECK(run_and_read("5 S0 ! 1 S0 BSET", REG_S0) == 7, "BSET sets one bit");
