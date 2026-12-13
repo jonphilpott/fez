@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 8; i++) fez_set_pot(&synth, i, POTS[i]);
   touch.page = DECK_PLAY; shot(prefix, "play");
   touch.page = DECK_EDIT;
-  static const char *const SCREENS[TAB_COUNT] = { "editor", "patches", "ctrl", "devices", "delay", "buffer", "pulsers", "seq", "matrix", "keys", "sticks", "scope" };
+  static const char *const SCREENS[TAB_COUNT] = { "editor", "patches", "ctrl", "devices", "delay", "buffer", "pulsers", "seq", "matrix", "keys", "play", "sticks", "scope" };
   for (int tab = 0; tab < TAB_COUNT; tab++) {
     if (!desk_tab_shown(&desk, tab)) continue;
     pad_goto(&pad, tab);

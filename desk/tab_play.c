@@ -1,4 +1,4 @@
-/* The playing pages: KEYS (the computer keyboard as a piano) and STICKS (a gamepad's left stick and D-pad as a scale), and
+/* The playing pages: KEYS (the computer keyboard as a piano), PLAY (key pairs move the pots, desktop only) and STICKS (a gamepad's left stick and D-pad as a scale), and
    the gamepad's sticks and buttons everywhere else (the modulation pots MP0..MP3). What a key or a stick PLAYS is in
    core/play.c; here is when it plays and what the page looks like. Both pages are drawn and driven by the page code in
    tab_devices.c (page_draw, page_key), which calls tab_play_draw_keys and tab_play_draw_stick for the picture and uses
@@ -8,6 +8,12 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+
+/* A pulser's pad lights magenta for 200 ms (40 ticks of 5 ms) after the pulser fires, from a key or its own clock, then fades. */
+double pulse_light(const FezSynth *s, int p) {
+  unsigned long since = s->tick_count - s->pulsers[p].last_fire;
+  return s->pulsers[p].last_fire && since < 40 ? 1.0 - since / 40.0 : 0.0;
+}
 
 /* The keyboard: a scrolling trace of the notes you play, newest at the right edge, with a line at every C. Held notes are
    drawn as short bars, one per frame, so a long hold is a long line and a gap is silence. Under the settings, in swell mode,
@@ -76,8 +82,7 @@ void tab_play_draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy,
   int px0 = lx + 16, pw = (v->cols - px0 - 1) / NUM_PULSERS;                 /* right against the piano, 5 columns a pad at most */
   if (pw > 5) pw = 5;
   if (pw >= 3) for (int p = 0; p < NUM_PULSERS; p++) {
-    unsigned long since = s->tick_count - s->pulsers[p].last_fire;
-    double light = s->pulsers[p].last_fire && since < 40 ? 1.0 - since / 40.0 : 0.0;
+    double light = pulse_light(s, p);
     int x = v->x + (px0 + p * pw) * v->cw, y = v->y + ly * v->rh;
     gfx_fill(&d->cv, x, y, (pw - 1) * v->cw, 4 * v->rh, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light));
     char lab[4], key[2] = { KB_KEYS_PULSE[p], 0 };
@@ -160,11 +165,84 @@ void tab_play_draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int
   static const char *const BUTTON[NUM_PULSERS] = { "A", "B", "X", "Y" };
   int py = sy + n + 1, pw = (swidth + 1) / NUM_PULSERS;
   for (int p = 0; p < NUM_PULSERS; p++) {
-    unsigned long since = s->tick_count - s->pulsers[p].last_fire;
-    double light = s->pulsers[p].last_fire && since < 40 ? 1.0 - since / 40.0 : 0.0;
+    double light = pulse_light(s, p);
     int x = v->x + (sx + p * pw) * v->cw, y = v->y + py * v->rh;
     gfx_fill(&d->cv, x, y, (pw - 1) * v->cw, v->rh, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light));
     char buf[12]; snprintf(buf, sizeof buf, "%s P%d", BUTTON[p], p);
     view_text(v, sx + p * pw + 1, py, buf, light > 0.5 ? COL_BG : COL_FG);
   }
 }
+
+/* ---------------------------------------------------------------- PLAY (the desktop)
+
+   The tablet's PLAY deck for a keyboard: eight sliders for the pots, the pulser pads under them, and the state of the
+   pulsers and the mute. The keys are in desk_pot_key (desk.c) and desk_note_key (the pads); GATE, PULSERS and MUTE
+   keep their keys from everywhere else (Ctrl+G, Ctrl+P, Shift+Esc). */
+
+/* One slider: a panel, the part below the value filled with a dim wash of the ink, a bright line at the value, and the
+   name under the travel. Shared with the tablet's deck (touch.c), so both look the same. */
+void desk_draw_slider(Canvas *cv, int x, int y, int w, int h, int value, int ink, int lit, const char *label, int scale) {
+  if (value < 0) value = 0;                                    /* a gamepad stick pushed down: the bottom */
+  int foot = GFX_CELL_H * scale + 3;                           /* the name sits under the travel */
+  int travel = h - foot - 4;
+  if (travel < 1) travel = 1;
+  int level = y + 2 + travel - value * travel / 32767;         /* (32767 x travel fits an int for any screen) */
+  gfx_fill(cv, x, y, w, h, gfx_colour(COL_PNL));
+  gfx_fill(cv, x + 2, level, w - 4, y + 2 + travel - level, gfx_mix(gfx_colour(COL_PNL), gfx_colour(ink), 0.35));
+  gfx_fill(cv, x + 2, level - 1, w - 4, 3, gfx_colour(ink));
+  gfx_frame(cv, x, y, w, h, gfx_colour(lit ? COL_AMB : COL_LINE));
+  gfx_text(cv, x + (w - (int)strlen(label) * GFX_CELL_W * scale + scale) / 2, y + h - foot, label, scale, gfx_colour(COL_FG));
+}
+
+/* The tile, top to bottom: a line saying which bank shows; the sliders; each slider's two keys; the four pulser pads
+   (three rows); a status line. The sliders take whatever height is left. */
+void tab_play_draw(Desk *d, View *v) {
+  FezSynth *s = d->synth;
+  int sc = d->scale;
+  /* 1) the top line */
+  view_text(v, 0, 0, d->play_bank ? "MP8 TO MP15" : "MP0 TO MP7", COL_CYN);
+  view_text(v, 13, 0, "B: the other eight", COL_DIM);
+  /* 2) the sliders: eight equal columns. The first four are magenta and the rest cyan, as on the tablet. The one a key
+        moved in the last 300 ms has an amber frame, so a held key shows which slider it is on. */
+  int pads = v->rows - 4, keys = pads - 1;                     /* the rows of the pads and of the key pairs */
+  int top = v->y + v->rh, bottom = v->y + keys * v->rh - sc, colw = v->w / 8;
+  static const char UP[] = "12345678", DOWN[] = "QWERTYUI";
+  for (int i = 0; i < 8; i++) {
+    int pot = d->play_bank * 8 + i, x = v->x + i * colw;
+    int lit = d->play_moved == pot && d->play_moved_at && d->now_ms + 1 - d->play_moved_at < 300;
+    char name[16], pair[4] = { UP[i], '/', DOWN[i], '\0' };
+    snprintf(name, sizeof name, "MP%d", pot);
+    if (bottom - top > 3 * v->rh)                              /* a tile too short for a slider shows only the keys */
+      desk_draw_slider(&d->cv, x + sc, top, colw - 2 * sc, bottom - top, fez_reg_read(s, REG_MP0 + pot), i < 4 ? COL_MAG : COL_CYN, lit, name, sc);
+    gfx_text(&d->cv, x + (colw - 3 * v->cw) / 2, v->y + keys * v->rh, pair, sc, gfx_colour(lit ? COL_AMB : COL_DIM));
+  }
+  /* 3) the pulser pads, lit as the KEYS tab lights them, with the key that fires each */
+  int pw = v->cols / NUM_PULSERS;
+  for (int p = 0; p < NUM_PULSERS; p++) {
+    double light = pulse_light(s, p);
+    int x = v->x + p * pw * v->cw, y = v->y + pads * v->rh;
+    gfx_fill(&d->cv, x, y, (pw - 1) * v->cw, 3 * v->rh, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light));
+    gfx_frame(&d->cv, x, y, (pw - 1) * v->cw, 3 * v->rh, gfx_colour(COL_LINE));
+    char lab[4], key[2] = { (char)(KB_KEYS_PULSE[p] >= 'a' ? KB_KEYS_PULSE[p] - 32 : KB_KEYS_PULSE[p]), 0 };   /* K L as capitals */
+    snprintf(lab, sizeof lab, "P%d", p);
+    view_text(v, p * pw + 1, pads, lab, light > 0.5 ? COL_BG : COL_AMB);
+    view_text(v, p * pw + 1, pads + 1, key, light > 0.5 ? COL_BG : COL_DIM);
+  }
+  /* 4) the status line: green while the pulsers run, amber while muted (as the tablet lights its MUTE) */
+  int on = desk_pulsers_running(d);
+  const struct { const char *word, *key; int colour; } STATUS[3] = {
+    { on ? "PULSERS ON" : "PULSERS OFF", "Ctrl+P", on ? COL_GRN : COL_FG },
+    { d->muted ? "MUTED" : "MUTE", "Shift+Esc", d->muted ? COL_AMB : COL_FG },
+    { "GATE", "Ctrl+G", COL_FG } };
+  for (int i = 0, col = 0; i < 3; i++) {                       /* each word, its key after it in grey, then a gap */
+    view_text(v, col, v->rows - 1, STATUS[i].word, STATUS[i].colour);
+    col += (int)strlen(STATUS[i].word) + 1;
+    view_text(v, col, v->rows - 1, STATUS[i].key, COL_DIM);
+    col += (int)strlen(STATUS[i].key) + 3;
+  }
+}
+
+/* Every key the tab uses arrives through desk_pot_key and desk_note_key, as physical keys; the typed text that follows is
+   ignored here, so a letter never reaches anything else. */
+void tab_play_key(Desk *d, int key, int mods) { (void)d; (void)key; (void)mods; }
+void tab_play_text(Desk *d, int ch) { (void)d; (void)ch; }

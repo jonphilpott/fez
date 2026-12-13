@@ -69,11 +69,11 @@ void test_pad(void) {
     CHECK(!strcmp(e->text[0], "1 PITCH !"), "Undo brings a cleared block back");
     vm_set_block(&s.vm, 0, ""); vm_set_block(&s.vm, 1, ""); desk_reload_editor(&d); }
 
-  /* L1 and R1 walk through every screen the handheld has (all but KEYS) and wrap round */
+  /* L1 and R1 walk through every screen the handheld has (all but KEYS and PLAY, the desktop's) and wrap round */
   int seen[TAB_COUNT] = { 0 };
-  for (int i = 0; i < TAB_COUNT - 1; i++) { seen[tab()] = 1; tap(BTN_R1); }
-  int all = 1; for (int i = 0; i < TAB_COUNT; i++) all &= seen[i] == (i != TAB_KEYS);
-  CHECK(all && tab() == TAB_EDITOR, "R1 visits every screen but KEYS and comes back");
+  for (int i = 0; i < TAB_COUNT - 2; i++) { seen[tab()] = 1; tap(BTN_R1); }
+  int all = 1; for (int i = 0; i < TAB_COUNT; i++) all &= seen[i] == (i != TAB_KEYS && i != TAB_PLAY);
+  CHECK(all && tab() == TAB_EDITOR, "R1 visits every screen but KEYS and PLAY and comes back");
   tap(BTN_L1); CHECK(tab() == TAB_SCOPE, "L1 from the first screen wraps to the last");
 
   /* Select mutes, and again unmutes */

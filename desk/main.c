@@ -479,6 +479,8 @@ static void desktop_event(SDL_Window *win, const SDL_Event *ev) {
     if (nk && !(mods & (MOD_CTRL | MOD_ALT))) {            /* on the KEYS tab a letter or digit plays a note (key repeats are swallowed there) */
       audio_lock();
       played = desk_note_key(&desk, nk, 1);
+      /* the PLAY tab: a key pair moves a pot; a held key's repeats step faster, as a held arrow does on CTRL */
+      if (!played) played = desk_pot_key(&desk, nk, mods | (ev->key.repeat ? MOD_REPEAT : 0));
       audio_unlock();
     }
     if (played) {

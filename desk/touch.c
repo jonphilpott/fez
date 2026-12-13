@@ -602,20 +602,10 @@ static void centred(Canvas *cv, const TouchCtl *c, int y, const char *s, int sca
   }
 }
 
+/* The slider itself is drawn by desk_draw_slider (tab_play.c), which the desktop's PLAY tab shares. */
 static void draw_slider(Touch *t, const TouchCtl *c) {
-  Canvas *cv = &t->cv;
-  int pot = t->bank * 8 + c->arg;
-  int value = fez_reg_read(t->d->synth, REG_MP0 + pot);        /* from the register, so MIDI and gamepad moves show too */
-  if (value < 0) value = 0;                                    /* a gamepad stick pushed down: the bottom */
-  int ink = c->arg < 4 ? COL_MAG : COL_CYN;
-  int foot = GFX_CELL_H + 3;                                   /* the name sits under the travel */
-  int travel = c->h - foot - 4;
-  int level = c->y + 2 + travel - value * travel / 32767;
-  gfx_fill(cv, c->x, c->y, c->w, c->h, gfx_colour(COL_PNL));
-  gfx_fill(cv, c->x + 2, level, c->w - 4, c->y + 2 + travel - level, gfx_mix(gfx_colour(COL_PNL), gfx_colour(ink), 0.35));
-  gfx_fill(cv, c->x + 2, level - 1, c->w - 4, 3, gfx_colour(ink));
-  gfx_frame(cv, c->x, c->y, c->w, c->h, gfx_colour(held_down(t, c) ? COL_AMB : COL_LINE));
-  centred(cv, c, c->y + c->h - foot, touch_label(t, c), 1, gfx_colour(COL_FG));
+  int value = fez_reg_read(t->d->synth, REG_MP0 + t->bank * 8 + c->arg);   /* from the register, so MIDI and gamepad moves show too */
+  desk_draw_slider(&t->cv, c->x, c->y, c->w, c->h, value, c->arg < 4 ? COL_MAG : COL_CYN, held_down(t, c), touch_label(t, c), 1);
 }
 
 /* The D-pad's arrows: a small triangle built from rows (or columns) of growing length. */

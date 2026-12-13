@@ -106,9 +106,37 @@ void test_setup(void) {
   s.vm.pending = 0; desk_gamepad_button(&d, 3); CHECK(s.vm.pending == 0, "elsewhere the buttons do nothing");
   d.gamepads = 0;
 
-  /* 6) the page: F2 opens it, it draws, Esc closes it */
+  /* 5b) the PLAY tab: 1..8 raise a pot and Q..I lower it, by the CTRL bars' steps; B swaps the bank; K fires P0 */
   static uint32_t px[1024 * 600];
   desk_set_canvas(&d, px, 1024, 600);
+  CHECK(desk_tab_shown(&d, TAB_PLAY), "the desktop has a PLAY tab");
+  fez_set_pot(&s, 0, 1000); fez_set_pot(&s, 8, 0);
+  CHECK(!desk_pot_key(&d, '1', 0) && fez_reg_read(&s, REG_MP0) == 1000, "PLAY: elsewhere 1 moves no pot");
+  d.layouts[d.layout].tab[d.focus] = TAB_PLAY;
+  CHECK(desk_pot_key(&d, '1', 0) && fez_reg_read(&s, REG_MP0) == 1064, "PLAY: a tap of 1 raises MP0 by 64");
+  desk_pot_key(&d, '1', MOD_REPEAT); CHECK(fez_reg_read(&s, REG_MP0) == 1320, "PLAY: a held 1 steps by 256");
+  desk_pot_key(&d, '1', MOD_SHIFT);  CHECK(fez_reg_read(&s, REG_MP0) == 5416, "PLAY: Shift+1 steps by 4096");
+  for (int i = 0; i < 10; i++) desk_pot_key(&d, 'q', MOD_SHIFT);
+  CHECK(fez_reg_read(&s, REG_MP0) == 0, "PLAY: Q lowers it and stops at 0");
+  desk_pot_key(&d, 'i', 0); CHECK(fez_reg_read(&s, REG_MP7) == 0, "PLAY: I is MP7's down key");
+  d.now_ms += 1000; desk_pot_key(&d, '2', 0); d.now_ms += 200; desk_pot_key(&d, '2', 0);
+  CHECK(fez_reg_read(&s, REG_MP1) == 32767, "PLAY: a double tap of 2 sends MP1 to the top");
+  d.now_ms += 100; desk_pot_key(&d, 'w', 0); CHECK(fez_reg_read(&s, REG_MP1) == 32767 - 64, "PLAY: W after it is one tap, not a double");
+  d.now_ms += 100; desk_pot_key(&d, 'w', 0); CHECK(fez_reg_read(&s, REG_MP1) == 0, "PLAY: a double tap of W sends it to the bottom");
+  d.now_ms += 1000; desk_pot_key(&d, '2', 0); desk_pot_key(&d, '2', MOD_REPEAT);
+  CHECK(fez_reg_read(&s, REG_MP1) == 64 + 256, "PLAY: a held key's repeats are not a double tap");
+  fez_set_pot(&s, 2, 0); d.now_ms += 1000; desk_pot_key(&d, '3', 0); d.now_ms += 500; desk_pot_key(&d, '3', 0);
+  CHECK(fez_reg_read(&s, REG_MP2) == 128, "PLAY: two taps far apart are two steps");
+  desk_pot_key(&d, 'b', 0); desk_pot_key(&d, '1', 0);
+  CHECK(fez_reg_read(&s, REG_MP8) == 64 && fez_reg_read(&s, REG_MP0) == 0, "PLAY: after B, 1 moves MP8");
+  d.play_bank = 0;
+  CHECK(!desk_pot_key(&d, 'z', 0), "PLAY: other letters are not taken");
+  s.vm.pending = 0; desk_note_key(&d, 'k', 1); desk_note_key(&d, 'k', 0); CHECK(s.vm.pending == 1, "PLAY: K fires P0");
+  s.vm.pending = 0;
+  desk_draw(&d);                                               /* (UBSan watches the drawing) */
+  d.layouts[d.layout].tab[d.focus] = TAB_EDITOR;
+
+  /* 6) the page: F2 opens it, it draws, Esc closes it */
   desk_key(&d, KEY_F2, 0); CHECK(d.setup_open, "F2 opens the setup page");
   desk_draw(&d);
   d.setup_row = 0; desk_text(&d, ']'); CHECK(d.setup_row == 7, "] goes to the MIDI tab's first row (no devices here)");

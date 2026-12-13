@@ -29,7 +29,7 @@ conv "$t/gb_01_patches.ppm"       pad-patches
 conv "$t/gb_02_ctrl.ppm"          pad-ctrl
 conv "$t/gb_08_matrix.ppm"        pad-matrix
 conv "$t/gb_06_pulsers.ppm"       pad-pulsers
-conv "$t/gb_10_sticks.ppm"        pad-sticks
+conv "$t/gb_11_sticks.ppm"        pad-sticks
 conv "$t/r30_03b_cellular.ppm"   pad-cellular
 conv "$t/lz_03_devices.ppm"      pad-lorenz
 conv "$t/sm_07_seq.ppm"           pad-seq

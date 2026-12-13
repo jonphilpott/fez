@@ -41,6 +41,7 @@
   <li><b>SEQ</b>: the eight steps. Type a note name to set a step, and press <b>Enter</b> to clock the sequencer once.</li>
   <li><b>MATRIX</b>: the routes. <b>Enter</b> picks or adjusts a cell, and <b>Backspace</b> deletes a route.</li>
   <li><b>KEYS</b>: the computer keyboard as a piano (see below).</li>
+  <li><b>PLAY</b>: eight sliders for the modulation pots, moved from the keyboard (see <a href="#play-page">the PLAY tab</a>).</li>
   <li><b>STICKS</b>: only while a gamepad is plugged in. Its left stick plays the notes of a scale, and A, B, X and Y fire pulsers 0 to 3, exactly as on the handheld (see <a href="#stick-page">the STICKS screen</a>).</li>
   <li><b>SCOPE</b>: a picture of the output wave, steadied by starting each sweep on a rising edge. Beside it, the WRITE LOG lists the registers that have changed, newest first, so you can see what a patch is doing. Entries fade as they age and stay, dim, until newer ones push them off the end. Registers that move by themselves all the time, such as LFO, ENV and the Lorenz outputs, are left out; the pots and LEVEL stay in.</li>
 </ul>
@@ -80,6 +81,19 @@
  Z X C V B N M         lower octave: white keys</pre>
 
 <p>The notes are Z (C), S (C sharp), X (D), D (D sharp), C (E), V (F), G (F sharp), B (G), H (G sharp), N (A), J (A sharp) and M (B), and the upper row is the next octave, starting on Q. <b>Space</b> lets go of every key. Only this tab plays; the rest of the time the letters are for typing. If the window loses focus, every held note is released. How a key behaves is explained in <a href="#keyboard">the keyboard device</a>.</p>
+
+<h3 id="play-page">The PLAY tab</h3>
+
+<p>The PLAY tab is the tablet's PLAY deck for a keyboard. It shows eight sliders, one for each modulation pot from <code>MP0</code> to <code>MP7</code>. A modulation pot is a register that only the outside world sets, so a patch reads it as a knob. Each slider has two keys, one above the other on the keyboard:</p>
+
+<ul>
+  <li>The number keys <b>1</b> to <b>8</b> raise the sliders, from left to right.</li>
+  <li>The letters under them, <b>Q</b> to <b>I</b>, lower the same sliders.</li>
+  <li><b>B</b> swaps the sliders between <code>MP0</code> to <code>MP7</code> and <code>MP8</code> to <code>MP15</code>.</li>
+  <li><b>K</b>, <b>L</b>, <b>;</b> and <b>'</b> fire pulsers 0 to 3, as on the KEYS tab. Each pad lights as its pulser fires.</li>
+</ul>
+
+<p>The sliders move as the bars on CTRL do. A tap moves a slider a little, holding the key moves it faster, and Shift moves it in big jumps. Tap a key twice quickly and the slider goes all the way to the top or the bottom. A slider runs from 0 at the bottom to 32767 at the top. The line along the bottom shows whether the pulsers are running and whether the sound is muted, with the keys that change them: <b>Ctrl+P</b>, <b>Shift+Esc</b> and <b>Ctrl+G</b> for the gate.</p>
 
 <h3 id="gamepad">A gamepad</h3>
 
@@ -217,6 +231,7 @@ while True:
 <tr><td>Ctrl+N</td><td>start a blank patch (asks first)</td></tr>
 <tr><td>Ctrl+T</td><td>start or stop recording</td></tr>
 <tr><td>Z S X D C V G B H N J M<br>Q 2 W 3 E R 5 T 6 Y 7 U</td><td>KEYS tab: play notes (lower and upper octave); Space lets go of every key</td></tr>
+<tr><td>1 to 8<br>Q to I<br>B</td><td>PLAY tab: raise a pot's slider; lower it (twice quickly: all the way); swap MP0-7 and MP8-15</td></tr>
 <tr><td>Space, S</td><td>BUFFER tab: start or stop the picked voice</td></tr>
 <tr><td>R, F, C</td><td>BUFFER tab: record a one-shot; freeze; empty the tape</td></tr>
 <tr><td>Ctrl+Enter, Ctrl+R</td><td>in the editor: apply the block; apply it and run it once</td></tr>

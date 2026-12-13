@@ -27,6 +27,7 @@ static const TabDef TABS[TAB_COUNT] = {
   { "SEQ",     tab_seq_draw,     tab_seq_key,     tab_seq_text,     "Up/Down step  Left/Right value (Shift: snap to note)  Space on/off  type a note" },
   { "MATRIX",  tab_matrix_draw,  tab_matrix_key,  tab_matrix_text,  "Left/Right cell  Enter pick/adjust  type a weight  Backspace delete route" },
   { "KEYS",    tab_keys_draw,    tab_keys_key,    tab_keys_text,    "Z S X D C V... and Q 2 W 3 E... play  Space all off  Up/Down Left/Right settings" },
+  { "PLAY",    tab_play_draw,    tab_play_key,    tab_play_text,    "1-8 raise  Q-I lower (hold: faster, Shift: coarse, twice: all the way)  B bank  K L ; ' fire P0-P3" },
   { "STICKS",  tab_sticks_draw,  tab_sticks_key,  tab_sticks_text,  "left stick plays  A B X Y fire P0 to P3" },
   { "SCOPE",   tab_scope_draw,   tab_scope_key,   tab_scope_text,   "the output waveform, and the registers that changed lately" },
 };
@@ -257,11 +258,12 @@ void desk_hand_size(int screen_w, int screen_h, int *w, int *h, int *scale) {
   *h = screen_h / k < 192 ? 192 : screen_h / k;
 }
 
-/* KEYS plays the computer keyboard as a piano, which a handheld does not have; STICKS plays a gamepad's left stick: always
+/* KEYS plays the computer keyboard as a piano, which a handheld does not have, and PLAY moves the pots from it (the tablet
+   has its own PLAY deck of sliders, touch.c); STICKS plays a gamepad's left stick: always
    on the handheld, and on the desktop while a gamepad is plugged in. The tablet shows the scope all the time, in a strip of
    its own (touch_init), so it has no SCOPE screen. */
 int desk_tab_shown(const Desk *d, int t) {
-  return t == TAB_KEYS ? !d->handheld : t == TAB_STICKS ? d->handheld || d->gamepads > 0 : t == TAB_SCOPE ? !d->tablet : 1;
+  return t == TAB_KEYS || t == TAB_PLAY ? !d->handheld : t == TAB_STICKS ? d->handheld || d->gamepads > 0 : t == TAB_SCOPE ? !d->tablet : 1;
 }
 
 /* The tablet: a finger on the screen. The places come from the last drawing (d->bar, d->list, the editor's chips), so what
@@ -518,9 +520,10 @@ static int kb_semitones(int ch) {
    a dialog); what they play is the keyboard device's (play_key in core/play.c). */
 int desk_note_key(Desk *d, int ch, int down) {
   if (ch < 0 || ch >= 128) return 0;
-  for (int p = 0; p < 4; p++) if (ch == KB_KEYS_PULSE[p]) {      /* k l ; ' fire pulser P0..P3, on the KEYS tab only */
+  int front = d->layouts[d->layout].tab[d->focus];
+  for (int p = 0; p < 4; p++) if (ch == KB_KEYS_PULSE[p]) {      /* k l ; ' fire pulser P0..P3, on the KEYS and PLAY tabs only */
     if (!down) { int was = (d->pulse_held >> p) & 1; d->pulse_held &= (unsigned char)~(1 << p); return was; }
-    if (d->help || d->setup_open || d->quit_ask || d->layouts[d->layout].tab[d->focus] != TAB_KEYS) return 0;
+    if (d->help || d->setup_open || d->quit_ask || (front != TAB_KEYS && front != TAB_PLAY)) return 0;
     if (!((d->pulse_held >> p) & 1)) fez_pulse(d->synth, p);   /* key repeat: already down, fire once */
     d->pulse_held |= (unsigned char)(1 << p);
     return 1;
@@ -531,6 +534,35 @@ int desk_note_key(Desk *d, int ch, int down) {
   const Layout *l = &d->layouts[d->layout];
   if (semi < 0 || l->tab[d->focus] != TAB_KEYS) return 0;       /* only the KEYS tab plays */
   return play_key(&d->keys, d->synth, ch, semi, 1);
+}
+
+/* The PLAY tab: the number row raises a slider and the letter row under it lowers it (1 and Q for the first, 8 and I for the
+   eighth), so each slider has a pair of keys one above the other. The step is the CTRL bars' (regview_step): a tap is fine,
+   a held key's repeats move faster, Shift jumps, and a second tap of the same key within DOUBLE_TAP_MS sends the slider
+   all the way (top or bottom). B swaps the sliders between MP0..7 and MP8..15. These come as physical keys,
+   not typed text, because only a key event says whether it is a repeat (main.c). */
+#define DOUBLE_TAP_MS 350        /* about a double click's time; the clock is the frame's, so it is good to about 32 ms */
+
+int desk_pot_key(Desk *d, int ch, int mods) {
+  static const char UP[] = "12345678", DOWN[] = "qwertyui";
+  if (d->help || d->setup_open || d->quit_ask || d->layouts[d->layout].tab[d->focus] != TAB_PLAY) return 0;
+  if (ch == 'b') { d->play_bank = !d->play_bank; return 1; }
+  const char *u = ch ? strchr(UP, ch) : NULL, *w = ch ? strchr(DOWN, ch) : NULL;   /* (strchr finds the ending '\0' too: ch 0 is no key) */
+  if (!u && !w) return 0;
+  int pot = d->play_bank * 8 + (int)(u ? u - UP : w - DOWN), dir = u ? 1 : -1;
+  int now = fez_reg_read(d->synth, REG_MP0 + pot);
+  if (now < 0) now = 0;                                        /* a stick left it below 0: the slider starts from its bottom */
+  /* a double tap: the same key pressed afresh twice, close together. A held key's repeats are not taps, so holding never
+     jumps, and nor are Shift presses (Shift has its own jump); the jump forgets the tap, so a third quick tap is a plain
+     step again. */
+  int tap = !(mods & (MOD_REPEAT | MOD_SHIFT));
+  int twice = tap && ch == d->play_tap && d->play_tap_at && d->now_ms + 1 - d->play_tap_at < DOUBLE_TAP_MS;
+  if (tap) { d->play_tap = twice ? 0 : ch; d->play_tap_at = d->now_ms + 1; }   /* + 1: 0 means never */
+  else d->play_tap = 0;                                                       /* anything else between two taps breaks them up */
+  int to = twice ? (dir > 0 ? 32767 : 0) : now + dir * regview_step(512, 4096, desk_step_size(mods));
+  fez_set_pot(d->synth, pot, fez_clamp(to, 0, 32767));
+  d->play_moved = pot; d->play_moved_at = d->now_ms + 1;      /* + 1: 0 means never */
+  return 1;
 }
 
 void desk_all_notes_off(Desk *d) { play_keys_off(&d->keys, d->synth); d->pulse_held = 0; }   /* also forget held pulser keys: their key-ups may never come */

@@ -35,7 +35,7 @@ enum { MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4,
 int desk_step_size(int mods);   /* STEP_TAP, STEP_HELD or STEP_COARSE for a Left/Right press with these modifiers */
 
 /* The order of the tabs, which is also the order Ctrl+[ ] and the handheld's L1/R1 walk through them. */
-enum { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, TAB_DEVICES, TAB_DELAY, TAB_BUFFER, TAB_PULSERS, TAB_SEQ, TAB_MATRIX, TAB_KEYS, TAB_STICKS, TAB_SCOPE, TAB_COUNT };   /* KEYS on the desktop only, STICKS on the handheld only (desk_tab_shown) */
+enum { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, TAB_DEVICES, TAB_DELAY, TAB_BUFFER, TAB_PULSERS, TAB_SEQ, TAB_MATRIX, TAB_KEYS, TAB_PLAY, TAB_STICKS, TAB_SCOPE, TAB_COUNT };   /* KEYS and PLAY on the desktop only, STICKS on the handheld only (desk_tab_shown) */
 
 #define MAX_TILES  4
 #define DESK_LAYOUTS 5                 /* the layouts Ctrl+Tab cycles through on the desktop (numbered 1 to 5) */
@@ -181,6 +181,9 @@ typedef struct Desk {
   unsigned char pulse_held;       /* KEYS tab: bit n is set while the key for pulser Pn is down (so a held key fires once, not at the key repeat rate) */
   PlayKeys keys;                  /* the keyboard device's computer keys (core/play.h), named by their lower-case ASCII code */
   PlayStick stick;                /* the STICKS tab's left stick and D-pad (core/play.h) */
+  int play_bank;                  /* the PLAY tab: 0, its sliders are MP0..7; 1, MP8..15 */
+  int play_moved; double play_moved_at;   /* the PLAY tab: the pot a key moved last, and when (now_ms + 1; 0 never), to light it */
+  int play_tap; double play_tap_at;       /* the PLAY tab: the last fresh key press (not a repeat) and when, to spot a double tap */
   int circle_x, circle_y, circle_r;   /* the STICKS circle as last drawn, in canvas pixels (r 0: not on screen), so a touch can play it */
   int quit;                      /* set when the user asks to quit */
   int quit_ask;                  /* 1 while the "quit?" dialog is open (Ctrl+Q asks first); Enter or Ctrl+Q again quits, anything else cancels */
@@ -345,6 +348,7 @@ void tab_devices_stick_release(Desk *d);         /* let go of the stick's note a
 extern const char KB_KEYS_LOW[13], KB_KEYS_HIGH[13];   /* the keyboard device's two rows of keys, in semitone order */
 extern const char KB_KEYS_PULSE[4];   /* the KEYS tab's pulser keys, P0..P3: k l ; ' (by position, like the piano keys) */
 int  desk_note_key(Desk *d, int ch, int down);   /* a physical key (lower-case US letter or digit) went down or up: 1 if the keyboard device took it */
+int  desk_pot_key(Desk *d, int ch, int mods);    /* the PLAY tab: a physical key went down (mods may hold MOD_REPEAT): 1 if it moved a pot or the bank */
 void desk_all_notes_off(Desk *d);            /* let go of every key (also when the window loses focus) */
 void devices_watch(Desk *d);                 /* once per frame: record what the devices are doing, for their pictures */
 void tab_buffer_draw(Desk *d, View *v);   void tab_buffer_key(Desk *d, int key, int mods);   void tab_buffer_text(Desk *d, int ch);
@@ -373,6 +377,11 @@ const Setting *settings_of(int sub, int *n);   /* a device page's settings rows 
 void draw_settings(Desk *d, View *v, int sub, int col, int row, int width);   /* ... drawn as a list from column col, row row */
 void tab_play_draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy, int swidth);   /* the KEYS and STICKS pictures (tab_play.c) */
 void tab_play_draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int sy, int swidth);
+void tab_play_draw(Desk *d, View *v);     void tab_play_key(Desk *d, int key, int mods);     void tab_play_text(Desk *d, int ch);     /* the desktop's PLAY tab (tab_play.c) */
+/* A pot's slider, as the PLAY tab and the tablet's deck draw it: value 0..32767 (below 0 shows as 0), ink its colour, lit
+   an amber frame (under a finger, or just moved by a key), label one line under the travel at text size scale. */
+void desk_draw_slider(Canvas *cv, int x, int y, int w, int h, int value, int ink, int lit, const char *label, int scale);
+double pulse_light(const FezSynth *s, int p);   /* how lit pulser p's pad is: 1 as it fires, fading to 0 over 200 ms */
 void desk_hand_size(int screen_w, int screen_h, int *w, int *h, int *scale);   /* the handheld's picture for a screen: see desk.c */
 int  desk_tab_shown(const Desk *d, int tab);   /* this machine has the tab: KEYS needs a keyboard, STICKS a gamepad (the handheld, or d->gamepads) */
 void desk_gamepad_axis(Desk *d, int axis, int raw);   /* a stick moved (SDL axis 0..3, raw -32768..32767): pots MP0..MP3, or the STICKS tab's melody */

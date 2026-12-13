@@ -54,7 +54,7 @@ static const Action A_STICKS[]  = { { "Play / swell", ' ', 0, 1, 0, "PLAY / SWEL
 static const struct { const Action *a; int n; } ACTIONS[TAB_COUNT] = {
   [TAB_EDITOR] = { ACT(A_EDITOR) }, [TAB_PATCHES] = { ACT(A_PATCHES) }, [TAB_CTRL] = { ACT(A_CTRL) }, [TAB_DEVICES] = { ACT(A_DEVICES) }, [TAB_DELAY] = { ACT(A_DELAY) },
   [TAB_BUFFER] = { ACT(A_BUFFER) }, [TAB_PULSERS] = { ACT(A_PULSERS) }, [TAB_SEQ] = { ACT(A_SEQ) }, [TAB_MATRIX] = { ACT(A_MATRIX) },
-  [TAB_KEYS] = { NULL, 0 }, [TAB_STICKS] = { ACT(A_STICKS) }, [TAB_SCOPE] = { NULL, 0 } };
+  [TAB_KEYS] = { NULL, 0 }, [TAB_PLAY] = { NULL, 0 }, [TAB_STICKS] = { ACT(A_STICKS) }, [TAB_SCOPE] = { NULL, 0 } };
 
 /* The current screen's actions: on DEVICES, only those of the page showing. Returns how many. */
 #define MAX_ACTIONS 16
@@ -72,7 +72,7 @@ static int actions_here(const Pad *p, const Action *out[MAX_ACTIONS]) {
 
 static int desk_page(const Pad *p);
 
-static const char *const TAB_NAMES[TAB_COUNT] = { "Editor", "Patches", "Control", "Devices", "Delay", "Buffer", "Pulsers", "Sequencer", "Matrix", "Keys", "Sticks", "Scope" };
+static const char *const TAB_NAMES[TAB_COUNT] = { "Editor", "Patches", "Control", "Devices", "Delay", "Buffer", "Pulsers", "Sequencer", "Matrix", "Keys", "Play", "Sticks", "Scope" };
 
 /* Go to screen lists the screens this machine has (no KEYS on the handheld): row r of the list is tab goto_tab(r). */
 static int goto_count(const Pad *p) { int n = 0; for (int t = 0; t < TAB_COUNT; t++) n += desk_tab_shown(p->d, t); return n; }
