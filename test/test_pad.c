@@ -308,7 +308,7 @@ void test_pad(void) {
   fez_reg_write(&s, REG_STKTYPE, 1); fez_reg_write(&s, REG_STKSCALE, 10); fez_reg_write(&s, REG_STKROOT, 57 * 256);   /* colour 10 from A3 */
   pad_stick(&pad, 0, 32767);   CHECK(fez_reg_read(&s, REG_PITCH) == 57 * 256 + 1275 && s.mem[REG_KBGATE] == 1, "colours: right is degree 2, a just fourth above the root, played exactly");
   pad_stick(&pad, 0, 0);       CHECK(s.mem[REG_KBGATE] == 0, "and lets go at the centre");
-  fez_reg_write(&s, REG_STKTYPE, 0); fez_reg_write(&s, REG_STKSCALE, 1); fez_reg_write(&s, REG_STKROOT, 15360);
+  fez_reg_write(&s, REG_STKTYPE, 0); fez_reg_write(&s, REG_STKSCALE, 0x00); fez_reg_write(&s, REG_STKROOT, 15360);   /* back to C major (ionian) */
   /* the picture for a screen: the largest whole scale leaving 256x192, then filled */
   { int w, h, k;
     desk_hand_size(1024, 768, &w, &h, &k); CHECK(k == 4 && w == 256 && h == 192, "Brick 1024x768: 4x, 256x192");

@@ -312,7 +312,7 @@ build/fez</pre>
 
 <p>A block runs only when something starts it. To make a tune, let a pulser start a block again and again. A pulser is a clock, and FEZ has four of them. Move to block 1 and type:</p>
 
-<pre class="fez"><code><span class="num">8</span> <span class="op">RND</span> <span class="num">4</span> <span class="op">SCALE</span> <span class="note">C3</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>
+<pre class="fez"><code><span class="num">8</span> <span class="op">RND</span> 0x11 <span class="op">SCALE</span> <span class="note">C3</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>
 <span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span></code></pre>
 
 <p>The first line picks a note at random. To follow it, you need one idea from FEZ's language: the <b>stack</b>. The stack is a pile of numbers. A number you write goes on top of the pile, and a word takes the numbers it needs from the top and puts its answer back. That is how each word hands its result to the next one.</p>
@@ -321,7 +321,7 @@ build/fez</pre>
 
 <ol>
   <li><code>8 RND</code> picks a whole number from 0 to 7. Say it picks 5. Stack: <span class="stack">5</span>.</li>
-  <li><code>4 SCALE</code> turns that number into a note of scale 4, the major pentatonic, counted up from the bottom of the scale. 0 gives the first note, and 5 gives the same note an octave higher. Stack: <span class="stack">3072</span>, which is twelve semitones in FEZ's pitch units.</li>
+  <li><code>0x11 SCALE</code> turns that number into a note of the major pentatonic, counted up from the bottom of the scale. 0 gives the first note, and 5 gives the same note an octave higher. Stack: <span class="stack">3072</span>, which is twelve semitones in FEZ's pitch units. <code>0x11</code> is a number written in hexadecimal (base 16), which is how scale numbers read best: the first digit picks a family of scales and the second a scale in it. <a href="#quantiser">The quantiser</a> lists them all.</li>
   <li><code>C3 +</code> adds C3, so the scale starts on C3. Stack: <span class="stack">C4</span>.</li>
   <li><code>PITCH !</code> stores the note. The stack is now empty, and the second line plays the note.</li>
 </ol>
@@ -655,7 +655,7 @@ build/fez</pre>
 
 <pre class="fez"><code><span class="reg">P0</span> <span class="op">@</span> <span class="num">1</span> <span class="op">+</span> <span class="num">8</span> <span class="op">MOD</span> <span class="reg">P0</span> <span class="op">!</span>          <span class="cmt">\ count 0 to 7 in this block's own P0</span>
 <span class="reg">S0</span> <span class="op">@</span> <span class="num">1</span> <span class="op">AND</span> <span class="num">1</span> <span class="op">JZ</span>              <span class="cmt">\ a rest? jump to label 1</span>
-<span class="reg">P0</span> <span class="op">@</span> <span class="num">4</span> <span class="op">SCALE</span> <span class="note">C3</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>    <span class="cmt">\ step P0 of the major pentatonic, up from C3</span>
+<span class="reg">P0</span> <span class="op">@</span> 0x11 <span class="op">SCALE</span> <span class="note">C3</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span> <span class="cmt">\ step P0 of the major pentatonic, up from C3</span>
 <span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span>
 <span class="num">1</span> <span class="op">L</span>
 <span class="reg">S0</span> <span class="op">@</span> <span class="num">1</span> <span class="op">ROR</span> <span class="reg">S0</span> <span class="op">!</span>              <span class="cmt">\ turn the rhythm one step</span></code></pre>
@@ -981,14 +981,19 @@ build/fez</pre>
 
 <ul>
   <li><code>QON</code>: any non-zero number turns it on.</li>
-  <li><code>QSCALE</code> chooses the scale: 0 chromatic, 1 major, 2 natural minor, 3 dorian, 4 major pentatonic, 5 minor pentatonic, 6 blues, 7 whole tone.</li>
+  <li><code>QSCALE</code> chooses the scale. Its number reads best in hexadecimal (base 16, written with <code>0x</code> in front): the first digit picks a group and the second a scale in that group.
+    <ul>
+      <li>Group 0 holds the seven modes of the major scale. A mode is the major scale played from a different note of it, so all seven use the white keys of a piano, each starting somewhere else: <code>0x00</code> ionian (the major scale itself), <code>0x01</code> dorian, <code>0x02</code> phrygian, <code>0x03</code> lydian, <code>0x04</code> mixolydian, <code>0x05</code> aeolian (the natural minor), <code>0x06</code> locrian.</li>
+      <li>Group 1 holds the rest: <code>0x10</code> chromatic (every note), <code>0x11</code> major pentatonic, <code>0x12</code> minor pentatonic, <code>0x13</code> blues, <code>0x14</code> whole tone, <code>0x15</code> harmonic minor, <code>0x16</code> melodic minor, <code>0x17</code> phrygian dominant, <code>0x18</code> double harmonic, <code>0x19</code> Hungarian minor, <code>0x1A</code> hirajoshi, <code>0x1B</code> in sen, <code>0x1C</code> diminished, <code>0x1D</code> augmented, <code>0x1E</code> iwato, <code>0x1F</code> Prometheus.</li>
+    </ul>
+    A number past the end of its group wraps round inside it, so <code>0x07</code> is ionian again, and <code>0x20</code> starts again at group 0. The word <code>SCALE</code> takes the same numbers. On the DEVICES tab, Left and Right step through the list in order.</li>
   <li><code>QROOT</code> is the note the scale is built on, written like a pitch: <code>C3 QROOT !</code>.</li>
 </ul>
 
 <p>It works on the pitch the voice hears, <em>after</em> the matrix adds its modulation, and leaves the <code>PITCH</code> register alone. So the register can hold any number and the sound still lands on the scale. A note exactly between two scale notes goes to the lower.</p>
 
 <pre class="fez"><code><span class="num">1</span> <span class="reg">QON</span> <span class="op">!</span>
-<span class="num">4</span> <span class="reg">QSCALE</span> <span class="op">!</span>                   <span class="cmt">\ major pentatonic</span>
+0x11 <span class="reg">QSCALE</span> <span class="op">!</span>                <span class="cmt">\ major pentatonic</span>
 <span class="note">C3</span> <span class="reg">QROOT</span> <span class="op">!</span>
 <span class="reg">LFO</span> <span class="reg">PITCH</span> <span class="num">3000</span> <span class="op">ROUTE</span>         <span class="cmt">\ an octave each way, in key</span></code></pre>
 
@@ -1006,7 +1011,7 @@ build/fez</pre>
 
 <pre class="fez"><code><span class="num">1</span> <span class="reg">TMPUL</span> <span class="op">!</span>                    <span class="cmt">\ pulser 0 steps the machine</span>
 <span class="reg">TMOUT</span> <span class="reg">PITCH</span> <span class="num">6000</span> <span class="op">ROUTE</span>       <span class="cmt">\ the bits pick the pitch</span>
-<span class="num">1</span> <span class="reg">QON</span> <span class="op">!</span>  <span class="num">4</span> <span class="reg">QSCALE</span> <span class="op">!</span>          <span class="cmt">\ keep it in key</span></code></pre>
+<span class="num">1</span> <span class="reg">QON</span> <span class="op">!</span>  0x11 <span class="reg">QSCALE</span> <span class="op">!</span>       <span class="cmt">\ keep it in key</span></code></pre>
 
 <p>Lock the pattern by setting <code>0 TMCHANCE !</code>, and raise it a little at a time to let it change again.</p>
 
@@ -1037,7 +1042,7 @@ build/fez</pre>
 <span class="num">300</span> <span class="reg">PRATE0</span> <span class="op">!</span>
 <span class="note">C3</span> <span class="reg">PITCH</span> <span class="op">!</span>
 <span class="reg">TMOUT</span> <span class="reg">PITCH</span> <span class="num">6000</span> <span class="op">ROUTE</span>         <span class="cmt">\ the machine's bits move the pitch</span>
-<span class="num">1</span> <span class="reg">QON</span> <span class="op">!</span>  <span class="num">5</span> <span class="reg">QSCALE</span> <span class="op">!</span>  <span class="note">C3</span> <span class="reg">QROOT</span> <span class="op">!</span> <span class="cmt">\ round it to C minor pentatonic</span>
+<span class="num">1</span> <span class="reg">QON</span> <span class="op">!</span>  0x12 <span class="reg">QSCALE</span> <span class="op">!</span>  <span class="note">C3</span> <span class="reg">QROOT</span> <span class="op">!</span> <span class="cmt">\ round it to C minor pentatonic</span>
 <span class="reg">LZX</span> <span class="reg">CUTOFF</span> <span class="num">8000</span> <span class="op">ROUTE</span>          <span class="cmt">\ the brightness wanders</span>
 <span class="num">1</span> <span class="reg">BP1</span> <span class="op">!</span>                        <span class="cmt">\ pulser 0 also runs block 1</span></code></pre>
 
@@ -1186,7 +1191,7 @@ build/fez</pre>
 <p>Then type block 1 and apply it with <b>Ctrl+Enter</b>:</p>
 
 <pre class="fez"><code><span class="num">50</span> <span class="op">P</span> <span class="num">1</span> <span class="op">JZ</span>                    <span class="cmt">\ half the time, play nothing</span>
-<span class="num">8</span> <span class="op">RND</span> <span class="num">5</span> <span class="op">SCALE</span> <span class="note">C4</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>   <span class="cmt">\ a note of C minor pentatonic</span>
+<span class="num">8</span> <span class="op">RND</span> 0x12 <span class="op">SCALE</span> <span class="note">C4</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span> <span class="cmt">\ a note of C minor pentatonic</span>
 <span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span>
 <span class="num">1</span> <span class="op">L</span></code></pre>
 
@@ -1565,8 +1570,8 @@ while True:
 <p>Because the D-pad plays here, it reaches the settings only while <b>R2</b> is held. Five settings choose the notes and how they sound. Holding R2, <b>Up</b> and <b>Down</b> pick one, and <b>Left</b> and <b>Right</b> change it:</p>
 
 <ul>
-  <li><b>TYPE</b> (<code>STKTYPE</code>): <b>scales</b> (0), the quantiser's eight, as the word <code>SCALE</code> gives them; or <b>colours</b> (1), the sixteen five-note scales in just intonation that the word <code>COLOUR</code> gives.</li>
-  <li><b>SCALE</b> (<code>STKSCALE</code>): which scale (0 to 7, major by default) or which colour (0 to 15).</li>
+  <li><b>TYPE</b> (<code>STKTYPE</code>): <b>scales</b> (0), the quantiser's, as the word <code>SCALE</code> gives them; or <b>colours</b> (1), the sixteen five-note scales in just intonation that the word <code>COLOUR</code> gives.</li>
+  <li><b>SCALE</b> (<code>STKSCALE</code>): which scale (numbered as for <code>QSCALE</code>; ionian, the major scale, by default) or which colour (0 to 15).</li>
   <li><b>ROOT</b> (<code>STKROOT</code>): the note straight up plays, C4 by default. Left and right step a semitone.</li>
   <li><b>MODE</b> (<code>STKMODE</code>): how a note sounds, play or swell. The Menu's first tab can switch it too.</li>
   <li><b>SWELL</b> (<code>STKSWELL</code>): for the D-pad in swell mode, how long the gate takes to open fully, and to close again, in milliseconds: 50 to 4000, one second by default.</li>
@@ -1734,7 +1739,7 @@ while True:
 
 <p>A patch is a plain text file, named after the patch with the ending <code>.fez</code>. You can read it, edit it in any text editor, keep it in version control or mail it to a friend. Here is its shape, with comments added:</p>
 
-<pre>FEZ PATCH 6                 the format version
+<pre>FEZ PATCH 7                 the format version
 name Deep Loop
 desc Frippertronics at ambient speed...
 listen Soft notes that return minutes later
@@ -1773,7 +1778,7 @@ block 0                     its code; lines start "> "
 
 <p>Here is the patch from <a href="#tutorial">A first patch</a>, as <b>Ctrl+S</b> writes it. The <code>PITCH</code> line holds whichever note was playing when you saved. Copy it into a file named <code>first.fez</code> in <code>~/FEZ/patches/</code> and it appears under MY PATCHES, or open it with <code>fez first.fez</code>.</p>
 
-<pre>FEZ PATCH 6
+<pre>FEZ PATCH 7
 name First Patch
 desc The patch from the tutorial
 listen Notes from C major pentatonic, two a second, with a filter sweep and an echo
@@ -1801,7 +1806,7 @@ block 0
 &gt; 26000 REL !         \ how long it takes to fade: about a second
 &gt; 1 GATE !            \ play the note
 block 1
-&gt; 8 RND 4 SCALE C3 + PITCH !
+&gt; 8 RND 0x11 SCALE C3 + PITCH !
 &gt; 1 GATE !
 block 2
 &gt; LFO CUTOFF 8000 ROUTE   \ let the LFO move the filter
@@ -2123,7 +2128,7 @@ block 2
 <div class="ref ref-row" id="w-HZ"><span class="name">HZ</span><span class="stack">( t -- pitch )</span><p>A frequency in tenths of a hertz to a pitch: 4400 HZ is A4.</p></div>
 <div class="ref ref-row" id="w-COLOUR"><span class="name">COLOUR</span><span class="stack">( index col -- pitch )</span><p>A note of a five-note scale in just intonation (pure ratios, not equal temperament). index walks up the scale (5 notes an octave; negative goes below the root) and col, 0 to 15, picks the flavour: bits 2 and 3 choose the second note from four, bits 0 and 1 the top note from four. The answer is the distance above the root, so add the root yourself.</p></div>
 <div class="ref ref-row"><span class="name">?</span><span class="stack">( a b flag -- a or b )</span><p>Pick one: leaves b if the flag is not 0, and a if it is 0.</p></div>
-<div class="ref ref-row" id="w-SCALE"><span class="name">SCALE</span><span class="stack">( index scale -- pitch )</span><p>A note of one of the quantiser's scales (0 chromatic, 1 major, 2 minor, 3 dorian, 4 major pentatonic, 5 minor pentatonic, 6 blues, 7 whole tone; other numbers wrap round, so 8 is 0 again). index is the step up the scale, counted from 0 at the root; it wraps into the next octave after the last note (negative goes below the root). The answer is the distance above the root, so add the root yourself.</p></div>
+<div class="ref ref-row" id="w-SCALE"><span class="name">SCALE</span><span class="stack">( index scale -- pitch )</span><p>A note of one of the quantiser's scales. The scale number is easiest in hex: the upper digit picks a group, the lower a scale in it. Group 0 is the major scale's seven modes: 0x00 ionian (major), 0x01 dorian, 0x02 phrygian, 0x03 lydian, 0x04 mixolydian, 0x05 aeolian (natural minor), 0x06 locrian. Group 1 is the rest: 0x10 chromatic, 0x11 major pentatonic, 0x12 minor pentatonic, 0x13 blues, 0x14 whole tone, 0x15 harmonic minor, 0x16 melodic minor, 0x17 phrygian dominant, 0x18 double harmonic, 0x19 Hungarian minor, 0x1A hirajoshi, 0x1B in sen, 0x1C diminished, 0x1D augmented, 0x1E iwato, 0x1F Prometheus. A number past the end of its group wraps round inside it (0x07 is 0x00 again), and 0x20 is 0x00. index is the step up the scale, counted from 0 at the root; it wraps into the next octave after the last note (negative goes below the root). The answer is the distance above the root, so add the root yourself.</p></div>
 <div class="ref ref-row" id="w-P"><span class="name">P</span><span class="stack">( percent -- flag )</span><p>Chance: 1 that many times in a hundred, otherwise 0. 50 P is a coin toss, 10 P is rare, 100 P always. The same as 100 RND percent &lt;.</p></div>
 <div class="ref ref-row" id="w-INC"><span class="name">INC</span><span class="stack">( addr -- )</span><p>Add 1 to a register: P0 INC is P0 @ 1 + P0 !. It sticks at 32767, as + does. To count a block's runs, read CTR instead: it rolls over.</p></div>
 <div class="ref ref-row" id="w-DEC"><span class="name">DEC</span><span class="stack">( addr -- )</span><p>Take 1 from a register: P0 DEC is P0 @ 1 - P0 !. It sticks at -32768. Each register keeps its own limits, so CUTOFF DEC stops at 0, while S0 and P0 go below it.</p></div>
@@ -2329,7 +2334,7 @@ block 2
 <tr class="ref-row"><td class="name" id="r-RUN">RUN</td><td class="addr">526</td><td class="def"></td><td class="def">write only</td><td>Write a block number to run it next tick</td></tr>
 <tr class="grp"><th colspan="5">QUANTISER</th></tr>
 <tr class="ref-row"><td class="name" id="r-QON">QON</td><td class="addr">530</td><td class="def"></td><td class="def"></td><td>Quantiser: snap the voice pitch to a scale</td></tr>
-<tr class="ref-row"><td class="name" id="r-QSCALE">QSCALE</td><td class="addr">531</td><td class="def"></td><td class="def"></td><td>Quantiser scale, 0 to 7 (0 is chromatic)</td></tr>
+<tr class="ref-row"><td class="name" id="r-QSCALE">QSCALE</td><td class="addr">531</td><td class="def"></td><td class="def"></td><td>Quantiser scale: 0x00-0x06 modes, 0x10-0x1F more</td></tr>
 <tr class="ref-row"><td class="name" id="r-QROOT">QROOT</td><td class="addr">532</td><td class="def"></td><td class="def"></td><td>Quantiser root note, like PITCH (C4 is 15360)</td></tr>
 <tr class="grp"><th colspan="5">TURING</th></tr>
 <tr class="ref-row"><td class="name" id="r-TMPUL">TMPUL</td><td class="addr">540</td><td class="def"></td><td class="def"></td><td>Pulsers that step the Turing machine (mask)</td></tr>
@@ -2350,7 +2355,7 @@ block 2
 <tr class="ref-row"><td class="name" id="r-KBROOT">KBROOT</td><td class="addr">554</td><td class="def"></td><td class="def"></td><td>Keys colour mode: the root note (C3 = 12288)</td></tr>
 <tr class="grp"><th colspan="5">STICK</th></tr>
 <tr class="ref-row"><td class="name" id="r-STKTYPE">STKTYPE</td><td class="addr">555</td><td class="def"></td><td class="def"></td><td>Stick: 0 scales (as SCALE), 1 colours (COLOUR)</td></tr>
-<tr class="ref-row"><td class="name" id="r-STKSCALE">STKSCALE</td><td class="addr">556</td><td class="def"></td><td class="def"></td><td>Stick: scale 0 to 7, or colour 0 to 15</td></tr>
+<tr class="ref-row"><td class="name" id="r-STKSCALE">STKSCALE</td><td class="addr">556</td><td class="def"></td><td class="def"></td><td>Stick: scale (as QSCALE), or colour 0 to 15</td></tr>
 <tr class="ref-row"><td class="name" id="r-STKROOT">STKROOT</td><td class="addr">557</td><td class="def"></td><td class="def"></td><td>Stick: the note pointing up plays (C4 = 15360)</td></tr>
 <tr class="ref-row"><td class="name" id="r-STKMODE">STKMODE</td><td class="addr">558</td><td class="def"></td><td class="def"></td><td>Stick: 0 plays notes, 1 swells LPG</td></tr>
 <tr class="ref-row"><td class="name" id="r-STKSWELL">STKSWELL</td><td class="addr">559</td><td class="def"></td><td class="def"></td><td>D-pad swell: ms to open fully, and to close</td></tr>

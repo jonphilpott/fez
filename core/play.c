@@ -106,7 +106,7 @@ int play_stick_active(const PlayStick *p) { return p->dir >= 0 || p->note >= 0 |
 
 int play_stick_pitch(FezSynth *s, int dir) {
   int k = fez_reg_read(s, REG_STKSCALE);
-  int above = fez_reg_read(s, REG_STKTYPE) ? fez_colour_degree(k, dir) : fez_scale_degree(k > 7 ? 7 : k, dir);
+  int above = fez_reg_read(s, REG_STKTYPE) ? fez_colour_degree(k & 15, dir) : fez_scale_degree(k, dir);
   return fez_clamp(fez_reg_read(s, REG_STKROOT) + above, 0, 32767);
 }
 

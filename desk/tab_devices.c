@@ -45,7 +45,7 @@ static const Setting CA_SETTINGS[] = {
 static const Setting LZ_SETTINGS[] = {
   { "RATE", REG_LZRATE, 0, 32767, 512, 4096 }, { "RHO", REG_LZRHO, 0, 32767, 512, 4096 }, { "TRIG", REG_LZTRIG, 0, 4, 1, 1 } };
 static const Setting QT_SETTINGS[] = {
-  { "ON", REG_QON, 0, 1, 1, 1 }, { "QSCALE", REG_QSCALE, 0, 7, 1, 1 }, { "ROOT", REG_QROOT, 0, 32767, 256, 1792 } };   /* ROOT: a semitone, or a fifth with Shift */
+  { "ON", REG_QON, 0, 1, 1, 1 }, { "QSCALE", REG_QSCALE, 0, 255, 1, 1 }, { "ROOT", REG_QROOT, 0, 32767, 256, 1792 } };   /* ROOT: a semitone, or a fifth with Shift */
 static const Setting TM_SETTINGS[] = {
   { "CHANCE", REG_TMCHANCE, 0, 32767, 512, 4096 }, { "LEN", REG_TMLEN, 2, 16, 1, 4 }, { "PULSERS", REG_TMPUL, 0, 15, 1, 1 } };
 static const Setting DLY_SETTINGS[] = {
@@ -65,7 +65,7 @@ static const Setting KB_SETTINGS[] = {
   { "ROOT", REG_KBROOT, 0, 32767, 256, 1792 },                                         /* the colour's first step: a semitone, or a fifth with Shift */
   { "MODE", REG_KBMODE, 0, 2, 1, 1 }, { "SWELL", REG_KBSWELL, 50, 4000, 50, 500 } };   /* play notes, or swell LPG by time held */
 static const Setting STK_SETTINGS[] = {
-  { "TYPE", REG_STKTYPE, 0, 1, 1, 1 }, { "SCALE", REG_STKSCALE, 0, 15, 1, 4 },      /* SCALE: 0..7 for scales, 0..15 for colours (see setting_hi) */
+  { "TYPE", REG_STKTYPE, 0, 1, 1, 1 }, { "SCALE", REG_STKSCALE, 0, 255, 1, 4 },     /* SCALE: a scale number, or 0..15 for colours (see setting_hi) */
   { "ROOT", REG_STKROOT, 0, 32767, 256, 1792 }, { "MODE", REG_STKMODE, 0, 1, 1, 1 },     /* ROOT: a semitone, or a fifth with Shift */
   { "SWELL", REG_STKSWELL, 50, 4000, 50, 500 } };                                       /* the D-pad's swell time, in ms */
 
@@ -127,7 +127,7 @@ static void setting_extra(const Desk *d, int addr, int val, char *extra, size_t 
     else if (addr == REG_LZRHO) snprintf(extra, n, "rho %.1f", lz_rho(val));
     else if (addr == REG_LZRATE) snprintf(extra, n, "%.1f/s", lz_units_per_sec(val));
     else if (addr == REG_QON) snprintf(extra, n, "%s", val ? "on" : "off");
-    else if (addr == REG_QSCALE) snprintf(extra, n, "%s", fez_scale_name(val));
+    else if (addr == REG_QSCALE) snprintf(extra, n, "0x%02X %s", val, fez_scale_name(val));       /* hex: the group, then the scale */
     else if (addr == REG_QROOT) regview_fmt_note(extra, n, val);
     else if (addr == REG_TMCHANCE) {
       /* Show what the chance DOES, not the raw flip odds: 0 never flips (locked), 16384 is a coin toss (fully random),
@@ -145,7 +145,8 @@ static void setting_extra(const Desk *d, int addr, int val, char *extra, size_t 
     else if (addr == REG_KBCOL) snprintf(extra, n, "%s", fez_reg_read(d->synth, REG_KBTYPE) ? "just intoned" : "(TYPE 0: unused)");
     else if (addr == REG_KBROOT) { regview_fmt_note(extra, n, val); if (!fez_reg_read(d->synth, REG_KBTYPE)) strcat(extra, " (TYPE 0: unused)"); }
     else if (addr == REG_STKTYPE) snprintf(extra, n, "%s", val ? "colours (just)" : "scales");
-    else if (addr == REG_STKSCALE) snprintf(extra, n, "%s", fez_reg_read(d->synth, REG_STKTYPE) ? "colour" : fez_scale_name(val));
+    else if (addr == REG_STKSCALE && fez_reg_read(d->synth, REG_STKTYPE)) snprintf(extra, n, "colour");
+    else if (addr == REG_STKSCALE) snprintf(extra, n, "0x%02X %s", val, fez_scale_name(val));
     else if (addr == REG_STKROOT) regview_fmt_note(extra, n, val);
     else if (addr == REG_STKMODE) snprintf(extra, n, "%s", val ? "swell (LPG)" : "play notes");
     else if (addr == REG_STKSWELL) snprintf(extra, n, "%d ms (D-pad)", val);
@@ -481,9 +482,14 @@ void tab_devices_draw(Desk *d, View *v) { page_draw(d, v, d->dev.sub); }
 
 static void stop_entry(Desk *d) { entry_clear(&d->dev.in); }
 
-/* A setting's top value. The stick's SCALE is the one that moves: 8 scales, or 16 colours. */
+/* A setting's top value. The stick's SCALE is the one that moves: any scale number, or 16 colours. */
 static int setting_hi(const Desk *d, const Setting *t) {
-  return t->addr == REG_STKSCALE && !fez_reg_read(d->synth, REG_STKTYPE) ? 7 : t->hi;
+  return t->addr == REG_STKSCALE && fez_reg_read(d->synth, REG_STKTYPE) ? 15 : t->hi;
+}
+
+/* A row that holds a scale number: Left and Right walk the list of scales rather than the numbers (see fez_scale_step). */
+static int is_scale_row(const Desk *d, const Setting *t) {
+  return t->addr == REG_QSCALE || (t->addr == REG_STKSCALE && !fez_reg_read(d->synth, REG_STKTYPE));
 }
 
 /* The page's main action: step the automaton or the Turing machine, switch the quantiser or the freeze, or restart the attractor. */
@@ -506,8 +512,9 @@ static void page_key(Desk *d, int sub, int key, int mods) {
     case KEY_LEFT: case KEY_RIGHT: {
       const Setting *t = &st[*sel];
       int dir = key == KEY_RIGHT ? 1 : -1, v = fez_reg_read(d->synth, t->addr);
-      fez_reg_write(d->synth, t->addr, fez_clamp(v + dir * regview_step(t->step, t->coarse, desk_step_size(mods)), t->lo, setting_hi(d, t)));
-      if (t->addr == REG_STKTYPE && fez_reg_read(d->synth, REG_STKSCALE) > 7 && !fez_reg_read(d->synth, REG_STKTYPE)) fez_reg_write(d->synth, REG_STKSCALE, 7);   /* back to scales: there are only 8 */
+      if (is_scale_row(d, t)) fez_reg_write(d->synth, t->addr, fez_scale_step(v, dir));
+      else fez_reg_write(d->synth, t->addr, fez_clamp(v + dir * regview_step(t->step, t->coarse, desk_step_size(mods)), t->lo, setting_hi(d, t)));
+      if (t->addr == REG_STKTYPE && fez_reg_read(d->synth, REG_STKTYPE)) fez_reg_write(d->synth, REG_STKSCALE, fez_reg_read(d->synth, REG_STKSCALE) & 15);   /* on to colours: there are 16 */
       stop_entry(d);
       break;
     }

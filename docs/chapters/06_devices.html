@@ -68,14 +68,19 @@ LZZ FOLD 4000 ROUTE</pre>
 
 <ul>
   <li><code>QON</code>: any non-zero number turns it on.</li>
-  <li><code>QSCALE</code> chooses the scale: 0 chromatic, 1 major, 2 natural minor, 3 dorian, 4 major pentatonic, 5 minor pentatonic, 6 blues, 7 whole tone.</li>
+  <li><code>QSCALE</code> chooses the scale. Its number reads best in hexadecimal (base 16, written with <code>0x</code> in front): the first digit picks a group and the second a scale in that group.
+    <ul>
+      <li>Group 0 holds the seven modes of the major scale. A mode is the major scale played from a different note of it, so all seven use the white keys of a piano, each starting somewhere else: <code>0x00</code> ionian (the major scale itself), <code>0x01</code> dorian, <code>0x02</code> phrygian, <code>0x03</code> lydian, <code>0x04</code> mixolydian, <code>0x05</code> aeolian (the natural minor), <code>0x06</code> locrian.</li>
+      <li>Group 1 holds the rest: <code>0x10</code> chromatic (every note), <code>0x11</code> major pentatonic, <code>0x12</code> minor pentatonic, <code>0x13</code> blues, <code>0x14</code> whole tone, <code>0x15</code> harmonic minor, <code>0x16</code> melodic minor, <code>0x17</code> phrygian dominant, <code>0x18</code> double harmonic, <code>0x19</code> Hungarian minor, <code>0x1A</code> hirajoshi, <code>0x1B</code> in sen, <code>0x1C</code> diminished, <code>0x1D</code> augmented, <code>0x1E</code> iwato, <code>0x1F</code> Prometheus.</li>
+    </ul>
+    A number past the end of its group wraps round inside it, so <code>0x07</code> is ionian again, and <code>0x20</code> starts again at group 0. The word <code>SCALE</code> takes the same numbers. On the DEVICES tab, Left and Right step through the list in order.</li>
   <li><code>QROOT</code> is the note the scale is built on, written like a pitch: <code>C3 QROOT !</code>.</li>
 </ul>
 
 <p>It works on the pitch the voice hears, <em>after</em> the matrix adds its modulation, and leaves the <code>PITCH</code> register alone. So the register can hold any number and the sound still lands on the scale. A note exactly between two scale notes goes to the lower.</p>
 
 <pre class="fez">1 QON !
-4 QSCALE !                   \ major pentatonic
+0x11 QSCALE !                \ major pentatonic
 C3 QROOT !
 LFO PITCH 3000 ROUTE         \ an octave each way, in key</pre>
 
@@ -93,7 +98,7 @@ LFO PITCH 3000 ROUTE         \ an octave each way, in key</pre>
 
 <pre class="fez">1 TMPUL !                    \ pulser 0 steps the machine
 TMOUT PITCH 6000 ROUTE       \ the bits pick the pitch
-1 QON !  4 QSCALE !          \ keep it in key</pre>
+1 QON !  0x11 QSCALE !       \ keep it in key</pre>
 
 <p>Lock the pattern by setting <code>0 TMCHANCE !</code>, and raise it a little at a time to let it change again.</p>
 
@@ -124,7 +129,7 @@ TMOUT PITCH 6000 ROUTE       \ the bits pick the pitch
 300 PRATE0 !
 C3 PITCH !
 TMOUT PITCH 6000 ROUTE         \ the machine's bits move the pitch
-1 QON !  5 QSCALE !  C3 QROOT ! \ round it to C minor pentatonic
+1 QON !  0x12 QSCALE !  C3 QROOT ! \ round it to C minor pentatonic
 LZX CUTOFF 8000 ROUTE          \ the brightness wanders
 1 BP1 !                        \ pulser 0 also runs block 1</pre>
 

@@ -165,9 +165,12 @@ void fez_tm_step(FezSynth *s);
 int  fez_amp_read(const FezSynth *s);                    /* how loud the output is, before the master level, 0..32767 */
 int  fez_noise_read(const FezSynth *s);                  /* the white noise generator's latest sample, -32768..32767 */
 int  fez_tm_out(const FezSynth *s);                      /* the Turing machine's output, 0..32767 */
+/* A scale number is 0xGI: G picks a group (0 the major scale's modes, 1 the rest), I a scale in it. Any number works:
+   past the end of a group or of the groups it wraps round (see scale_of in devices.c). */
 int  fez_scale_mask(int scale);                          /* 12 bits: bit k set = k semitones above the root is in the scale */
 const char *fez_scale_name(int scale);
-int  fez_scale_degree(int scale, int k);                 /* degree k (any integer) of the scale (0..7), 8.8 pitch above the root */
+int  fez_scale_degree(int scale, int k);                 /* degree k (any integer) of the scale, 8.8 pitch above the root */
+int  fez_scale_step(int scale, int dir);                 /* the next (+1) or previous (-1) scale, skipping numbers that wrap */
 int  fez_colour_degree(int col, int k);                  /* degree k (any integer) of the colour (0..15), 8.8 pitch above the root */
 int  fez_quantise(int pitch, int scale, int root);       /* snap a pitch (8.8 semitones) to a scale over a root */
 void fez_push_buf_event(FezSynth *s, int type, int mask);

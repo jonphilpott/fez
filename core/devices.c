@@ -116,14 +116,48 @@ void fez_lz_advance(FezSynth *s, double dt_ms) {
    the root is allowed". We walk down from the pitch to the nearest allowed semitone and up to the nearest one above;
    the closer wins and a tie goes down. Integers only, so every machine agrees exactly. */
 
-static const int QT_SCALES[8] = { 0xFFF, 0xAB5, 0x5AD, 0x6AD, 0x295, 0x4A9, 0x4E9, 0x555 };
-   /* chromatic, major, natural minor, dorian, major pentatonic, minor pentatonic, blues, whole tone */
+/* A scale number is two hex digits: the upper one picks a group, the lower one a scale in it, so 0x00 is ionian and
+   0x13 the blues. A number past the end of its group wraps round inside the group (0x07 is ionian again), and a group
+   past the last wraps to the first (0x20 is 0x00), so every number names some scale.
+   Group 0 is the seven modes of the major scale: each starts the major scale on a different note.
+   Group 1 is everything else: chromatic, pentatonics, blues, whole tone, then scales from further afield. */
+typedef struct { const char *name; int mask; } Scale;
+static const Scale MODES[] = {
+  { "ionian", 0xAB5 }, { "dorian", 0x6AD }, { "phrygian", 0x5AB }, { "lydian", 0xAD5 },
+  { "mixolydian", 0x6B5 }, { "aeolian", 0x5AD }, { "locrian", 0x56B } };
+static const Scale OTHERS[] = {
+  { "chromatic", 0xFFF }, { "pent major", 0x295 }, { "pent minor", 0x4A9 }, { "blues", 0x4E9 },
+  { "whole tone", 0x555 }, { "harm minor", 0x9AD }, { "mel minor", 0xAAD }, { "phryg dom", 0x5B3 },
+  { "double harm", 0x9B3 }, { "hungarian", 0x9CD }, { "hirajoshi", 0x18D }, { "in sen", 0x4A3 },
+  { "diminished", 0xB6D }, { "augmented", 0x999 }, { "iwato", 0x463 }, { "prometheus", 0x655 } };
+static const struct { const Scale *s; int n; } SCALE_GROUPS[] = {
+  { MODES, (int)(sizeof MODES / sizeof MODES[0]) }, { OTHERS, (int)(sizeof OTHERS / sizeof OTHERS[0]) } };
+#define NUM_GROUPS ((int)(sizeof SCALE_GROUPS / sizeof SCALE_GROUPS[0]))
 
-int fez_scale_mask(int scale) { return QT_SCALES[fez_clamp(scale, 0, 7)]; }
+/* The one place a scale number is read: the group g and the place i in it that the number stands for, after wrapping. */
+static void scale_place(int scale, int *g, int *i) {
+  *g = fez_floor_div(scale, 16); *i = scale - *g * 16;               /* i: the lower hex digit, 0..15 even when scale < 0 */
+  *g -= fez_floor_div(*g, NUM_GROUPS) * NUM_GROUPS;                    /* wrap the group into 0..NUM_GROUPS-1 */
+  *i %= SCALE_GROUPS[*g].n;                                           /* and the place into the group */
+}
+static const Scale *scale_of(int scale) { int g, i; scale_place(scale, &g, &i); return &SCALE_GROUPS[g].s[i]; }
+
+/* The scale number after a step of dir (+1 or -1) from scale, skipping the numbers that only wrap: 0x06 up goes to
+   0x10, 0x10 down to 0x06. Holds at the first and last scales. Used by the screens' left and right keys. */
+int fez_scale_step(int scale, int dir) {
+  int g, i;
+  scale_place(scale, &g, &i);
+  i += dir;
+  if (i < 0) { if (g == 0) return 0; g--; i = SCALE_GROUPS[g].n - 1; }
+  if (i >= SCALE_GROUPS[g].n) { if (g == NUM_GROUPS - 1) return g * 16 + i - 1; g++; i = 0; }
+  return g * 16 + i;
+}
+
+int fez_scale_mask(int scale) { return scale_of(scale)->mask; }
 /* Degree k of a scale, as a pitch above the root in 8.8 semitones. The mask has one bit per allowed semitone, so
    "degree k" means "the k-th set bit". The degrees repeat every octave: k walks past the last set bit into the next
    octave (and below 0 into the one beneath). Used by the word SCALE and by the handheld's stick. */
-int fez_scale_degree(int scale, int k) {
+int fez_scale_degree(int scale, int k) {                           /* scale: any number (see scale_of) */
   int mask = fez_scale_mask(scale), n = 0;
   for (int b = 0; b < 12; b++) n += (mask >> b) & 1;                 /* notes per octave (never 0: every mask has bits) */
   int oct = fez_floor_div(k, n), i = k - oct * n, semi = 0;          /* i: the degree inside its octave, 0..n-1 */
@@ -140,13 +174,10 @@ int fez_colour_degree(int col, int k) {
   return oct * 3072 + JUST88[j];
 }
 
-const char *fez_scale_name(int scale) {
-  static const char *const NAMES[8] = { "chromatic", "major", "minor", "dorian", "pent major", "pent minor", "blues", "whole tone" };
-  return NAMES[fez_clamp(scale, 0, 7)];
-}
+const char *fez_scale_name(int scale) { return scale_of(scale)->name; }
 
 int fez_quantise(int p, int scale, int root) {
-  int mask = QT_SCALES[fez_clamp(scale, 0, 7)];
+  int mask = fez_scale_mask(scale);
   int root_pc = fez_floor_div(root + 128, 256) % 12;
   int lo = fez_floor_div(p, 256), hi = -fez_floor_div(-p, 256);                     /* hi = ceil(p / 256) */
   for (int k = 0; k < 12 && !((mask >> (((lo - root_pc) % 12 + 12) % 12)) & 1); k++) lo--;

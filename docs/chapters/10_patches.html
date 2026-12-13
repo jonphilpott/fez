@@ -12,7 +12,7 @@
 
 <p>A patch is a plain text file, named after the patch with the ending <code>.fez</code>. You can read it, edit it in any text editor, keep it in version control or mail it to a friend. Here is its shape, with comments added:</p>
 
-<pre>FEZ PATCH 6                 the format version
+<pre>FEZ PATCH 7                 the format version
 name Deep Loop
 desc Frippertronics at ambient speed...
 listen Soft notes that return minutes later
@@ -51,7 +51,7 @@ block 0                     its code; lines start "> "
 
 <p>Here is the patch from <a href="#tutorial">A first patch</a>, as <b>Ctrl+S</b> writes it. The <code>PITCH</code> line holds whichever note was playing when you saved. Copy it into a file named <code>first.fez</code> in <code>~/FEZ/patches/</code> and it appears under MY PATCHES, or open it with <code>fez first.fez</code>.</p>
 
-<pre>FEZ PATCH 6
+<pre>FEZ PATCH 7
 name First Patch
 desc The patch from the tutorial
 listen Notes from C major pentatonic, two a second, with a filter sweep and an echo
@@ -79,7 +79,7 @@ block 0
 &gt; 26000 REL !         \ how long it takes to fade: about a second
 &gt; 1 GATE !            \ play the note
 block 1
-&gt; 8 RND 4 SCALE C3 + PITCH !
+&gt; 8 RND 0x11 SCALE C3 + PITCH !
 &gt; 1 GATE !
 block 2
 &gt; LFO CUTOFF 8000 ROUTE   \ let the LFO move the filter

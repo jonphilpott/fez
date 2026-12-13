@@ -22,7 +22,7 @@
 
 <p>A block runs only when something starts it. To make a tune, let a pulser start a block again and again. A pulser is a clock, and FEZ has four of them. Move to block 1 and type:</p>
 
-<pre class="fez">8 RND 4 SCALE C3 + PITCH !
+<pre class="fez">8 RND 0x11 SCALE C3 + PITCH !
 1 GATE !</pre>
 
 <p>The first line picks a note at random. To follow it, you need one idea from FEZ's language: the <b>stack</b>. The stack is a pile of numbers. A number you write goes on top of the pile, and a word takes the numbers it needs from the top and puts its answer back. That is how each word hands its result to the next one.</p>
@@ -31,7 +31,7 @@
 
 <ol>
   <li><code>8 RND</code> picks a whole number from 0 to 7. Say it picks 5. Stack: <span class="stack">5</span>.</li>
-  <li><code>4 SCALE</code> turns that number into a note of scale 4, the major pentatonic, counted up from the bottom of the scale. 0 gives the first note, and 5 gives the same note an octave higher. Stack: <span class="stack">3072</span>, which is twelve semitones in FEZ's pitch units.</li>
+  <li><code>0x11 SCALE</code> turns that number into a note of the major pentatonic, counted up from the bottom of the scale. 0 gives the first note, and 5 gives the same note an octave higher. Stack: <span class="stack">3072</span>, which is twelve semitones in FEZ's pitch units. <code>0x11</code> is a number written in hexadecimal (base 16), which is how scale numbers read best: the first digit picks a family of scales and the second a scale in it. <a href="#quantiser">The quantiser</a> lists them all.</li>
   <li><code>C3 +</code> adds C3, so the scale starts on C3. Stack: <span class="stack">C4</span>.</li>
   <li><code>PITCH !</code> stores the note. The stack is now empty, and the second line plays the note.</li>
 </ol>

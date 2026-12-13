@@ -44,12 +44,12 @@ void fez_init(FezSynth *s, uint32_t seed) {
 void fez_default_registers(int16_t mem[NUM_REGS]) {
   static const int seq_default[8] = { 15360, 15872, 16384, 17152, 17664, 17152, 16384, 15872 };   /* C4 D4 E4 G4 A4 G4 E4 D4 */
   for (int i = 0; i < PARAM_COUNT; i++) mem[PARAM_TABLE[i].addr] = (int16_t)PARAM_TABLE[i].def;
-  mem[REG_QSCALE] = 1; mem[REG_QROOT] = 15360;                             /* QSCALE major, QROOT C4 */
+  mem[REG_QSCALE] = 0; mem[REG_QROOT] = 15360;                             /* QSCALE 0x00 ionian (major), QROOT C4 */
   mem[REG_TMCHANCE] = 4096; mem[REG_TMLEN] = 16;                             /* TMCHANCE about 12 percent, TMLEN 16 */
   mem[REG_KBOCT] = 3;                                                        /* the keyboard's bottom key is C3 */
   mem[REG_KBSWELL] = 1000;                                                   /* a key swell takes a second */
   mem[REG_KBROOT] = 12288;                                                   /* colour mode starts from C3, the old fixed root */
-  mem[REG_STKSCALE] = 1; mem[REG_STKROOT] = 15360; mem[REG_STKSWELL] = 1000;   /* the stick: C major from C4; a D-pad swell takes a second */
+  mem[REG_STKSCALE] = 0; mem[REG_STKROOT] = 15360; mem[REG_STKSWELL] = 1000;   /* the stick: C major from C4; a D-pad swell takes a second */
   mem[REG_SQEN] = 255; mem[REG_SQLEN] = 8; mem[REG_SQDRV] = 3;                 /* SQEN all on, SQLEN 8, SQDRV pitch and gate */
   for (int i = 0; i < 8; i++) mem[REG_SQ0 + i] = (int16_t)seq_default[i];
   mem[REG_BWMODE] = 1; mem[REG_BWSRC] = 0; mem[REG_BWLEN] = 32767; mem[REG_BUFMS] = 2000; mem[REG_BIN] = 32767; mem[REG_GWIN] = 16000;

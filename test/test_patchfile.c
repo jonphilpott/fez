@@ -110,6 +110,18 @@ void test_patchfile(void) {
   CHECK(copy.mem[REG_BWSRC] == 0, "version 5, both voices: now 0, the voice after the gate");
   patchfile_read(&copy, "FEZ PATCH 6\nreg BWSRC 1\nreg MDLVL 8192\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_BWSRC] == 1 && copy.mem[REG_BIN] == 32767, "version 6: BWSRC and BIN as written");
+  /* The scales were renumbered in version 7 (0xGI). An old file's QSCALE and STKSCALE, and a number typed before SCALE in
+     its code, are mapped so it plays the same notes; a version 7 file is read as written. */
+  patchfile_read(&copy, "FEZ PATCH 6\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_QSCALE] == 0x00 && copy.mem[REG_STKSCALE] == 0x00, "version 6, no scale lines (the old default, major): ionian");
+  patchfile_read(&copy, "FEZ PATCH 6\nreg QSCALE 4\nreg STKSCALE 2\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_QSCALE] == 0x11 && copy.mem[REG_STKSCALE] == 0x05, "version 6: major pentatonic is 0x11, natural minor 0x05");
+  patchfile_read(&copy, "FEZ PATCH 6\nreg STKTYPE 1\nreg STKSCALE 10\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_STKSCALE] == 10, "version 6: a colour keeps its number");
+  patchfile_read(&copy, "FEZ PATCH 6\nblock 0\n> 8 RND 4 SCALE C3 + PITCH !\n> 3 0 scale  S0 @ 2 SCALE\n", &back, err, sizeof err);
+  CHECK(!strcmp(copy.vm.blocks[0].src, "8 RND 17 SCALE C3 + PITCH !\n3 16 scale  S0 @ 5 SCALE"), "version 6: the number before SCALE is renumbered");
+  patchfile_read(&copy, "FEZ PATCH 7\nreg QSCALE 4\nblock 0\n> 4 SCALE\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_QSCALE] == 4 && !strcmp(copy.vm.blocks[0].src, "4 SCALE"), "version 7: scales as written");
   /* FMRATE (gone in version 3): older files keep the mod oscillator's frequency, as MDPITCH */
   int bad0 = patchfile_read(&copy, "FEZ PATCH 1\nreg FMRATE 21300\n", &back, err, sizeof err);
   CHECK(bad0 == 0 && abs(copy.mem[REG_MDPITCH] - 11512) <= 2, "version 1: FMRATE 21300 (109.8 Hz) becomes MDPITCH just under A2, quietly");

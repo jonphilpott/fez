@@ -120,11 +120,11 @@ void fez_write(FezSynth *s, int a, int v, int b, unsigned *fault) {
   if (a == REG_KBCOL) { s->mem[a] = (int16_t)fez_clamp(v, 0, 15); return; }                      /* 16 colours */
   if (a == REG_KBROOT) { s->mem[a] = (int16_t)fez_clamp(v, 0, 32767); return; }                  /* a pitch, 8.8 */
   if (a == REG_STKTYPE || a == REG_STKMODE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 1); return; }  /* the stick: scales or colours; play or swell */
-  if (a == REG_STKSCALE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 15); return; }                    /* 16 colours; a scale number above 7 counts as 7 */
+  if (a == REG_STKSCALE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 255); return; }                   /* a scale (0xGI, wraps) or one of 16 colours (wraps) */
   if (a == REG_STKSWELL) { s->mem[a] = (int16_t)fez_clamp(v, 50, 4000); return; }                 /* milliseconds */
   if (a == REG_STKROOT)  { s->mem[a] = (int16_t)fez_clamp(v, 0, 32767); return; }                 /* a pitch, 8.8 */
   if (a == REG_QON) { s->mem[a] = (int16_t)fez_clamp(v, 0, 1); return; }                     /* QON */
-  if (a == REG_QSCALE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 7); return; }                     /* QSCALE */
+  if (a == REG_QSCALE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 255); return; }                   /* QSCALE: 0xGI, group and scale (see fez.h) */
   if (a == REG_QROOT || a == REG_TMCHANCE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 32767); return; }     /* QROOT, TMCHANCE */
   if (a == REG_TMLEN) { s->mem[a] = (int16_t)fez_clamp(v, 2, 16); return; }                    /* TMLEN */
   if (a == REG_TMSTEP) { if (v != 0) fez_tm_step(s); return; }                                  /* TMSTEP */

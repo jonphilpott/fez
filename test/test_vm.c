@@ -131,12 +131,27 @@ void test_vm(void) {
     CHECK(run_and_read("0 P S0 !", REG_S0) == 0 && run_and_read("100 P S0 !", REG_S0) == 1, "0 P is never, 100 P always"); }
 
   /* SCALE: degree 0 is the root, degrees wrap into the next octave, negatives go below */
-  CHECK(run_and_read("2 1 SCALE PITCH !", REG_PITCH) == 1024, "major scale degree 2 is the third, 4 semitones up");
-  CHECK(run_and_read("7 1 SCALE PITCH !", REG_PITCH) == 3072, "major scale degree 7 is an octave up");
-  CHECK(run_and_read("5 4 SCALE PITCH !", REG_PITCH) == 3072, "pentatonic degree 5 is an octave up");
-  CHECK(run_and_read("1 NEG 1 SCALE 15360 + PITCH !", REG_PITCH) == 15104, "major scale degree -1 is the B below C4");
-  CHECK(run_and_read("13 0 SCALE PITCH !", REG_PITCH) == 3328, "chromatic degree 13 is an octave and a semitone up");
-  CHECK(run_and_read("3 9 SCALE PITCH !", REG_PITCH) == 1280, "scale 9 wraps to 1 (major): degree 3 is the fourth");
+  CHECK(run_and_read("2 0 SCALE PITCH !", REG_PITCH) == 1024, "ionian degree 2 is the third, 4 semitones up");
+  CHECK(run_and_read("7 0 SCALE PITCH !", REG_PITCH) == 3072, "ionian degree 7 is an octave up");
+  CHECK(run_and_read("5 0x11 SCALE PITCH !", REG_PITCH) == 3072, "major pentatonic degree 5 is an octave up");
+  CHECK(run_and_read("1 NEG 0 SCALE 15360 + PITCH !", REG_PITCH) == 15104, "ionian degree -1 is the B below C4");
+  CHECK(run_and_read("13 0x10 SCALE PITCH !", REG_PITCH) == 3328, "chromatic degree 13 is an octave and a semitone up");
+  CHECK(run_and_read("2 5 SCALE PITCH !", REG_PITCH) == 768, "aeolian degree 2 is the minor third");
+  CHECK(run_and_read("3 3 SCALE PITCH !", REG_PITCH) == 1536, "lydian degree 3 is the sharp fourth");
+  CHECK(run_and_read("3 9 SCALE PITCH !", REG_PITCH) == 1280, "scale 0x09 wraps in its group to 0x02 (phrygian): degree 3 is the fourth");
+  CHECK(run_and_read("13 0x30 SCALE PITCH !", REG_PITCH) == 3328, "group 3 wraps to group 1: 0x30 is chromatic");
+  CHECK(run_and_read("3 1 NEG SCALE PITCH !", REG_PITCH) == 1536, "scale -1 is 0x1F (Prometheus): degree 3 is the sharp fourth");
+  /* Every scale: the root is in it, and the seven modes are the major scale started on each of its notes */
+  for (int g = 0; g < 2; g++) for (int i = 0; i < 16; i++) CHECK(fez_scale_mask(g * 16 + i) & 1, "every scale holds its root");
+  for (int m = 0; m < 7; m++) {
+    int start = fez_scale_degree(0, m) / 256, rot = 0;
+    for (int b = 0; b < 12; b++) if ((0xAB5 >> ((b + start) % 12)) & 1) rot |= 1 << b;
+    CHECK(fez_scale_mask(m) == rot, "a mode is the major scale from one of its notes");
+  }
+  /* Left and Right on a scale setting walk the list, skipping numbers that only wrap */
+  CHECK(fez_scale_step(0x06, 1) == 0x10 && fez_scale_step(0x10, -1) == 0x06, "locrian and chromatic are neighbours");
+  CHECK(fez_scale_step(0x00, -1) == 0x00 && fez_scale_step(0x1F, 1) == 0x1F, "the ends hold");
+  CHECK(fez_scale_step(0x09, 1) == 0x03, "a wrapping number steps from the scale it plays");
   /* error positions: an editor can flag the word that failed (compile errors, and the slot that halted a running block) */
   {
     const char *src = "1 2 FOO 3";

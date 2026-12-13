@@ -12,6 +12,41 @@
 
 /* ---------------------------------------------------------------- helpers */
 
+/* Version 7 renumbered the scales: a scale number is now 0xGI, a group and a scale in it (see fez.h). Before, 0 to 7 were
+   chromatic, major, natural minor, dorian, major pentatonic, minor pentatonic, blues and whole tone. This is where each
+   went: major is ionian (0x00), natural minor aeolian (0x05), dorian 0x01, and the rest are group 1. */
+static const int OLD_SCALE[8] = { 0x10, 0x00, 0x05, 0x01, 0x11, 0x12, 0x13, 0x14 };
+
+/* In a block written before version 7, a number typed just before SCALE ("4 SCALE") is an old scale number: write the new
+   one in its place, so the block plays the notes it did. A scale number the code works out (S0 @ SCALE) cannot be found
+   this way and is left alone. If the longer text would not fit, the block is left as it was. */
+static void renumber_scales(char *src) {
+  char out[BLOCK_SRC_MAX];
+  size_t o = 0;
+  const char *p = src;
+  while (*p) {
+    /* 1) copy any spaces, then find the next token [p, e) and the one after it [n, ne) */
+    if (isspace((unsigned char)*p)) { if (o + 1 >= sizeof out) return; out[o++] = *p++; continue; }
+    const char *e = p; while (*e && !isspace((unsigned char)*e)) e++;
+    const char *n = e; while (*n && isspace((unsigned char)*n)) n++;
+    const char *ne = n; while (*ne && !isspace((unsigned char)*ne)) ne++;
+    /* 2) a run of digits, then SCALE (any case): swap the number. The old word wrapped its number into 0..7. */
+    int digits = 1, is_scale = ne - n == 5;
+    for (const char *q = p; q < e; q++) if (!isdigit((unsigned char)*q)) digits = 0;
+    for (int k = 0; is_scale && k < 5; k++) if (toupper((unsigned char)n[k]) != "SCALE"[k]) is_scale = 0;
+    char num[8];
+    size_t len = (size_t)(e - p);
+    if (digits && e - p < 6 && is_scale) len = (size_t)snprintf(num, sizeof num, "%d", OLD_SCALE[atoi(p) % 8]);
+    else num[0] = '\0';
+    /* 3) write the token (or its new number) */
+    if (o + len >= sizeof out) return;
+    memcpy(out + o, num[0] ? num : p, len); o += len;
+    p = e;
+  }
+  out[o] = '\0';
+  memcpy(src, out, o + 1);
+}
+
 /* The register's name, or NULL if it has none. */
 static const char *name_of(int addr) {
   for (int i = 0; i < NAME_COUNT; i++) if (NAME_TABLE[i].addr == addr) return NAME_TABLE[i].name;
@@ -125,6 +160,7 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
   if (version < 3) fez_reg_write(s, REG_SPRTONE, 0);              /* SPRTONE came in version 3: 0 is the spring they were made with */
   if (version < 4) fez_reg_write(s, REG_FOLD, 12000);             /* FOLD's default was 12000 until version 4, so such a file left it out */
   if (version < 5) { fez_reg_write(s, REG_DLYFB, 14000); fez_reg_write(s, REG_DLYLP, 24000); }   /* the delay's feedback and damping defaults until version 5 */
+  if (version < 7) { fez_reg_write(s, REG_QSCALE, 1); fez_reg_write(s, REG_STKSCALE, 1); }   /* both were major, 1, until version 7 (renumbered in step 4) */
   info->name[0] = info->desc[0] = info->listen[0] = '\0';
 
   /* 2) one line at a time */
@@ -157,7 +193,7 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
       continue;
     }
     if (kind) {                                                /* any other line ends the source: store it */
-      if (kind == 1) vm_set_block(&s->vm, index, src);
+      if (kind == 1) { if (version < 7) renumber_scales(src); vm_set_block(&s->vm, index, src); }
       kind = 0;
     }
     if (!line[0] || line[0] == '#') continue;
@@ -213,7 +249,7 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
     else if (!strcmp(word, "word")) kind = 2;                   /* words (W) were removed on 28 Nov 2026: an old file's word and its source are read and ignored */
     else complain(err, errcap, &bad, lineno, "cannot read", line);
   }
-  if (kind == 1) vm_set_block(&s->vm, index, src);
+  if (kind == 1) { if (version < 7) renumber_scales(src); vm_set_block(&s->vm, index, src); }
 
   /* 3) FMRATE, the mod oscillator's speed on its own log scale, is gone (version 3); MDPITCH tunes that oscillator now. An
         older file keeps the frequency it had, as a pitch (8.8 is MIDI note x 256; 69 is A at 440 Hz; below about 8 Hz the
@@ -244,7 +280,14 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
     }
   }
 
-  /* 5) state that follows from the registers */
+  /* 5) the scales were renumbered in version 7 (OLD_SCALE above). The stick's number is a colour, not a scale, when
+        STKTYPE is 1, and colours kept their numbers. The old stick read a scale above 7 as 7. */
+  if (version < 7) {
+    fez_reg_write(s, REG_QSCALE, OLD_SCALE[fez_clamp(s->mem[REG_QSCALE], 0, 7)]);
+    if (!s->mem[REG_STKTYPE]) fez_reg_write(s, REG_STKSCALE, OLD_SCALE[fez_clamp(s->mem[REG_STKSCALE], 0, 7)]);
+  }
+
+  /* 6) state that follows from the registers */
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
   fez_compute_eff(s);
   if (grains) fez_push_buf_event(s, EV_TRIG, grains);         /* after the load's own "empty the tape", so they restart on the new tape */
