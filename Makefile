@@ -1,8 +1,12 @@
 # FEZ build. Plain make and a C compiler; SDL2 for the apps.
 #   make test      build and run the tests
-#   make           build the SDL app (./fez)
-#   make lib       build FEZ as a library (libfez.a) for another program to use
+#   make check     the tests, every example patch rendered, and both again under the undefined-behaviour checker
+#   make           build the SDL app (build/fez)
+#   make lib       build FEZ as a library (build/libfez.a) for another program to use
+# Every program, object and library goes in build/ (B), so the repo's top folder holds only source. `make render` and the
+# other tool names still work: each is a short name for its file in build/.
 CC      ?= cc
+B       := build
 # -D_DEFAULT_SOURCE: strict C99 hides POSIX calls (opendir, mkdir) on Linux's glibc; macOS shows them anyway.
 # -ffp-contract=off: never fuse a*b+c into one instruction. A fused multiply-add rounds differently, and compilers on
 # Apple Silicon and ARM fuse by default; this keeps the Lorenz attractor and the filters giving the same numbers on every machine.
@@ -15,34 +19,64 @@ CORE    := $(wildcard core/*.c)
 SDL_CFLAGS := $(shell sdl2-config --cflags 2>/dev/null)
 SDL_LIBS   := $(shell sdl2-config --libs 2>/dev/null)
 
-all: fez
+all: $(B)/fez
 
 # The app: a tiled desktop window, or with --brick the handheld version (256x192, Brick-style buttons) of the same screens.
 # PLATFORM is the part that talks to the operating system (SDL, MIDI, the OSC socket); the tests and picture tools build the rest without it.
 DESK := $(wildcard desk/*.c)
-PLATFORM := desk/main.c desk/midi.c desk/osc.c
+PLATFORM := desk/main.c desk/host_audio.c desk/midi.c desk/osc.c
 UI := $(filter-out $(PLATFORM),$(DESK))
 # MIDI on macOS is CoreMIDI, a system framework (Linux reads device files; Windows' winmm is linked in the win build)
 OS_LIBS := $(if $(filter Darwin,$(shell uname -s)),-framework CoreMIDI -framework CoreFoundation,)
 
-fez: $(CORE) $(DESK) core/*.h desk/*.h VERSION
+$(B)/fez: $(CORE) $(DESK) core/*.h desk/*.h VERSION
+	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk $(SDL_CFLAGS) $(CORE) $(DESK) -o $@ $(SDL_LIBS) $(OS_LIBS) -lm
 
 TESTS := $(wildcard test/*.c)
 
-render: $(CORE) tools/render.c core/*.h
+$(B)/render: $(CORE) tools/render.c core/*.h
+	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore $(CORE) tools/render.c -o $@ -lm
 
-# Runs a patch with no sound card and writes the synth's state as a Lua table (see tools/dump.c): ./dump PATCH [SECONDS [OUT.lua [SNAPSHOTS]]]
-dump: $(CORE) tools/dump.c core/*.h
+# Runs a patch with no sound card and writes the synth's state as a Lua table (see tools/dump.c): build/dump PATCH [SECONDS [OUT.lua [SNAPSHOTS]]]
+$(B)/dump: $(CORE) tools/dump.c core/*.h
+	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore $(CORE) tools/dump.c -o $@ -lm
 
 # the tests also build the UI code (everything in desk/ except the SDL shell), to test the handheld controls
-test_core: $(CORE) $(DESK) $(TESTS) core/*.h desk/*.h test/test.h
+$(B)/test_core: $(CORE) $(DESK) $(TESTS) core/*.h desk/*.h test/test.h
+	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk -Itest $(CORE) $(UI) $(TESTS) -o $@ -lm
 
-test: test_core
-	./test_core
+test: $(B)/test_core
+	$(B)/test_core
+
+# The checks to run before a commit. 1) the tests; 2) every example patch rendered (silence, NaN and runaway feedback show
+# as SILENT, NAN or a peak at 1.000) and one at full feedback; 3) the tests and the renders again built with
+# -fsanitize=undefined, which stops at the first overflow, bad shift or out-of-range index. (UBSan, not ASan: ASan hangs on
+# macOS here.) The checked builds are build/ubsan_*, kept apart so they never replace the normal ones.
+UBSAN := -fsanitize=undefined -fno-sanitize-recover=all
+
+$(B)/ubsan_test: $(CORE) $(DESK) $(TESTS) core/*.h desk/*.h test/test.h
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) $(UBSAN) -Icore -Idesk -Itest $(CORE) $(UI) $(TESTS) -o $@ -lm
+
+$(B)/ubsan_render: $(CORE) tools/render.c core/*.h
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) $(UBSAN) -Icore $(CORE) tools/render.c -o $@ -lm
+
+check: test $(B)/render $(B)/ubsan_test $(B)/ubsan_render
+	$(B)/render all
+	$(B)/render 12 20 $(B)/stress.wav stress | tail -1
+	$(B)/ubsan_test
+	$(B)/ubsan_render all > /dev/null
+	$(B)/ubsan_render 12 20 $(B)/stress.wav stress > /dev/null
+	@rm -f $(B)/stress.wav
+	@echo "check ok"
+
+# Short names: make fez, make render and so on build the file in build/.
+fez render dump test_core padshot tabshot deskshot demo fez_mac: %: $(B)/%
 
 # Install the desktop app (Linux and macOS): make install, or make install PREFIX=~/.local. DESTDIR is for packagers.
 # The program, and on Linux its menu entries (linux/fez.desktop, and fez-tablet.desktop for `--tablet --fullscreen`) and icon, so launchers and docks show FEZ with its icon;
@@ -50,9 +84,9 @@ test: test_core
 PREFIX ?= /usr/local
 LINUX := $(filter Linux,$(shell uname -s))
 
-install: fez
+install: $(B)/fez
 	install -d $(DESTDIR)$(PREFIX)/bin
-	install -m 755 fez $(DESTDIR)$(PREFIX)/bin/fez
+	install -m 755 $(B)/fez $(DESTDIR)$(PREFIX)/bin/fez
 ifneq ($(LINUX),)
 	install -d $(DESTDIR)$(PREFIX)/share/applications $(DESTDIR)$(PREFIX)/share/icons/hicolor/256x256/apps
 	install -m 644 linux/fez.desktop linux/fez-tablet.desktop $(DESTDIR)$(PREFIX)/share/applications/
@@ -69,23 +103,23 @@ endif
 # end, a plugin). libfez.a holds the core and the screens: everything the tests build, so no SDL, MIDI or OSC. The program
 # gives it its own sound, input and window. make install-lib puts the library, every header (in include/fez/) and fez.pc
 # under PREFIX, so the program builds with  cc $(pkg-config --cflags fez) ... $(pkg-config --libs fez).
-# Each file is compiled to obj/core/x.o or obj/desk/x.o, then the objects are gathered into one archive.
-LIB_OBJ := $(patsubst %.c,obj/%.o,$(CORE) $(UI))
+# Each file is compiled to build/obj/core/x.o or build/obj/desk/x.o, then the objects are gathered into one archive.
+LIB_OBJ := $(patsubst %.c,$(B)/obj/%.o,$(CORE) $(UI))
 
-obj/%.o: %.c core/*.h desk/*.h VERSION
+$(B)/obj/%.o: %.c core/*.h desk/*.h VERSION
 	@mkdir -p $(dir $@)
 	$(CC) $(CFLAGS) -Icore -Idesk -c $< -o $@
 
-libfez.a: $(LIB_OBJ)
+$(B)/libfez.a: $(LIB_OBJ)
 	rm -f $@
 	$(AR) rcs $@ $(LIB_OBJ)
 
-lib: libfez.a
+lib: $(B)/libfez.a
 
 # fez.pc tells pkg-config where the headers and the library went: one line each for the compile and the link.
-install-lib: libfez.a
+install-lib: $(B)/libfez.a
 	install -d $(DESTDIR)$(PREFIX)/lib/pkgconfig $(DESTDIR)$(PREFIX)/include/fez
-	install -m 644 libfez.a $(DESTDIR)$(PREFIX)/lib/libfez.a
+	install -m 644 $(B)/libfez.a $(DESTDIR)$(PREFIX)/lib/libfez.a
 	install -m 644 core/*.h desk/*.h $(DESTDIR)$(PREFIX)/include/fez
 	printf 'prefix=%s\nName: fez\nDescription: FEZ, the Forth-programmable synth: core and screens\nVersion: %s\nCflags: -I$${prefix}/include/fez\nLibs: -L$${prefix}/lib -lfez -lm\n' \
 	  '$(PREFIX)' '$(VERSION)' > $(DESTDIR)$(PREFIX)/lib/pkgconfig/fez.pc
@@ -94,7 +128,7 @@ uninstall-lib:
 	rm -rf $(DESTDIR)$(PREFIX)/lib/libfez.a $(DESTDIR)$(PREFIX)/lib/pkgconfig/fez.pc $(DESTDIR)$(PREFIX)/include/fez
 
 clean:
-	rm -rf fez fez_mac demo deskshot padshot tabshot test_core render dump tools/manual_gen dist *.dSYM *.ppm obj libfez.a
+	rm -rf $(B) dist *.ppm
 
 # Cross-build for the TrimUI Brick: run inside the toolchain container (brick/build.sh does that). The container's environment
 # supplies CC (an aarch64 compiler) and pkg-config pointing at the Brick's own SDL2. Output goes to dist/, so it never overwrites
@@ -113,11 +147,12 @@ dist/probe: brick/probe.c
 manual: docs/manual.html docs/quickstart.html
 
 docs/manual.html: $(CORE) desk/palette.c tools/manual.c core/*.h desk/palette.h docs/template.html docs/style.css $(wildcard docs/chapters/*.html) $(wildcard docs/shots/*.png)
-	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) desk/palette.c tools/manual.c -o tools/manual_gen -lm
-	./tools/manual_gen docs/manual.html
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) desk/palette.c tools/manual.c -o $(B)/manual_gen -lm
+	$(B)/manual_gen docs/manual.html
 
 docs/quickstart.html: docs/manual.html docs/quickstart_template.html docs/quickstart_body.html
-	./tools/manual_gen docs/quickstart.html docs/quickstart_template.html
+	$(B)/manual_gen docs/quickstart.html docs/quickstart_template.html
 
 # The zips of the Brick build for a GitHub release, one per launcher: run brick/build.sh first (it needs Docker), then   make brick-zip
 # The NextUI one (also MinUI) holds one folder, FEZ.pak, which the user copies to Tools/tg5040/ on the card. (It was called
@@ -142,16 +177,17 @@ APP := dist/FEZ.app
 
 # SDL2 linked in as a library file (libSDL2.a, which Homebrew provides), so the program needs no SDL2 installed. macOS itself
 # can never be linked fully statically (libSystem and the system frameworks are always shared), but those are on every Mac.
-fez_mac: $(CORE) $(DESK) core/*.h desk/*.h VERSION
+$(B)/fez_mac: $(CORE) $(DESK) core/*.h desk/*.h VERSION
+	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk $(SDL_CFLAGS) $(CORE) $(DESK) -o $@ $(shell sdl2-config --static-libs) $(OS_LIBS) -lm
 
 mac/FEZ.icns: mac/make_icon.py
 	python3 mac/make_icon.py
 
-mac-app: fez_mac mac/FEZ.icns mac/Info.plist
+mac-app: $(B)/fez_mac mac/FEZ.icns mac/Info.plist
 	rm -rf $(APP)
 	mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources
-	cp fez_mac $(APP)/Contents/MacOS/fez
+	cp $(B)/fez_mac $(APP)/Contents/MacOS/fez
 	cp mac/FEZ.icns $(APP)/Contents/Resources/FEZ.icns
 	sed 's/@VERSION@/$(VERSION)/g' mac/Info.plist > $(APP)/Contents/Info.plist
 	codesign --force --deep --sign - $(APP)
@@ -201,20 +237,24 @@ win-zip: dist/FEZ.exe
 	cd dist && zip -q FEZ-win-v$(VERSION).zip FEZ.exe
 	@echo "made dist/FEZ-win-v$(VERSION).zip"
 
-.PHONY: all test install uninstall lib install-lib uninstall-lib clean brick manual brick-zip mac-app mac-zip mac-dmg win-sdl win-zip
+.PHONY: all test check fez render dump test_core padshot tabshot deskshot demo fez_mac install uninstall lib install-lib uninstall-lib clean brick manual brick-zip mac-app mac-zip mac-dmg win-sdl win-zip
 
 # Draws every handheld screen to a picture file without a window (see tools/padshot.c).
-padshot: $(CORE) $(DESK) tools/padshot.c core/*.h desk/*.h
+$(B)/padshot: $(CORE) $(DESK) tools/padshot.c core/*.h desk/*.h
+	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) $(UI) tools/padshot.c -o $@ -lm
 
 # Draws the tablet UI (fez --tablet) to picture files without a window (see tools/tabshot.c).
-tabshot: $(CORE) $(DESK) tools/tabshot.c core/*.h desk/*.h
+$(B)/tabshot: $(CORE) $(DESK) tools/tabshot.c core/*.h desk/*.h
+	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) $(UI) tools/tabshot.c -o $@ -lm
 
-# The 30 second portrait demo video: ./demo OUT_DIR   (needs ffmpeg; see tools/demo.c)
-demo: $(CORE) $(DESK) tools/demo.c core/*.h desk/*.h
+# The 30 second portrait demo video: build/demo OUT_DIR   (needs ffmpeg; see tools/demo.c)
+$(B)/demo: $(CORE) $(DESK) tools/demo.c core/*.h desk/*.h
+	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) $(UI) tools/demo.c -o $@ -lm
 
 # Draws the desktop layouts to picture files without a window (see tools/deskshot.c).
-deskshot: $(CORE) $(DESK) tools/deskshot.c core/*.h desk/*.h
+$(B)/deskshot: $(CORE) $(DESK) tools/deskshot.c core/*.h desk/*.h
+	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) $(UI) tools/deskshot.c -o $@ -lm

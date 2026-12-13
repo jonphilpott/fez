@@ -18,7 +18,6 @@ You write a line such as `C4 PITCH !`, press a key, and the note changes. Every 
 - **TrimUI Brick**: a handheld version with its own button-driven screens.
 - **Old PCs (bootable USB stick)**: a live image that starts straight into FEZ, built in its own repository, [fez-usb](https://github.com/jonphilpott/fez-usb).
 - **Raspberry Pi (bootable SD card)**: a disk image for the Pi 3, 4 and 5, built in its own repository, [fez-pi](https://github.com/jonphilpott/fez-pi).
-- **iPad**: in progress, in a separate wrapper project.
 
 Downloads are on the GitHub releases page.
 
@@ -59,7 +58,7 @@ The core is portable C with no allocation and no operating system calls. Two fro
 You need a C compiler and SDL2.
 
     make test           # the tests; must end "all tests ok"
-    make && ./fez       # the desktop app
+    make && build/fez   # the desktop app
     make manual         # builds docs/manual.html
 
 With Nix, `nix develop` gives a shell with the compiler, make and SDL2 for the commands above, and `nix run` builds and starts the app (`nix build` leaves it in `./result/bin/fez`). The Makefile stays the build; the flake only supplies the tools.

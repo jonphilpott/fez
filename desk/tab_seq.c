@@ -13,7 +13,10 @@
      a to g          start typing a note: a letter, then # or b, then an octave number (c#3, bb2, g); a bare
                      letter keeps the step's octave. Enter stores it, Esc cancels.
      Enter           clock the sequencer once now        R   go back to the start (the next clock plays step 1)
-     + and -         steps in the loop (1 to 8)          P   clock writes PITCH on/off     T   clock fires the gate on/off */
+     + and -         steps in the loop (1 to 8)          P   clock writes PITCH on/off     T   clock fires the gate on/off
+
+   A finger (the tablet, tab_seq_tap): on a row picks the step; on its ON cell switches it; on its bar, a drag sideways
+   moves the note in whole semitones (the bar's width is its four octaves). */
 #include "desk.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -25,6 +28,10 @@
 #define PITCH_MAX 26112
 #define DISPLAY_LOW  36          /* the bars span notes 36 to 84 */
 #define DISPLAY_SPAN 48
+#define COL_ON   3               /* where each row's parts start, in text columns: the ON cell (4 wide), the note, the bar */
+#define COL_NOTE 8
+#define COL_BAR  15
+#define VAL_W    6               /* the raw value at the right */
 
 
 static void cancel_entry(Desk *d) { entry_clear(&d->seq.in); }
@@ -48,8 +55,9 @@ void tab_seq_draw(Desk *d, View *v) {
   /* 2. one row per step. Rows are two text rows tall when the tile is tall enough. */
   int srows = (v->rows - 4) / NSTEPS;
   srows = srows < 1 ? 1 : srows > 2 ? 2 : srows;
-  const int COL_ON = 3, COL_NOTE = 8, COL_BAR = 15, VAL_W = 6;
   int bar_cols = v->cols - COL_BAR - VAL_W - 2;
+  d->list.tab = TAB_SEQ; d->list.x = v->x; d->list.y = v->y + v->rh; d->list.rh = srows * v->rh; d->list.cw = v->cw;   /* for a finger (tab_seq_tap) */
+  d->list.top = 0; d->list.rows = NSTEPS; d->list.bar_w = bar_cols >= 4 ? bar_cols * v->cw : 0;
   for (int i = 0; i < NSTEPS; i++) {
     int row = 1 + i * srows, y = v->y + row * v->rh, h = srows * v->rh - sc, x = v->x, w = v->w - 2 * sc;
     int cur = s->sq_count > 0 && s->sq_cur == i, sel = i == d->seq.sel;
@@ -95,6 +103,25 @@ void tab_seq_draw(Desk *d, View *v) {
     view_text(v, 0, r, buf, COL_FG);
   }
   if (!d->handheld && r + 1 < v->rows) view_text(v, 0, r + 1, "P pitch  T gate  +/- steps  R restart  Enter clock", COL_DIM);
+}
+
+/* ---------------------------------------------------------------- a finger */
+
+void tab_seq_tap(Desk *d, int x, int y) {
+  if (d->list.tab != TAB_SEQ || y < d->list.y || x < d->list.x || !d->list.cw) return;
+  int i = (y - d->list.y) / d->list.rh, col = (x - d->list.x) / d->list.cw;
+  if (i >= NSTEPS) return;
+  FezSynth *s = d->synth;
+  cancel_entry(d);
+  d->seq.sel = i;
+  if (col >= COL_ON && col < COL_ON + 4) {                        /* the ON cell: on or off (a step past the loop's end has none) */
+    if (i < fez_clamp(s->mem[REG_SQLEN], 1, NSTEPS)) s->mem[REG_SQEN] ^= (int16_t)(1 << i);
+    return;
+  }
+  if (d->list.bar_w && col >= COL_BAR) {                          /* the bar: a drag sideways moves the note (desk_drag) */
+    d->drag.tab = TAB_SEQ; d->drag.addr = STEP0 + i; d->drag.route = -1; d->drag.from = s->mem[STEP0 + i];
+    d->drag.w = d->list.bar_w; d->drag.span = DISPLAY_SPAN * 256; d->drag.lo = PITCH_MIN; d->drag.hi = PITCH_MAX; d->drag.snap = 256;
+  }
 }
 
 /* ---------------------------------------------------------------- keys */

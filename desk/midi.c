@@ -11,7 +11,7 @@
 #include <string.h>
 
 /* ---------------------------------------------------------------- the ring (macOS, Windows) */
-#if (defined(__APPLE__) && !defined(__IPHONEOS__)) || defined(_WIN32)
+#if defined(__APPLE__) || defined(_WIN32)
 
 #define RING 4096                               /* bytes: far more than arrive in 16 ms (a busy controller sends a few hundred a second) */
 static unsigned char ring[RING];
@@ -31,7 +31,7 @@ static int ring_take(unsigned char *buf, int max) {
 }
 #endif
 
-#if defined(__APPLE__) && !defined(__IPHONEOS__)
+#if defined(__APPLE__)
 /* ---------------------------------------------------------------- macOS: CoreMIDI
 
    CoreMIDI calls the inputs "sources". We make one client (our app, as CoreMIDI sees it) and one input port, and connect the
@@ -185,7 +185,7 @@ int midi_read(unsigned char *buf, int max) {
 }
 
 #else
-/* ---------------------------------------------------------------- anywhere else (iOS): no MIDI yet */
+/* ---------------------------------------------------------------- anywhere else: no MIDI */
 int midi_list(char names[][SETUP_NAME], int max) { (void)names; (void)max; return 0; }
 int midi_open(const char *name) { (void)name; return -1; }
 void midi_close(void) {}

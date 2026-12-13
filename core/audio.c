@@ -418,6 +418,13 @@ static void begin_chunk(FezSynth *s) {
       }
   }
   a->spr_dif_g = SPR_DIFF_G * a->spr_tone;
+  /* SPRMIX at 0 (the default) for the whole chunk: the spring or Fezverb would be worked out and then multiplied by 0, so
+     render_sample skips it (on the spring, 28 filters a sample). Its rings keep what they held, so when SPRMIX comes up again
+     they are emptied first, or a frozen scrap of the old tail would play. 1e-6 (-120 dB), not 0: the smoothed SPRMIX falls
+     toward 0 in steps that shrink and may never land on it exactly. */
+  int off = fabs(a->spr_wet.cur) < 1e-6 && fabs(a->spr_wet.cur + CHUNK * a->spr_wet.step) < 1e-6;
+  if (!off && a->spr_off) { if (a->spr_type) vrb_clear(a); else spr_clear(a); }
+  a->spr_off = off;
   /* the 14 chirp allpasses' Q glides with SPRTONE. Retuned only when the knob has moved: 14 tan() a chunk was about a tenth
      of the Daisy's time. audio_init tuned them for SPRTONE 0, the value spr_coef_tone starts at. */
   if (a->spr_tone != a->spr_coef_tone) {
@@ -560,8 +567,11 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   y = fez_clampd(y + a->lpg, 0.0, 1.0);
   /* one gate state drives both the level and the cutoff, as in a west-coast lowpass gate: closing the gate also dulls the sound */
   /* The cutoff is 40 Hz * e^(y * ln(ceiling / 40)): 40 Hz shut, the CUTOFF ceiling wide open. It costs two exp() (here and in
-     onepole_coef), so it is worked out only when y or CUTOFF has moved; a held or closed gate, the usual case, reuses it. */
-  if (y != a->lpg_y || a->lpg_ln_ratio != a->lpg_ln) {
+     onepole_coef), so it is worked out once a chunk (16 samples, 0.33 ms), at the chunk's first sample, and only if y or CUTOFF
+     has moved. Once a chunk, not whenever y moves: the vactrol's tail moves y a little on nearly every sample for seconds
+     after a note (measured: 92 to 100 percent of samples in the example patches), so "only when it moves" saved nothing.
+     The fastest the gate opens is 5 ms, 15 chunks, so the cutoff still follows it in small steps. */
+  if (a->chunk_pos == 0 && (y != a->lpg_y || a->lpg_ln_ratio != a->lpg_ln)) {
     a->lpg_y = y; a->lpg_ln = a->lpg_ln_ratio;
     a->lpg_a = onepole_coef(40.0 * exp(y * a->lpg_ln_ratio));
   }
@@ -640,7 +650,8 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
      they are tuned differently (see SPR_LEN) and each is also fed a little of the other, so the two ears get related but
      different reverb. Steps: (a) read both tanks, (b) write both loops, (c) blend the two outputs by the width control. */
   double tank[SPR_TANKS];
-  if (a->spr_type) render_verb(a, stage1, tank);                              /* SPRTYPE 1: Fezverb in its place, the spring skipped */
+  if (a->spr_off) tank[0] = tank[1] = 0;                                        /* SPRMIX at 0: nothing of it would be heard (see begin_chunk) */
+  else if (a->spr_type) render_verb(a, stage1, tank);                              /* SPRTYPE 1: Fezverb in its place, the spring skipped */
   else {
     for (int t = 0; t < SPR_TANKS; t++) {                                       /* (a) */
       /* read the loop SPR_LEN back, less what the diffusers add, plus the slow wobble (between two samples, so it glides) */
@@ -657,7 +668,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
          plain delay of D, which is why the read above is shortened by the three D: at SPRTONE 0 the loop is the old one. */
       for (int k = 0; k < SPR_DIFF; k++) {
         float *ring = a->spr_dif[t][k];
-        double delayed = ring[(a->spr_dif_w - SPR_DIFF_LEN[t][k] + SPR_DIFF_MAX) % SPR_DIFF_MAX];
+        double delayed = ring[((unsigned)a->spr_dif_w - (unsigned)SPR_DIFF_LEN[t][k]) & (SPR_DIFF_MAX - 1)];   /* a power of two long, so a mask wraps it (as Fezverb's rings) */
         double y = delayed - a->spr_dif_g * x;
         ring[a->spr_dif_w] = (float)flush_denormal(x + a->spr_dif_g * y);
         x = y;
@@ -700,7 +711,10 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   double l = bus_l * out_gain, r = bus_r * out_gain;
 
   /* safety: never output NaN, never exceed full scale (a final hard limit protects speakers and ears) */
-  if (!(l == l) || !(r == r)) { a->nan_count++; l = r = 0; }    /* counted, so tests and tools can still see that it happened */
+  /* Counted, so tests and tools can still see that it happened. And the effects are emptied at the next control tick (5 ms): a NaN written
+     into the delay or spring would go round their loops for ever, and one in the compressor's follower would switch the
+     compressor off for good (a NaN is never "over" the threshold), both until the next patch load. */
+  if (!(l == l) || !(r == r)) { a->nan_count++; l = r = 0; s->fx_clear = 1; }
   *out_l = fez_clampd(l, -1.0, 1.0);
   *out_r = fez_clampd(r, -1.0, 1.0);
 }

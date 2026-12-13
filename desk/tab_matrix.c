@@ -16,7 +16,11 @@
                     on WEIGHT: adjust it (Left/Right step by 256, Shift 4096; Enter or Esc to stop), so the cursor cannot get stuck
                     on "+": add a route, then pick its source and destination
      digits, -      type a weight from anywhere on the WEIGHT cell, Enter to store
-     Backspace or Delete   delete the route */
+     Backspace or Delete   delete the route
+
+   A finger (the tablet, tab_matrix_tap): on a route picks it and the cell under the finger; the same SOURCE or DEST again
+   opens its list, as Enter does; on the bar, a drag sideways sets the weight (the bar's width is -32768 to 32767). On "+",
+   a second tap adds a route. In a list, a tap picks an entry and a second tap on it chooses it. */
 #include "desk.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,7 +29,16 @@
 #define LIST_MAX MAX_LIST               /* the longest pick list (70 parameters, 35 sources): the same cap as d->pars */
 #define WEIGHT_STEP 256
 #define WEIGHT_COARSE 4096
+#define C_SRC    3                      /* where a route row's cells start, in text columns */
+#define C_DST    11
+#define C_W      20
+#define W_WIDTH  6
+#define BAR_COL  27
 
+
+/* Text rows per list row: two on the tablet, so each route and list entry is a finger's height (its screen is tall and
+   the routes are few), one elsewhere. */
+static int row_step(const Desk *d) { return d->tablet ? 2 : 1; }
 
 /* The rows of the screen: every route, plus a "+" row while there is room for another. */
 static int row_count(const Desk *d) { return d->synth->nroutes + (d->synth->nroutes < MAX_ROUTES ? 1 : 0); }
@@ -79,23 +92,32 @@ static int pick_filtered(const Desk *d, int *out) {
    Headings are rows of their own and are never selected: the selection moves over the entries, as before. */
 static void draw_weight_bar(Desk *d, View *v, int col, int cols, int row, int w, int live);
 
+/* The pick list's rows: an entry is its position in the filtered list (>= 0); a heading is -(that entry's position + 1),
+   placed before the first entry of each group. Returns how many; *sel_row is the selected entry's row. */
+static int pick_rows(const Desk *d, const int *list, int n, int *rows, int *sel_row) {
+  int nr = 0;
+  *sel_row = 0;
+  for (int k = 0; k < n; k++) {
+    if (k == 0 || strcmp(pick_item_group(d, list[k]), pick_item_group(d, list[k - 1])) != 0) rows[nr++] = -(k + 1);
+    if (k == d->mtx.psel) *sel_row = nr;
+    rows[nr++] = k;
+  }
+  return nr;
+}
+
 static void draw_pick(Desk *d, View *v) {
   FezSynth *s = d->synth;
   int list[LIST_MAX], n = pick_filtered(d, list);
   if (d->mtx.psel >= n) d->mtx.psel = n ? n - 1 : 0;
   int first = desk_buttons(d) ? 1 : 2;                           /* the list's first row: under the title and (desktop) the filter line */
-  int vis = v->rows - 3 - first;                             /* below it: a rule, two help lines and the keys */
+  int rs = row_step(d), vis = (v->rows - 3 - first) / rs;   /* below it: a rule, two help lines and the keys */
   if (vis < 1) return;
 
-  /* 1) the rows: an entry is its position in the filtered list (>= 0); a heading is -(that entry's position + 1),
-        placed before the first entry of each group */
-  static int rows[2 * LIST_MAX]; int nr = 0, sel_row = 0;
-  for (int k = 0; k < n; k++) {
-    if (k == 0 || strcmp(pick_item_group(d, list[k]), pick_item_group(d, list[k - 1])) != 0) rows[nr++] = -(k + 1);
-    if (k == d->mtx.psel) sel_row = nr;
-    rows[nr++] = k;
-  }
+  /* 1) the rows (pick_rows), and the first one on show, so the selection is in the middle */
+  static int rows[2 * LIST_MAX]; int sel_row, nr = pick_rows(d, list, n, rows, &sel_row);
   int top = fez_clamp(sel_row - vis / 2, 0, nr > vis ? nr - vis : 0);
+  d->list.tab = TAB_MATRIX; d->list.x = v->x; d->list.y = v->y + first * v->rh; d->list.rh = rs * v->rh; d->list.cw = v->cw;   /* for a finger */
+  d->list.top = top; d->list.rows = nr - top < vis ? nr - top : vis; d->list.bar_w = 0;
 
   /* 2) title and filter */
   char buf[64];
@@ -108,7 +130,7 @@ static void draw_pick(Desk *d, View *v) {
   int bar_cols = v->cols - VAL_COL - 2;
   if (bar_cols > 20) bar_cols = 20;
   for (int r = 0; r < vis && top + r < nr; r++) {
-    int code = rows[top + r], row = first + r;
+    int code = rows[top + r], row = first + r * rs;
     if (code < 0) {                                           /* a heading, with a rule along to the edge */
       const char *name = pick_item_group(d, list[-code - 1]);
       int len = (int)strlen(name);
@@ -117,7 +139,7 @@ static void draw_pick(Desk *d, View *v) {
       continue;
     }
     int item = list[code], sel = code == d->mtx.psel;
-    if (sel) view_fill(v, 0, row, v->cols - 1, 1, COL_SEL);
+    if (sel) view_fill(v, 0, row, v->cols - 1, rs, COL_SEL);
     view_text(v, 0, row, pick_item_name(d, item), sel ? COL_AMB : COL_FG);
     if (d->mtx.mode == MTX_PICK_SRC) {                       /* what the source is doing now */
       if (bar_cols >= 4) draw_weight_bar(d, v, VAL_COL, bar_cols, row, fez_matrix_source(s, item + 1), 1);
@@ -129,7 +151,7 @@ static void draw_pick(Desk *d, View *v) {
     }
   }
   if (!n) view_text(v, 0, first, "no match", COL_DIM);
-  if (nr > vis) view_scrollbar(v, top, vis, nr, first, vis);
+  if (nr > vis) view_scrollbar(v, top, vis, nr, first, vis * rs);
 
   /* 4) the highlighted entry's help under a rule (two lines; a longer one scrolls), then the keys */
   gfx_fill(&d->cv, v->x, v->y + (v->rows - 3) * v->rh - d->scale, v->w, 1, gfx_colour(COL_LINE));   /* just above the help, clear of the last entry's letters */
@@ -158,7 +180,7 @@ void tab_matrix_draw(Desk *d, View *v) {
   FezSynth *s = d->synth;
   if (d->mtx.mode == MTX_PICK_SRC || d->mtx.mode == MTX_PICK_DST) { draw_pick(d, v); return; }
 
-  int total = row_count(d), vis = v->rows - 2 - 2;                 /* title and column heads above; two help lines below */
+  int rs = row_step(d), total = row_count(d), vis = (v->rows - 2 - 2) / rs;   /* title and column heads above; two help lines below */
   if (vis < 3) vis = 3;
   if (vis > total) vis = total;
   int top = fez_clamp(d->mtx.row - vis / 2, 0, total - vis);
@@ -173,11 +195,12 @@ void tab_matrix_draw(Desk *d, View *v) {
   view_text_right(v, 20, 6, 1, "WEIGHT", COL_DIM);
   view_text_right(v, v->cols - 8, 7, 1, "NOW", COL_DIM);
 
-  const int C_SRC = 3, C_DST = 11, C_W = 20, W_WIDTH = 6, BAR_COL = 27;
   int bar_cols = v->cols - 8 - BAR_COL - 1;
+  d->list.tab = TAB_MATRIX; d->list.x = v->x; d->list.y = v->y + 2 * v->rh; d->list.rh = rs * v->rh; d->list.cw = v->cw;   /* for a finger */
+  d->list.top = top; d->list.rows = vis; d->list.bar_w = bar_cols >= 4 ? bar_cols * v->cw : 0;
   for (int r = 0; r < vis; r++) {
-    int i = top + r, row = 2 + r, sel = i == d->mtx.row;
-    if (sel) view_fill(v, 0, row, v->cols - 1, 1, COL_PNL);
+    int i = top + r, row = 2 + r * rs, sel = i == d->mtx.row;
+    if (sel) view_fill(v, 0, row, v->cols - 1, rs, COL_PNL);
     if (i >= s->nroutes) { view_text(v, 3, row, "+ add a route", sel ? COL_AMB : COL_DIM); continue; }
 
     const RouteDef *rt = &s->routes[i];
@@ -199,7 +222,7 @@ void tab_matrix_draw(Desk *d, View *v) {
     snprintf(buf, sizeof buf, "%+d", now);
     view_text_right(v, v->cols - 8, 7, row, buf, now == 0 ? COL_DIM : now > 0 ? COL_GRN : COL_RED);
   }
-  if (total > vis) view_scrollbar(v, top, vis, total, 2, vis);
+  if (total > vis) view_scrollbar(v, top, vis, total, 2, vis * rs);
 
   /* two help lines: what the destination is, and what the cell under the cursor does */
   if (d->mtx.row < s->nroutes && v->rows >= 6) {
@@ -304,6 +327,37 @@ void tab_matrix_key(Desk *d, int key, int mods) {
       if (on_route) { delete_route(d, d->mtx.row); stop_entry(d); desk_say(d, "ROUTE DELETED"); }
       break;
     default: break;
+  }
+}
+
+/* ---------------------------------------------------------------- a finger */
+
+void tab_matrix_tap(Desk *d, int x, int y) {
+  FezSynth *s = d->synth;
+  if (d->list.tab != TAB_MATRIX || y < d->list.y || x < d->list.x || !d->list.cw) return;
+  int r = (y - d->list.y) / d->list.rh, col = (x - d->list.x) / d->list.cw;
+  if (r >= d->list.rows) return;
+  /* 1) a pick list: the rows as drawn (headings are not entries) */
+  if (d->mtx.mode == MTX_PICK_SRC || d->mtx.mode == MTX_PICK_DST) {
+    static int rows[2 * LIST_MAX]; int list[LIST_MAX], sel_row, n = pick_filtered(d, list);
+    int nr = pick_rows(d, list, n, rows, &sel_row), code = d->list.top + r < nr ? rows[d->list.top + r] : -1;
+    if (code < 0) return;
+    if (code == d->mtx.psel) pick_key(d, KEY_ENTER);             /* the picked one again: choose it */
+    else d->mtx.psel = code;
+    return;
+  }
+  /* 2) the routes: which one, and which cell */
+  int i = d->list.top + r, cell = col < C_DST ? 0 : col < C_W ? 1 : 2;
+  if (i >= row_count(d)) return;
+  if (i >= s->nroutes) {                                          /* "+": picked, then a second tap adds the route */
+    if (i == d->mtx.row) tab_matrix_key(d, KEY_ENTER, 0); else { d->mtx.row = i; stop_entry(d); }
+    return;
+  }
+  if (i == d->mtx.row && cell == d->mtx.cell && cell < 2 && d->mtx.mode == MTX_NORMAL) { tab_matrix_key(d, KEY_ENTER, 0); return; }
+  d->mtx.row = i; d->mtx.cell = cell; stop_entry(d);
+  if (d->list.bar_w && col >= BAR_COL) {                          /* the bar: a drag sideways sets the weight (desk_drag) */
+    d->drag.tab = TAB_MATRIX; d->drag.route = i; d->drag.addr = -1; d->drag.from = s->routes[i].w;
+    d->drag.w = d->list.bar_w; d->drag.span = 65535; d->drag.lo = -32768; d->drag.hi = 32767; d->drag.snap = 1;
   }
 }
 

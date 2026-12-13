@@ -85,7 +85,7 @@ static inline double svf_allpass(Svf *f, const SvfCoef *c, double x) {
 
 /* ---- Moog-style ladder ---- */
 typedef struct { double s[4]; } Ladder;                  /* one state per pole */
-typedef struct { double G, g1, k; } LadderCoef;
+typedef struct { double G, g1, k, G2, G3, inv; } LadderCoef;   /* G2, G3 and inv = 1 / (1 + k G^4): worked out once per chunk, not per sample */
 /* resonance 0..1 maps to feedback 0..4.1. Feedback 4 is where the loop would sustain by itself, so the top of
    the range self-oscillates; the input saturation keeps the level bounded. */
 void ladder_coef(LadderCoef *c, double hz, double resonance);
@@ -99,10 +99,9 @@ static inline double ladder_run(Ladder *f, const LadderCoef *c, double x) {
   double G = c->G, g1 = c->g1;
   /* what the four stages would output with zero input, from their stored states */
   double b1 = f->s[0] * g1, b2 = f->s[1] * g1, b3 = f->s[2] * g1, b4 = f->s[3] * g1;
-  double G2 = G * G, G3 = G2 * G, G4 = G2 * G2;
-  double rest = G3 * b1 + G2 * b2 + G * b3 + b4;
-  /* solve u = x - k * y4 for the stage input u, where y4 = G^4 u + rest */
-  double u = (x - c->k * rest) / (1.0 + c->k * G4);
+  double rest = c->G3 * b1 + c->G2 * b2 + G * b3 + b4;
+  /* solve u = x - k * y4 for the stage input u, where y4 = G^4 u + rest; the divide by 1 + k G^4 is a multiply by c->inv */
+  double u = (x - c->k * rest) * c->inv;
   u = fez_tanh(u);                                   /* saturation: keeps resonance bounded and adds a little warmth */
   double in = u;
   for (int i = 0; i < 4; i++) {                      /* run the four stages and update their states */

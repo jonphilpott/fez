@@ -274,25 +274,36 @@ int desk_tap(Desk *d, int x, int y) {
     case TAB_EDITOR:  desk_editor_tap(d, x, y); break;
     case TAB_CTRL:    tab_ctrl_tap(d, x, y); break;
     case TAB_PATCHES: tab_patches_tap(d, x, y); break;
+    case TAB_SEQ:     tab_seq_tap(d, x, y); break;
+    case TAB_MATRIX:  tab_matrix_tap(d, x, y); break;
     default: break;
   }
   return -1;
 }
 
 /* Relative, not absolute: the value moves by how far the finger has gone, so landing on a row never changes it. The whole
-   bar's width is the whole range. A few pixels of wobble are ignored, so a tap stays a tap. */
+   bar's width is worth drag.span, the range the bar shows, so the bar's end follows the finger. A few pixels of wobble are
+   ignored, so a tap stays a tap. The screen that started the drag (drag.tab) must still be in front. */
 void desk_drag(Desk *d, int dx) {
-  if (!d->drag.w || d->layouts[d->layout].tab[d->focus] != TAB_CTRL) return;
+  if (!d->drag.w || d->layouts[d->layout].tab[d->focus] != d->drag.tab) return;
   if (dx > -4 && dx < 4) dx = 0;
-  regview_write(d->synth, d->drag.addr, fez_clamp(d->drag.from + dx * 32767 / d->drag.w, 0, 32767));
+  /* 1) the value under the finger: long long, since dx x span can pass an int's range on a wide screen */
+  long long v = d->drag.from + (long long)dx * d->drag.span / d->drag.w;
+  /* 2) rounded to the step (the SEQ's whole notes), half up (fez_floor_div keeps negative values right) */
+  if (d->drag.snap > 1) v = (long long)fez_floor_div((int)v + d->drag.snap / 2, d->drag.snap) * d->drag.snap;
+  int val = fez_clamp((int)(v < -100000 ? -100000 : v > 100000 ? 100000 : v), d->drag.lo, d->drag.hi);
+  /* 3) where it goes */
+  if (d->drag.route >= 0) { if (d->drag.route < d->synth->nroutes) d->synth->routes[d->drag.route].w = val; }
+  else regview_write(d->synth, d->drag.addr, val);
 }
 
 static void draw_tile(Desk *d, int i) {
   Canvas *cv = &d->cv;
   int tab = d->layouts[d->layout].tab[i], focused = i == d->focus;
   int x = d->rect[i].x, y = d->rect[i].y, w = d->rect[i].w, h = d->rect[i].h;
-  /* The tablet's scope strip is a tile that is never focused: it has no tab bar, as nothing there can change it */
-  int bare = d->handheld && !focused;
+  /* No tab bar on the tablet: its deck's PAGE button changes screen, and a bar of small names was too small a target for a
+     finger. (The tablet's scope strip, a tile that is never focused, never had one either.) The handheld keeps its bar. */
+  int bare = d->handheld && (!focused || d->tablet);
   int s = d->scale, th = bare ? 0 : GFX_CELL_H * s + 3;            /* title bar height */
 
   gfx_clip(cv, x, y, w, h);

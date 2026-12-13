@@ -190,11 +190,13 @@ typedef struct Desk {
   int typing;                    /* the tablet: a real keyboard was used last, so the editor and hints behave as on the desktop */
   const char *hint_override;     /* if set, the status bar shows this instead of the tab's own key hint (the handheld's button hints) */
   /* A finger on the tablet's screen (desk_tap) needs to know where things were last drawn: the focused tile's tab bar (each
-     name's span; "<" and ">" count as the hidden tab next to them), and the list on CTRL or PATCHES. `drag` is a CTRL bar
-     being dragged: the register, its value when the finger landed, and the bar's width in pixels (0: no drag). */
+     name's span; "<" and ">" count as the hidden tab next to them; the tablet has none), and the list on CTRL, PATCHES, SEQ
+     or MATRIX. `drag` is a bar being dragged sideways (desk_drag): what it sets (a register, or route `route`'s weight when
+     that is 0 or more), the value when the finger landed, the bar's width in pixels (0: no drag), how much the whole width
+     is worth (span), the limits, and a step to round to (1: none). */
   struct { int y, h, n, tab[TAB_COUNT + 2], x0[TAB_COUNT + 2], x1[TAB_COUNT + 2]; } bar;
-  struct { int tab, x, y, rh, top, rows, bar_w; } list;   /* y: the first row's top; top: the first row's number; rows: how many show */
-  struct { int addr, from, w; } drag;
+  struct { int tab, x, y, rh, cw, top, rows, bar_w; } list;   /* y: the first row's top; cw: a text column's width; top: the first row's number; rows: how many show */
+  struct { int tab, addr, route, from, w, span, lo, hi, snap; } drag;
   struct { int last[MAX_LIST]; double at[MAX_LIST]; int seeded; } chg;   /* the SCOPE tab's changes: each CTRL register's value at the last look, and when it last changed (now_ms + 1; 0 never) */
 
   /* the audio thread's copy of the output, for the scope */
@@ -292,11 +294,14 @@ int  desk_editor_replace(Desk *d, const char *word);
 void desk_editor_tap(Desk *d, int x, int y);
 /* The tablet: a finger landed on the screen at picture pixel x, y. On the tab bar it returns that tab, for the caller to go to
    (through pad_goto, which tidies up); elsewhere the screen takes it (a chip, a CTRL row, a patch) and it returns -1.
-   desk_drag: that finger has moved dx pixels sideways since it landed (on a CTRL row, the bar follows it). */
+   desk_drag: that finger has moved dx pixels sideways since it landed (on a CTRL or SEQ row or a MATRIX weight, the bar follows it). */
 int  desk_tap(Desk *d, int x, int y);
 void desk_drag(Desk *d, int dx);
 void tab_ctrl_tap(Desk *d, int x, int y);      /* select the row; start a drag on its bar */
+int  tab_ctrl_settable(const Desk *d);         /* the selected CTRL row's register if the dial can set it, or -1 */
 void tab_patches_tap(Desk *d, int x, int y);   /* pick a list or a patch; the picked patch again loads it */
+void tab_seq_tap(Desk *d, int x, int y);       /* pick a step; on ON switch it; on the bar start a drag of its note */
+void tab_matrix_tap(Desk *d, int x, int y);    /* pick a route and cell (again: open its list), drag a weight; in a list, pick (again: choose) */
 void desk_say(Desk *d, const char *msg);
 void desk_bench_ask(Desk *d);                           /* start the speed test (main.c runs it a frame later, so the message shows first) */
 const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (only once it has run) */
@@ -364,6 +369,10 @@ void ctrl_value_text(Desk *d, char *buf, size_t n, int a, int v);   /* a registe
 void tab_delay_draw(Desk *d, View *v);    void tab_delay_key(Desk *d, int key, int mods);    void tab_delay_text(Desk *d, int ch);    /* in tab_devices.c */
 void tab_keys_draw(Desk *d, View *v);     void tab_keys_key(Desk *d, int key, int mods);     void tab_keys_text(Desk *d, int ch);     /* in tab_devices.c */
 void tab_sticks_draw(Desk *d, View *v);   void tab_sticks_key(Desk *d, int key, int mods);   void tab_sticks_text(Desk *d, int ch);   /* in tab_devices.c */
+const Setting *settings_of(int sub, int *n);   /* a device page's settings rows (tab_devices.c), and how many */
+void draw_settings(Desk *d, View *v, int sub, int col, int row, int width);   /* ... drawn as a list from column col, row row */
+void tab_play_draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy, int swidth);   /* the KEYS and STICKS pictures (tab_play.c) */
+void tab_play_draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int sy, int swidth);
 void desk_hand_size(int screen_w, int screen_h, int *w, int *h, int *scale);   /* the handheld's picture for a screen: see desk.c */
 int  desk_tab_shown(const Desk *d, int tab);   /* this machine has the tab: KEYS needs a keyboard, STICKS a gamepad (the handheld, or d->gamepads) */
 void desk_gamepad_axis(Desk *d, int axis, int raw);   /* a stick moved (SDL axis 0..3, raw -32768..32767): pots MP0..MP3, or the STICKS tab's melody */

@@ -37,4 +37,7 @@ void ladder_coef(LadderCoef *c, double hz, double resonance) {
   c->G = g / (1.0 + g);
   c->g1 = 1.0 / (1.0 + g);
   c->k = 4.1 * (resonance < 0 ? 0 : resonance > 1 ? 1 : resonance);
+  c->G2 = c->G * c->G;                                   /* the powers of G that ladder_run needs, here once a chunk ... */
+  c->G3 = c->G2 * c->G;
+  c->inv = 1.0 / (1.0 + c->k * c->G2 * c->G2);           /* ... and the loop's divide as a reciprocal (a divide costs ~40 cycles) */
 }

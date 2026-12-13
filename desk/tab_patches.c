@@ -57,6 +57,24 @@ void desk_patches_refresh(Desk *d) {
   d->pat.shown[0] = '\0';                                      /* forget the cached header: the file may have changed */
 }
 
+/* Read the selected user patch's header (its description and Listen line) into pat.shown_info, if it is not the one already
+   there. Called when the selection may have moved (after every key, letter and tap) and when the folder is read again, so
+   drawing never touches the disk for it. `locked`: the caller holds the audio lock (the key paths do), which is let go
+   for the read, as every disk call here does (disk_begin). */
+static void shown_read(Desk *d, int locked) {
+  int rows[MAX_USER_PATCHES > 64 ? MAX_USER_PATCHES : 64];
+  int n = visible_rows(d, rows, MAX_USER_PATCHES), sel = d->pat.sel[d->pat.sub];
+  if (d->pat.sub != SUB_MINE || sel < 0 || sel >= n || is_new(rows[sel])) return;
+  const char *name = d->pat.names[rows[sel]];
+  if (!strcmp(d->pat.shown, name)) return;                     /* already read */
+  PatchInfo *si = &d->pat.shown_info;
+  si->name[0] = si->desc[0] = si->listen[0] = '\0';
+  if (locked) disk_begin(d);
+  if (userpatch_read(d->pat.dir, name, file_buf, sizeof file_buf) >= 0) patchfile_info(file_buf, si);
+  if (locked) disk_end(d);
+  snprintf(d->pat.shown, sizeof d->pat.shown, "%s", name);
+}
+
 /* ---------------------------------------------------------------- loading and saving */
 
 /* Start from nothing: the state of a new, empty patch. */
@@ -168,6 +186,7 @@ static void refresh_keep_selection(Desk *d) {
   n = visible_rows(d, rows, MAX_USER_PATCHES);
   for (int i = 0; i < n; i++) if (keep[0] && !is_new(rows[i]) && !strcmp(d->pat.names[rows[i]], keep)) *sel = i;
   if (*sel >= n) *sel = n > 0 ? n - 1 : 0;
+  shown_read(d, 0);                                            /* called from drawing, which runs without the lock */
 }
 
 void tab_patches_draw(Desk *d, View *v) {
@@ -215,7 +234,7 @@ void tab_patches_draw(Desk *d, View *v) {
     }
   }
   if (n > vis) view_scrollbar(v, top, vis, n, top_rows, vis);
-  d->list.tab = TAB_PATCHES; d->list.x = v->x; d->list.y = v->y + top_rows * v->rh; d->list.rh = v->rh;   /* for a finger (tab_patches_tap) */
+  d->list.tab = TAB_PATCHES; d->list.x = v->x; d->list.y = v->y + top_rows * v->rh; d->list.rh = v->rh; d->list.cw = v->cw;   /* for a finger (tab_patches_tap) */
   d->list.top = top; d->list.rows = vis;
   if (n == 0) view_text(v, 0, top_rows, sub == SUB_MINE && !d->pat.nuser ? desk_buttons(d) ? "none yet: X saves one" : "none yet: Ctrl+S saves one" : "no match", COL_DIM);
 
@@ -230,13 +249,8 @@ void tab_patches_draw(Desk *d, View *v) {
     }
     else if (sub == SUB_EXAMPLES) { name = PATCH_TABLE[i].name; desc = PATCH_TABLE[i].desc; listen = PATCH_TABLE[i].listen; }
     else {
-      if (strcmp(d->pat.shown, d->pat.names[i]) != 0) {        /* read the file's header once per selection, not every frame */
-        PatchInfo *si = &d->pat.shown_info;
-        si->name[0] = si->desc[0] = si->listen[0] = '\0';
-        if (userpatch_read(d->pat.dir, d->pat.names[i], file_buf, sizeof file_buf) >= 0) patchfile_info(file_buf, si);
-        snprintf(d->pat.shown, sizeof d->pat.shown, "%s", d->pat.names[i]);
-      }
-      name = d->pat.names[i]; desc = d->pat.shown_info.desc; listen = d->pat.shown_info.listen;
+      int have = !strcmp(d->pat.shown, d->pat.names[i]);       /* read by shown_read when the selection moved */
+      name = d->pat.names[i]; desc = have ? d->pat.shown_info.desc : ""; listen = have ? d->pat.shown_info.listen : "";
     }
   }
   int col = wide ? list_col_w + 2 : 0, row = wide ? 0 : top_rows + vis + 1, width = v->cols - col - 2;
@@ -290,10 +304,13 @@ static void load_row(Desk *d, int sub, int index) {
   } else load_user(d, d->pat.names[index]);
 }
 
-void tab_patches_key(Desk *d, int key, int mods) {
+static void key_inner(Desk *d, int key, int mods) {
   int rows[MAX_USER_PATCHES > 64 ? MAX_USER_PATCHES : 64];
   int sub = d->pat.sub, n = visible_rows(d, rows, MAX_USER_PATCHES);
   int *sel = &d->pat.sel[sub];
+  /* The list may have shrunk since the selection was set (a filter typed, a file deleted, the folder read again), and only
+     rows[0..n-1] are filled: bring the selection back inside it before any key uses rows[*sel]. */
+  if (*sel >= n) *sel = n ? n - 1 : 0;
 
   /* a question is open: only Enter, Esc and (for a name) Backspace mean anything */
   if (d->pat.mode != PAT_NORMAL) {
@@ -346,7 +363,7 @@ void tab_patches_key(Desk *d, int key, int mods) {
 }
 
 /* Letters narrow the list; or, while a name is being typed, build the name. */
-void tab_patches_text(Desk *d, int ch) {
+static void text_inner(Desk *d, int ch) {
   if ((ch == '[' || ch == ']') && d->pat.mode == PAT_NORMAL) { set_sub(d, !d->pat.sub); return; }   /* two lists: either bracket switches */
   if (d->pat.mode == PAT_NAMING) {
     if (userpatch_name_char_ok(ch) && d->pat.nlen < PATCH_NAME_MAX - 8) { d->pat.name[d->pat.nlen++] = (char)ch; d->pat.name[d->pat.nlen] = '\0'; }
@@ -356,6 +373,9 @@ void tab_patches_text(Desk *d, int ch) {
   if (d->pat.flen < (int)sizeof d->pat.filter - 1) { d->pat.filter[d->pat.flen++] = (char)ch; d->pat.filter[d->pat.flen] = '\0'; }
   d->pat.sel[d->pat.sub] = 0;
 }
+
+void tab_patches_key(Desk *d, int key, int mods) { key_inner(d, key, mods); shown_read(d, 1); }
+void tab_patches_text(Desk *d, int ch) { text_inner(d, ch); shown_read(d, 1); }
 
 /* A finger: on the header, MY PATCHES or EXAMPLES (they are drawn from columns 0 and 15); on a patch, pick it; on the picked
    one again, load it, exactly as Enter does (asking first if blocks are not applied). Nothing while a question is open. */
@@ -372,5 +392,5 @@ void tab_patches_tap(Desk *d, int x, int y) {
   if (r >= d->list.rows) return;
   int *sel = &d->pat.sel[d->pat.sub];
   if (d->list.top + r == *sel) tab_patches_key(d, KEY_ENTER, 0);
-  else *sel = d->list.top + r;
+  else { *sel = d->list.top + r; shown_read(d, 1); }
 }

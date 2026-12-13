@@ -1,21 +1,11 @@
-# build products
-/fez
-/deskshot
-/padshot
-/tabshot
-/render
-/test_core
-/libfez.a
-/obj/
+# build products: everything the Makefile makes is in build/
+/build/
 *.dSYM/
 *.o
 # picture files from deskshot / padshot
 *.ppm
 /dist/
 /brick/.toolchain/
-/tools/manual_gen
-/demo
-/fez_mac
 .DS_Store
 # nix build
 /result

@@ -84,6 +84,10 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 7; i++) { tap(BTN_LEFT); } tap(BTN_DOWN); tap(BTN_DOWN);   /* into the fractions column, on .5 */
   dump(prefix, "11e_number");
   tap(BTN_B);
+  desk.layouts[LAYOUT_HAND].tab[0] = TAB_CTRL;
+  for (int i = 0; i < 8; i++) tap(BTN_DOWN); tap(BTN_MENU); tap(BTN_A); dump(prefix, "11f_ctrl_dial");   /* CTRL's Set value: the dial on a register */
+  tap(BTN_B);
+  desk.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
   tap(BTN_MENU); dump(prefix, "12_menu");                 /* opens on the editor's actions */
   synth.mem[REG_BP0] = 0;                                  /* so the two ticks below are the only ones */
   for (int i = 0; i < 9; i++) { tap(BTN_DOWN); } tap(BTN_A); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_A); dump(prefix, "12b_actions");   /* P0 and P2 ticked */

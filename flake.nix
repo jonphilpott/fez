@@ -4,7 +4,7 @@
   # Nix is optional: the Makefile is the build, and `make` works without any of this. The flake only pins the tools.
   #   nix build          the desktop app, in ./result/bin/fez (the tests run first)
   #   nix run            build and start it
-  #   nix develop        a shell with a compiler, make and SDL2, for `make test`, `make && ./fez` and the tools
+  #   nix develop        a shell with a compiler, make and SDL2, for `make test`, `make && build/fez` and the tools
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs = { self, nixpkgs }:

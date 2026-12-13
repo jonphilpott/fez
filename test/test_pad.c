@@ -238,6 +238,23 @@ void test_pad(void) {
   tap(BTN_UP); tap(BTN_UP); tap(BTN_A); CHECK(s.mem[REG_BP0 + d.ed.blk] == 4, "A again clears the bit");
   tap(BTN_B); tap(BTN_B); CHECK(pad.menu == -1, "B backs out");
 
+  /* CTRL: the Menu's "Set value" opens the number dial on the selected register; A sets it exactly and closes */
+  pad_goto(&pad, TAB_CTRL);
+  { int row = -1;
+    for (int r = 0; r < d.ncrow && row < 0; r++) if (d.crow[r] >= 0 && d.regs[d.crow[r]].addr == REG_CUTOFF) row = r;
+    d.vl.sel = row;
+    tap(BTN_MENU); tap(BTN_A);                                    /* the screen's tab, first row: Set value */
+    CHECK(pad.pick.open && pad.pick.reg == REG_CUTOFF && pad.pick.num_val == s.mem[REG_CUTOFF], "CTRL: Set value opens the dial holding the register's value");
+    pad.pick.num_val = 12345; tap(BTN_A);
+    CHECK(!pad.pick.open && s.mem[REG_CUTOFF] == 12345, "CTRL: A on the dial sets the register and closes");
+    tap(BTN_MENU); tap(BTN_A); tap(BTN_B);
+    CHECK(!pad.pick.open && pad.pick.reg == -1 && s.mem[REG_CUTOFF] == 12345, "CTRL: B closes the dial and changes nothing");
+    d.vl.sel = 0;
+    while (d.vl.sel < d.ncrow && d.crow[d.vl.sel] >= 0) d.vl.sel++;   /* a heading row */
+    tap(BTN_MENU); tap(BTN_A);
+    CHECK(!pad.pick.open, "CTRL: Set value on a heading opens nothing");
+    d.vl.sel = row; }                                 /* (the screen never leaves its cursor on a heading) */
+  pad_goto(&pad, TAB_EDITOR);
   /* Start fires the gate */
   s.env.phase = ENV_IDLE; tap(BTN_START); CHECK(s.env.phase == ENV_ATT, "Start fires the gate (the envelope starts its attack)");
 

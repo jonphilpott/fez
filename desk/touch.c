@@ -9,6 +9,7 @@
 #define DECK_W 250               /* the deck tables' units (see "the deck pages" below) */
 #define DECK_H 144
 #define ACTION_ROW 20            /* the screen's actions take this much of EDIT_PAGE, from y 23 */
+#define PADS_ROW   20            /* EDIT_PAGE's row of pulser pads, under the buttons: the deck is this much taller than DECK_H */
 #define CODE_H 179               /* the editor's deck is taller (see "the editor's deck") */
 
 /* The picture is the screen divided by a scale: how many whole times 600 pixels fit in the screen's short side (2 on a
@@ -90,7 +91,8 @@ static const TouchCtl PLAY_PAGE[] = {
   { CTL_MUTE, 0, 168, 123, 38, 17 },    { CTL_PULSERS, 0, 208, 123, 39, 17 } };
 
 /* PAGE (the list of screens, see add_screens) at the top right; then the screen's actions; then the handheld's buttons:
-   D-pad on the left, page and gate buttons, and A B X Y where the Brick has them. */
+   D-pad on the left, page and gate buttons, and A B X Y where the Brick has them; and along the bottom the four pulser pads,
+   as on PLAY, so a pulser can be fired while editing without changing page. */
 #define BUTTON(b, x, y, w) { CTL_BUTTON, b, x, y, w, 28 }
 
 static const TouchCtl EDIT_PAGE[] = {
@@ -98,7 +100,8 @@ static const TouchCtl EDIT_PAGE[] = {
   { CTL_ACTION, 0, 3, 23, 244, 18 },                             /* one row, shared out between the screen's actions */
   BUTTON(BTN_UP, 28, 47, 24), BUTTON(BTN_LEFT, 3, 77, 24), BUTTON(BTN_RIGHT, 53, 77, 24), BUTTON(BTN_DOWN, 28, 107, 24),
   BUTTON(BTN_R2, 84, 47, 38), BUTTON(BTN_START, 84, 77, 38), BUTTON(BTN_L2, 84, 107, 38),
-  BUTTON(BTN_X, 168, 47, 39), BUTTON(BTN_Y, 127, 77, 40), BUTTON(BTN_A, 208, 77, 39), BUTTON(BTN_B, 168, 107, 39) };
+  BUTTON(BTN_X, 168, 47, 39), BUTTON(BTN_Y, 127, 77, 40), BUTTON(BTN_A, 208, 77, 39), BUTTON(BTN_B, 168, 107, 39),
+  { CTL_PULSE, 0, 3, 140, 59, 18 }, { CTL_PULSE, 1, 64, 140, 59, 18 }, { CTL_PULSE, 2, 125, 140, 59, 18 }, { CTL_PULSE, 3, 186, 140, 61, 18 } };
 
 static const struct { const TouchCtl *c; int n; } PAGES[DECK_PAGES] = {
   { PLAY_PAGE, (int)(sizeof PLAY_PAGE / sizeof *PLAY_PAGE) },
@@ -159,7 +162,8 @@ static int no_action_row(const Touch *t, int page) {
 /* The page's height in table units (touch_layout stretches them to the deck, fit gives the deck its share of the picture). */
 static int deck_units(const Touch *t, int page) {
   if (page == DECK_EDIT && touch_coding(t)) return CODE_H;
-  return no_action_row(t, page) ? DECK_H - ACTION_ROW : DECK_H;
+  int h = page == DECK_EDIT ? DECK_H + PADS_ROW : DECK_H;
+  return no_action_row(t, page) ? h - ACTION_ROW : h;
 }
 
 static int page_layout(const Touch *t, int page, TouchCtl *out) {
@@ -190,8 +194,8 @@ static int page_layout(const Touch *t, int page, TouchCtl *out) {
       if (n < TOUCH_CTLS) out[n++] = o;
     }
   }
-  if (page == DECK_EDIT && t->drop == DROP_PAGES) add_screens(t, out, &n, DECK_H - lift);
-  if (page == DECK_EDIT && t->drop == DROP_MENU) add_menu(t, out, &n, DECK_H - lift);
+  if (page == DECK_EDIT && t->drop == DROP_PAGES) add_screens(t, out, &n, deck_units(t, page));
+  if (page == DECK_EDIT && t->drop == DROP_MENU) add_menu(t, out, &n, deck_units(t, page));
   if (page == DECK_EDIT && t->drop == DROP_QUIT) add_quit(out, &n);
   return n;
 }
@@ -547,7 +551,7 @@ void touch_down(Touch *t, long long id, int x, int y) {
     if (tab >= 0) {                                            /* the tab bar: what other fingers hold belongs to the screen being left */
       for (int i = 0; i < TOUCH_FINGERS; i++) let_go(t, &t->finger[i]);
       pad_goto(t->pad, tab);
-    } else if (t->d->drag.w) { f->has = 1; f->ctl = (TouchCtl){ CTL_DRAG, 0, x, y, 0, 0 }; }   /* a CTRL bar: it follows the finger */
+    } else if (t->d->drag.w) { f->has = 1; f->ctl = (TouchCtl){ CTL_DRAG, 0, x, y, 0, 0 }; }   /* a bar (CTRL, SEQ, a MATRIX weight): it follows the finger */
     else touch_circle(t, f, x, y);
     return;
   }

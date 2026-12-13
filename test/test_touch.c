@@ -342,7 +342,7 @@ void test_touch(void) {
     touch_down(&t, 1, d.ed.grid_x + 10 * d.ed.grid_pitch + 2, d.ed.grid_y + d.ed.grid_h - 1); touch_up(&t, 1);
     CHECK(d.ed.blk == 10, "touch: and the whole band under the cells counts, not only the cells"); }
 
-  /* the scope's strip, and the screen taking fingers: the tab bar, a CTRL row and its bar, the patch lists */
+  /* the scope's strip, and the screen taking fingers: a CTRL row and its bar, the patch lists */
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t); desk_draw(&d);
   CHECK(d.layouts[d.layout].tab[1] == TAB_SCOPE && d.rect[1].y == 0 && d.rect[0].y == d.rect[1].h, "touch: the scope has a strip over the screen");
   CHECK(!desk_tab_shown(&d, TAB_SCOPE), "touch: so there is no SCOPE screen");
@@ -358,11 +358,8 @@ void test_touch(void) {
     CHECK(d.chg.at[cut] > 0 && d.chg.at[lfo] == 0, "touch: the scope lists a changed register, not the LFO");
     desk_patches_loaded_example(&d, 0); desk_reload_editor(&d); d.chg.at[fold] = 0; desk_tick(&d, 20);
     CHECK(d.chg.at[fold] == 0, "touch: a patch load is not listed as changes"); }
-  { int k = -1;
-    for (int i = 0; i < d.bar.n; i++) if (d.bar.tab[i] == TAB_CTRL) k = i;
-    CHECK(k >= 0 && d.bar.y == d.rect[0].y, "touch: CTRL is on the tab bar");
-    touch_down(&t, 1, (d.bar.x0[k] + d.bar.x1[k]) / 2, d.bar.y + d.bar.h / 2); touch_up(&t, 1);
-    CHECK(d.layouts[d.layout].tab[0] == TAB_CTRL, "touch: a name on the tab bar goes to that screen"); }
+  CHECK(d.bar.n == 0, "touch: no tab bar on the tablet (PAGE changes screen)");
+  pad_goto(&pad, TAB_CTRL);
   touch_tick(&t); desk_draw(&d);
   { int r = 0, row = -1;
     for (; r < d.list.rows && row < 0; r++) {                  /* the first row on show with a bar */
@@ -392,6 +389,45 @@ void test_touch(void) {
     desk_draw(&d);
     touch_down(&t, 1, d.list.x + 10, d.list.y + (want - d.list.top) * d.list.rh + 1); touch_up(&t, 1);
     CHECK(strcmp(was, d.loaded_name) != 0, "touch: the picked patch again loads it"); }
+  /* SEQ: a row picks its step, ON switches it, a drag along the bar moves the note in whole semitones */
+  pad_goto(&pad, TAB_SEQ); s.mem[REG_SQLEN] = 8; s.mem[REG_SQEN] = 255; s.mem[REG_SQ0 + 2] = 15360; touch_tick(&t); desk_draw(&d);
+  { int ty = d.list.y + 2 * d.list.rh + d.list.rh / 2, on_x = d.list.x + 4 * d.list.cw, bar_x = d.list.x + 20 * d.list.cw;
+    touch_down(&t, 1, on_x, ty); touch_up(&t, 1);
+    CHECK(d.seq.sel == 2 && s.mem[REG_SQEN] == (255 ^ 4), "touch: SEQ, a finger on ON picks the step and switches it off");
+    touch_down(&t, 1, bar_x, ty);
+    CHECK(s.mem[REG_SQ0 + 2] == 15360, "touch: SEQ, landing on the bar changes nothing");
+    touch_move(&t, 1, bar_x + d.list.bar_w / 48 * 2 + 1, ty);     /* about two semitones' worth (the bar is 48) */
+    CHECK(s.mem[REG_SQ0 + 2] == 15360 + 2 * 256, "touch: SEQ, a drag moves the note two whole semitones");
+    touch_up(&t, 1); }
+  /* MATRIX: a row picks the route and cell, the same cell again opens its list, a tap in the list picks and a second
+     chooses; a drag along the bar sets the weight */
+  pad_goto(&pad, TAB_MATRIX); fez_load_patch(&s, 0); desk_reload_editor(&d); touch_tick(&t); desk_draw(&d);
+  if (s.nroutes > 0) {
+    int ty = d.list.y + d.list.rh / 2 - d.list.top * d.list.rh, src_x = d.list.x + 4 * d.list.cw;
+    s.routes[0].w = 1000; d.mtx.row = 1; d.mtx.cell = 1;
+    touch_down(&t, 1, src_x, ty); touch_up(&t, 1);
+    CHECK(d.mtx.row == 0 && d.mtx.cell == 0 && d.mtx.mode == MTX_NORMAL, "touch: MATRIX, a finger picks the route and its SOURCE");
+    touch_down(&t, 1, src_x, ty); touch_up(&t, 1);
+    CHECK(d.mtx.mode == MTX_PICK_SRC, "touch: MATRIX, SOURCE again opens the list of sources");
+    desk_draw(&d);
+    int was = d.mtx.psel, r = 0;
+    for (; r < d.list.rows; r++) {                                /* an entry row (not a heading) other than the selected one */
+      int y = d.list.y + r * d.list.rh + 1; touch_down(&t, 1, d.list.x + 2, y); touch_up(&t, 1);
+      if (d.mtx.psel != was) break;
+    }
+    CHECK(d.mtx.psel != was && d.mtx.mode == MTX_PICK_SRC, "touch: MATRIX, a tap in the list picks an entry");
+    int chosen = d.mtx.psel + 1;                                  /* (sources start at 1, the list at 0, unfiltered) */
+    touch_down(&t, 1, d.list.x + 2, d.list.y + r * d.list.rh + 1); touch_up(&t, 1);
+    CHECK(d.mtx.mode == MTX_NORMAL && s.routes[0].src == chosen, "touch: MATRIX, the picked entry again chooses it");
+    desk_draw(&d);
+    int bar_x = d.list.x + 28 * d.list.cw;
+    ty = d.list.y + (0 - d.list.top) * d.list.rh + d.list.rh / 2;
+    touch_down(&t, 1, bar_x, ty);
+    CHECK(s.routes[0].w == 1000 && d.mtx.cell == 2, "touch: MATRIX, landing on the bar picks WEIGHT and changes nothing");
+    touch_move(&t, 1, bar_x - d.list.bar_w, ty);
+    CHECK(s.routes[0].w == -32768, "touch: MATRIX, a bar's width left is the most negative weight");
+    touch_up(&t, 1);
+  } else CHECK(0, "touch: example 0 has a route to test MATRIX with");
   /* a screen with no actions leaves their row and its dead buttons out, so its deck is shorter */
   pad_goto(&pad, TAB_DEVICES); d.dev.sub = DEV_CELLULAR; t.page = DECK_EDIT; touch_tick(&t);
   { int tall = t.cv.h;

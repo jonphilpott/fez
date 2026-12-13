@@ -144,7 +144,12 @@ static const NumPreset PRESETS[PICK_PRESETS] = {
 #define PRESET_ROWS 4
 #define PRESET_COLS 3
 #define DIAL_LAST (4 + PRESET_COLS)                                         /* num_digit of the leftmost column */
-static const NumPreset *preset_at(const WordPick *w) { return &PRESETS[(DIAL_LAST - w->num_digit) * PRESET_ROWS + w->num_row]; }
+/* The preset under the cursor. Only meaningful in the columns (num_digit 5 to 7); on a digit it gives the first preset,
+   so the index never leaves the table. */
+static const NumPreset *preset_at(const WordPick *w) {
+  if (w->num_digit < 5) return &PRESETS[0];
+  return &PRESETS[(DIAL_LAST - w->num_digit) * PRESET_ROWS + w->num_row];
+}
 
 static void dial_move(WordPick *w, WordMove m) {
   static const int STEP[5] = { 1, 10, 100, 1000, 10000 };
@@ -161,12 +166,26 @@ static void dial_move(WordPick *w, WordMove m) {
   }
 }
 
-/* A on the dial: the number in place of the selected chip (see above), or as a new word in a gap. */
+/* A register's name, as CTRL and the editor write it ("" if it has none). */
+static const char *reg_name(int addr) {
+  for (int i = 0; i < NAME_COUNT; i++) if (NAME_TABLE[i].addr == addr) return NAME_TABLE[i].name;
+  return "";
+}
+
+/* A on the dial: the number in place of the selected chip (see above), or as a new word in a gap. Opened from CTRL
+   (w->reg), it sets that register instead and closes. */
 static void dial_put(WordPick *w) {
   char buf[8]; snprintf(buf, sizeof buf, "%d", w->num_val);
   if (w->num_digit >= 5) {                                              /* a preset goes in as written, and its value onto the dial, to turn from there */
     w->num_val = preset_at(w)->value;
     snprintf(buf, sizeof buf, "%s", preset_at(w)->text);
+  }
+  if (w->reg >= 0) {
+    regview_write(w->d->synth, w->reg, w->num_val);
+    char m[48]; snprintf(m, sizeof m, "%s SET TO %d", reg_name(w->reg), regview_read(w->d->synth, w->reg));   /* read back: the register's own limits apply */
+    desk_say(w->d, m);
+    w->open = 0; w->reg = -1;
+    return;
   }
   wordpick_insert(w, buf);                                              /* (in place of the selected chip, if one is) */
 }
@@ -176,13 +195,20 @@ static void dial_put(WordPick *w) {
 void wordpick_open(WordPick *w, int ref) {
   Desk *d = w->d;
   int v, start, len;
-  w->open = 1; w->ref = ref; w->sel = 0;
+  w->open = 1; w->ref = ref; w->sel = 0; w->reg = -1;
   if (ref || !desk_editor_chip(d, &start, &len)) return;                /* Reference, or a gap: the palette as it was left */
   if (lit_number(d, &v) >= 0) { w->list = PT_NUMS; w->num_val = v; w->num_digit = 0; }   /* a number chip: on the dial */
   else { char s[64]; snprintf(s, sizeof s, "%.*s", len < 63 ? len : 63, d->ed.text[d->ed.blk] + start); show_word(w, s); }
 }
 
+void wordpick_open_value(WordPick *w, int addr) {
+  w->open = 1; w->ref = 0; w->reg = addr;
+  w->list = PT_NUMS; w->num_val = fez_clamp(regview_read(w->d->synth, addr), 0, 32767); w->num_digit = 0; w->num_row = 0;
+}
+
 void wordpick_move(WordPick *w, WordMove m) {
+  if (w->reg >= 0 && m != WM_PUT && m != WM_CLOSE && m > WM_RIGHT) return;   /* setting a register: only the dial, A and B */
+  if (m == WM_CLOSE) w->reg = -1;
   if (w->list == PT_NUMS && m <= WM_RIGHT) { dial_move(w, m); return; }   /* the arrows turn the dial (WM_UP..WM_RIGHT come first) */
   if (w->list == PT_NUMS && m == WM_PUT) { dial_put(w); return; }
   int n = list_count(w, w->list);
@@ -211,6 +237,7 @@ void wordpick_move(WordPick *w, WordMove m) {
 }
 
 const char *wordpick_hint(const WordPick *w) {
+  if (w->reg >= 0) return w->num_digit >= 5 ? "U/D pick  A set  R dial  B close" : "L/R digit U/D turn A set B close";
   if (w->list == PT_NUMS) return w->num_digit >= 5 ? (replacing(w) ? "U/D pick  A replace  R dial" : "U/D pick  A put in  R dial")
                                                    : replacing(w) ? "L/R digit U/D turn A replace" : "L/R digit U/D turn A put in";
   return replacing(w) ? "A replace B close X apply Y del" : "A insert B close X apply Y del";
@@ -238,6 +265,7 @@ void wordpick_reg_group(const WordPick *w, int group, int *first, int *count) {
 void wordpick_init(WordPick *w, Desk *d) {
   memset(w, 0, sizeof *w);
   w->help_key = -1;
+  w->reg = -1;                                                          /* the dial puts numbers into the editor */
   w->d = d;
   static const char *const NN[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
   for (int i = 0; i < 60; i++) { snprintf(note_text[i], sizeof note_text[i], "%s%d", NN[i % 12], 1 + i / 12); note_items[i] = note_text[i]; }
@@ -339,7 +367,8 @@ void wordpick_draw(WordPick *w, int s, int rows) {
   if (cw > (wd - 8 * s) / PICK_COLS) cw = (wd - 8 * s) / PICK_COLS;   /* the columns fit inside the frame, so the last one's highlight keeps the same margin as the first */
   gfx_panel(cv, x, y, wd, h);
   char t[64];
-  if (!desk) snprintf(t, sizeof t, "%s  (L2/R2 tab)", LISTS[w->list].name);
+  if (w->reg >= 0) snprintf(t, sizeof t, "SET %s (raw value)", reg_name(w->reg));
+  else if (!desk) snprintf(t, sizeof t, "%s  (L2/R2 tab)", LISTS[w->list].name);
   else snprintf(t, sizeof t, "%s %d/%d", LISTS[w->list].name, w->list + 1, PICK_LISTS);
   gfx_text(cv, x + 4 * s, y + 3 * s, t, s, gfx_colour(COL_MAG));
   if (desk) {                                               /* the letters typed so far, on the right of the title */

@@ -12,7 +12,7 @@ void pad_stick(Pad *p, int axis, int raw) { desk_gamepad_axis(p->d, axis, raw); 
 static int held(const Pad *p, Button b) { return (p->held >> b) & 1; }
 
 /* The editor's palette of words is open (wordpick.c): while it is, the buttons are its. */
-static int picking(const Pad *p) { return p->pick.open && cur_tab(p) == TAB_EDITOR; }
+static int picking(const Pad *p) { return p->pick.open && (cur_tab(p) == TAB_EDITOR || p->pick.reg >= 0); }   /* (or the dial, setting a CTRL register) */
 
 /* The buttons in the palette: the D-pad moves, L2/R2 change the list, A puts a word in, B closes, X applies, Y deletes. */
 static void pick_button(Pad *p, Button b) {
@@ -37,7 +37,9 @@ static const Action A_EDITOR[]  = { { "Apply and run", 'r', MOD_CTRL, 0, 0, NULL
   { "Copy", 'c', MOD_CTRL, 0, 0, NULL, 0 }, { "Cut", 'x', MOD_CTRL, 0, 0, NULL, 0 }, { "Paste", 'v', MOD_CTRL, 0, 0, NULL, 0 }, { "New line", KEY_ENTER, 0, 0, 0, NULL, 0 }, { "Clear block", 0, 0, 0, 0, NULL, 0 }, { "Reference", KEY_F3, 0, 0, 0, NULL, 0 },
   { "Runs on P0", '1', MOD_CTRL, 0, 1, NULL, 0 }, { "Runs on P1", '2', MOD_CTRL, 0, 1, NULL, 0 }, { "Runs on P2", '3', MOD_CTRL, 0, 1, NULL, 0 }, { "Runs on P3", '4', MOD_CTRL, 0, 1, NULL, 0 } };
 static const Action A_PATCHES[] = { { "Save patch", 's', MOD_CTRL, 0, 0, NULL, 0 }, { "Delete patch", 'd', MOD_CTRL, 0, 0, NULL, 0 }, { "New blank patch", 'n', MOD_CTRL, 0, 0, "NEW BLANK", 0 }, { "My patches / examples", '[', 0, 1, 0, "MY PATCHES / EXAMPLES", 0 } };
-static const Action A_CTRL[]    = { { "Units / raw", KEY_TAB, 0, 0, 0, NULL, 0 } };
+/* "Set value": not a desktop key (the desktop types digits); run_action opens the number dial on the selected register */
+#define KEY_DIAL KEY_F4
+static const Action A_CTRL[]    = { { "Set value (dial)", KEY_DIAL, 0, 0, 0, "SET VALUE", 0 }, { "Units / raw", KEY_TAB, 0, 0, 0, NULL, 0 } };
 static const Action A_DEVICES[] = { { "Next page", ']', 0, 1, 0, NULL, 0 }, { "Previous page", '[', 0, 1, 0, NULL, 0 },
   { "Lorenz: reset", 'r', 0, 1, 0, NULL, ON(DEV_LORENZ) },
   { "Cellular: new row", 'n', 0, 1, 0, "NEW ROW", ON(DEV_CELLULAR) }, { "Cellular: single cell", 'c', 0, 1, 0, "SINGLE CELL", ON(DEV_CELLULAR) },
@@ -162,6 +164,12 @@ static void run_action(Pad *p, const Action *a) {
     return;
   }
   if (a->key == KEY_F3) { wordpick_open(&p->pick, 1); return; }   /* Reference: the palette with each word's help, as F3 gives on the desktop */
+  if (a->key == KEY_DIAL && cur_tab(p) == TAB_CTRL) {             /* Set value: the dial, on the selected register */
+    int addr = tab_ctrl_settable(d);
+    if (addr >= 0) wordpick_open_value(&p->pick, addr);
+    else desk_say(d, "THIS ROW CANNOT BE SET");
+    return;
+  }
   if (a->text) desk_text(d, a->key); else desk_key(d, a->key, a->mods);
 }
 
@@ -478,6 +486,7 @@ const char *pad_caption(const Pad *p, Button b) {
   if (p->menu == MENU_GOTO) CAPS("CHOOSE", "BACK", NULL, NULL);
   if (p->menu != MENU_CLOSED) CAPS("CHOOSE", "CLOSE", NULL, NULL);
   if (cur_tab(p) == TAB_PATCHES && d->pat.mode == PAT_NAMING) CAPS("ADD", "DELETE", "SAVE", "CANCEL");
+  if (picking(p) && p->pick.reg >= 0) CAPS("SET", "CLOSE", NULL, NULL);
   if (picking(p)) CAPS("INSERT", "CLOSE", "APPLY", "DELETE");
 #undef CAPS
   return i >= 0 && i < 4 ? rules_here(p)->abxy[i].caption : NULL;   /* an ordinary screen: its row in SCREEN_RULES */

@@ -154,8 +154,16 @@ void tab_ctrl_draw(Desk *d, View *v) {
   }
   view_scrollbar(v, l->top, vis, n, 1, vis);
   draw_help(v, d->regs[d->crow[l->sel]].name);
-  d->list.tab = TAB_CTRL; d->list.x = v->x; d->list.y = v->y + v->rh; d->list.rh = v->rh;   /* for a finger (tab_ctrl_tap) */
+  d->list.tab = TAB_CTRL; d->list.x = v->x; d->list.y = v->y + v->rh; d->list.rh = v->rh; d->list.cw = v->cw;   /* for a finger (tab_ctrl_tap) */
   d->list.top = l->top; d->list.rows = n - l->top < vis ? n - l->top : vis; d->list.bar_w = bar_cols * v->cw;
+}
+
+/* The register on the selected row, if a whole number from 0 to 32767 can be set on it (the number dial on the handheld
+   and tablet: wordpick_open_value), or -1: a heading, a read-only, write-only or signed register. */
+int tab_ctrl_settable(const Desk *d) {
+  if (d->vl.sel < 0 || d->vl.sel >= d->ncrow || is_heading(d, d->vl.sel)) return -1;
+  const RegEntry *e = &d->regs[d->crow[d->vl.sel]];
+  return locked(e) || e->wo || e->is_signed ? -1 : e->addr;
 }
 
 /* A finger on a row selects it (the list then centres it, as Up/Down do, so a tap near the bottom scrolls down). On a row
@@ -169,7 +177,8 @@ void tab_ctrl_tap(Desk *d, int x, int y) {
   d->vl.sel = row;
   const RegEntry *e = &d->regs[d->crow[row]];
   if (!locked(e) && !e->wo && !e->is_signed && e->addr < REG_P0) {   /* the rows that draw a bar */
-    d->drag.addr = e->addr; d->drag.from = regview_read(d->synth, e->addr); d->drag.w = d->list.bar_w;
+    d->drag.tab = TAB_CTRL; d->drag.addr = e->addr; d->drag.route = -1; d->drag.from = regview_read(d->synth, e->addr);
+    d->drag.w = d->list.bar_w; d->drag.span = 32767; d->drag.lo = 0; d->drag.hi = 32767; d->drag.snap = 1;
   }
 }
 

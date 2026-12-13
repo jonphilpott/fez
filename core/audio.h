@@ -50,7 +50,7 @@ typedef struct {
   double lpg_ln_ratio;                  /* ln(cutoff ceiling / 40 Hz); the gate's cutoff = 40 Hz * e^(y * this) */
   OnePole lpg_lp;
   double lpg_y, lpg_ln, lpg_a;          /* the gate lowpass's coefficient lpg_a, kept with the opening y and lpg_ln_ratio it was
-                                           worked out for: it is worked out again only when either moves (two exp() saved) */
+                                           worked out for: worked out again once a chunk, if either has moved */
 
   /* ---- the vactrol: a photoresistor lit by an LED. y is how open the gate is, 0..1. ---- */
   double yf, ys;                        /* fast and slow parts of the photoresistor's response */
@@ -85,6 +85,7 @@ typedef struct {
   /* Fezverb (SPRTYPE 1; see render_verb in audio.c). The two ears share the pre-delay, the feedback path and the input allpasses;
      each has its own four combs and two output allpasses. */
   int spr_type;                          /* which one runs: 0 the spring, 1 Fezverb (the other is skipped) */
+  int spr_off;                           /* SPRMIX is 0 for this whole chunk: neither runs (see begin_chunk) */
   float vrb_pre[VRB_RING], vrb_fb[VRB_RING];                /* the pre-delay, and the 120 ms path from the combs back to the input */
   float vrb_comb[SPR_TANKS][VRB_COMBS][VRB_RING];           /* the combs, per ear */
   OnePole vrb_hp[SPR_TANKS][VRB_COMBS], vrb_lp[SPR_TANKS][VRB_COMBS];   /* each comb's loop filters */

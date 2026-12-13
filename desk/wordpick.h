@@ -32,6 +32,8 @@ typedef struct WordPick {
   int help_key; double help_since;     /* which word's help is shown (list * 1000 + item), and since when: a long one scrolls from the top */
   int num_val, num_digit, num_row;     /* the number dial (NUMS): its number, the digit being turned (0 the ones .. 4 the ten-thousands;
                                           5 to 7 the three columns of common numbers and fractions to its left), and the row in those columns */
+  int reg;                             /* -1: the dial puts its number into the editor. Otherwise a register: opened from CTRL
+                                          (wordpick_open_value), A sets that register to the number and closes */
   /* The REGS list holds registers under the same group headings as the CTRL screen, laid out on a grid PICK_COLS wide:
      each register has a row and a column, and each heading takes a row of its own. Built once from CTRL's own list. */
   struct { char name[12]; int row, col; } cells[MAX_LIST];
@@ -44,6 +46,9 @@ void wordpick_init(WordPick *w, Desk *d);      /* closed, with the lists built; 
 /* Open it. ref: as Reference, with each word's help. On a selected chip it opens where that word came from: the dial,
    holding the number, for a number; otherwise the word's own list, with the word highlighted. */
 void wordpick_open(WordPick *w, int ref);
+/* Open just the dial, holding register addr's raw value (0..32767): A sets the register to the dial's number. The handheld's
+   and tablet's way to type a value on CTRL, which has no keyboard there. */
+void wordpick_open_value(WordPick *w, int addr);
 void wordpick_move(WordPick *w, WordMove m);
 void wordpick_insert(WordPick *w, const char *word);   /* put a word in at the cursor, or in place of the selected chip */
 const char *wordpick_hint(const WordPick *w);  /* the handheld's status bar hint while it is open */
