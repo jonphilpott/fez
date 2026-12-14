@@ -36,6 +36,7 @@ The speed test (F2 setup page on a computer, Menu on the handheld) renders four 
 | Surface Go, Intel Pentium 4425Y 1.7 GHz (Ubuntu 24.04.4 LTS) | 15x |
 | Odroid XU4 (DietPi Trixie, 32-bit, built on the device) | 10x |
 | TrimUI Brick (NextUI) | 8.2x |
+| Anbernic RG40XX (KNULLI) | 6.3x |
 | Anbernic RG40XXV (KNULLI; measured by RapVacation, with thanks) | 6.0x |
 | Raspberry Pi 3B (Raspberry Pi OS Trixie, 64-bit) | 4.8x |
 | Raspberry Pi Zero W 2 (Raspberry Pi OS Trixie, 64-bit) | 4x |
@@ -74,7 +75,7 @@ in place, so that program builds with `pkg-config --cflags --libs fez`.
 
 ## The TrimUI Brick
 
-Download the zip for your Brick's firmware from the releases page. Each firmware has its own folder layout. The KNULLI one also works on Anbernic handhelds that run KNULLI.
+Download the zip for your Brick's firmware from the releases page. Each firmware has its own folder layout. The KNULLI one also works on Anbernic handhelds that run KNULLI (tested on the RG40XX and RG40XXV).
 
 | Firmware | Download | Copy onto the card | FEZ appears under |
 |---|---|---|---|
