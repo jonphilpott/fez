@@ -548,7 +548,21 @@ int main(int argc, char **argv) {
     else if (argv[i][0] != '-') patch_arg = argv[i];
     /* other "-" options (macOS adds -psn_... when launched from Finder) are ignored */
   }
-  if (SDL_Init(SDL_INIT_AUDIO | SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1; }
+  if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) { fprintf(stderr, "SDL_Init: %s\n", SDL_GetError()); return 1; }
+#ifdef __linux__
+  /* The sound system: PipeWire first. Most Linux desktops now run PipeWire with a stand-in for the older PulseAudio server,
+     and SDL 2 then picks its PulseAudio driver, so every buffer crosses two more threads in FEZ and the stand-in before it
+     reaches PipeWire. On a Toughpad (i5-7300U) that doubled the sound's cost: FEZ and the sound servers together took 65%
+     of a thread with the PulseAudio driver and 35% with the PipeWire one. Where PipeWire is not running (the Pi with plain
+     ALSA) or SDL was built without it, the attempt fails and the empty hint below gives SDL's own order back: PulseAudio,
+     then ALSA. A driver named in SDL_AUDIODRIVER by the user wins over both. (Linux only: elsewhere there is no PipeWire,
+     and the system's own driver is the only one.) */
+  if (!getenv("SDL_AUDIODRIVER")) {
+    SDL_SetHint("SDL_AUDIODRIVER", "pipewire");                /* the name, since older SDLs lack the constant */
+    if (SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) SDL_SetHint("SDL_AUDIODRIVER", "");
+  }
+#endif
+  if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) { fprintf(stderr, "SDL audio: %s\n", SDL_GetError()); SDL_Quit(); return 1; }
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
   /* the tablet: the mouse is handled as a finger by our own code, so SDL must not also invent finger events from it */
   if (tablet_mode) SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
