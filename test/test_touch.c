@@ -43,7 +43,7 @@ static void check_page(int page) {
             "touch: two controls overlap");
     for (t.bank = 0; t.bank < 2; t.bank++) {                   /* each line of each label, at the size it is drawn */
       const char *label = touch_label(&t, &c[i]);
-      int scale = c[i].kind == CTL_PULSE ? 2 : 1;
+      int scale = c[i].kind == CTL_PAD ? 2 : 1;
       while (*label) {
         int len = (int)strcspn(label, "\n");
         CHECK(len * GFX_CELL_W * scale <= c[i].w - 2, "touch: a label is wider than its button");
@@ -112,12 +112,12 @@ void test_touch(void) {
   check_layouts(600, 960);
   check_layouts(640, 960);                /* (last: the tests below are on the Surface's picture) */
 
-  /* two fingers at once: one holds a pulser pad while the other moves a slider */
+  /* two fingers at once: one holds a pad while the other moves a slider */
   int x, y, sx, sy;
-  find_ctl(CTL_PULSE, 1, &x, &y);
-  s.vm.pending = 0;
+  find_ctl(CTL_PAD, 1, &x, &y);
+  s.trig = 0;
   touch_down(&t, 1, x, y);
-  CHECK(s.vm.pending == 2u, "touch: the pad fires its pulser");
+  CHECK(s.trig == 2u, "touch: pad 1 triggers block 1");
   TouchCtl sl = find_ctl(CTL_SLIDER, 2, &sx, &sy);
   touch_down(&t, 2, sx, sy);
   touch_move(&t, 2, sx, 0);
@@ -289,10 +289,10 @@ void test_touch(void) {
     CHECK(d.stick.dir == 1 && s.gate_hold, "touch: up and right plays degree 1");
     touch_move(&t, 1, cx, cy + 3 * r);
     CHECK(d.stick.dir == 4 && d.stick.y == -32767, "touch: dragged outside, a full push down");
-    find_ctl(CTL_PULSE, 0, &x, &y);
-    s.vm.pending = 0;
+    find_ctl(CTL_PAD, 0, &x, &y);
+    s.trig = 0;
     touch_down(&t, 2, x, y); touch_up(&t, 2);
-    CHECK((s.vm.pending & 1u) && s.gate_hold, "touch: a pad while the circle is held");
+    CHECK((s.trig & 1u) && s.gate_hold, "touch: a pad while the circle is held");
     touch_up(&t, 1);
     CHECK(!s.gate_hold && !play_stick_active(&d.stick), "touch: lifting lets the note go");
     touch_down(&t, 1, cx, cy - r / 2);                         /* the screen changes under the finger (a gamepad's R1) */
@@ -431,27 +431,68 @@ void test_touch(void) {
   /* a screen with no actions leaves their row and its dead buttons out, so its deck is shorter */
   pad_goto(&pad, TAB_DEVICES); d.dev.sub = DEV_CELLULAR; t.page = DECK_EDIT; touch_tick(&t);
   { int tall = t.cv.h;
-    d.dev.sub = DEV_LORENZ; touch_tick(&t);
+    d.dev.sub = DEV_QUANTISER; touch_tick(&t);
     TouchCtl c[TOUCH_CTLS];
     int n = touch_layout(&t, DECK_EDIT, c), dead = 0;
     for (int i = 0; i < n; i++) dead |= c[i].kind == CTL_ACTION || (c[i].kind == CTL_BUTTON && c[i].arg == BTN_B);
-    CHECK(!dead && t.cv.h < tall, "touch: no action row or dead buttons on LORENZ, and a shorter deck"); }
+    CHECK(!dead && t.cv.h < tall, "touch: no action row or dead buttons on QUANTISER, and a shorter deck"); }
+  /* LORENZ and CELLULAR have a BLOCKS button in their action row: it opens the trigger pop-up on their set */
+  { static const struct { int sub, reg; } PAGES_WITH_SETS[] = { { DEV_LORENZ, REG_LZBLK }, { DEV_CELLULAR, REG_CABLK } };
+    for (int k = 0; k < 2; k++) {
+      d.dev.sub = PAGES_WITH_SETS[k].sub; touch_tick(&t);
+      TouchCtl c[TOUCH_CTLS];
+      int n = touch_layout(&t, DECK_EDIT, c), found = -1;
+      for (int i = 0; i < n; i++) if (c[i].kind == CTL_ACTION && !strcmp(touch_label(&t, &c[i]), "BLOCKS")) found = i;
+      CHECK(found >= 0, "touch: a BLOCKS button in the action row");
+      if (found < 0) continue;
+      touch_down(&t, 1, c[found].x + c[found].w / 2, t.top + c[found].y + c[found].h / 2); touch_up(&t, 1); touch_tick(&t);
+      CHECK(d.tp.mode == TP_SOURCE && d.tp.target == PAGES_WITH_SETS[k].reg && trigpick_cells(&d) == 16, "touch: BLOCKS opens the page's set, sixteen boxes");
+      trigpick_close(&d);
+    } }
   d.dev.sub = 0;
 
-  /* the editor deck's RUNS ON button shows this block's pulsers; its pop-up ticks them */
+  /* the editor deck's TRIGGERS button opens the trigger pop-up as a row of boxes just above itself, on the deck; the rest of
+     the deck stays as it was. A box ticks its source for this block and the row stays; the button closes it again. */
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
-  s.mem[REG_BP0 + d.ed.blk] = 5;
   { TouchCtl c = find_ctl(CTL_RUNS, 0, &x, &y);
-    CHECK(!strcmp(touch_label(&t, &c), "RUNS ON\n0-2-"), "touch: the button shows the block's pulsers");
-    touch_down(&t, 1, x, y); touch_up(&t, 1);
-    CHECK(t.drop == DROP_RUNS, "touch: it opens the pop-up");
-    for (t.list = 0; t.list < PICK_LISTS; t.list++) check_page(DECK_EDIT);
+    CHECK(!strcmp(touch_label(&t, &c), "TRIGGERS"), "touch: the editor has a TRIGGERS button");
+    touch_down(&t, 1, x, y); touch_up(&t, 1); touch_tick(&t);
+    CHECK(d.tp.mode == TP_BLOCK && d.tp.target == d.ed.blk && touch_coding(&t), "touch: it opens the pop-up for this block, and the editor's deck stays");
+    for (t.list = 0; t.list < PICK_LISTS; t.list++) check_page(DECK_EDIT);   /* (the row fits, and overlaps nothing) */
     t.list = PT_STACK;
-    int bx, by; find_ctl(CTL_RUN, 1, &bx, &by);
+    int was = fez_block_sources(&s, d.ed.blk), bx, by;
+    TouchCtl ca = find_ctl(CTL_TRIG, 4, &bx, &by);
+    CHECK(!strcmp(touch_label(&t, &ca), "CA") && by < y, "touch: the row is above the button, CA its fifth box");
     touch_down(&t, 1, bx, by); touch_up(&t, 1);
-    CHECK(s.mem[REG_BP0 + d.ed.blk] == 7 && t.drop == DROP_RUNS, "touch: a box ticks and the pop-up stays");
+    CHECK(fez_block_sources(&s, d.ed.blk) == (was ^ 16) && d.tp.mode == TP_BLOCK, "touch: a box ticks its source for this block, and the row stays");
+    find_ctl(CTL_TRIG, 10, &bx, &by); touch_down(&t, 1, bx, by); touch_up(&t, 1);
+    CHECK(fez_block_sources(&s, d.ed.blk) == (was ^ 16 ^ 1024), "touch: the last box is PAD3");
+    touch_down(&t, 1, bx, by); touch_up(&t, 1); find_ctl(CTL_TRIG, 4, &bx, &by); touch_down(&t, 1, bx, by); touch_up(&t, 1);
+    CHECK(fez_block_sources(&s, d.ed.blk) == was, "touch: tapped again, they untick");
     touch_down(&t, 1, x, y); touch_up(&t, 1);
-    CHECK(t.drop == DROP_NONE, "touch: the button closes it again"); }
+    CHECK(d.tp.mode == TP_CLOSED, "touch: the button closes the row again"); }
+
+  /* the CELLULAR page: A on its BLOCKS setting opens a row of sixteen blocks on the deck, in place of the pads; a finger on
+     the screen closes it */
+  pad_goto(&pad, TAB_DEVICES); d.dev.sub = DEV_CELLULAR; t.page = DECK_EDIT; touch_tick(&t);
+  { int row = -1, n; const Setting *st = settings_of(DEV_CELLULAR, &n);
+    for (int i = 0; i < n; i++) if (st[i].addr == REG_CABLK) row = i;
+    d.dev.sel[DEV_CELLULAR] = row; s.mem[REG_CABLK] = 0;
+    int ax, ay; find_ctl(CTL_BUTTON, BTN_A, &ax, &ay);
+    touch_down(&t, 1, ax, ay); touch_up(&t, 1); touch_tick(&t);
+    CHECK(d.tp.mode == TP_SOURCE && d.tp.target == REG_CABLK, "touch: A on CELLULAR's BLOCKS opens its pop-up");
+    check_page(DECK_EDIT);
+    int bx, by; TouchCtl b15 = find_ctl(CTL_TRIG, 15, &bx, &by);
+    CHECK(!strcmp(touch_label(&t, &b15), "BF"), "touch: the row has sixteen boxes, B0 to BF");
+    touch_down(&t, 1, bx, by); touch_up(&t, 1);
+    find_ctl(CTL_TRIG, 1, &bx, &by); touch_down(&t, 1, bx, by); touch_up(&t, 1);
+    CHECK((s.mem[REG_CABLK] & 0xffff) == 0x8002 && d.tp.mode == TP_SOURCE, "touch: BF and B1 ticked: CABLK is 0x8002");
+    char hex[16]; regview_fmt_blocks(hex, sizeof hex, s.mem[REG_CABLK]);
+    CHECK(!strcmp(hex, "0x8002"), "a set shows as four hex digits");
+    desk_draw(&d);
+    touch_down(&t, 1, d.cv.w / 2, t.top / 2); touch_up(&t, 1);
+    CHECK(d.tp.mode == TP_CLOSED && (s.mem[REG_CABLK] & 0xffff) == 0x8002, "touch: a finger on the screen closes it, and changes nothing");
+    s.mem[REG_CABLK] = 0; d.dev.sub = 0; }
 
   /* a keyboard: the editor moves by character and is typed into; a touch goes back to words */
   pad_goto(&pad, TAB_EDITOR); t.page = DECK_EDIT; touch_tick(&t);
@@ -470,9 +511,10 @@ void test_touch(void) {
   /* the DEVICES pages each offer only their own actions */
   const char *labels[8];
   pad_goto(&pad, TAB_DEVICES);
-  d.dev.sub = DEV_CELLULAR; CHECK(pad_deck_actions(&pad, labels, 8) == 2, "touch: cellular has two actions");
-  d.dev.sub = DEV_TURING;   CHECK(pad_deck_actions(&pad, labels, 8) == 1, "touch: Turing has one action");
-  d.dev.sub = DEV_LORENZ;   CHECK(pad_deck_actions(&pad, labels, 8) == 0, "touch: Lorenz has none");
+  d.dev.sub = DEV_CELLULAR;  CHECK(pad_deck_actions(&pad, labels, 8) == 3 && !strcmp(labels[2], "BLOCKS"), "touch: cellular has three actions, the last BLOCKS");
+  d.dev.sub = DEV_TURING;    CHECK(pad_deck_actions(&pad, labels, 8) == 1, "touch: Turing has one action");
+  d.dev.sub = DEV_LORENZ;    CHECK(pad_deck_actions(&pad, labels, 8) == 1 && !strcmp(labels[0], "BLOCKS"), "touch: Lorenz has one, BLOCKS");
+  d.dev.sub = DEV_QUANTISER; CHECK(pad_deck_actions(&pad, labels, 8) == 0, "touch: the quantiser has none");
 
   /* a long run of random fingers on both pages leaves nothing held once they all lift */
   unsigned r = 12345;

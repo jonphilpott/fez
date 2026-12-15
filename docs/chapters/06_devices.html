@@ -3,11 +3,11 @@
 <p>Each device has its own family of registers, named by its first letters.</p>
 <table class="regs fam">
 <tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
-<tr><td>CA</td><td><code>CARULE</code>, <code>CAROW</code>, <code>CASTEP</code>, <code>CATAP</code>, <code>CABIT</code>, <code>CATRIG</code>, <code>CACOUNT</code>, <code>CADENS</code></td><td>the cellular automaton</td></tr>
-<tr><td>LZ</td><td><code>LZRATE</code>, <code>LZRHO</code>, <code>LZTRIG</code>, <code>LZSEED</code>, <code>LZX</code>, <code>LZY</code>, <code>LZZ</code></td><td>the Lorenz attractor</td></tr>
+<tr><td>CA</td><td><code>CARULE</code>, <code>CAROW</code>, <code>CASTEP</code>, <code>CATAP</code>, <code>CABIT</code>, <code>CABLK</code>, <code>CACOUNT</code>, <code>CADENS</code></td><td>the cellular automaton</td></tr>
+<tr><td>LZ</td><td><code>LZRATE</code>, <code>LZRHO</code>, <code>LZBLK</code>, <code>LZSEED</code>, <code>LZX</code>, <code>LZY</code>, <code>LZZ</code></td><td>the Lorenz attractor</td></tr>
 <tr><td>Q</td><td><code>QON</code>, <code>QSCALE</code>, <code>QROOT</code></td><td>the quantiser</td></tr>
 <tr><td>TM</td><td><code>TMLEN</code>, <code>TMCHANCE</code>, <code>TMSTEP</code>, <code>TMPUL</code>, <code>TMBITS</code>, <code>TMOUT</code></td><td>the Turing machine</td></tr>
-<tr><td>KB</td><td><code>KBOCT</code>, <code>KBPUL</code>, <code>KBTYPE</code>, <code>KBCOL</code>, <code>KBROOT</code>, <code>KBMODE</code>, <code>KBSWELL</code>, <code>KBNOTE</code>, <code>KBGATE</code></td><td>the keyboard</td></tr>
+<tr><td>KB</td><td><code>KBOCT</code>, <code>KBBLK</code>, <code>KBTYPE</code>, <code>KBCOL</code>, <code>KBROOT</code>, <code>KBMODE</code>, <code>KBSWELL</code>, <code>KBNOTE</code>, <code>KBGATE</code></td><td>the keyboard</td></tr>
 </table>
 
 <p>Writing to <code>CASTEP</code> or <code>TMSTEP</code> moves that device on. <code>SQSTEP</code>, the sequencer's, is different: it holds the step the sequencer is on. <a href="#control">Control</a> explains the endings <code>PUL</code> and <code>TRIG</code>.</p>
@@ -23,23 +23,22 @@
 <ul>
   <li><code>CASTEP</code>: write a number from 1 to 16 to run that many generations. <code>1 CASTEP !</code> runs one. On the DEVICES page, Space does it.</li>
   <li><code>CATAP</code> picks one cell to watch (0 to 15) and <code>CABIT</code> reads its state.</li>
-  <li><code>CATRIG</code> picks a pulser (0 to 3) to fire when the watched cell is <b>born</b>, which means it was off and is now on. 4 means none.</li>
+  <li><code>CABLK</code> is the set of blocks to trigger when the watched cell is <b>born</b>, which means it was off and is now on. 0 means none. On the DEVICES page, <b>Enter</b> on the BLOCKS line opens the trigger pop-up to tick them (see <a href="#triggers">Triggers</a>).</li>
   <li><code>CACOUNT</code> is the number of live cells, and <code>CADENS</code> is the same as a proportion, for the matrix. Both are read only.</li>
 </ul>
 
-<p>In this example, pulser 0 runs one generation every beat, and each birth at the watched cell fires pulser 1, which plays a note picked from the low four bits of the row. The notes come from a pentatonic colour, so they all sound good together.</p>
+<p>In this example, pulser 0 runs one generation every beat, and each birth at the watched cell triggers block 1, which plays a note picked from the low four bits of the row. The notes come from a pentatonic colour, so they all sound good together.</p>
 
-<pre class="fez">\ block 0, run by pulser 0: advance the automaton
+<pre class="fez">\ block 0, triggered by pulser 0: advance the automaton
 1 CASTEP !</pre>
 
-<pre class="fez">\ block 1, run by pulser 1: play a note from the row
+<pre class="fez">\ block 1, triggered by a birth: play a note from the row
 CAROW @ 15 AND 13 COLOUR C3 + PITCH !
 1 GATE !</pre>
 
 <pre class="fez">\ any block, run once: wire it up
-1 BP0 !         \ pulser 0 runs block 0
-2 BP1 !         \ pulser 1 runs block 1
-1 CATRIG !      \ a birth fires pulser 1</pre>
+1 PBLK0 !       \ pulser 0 triggers block 0
+2 CABLK !       \ a birth triggers block 1</pre>
 
 <p>Turn pulser 0 on at 120 pulses a minute. <code>COLOUR</code> turns a number into a note of a five-note scale: the first number steps up the scale, and the second chooses which of the sixteen scales, 0 to 15. The word reference explains it in full.</p>
 
@@ -53,7 +52,7 @@ CAROW @ 15 AND 13 COLOUR C3 + PITCH !
   <li><code>LZX</code>, <code>LZY</code> and <code>LZZ</code> are the three values, read only. All three are matrix sources.</li>
   <li><code>LZRATE</code> sets the speed.</li>
   <li><code>LZRHO</code> sets a parameter of the equations. About 28 gives the classic chaotic path; lower values make the path settle towards a fixed point instead of wandering.</li>
-  <li><code>LZTRIG</code> picks a pulser to fire each time X crosses zero, which is each time the path swaps lobes. 4 means none.</li>
+  <li><code>LZBLK</code> is the set of blocks to trigger each time X crosses zero, which is each time the path swaps lobes. 0 means none.</li>
   <li><code>LZSEED</code>: write any number to restart the path from a new place.</li>
 </ul>
 
@@ -134,14 +133,14 @@ TMOUT PITCH 6000 ROUTE       \ the bits pick the pitch
 
 <div class="handheld">There is no KEYS tab. The STICKS screen plays the keyboard device from the left stick instead; see <a href="#stick-page">the STICKS screen</a>.</div>
 
-<p>A key press does four things: it writes the note into <code>PITCH</code> and <code>KBNOTE</code>, fires the gate, fires the pulsers in the mask <code>KBPUL</code>, and holds the gate open until the key is let go, then the release runs. If you press a second key while the first is held, the new one wins, and letting go of it returns to the first without a new attack. <code>KBOCT</code> (0 to 8) is the octave of the bottom key, and <code>KBGATE</code> is 1 while any key is down. <code>KBNOTE</code> and <code>KBGATE</code> are read only; <code>KBNOTE</code> is also a matrix source, so a filter can follow the notes you play.</p>
+<p>A key press does four things: it writes the note into <code>PITCH</code> and <code>KBNOTE</code>, fires the gate, triggers the blocks in the set <code>KBBLK</code>, and holds the gate open until the key is let go, then the release runs. If you press a second key while the first is held, the new one wins, and letting go of it returns to the first without a new attack. <code>KBOCT</code> (0 to 8) is the octave of the bottom key, and <code>KBGATE</code> is 1 while any key is down. <code>KBNOTE</code> and <code>KBGATE</code> are read only; <code>KBNOTE</code> is also a matrix source, so a filter can follow the notes you play.</p>
 
 <pre class="fez">KBNOTE CUTOFF 2000 ROUTE     \ higher notes sound brighter</pre>
 
 <p><b>Colour mode.</b> With <code>KBTYPE</code> at 1 (TYPE on the KEYS tab), the white keys play a colour instead of every semitone: <code>KBCOL</code> (0 to 15, the same colours as the word <code>COLOUR</code>) picks which. Z X C V B N M are its first seven steps, starting from <code>KBROOT</code> (ROOT on the tab; C3 by default), and Q W E R T Y U carry on from the eighth, so a five-note colour reaches past the octave. <code>KBOCT</code> only moves the keys in chromatic mode. A block can change <code>KBROOT</code> or <code>KBCOL</code> while you play, to move the keyboard to a new key or colour under your hands. The black keys are silent. Colours are tuned in just intervals, so the notes fall between the piano's: <code>PITCH</code> gets the exact pitch, and <code>KBNOTE</code> the nearest whole note.</p>
 
 <p><b>Swell mode.</b> With <code>KBMODE</code> at 1 (MODE on the KEYS tab), a key plays no note. It sets <code>PITCH</code> with no attack, and while any key is held <code>LPG</code> opens, fully after <code>KBSWELL</code> milliseconds (50 to 4000, default 1000). Once every key is up it closes over the same time. Holding a key longer makes the note louder and brighter, like a bowed string or a swell pedal. Pressing a new key while one is held changes the pitch and keeps the swell open. It works with colour mode too.</p>
-<p><b>Pitch-only mode.</b> With <code>KBMODE</code> at 2, a key only sets <code>PITCH</code>. It fires no envelope and no pulsers, and it does not move <code>LPG</code>, so something else decides when the sound is heard: a knob routed to <code>LPG</code>, a block, or the matrix. The key lights on the piano while it is held, but letting go changes nothing.</p>
+<p><b>Pitch-only mode.</b> With <code>KBMODE</code> at 2, a key only sets <code>PITCH</code>. It fires no envelope and triggers no blocks, and it does not move <code>LPG</code>, so something else decides when the sound is heard: a knob routed to <code>LPG</code>, a block, or the matrix. The key lights on the piano while it is held, but letting go changes nothing.</p>
 
 <p>The swell is also a matrix source, <b>SWELL</b>: route it to <code>CUTOFF</code>, <code>FOLD</code> or <code>DLYIN</code> and they open with it, so a held key brightens the sound or feeds the echo as well as making it louder. It reads <code>LPG</code>, so it follows the STICKS tab's swell on the handheld too, and anything a block writes there. In code: <code>LPG CUTOFF 8000 ROUTE</code>.</p>
 
@@ -157,7 +156,7 @@ C3 PITCH !
 TMOUT PITCH 6000 ROUTE         \ the machine's bits move the pitch
 1 QON !  0x12 QSCALE !  C3 QROOT ! \ round it to C minor pentatonic
 LZX CUTOFF 8000 ROUTE          \ the brightness wanders
-1 BP1 !                        \ pulser 0 also runs block 1</pre>
+2 PBLK0 !                      \ pulser 0 also triggers block 1</pre>
 
 <p>Then type block 1, which plays each note, and apply it with <b>Ctrl+Enter</b>:</p>
 

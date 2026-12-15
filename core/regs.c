@@ -21,6 +21,13 @@ int fez_i16(int x) { x &= 0xffff; return x >= 0x8000 ? x - 0x10000 : x; }
 
 static int in(int a, int lo, int hi) { return a >= lo && a <= hi; }
 
+/* Is this register a trigger source's set of blocks (PBLK0..3, CABLK, LZBLK, KBBLK, PADBLK0..3)? Those hold all 16 bits,
+   one per block, so they are signed: block 15 is the sign bit. TRIG_SOURCE_TABLE is the one list of them. */
+int fez_is_trigger_set(int addr) {
+  for (int i = 0; i < TRIG_SOURCE_COUNT; i++) if (TRIG_SOURCE_TABLE[i].addr == addr) return 1;
+  return 0;
+}
+
 /* ---------------------------------------------------------------- queues to the audio side */
 
 void fez_push_buf_event(FezSynth *s, int type, int mask) {
@@ -51,7 +58,8 @@ int fez_read(FezSynth *s, int a, int b, unsigned *fault) {
   if (a < 0 || a >= NUM_REGS) { *fault |= FAULT_ADDR; return 0; }
   if (s->param_index[a] >= 0 && a != REG_GATE) return s->mem[a];       /* every parameter (GATE is special) */
   if (a == REG_GATE) return s->env.phase == ENV_IDLE ? 0 : 1;          /* GATE reads 1 while the envelope runs */
-  if (in(a, REG_CARULE, REG_CATRIG)) return fez_ca_read(s, a);
+  if (fez_is_trigger_set(a)) return s->mem[a];                         /* the trigger sets, before the devices whose runs hold CABLK and LZBLK */
+  if (in(a, REG_CARULE, REG_CABIT)) return fez_ca_read(s, a);
   if (in(a, REG_LZRATE, REG_LZSEED)) return fez_lz_read(s, a);
   if (a == REG_BWPOS) { double p = s->bw.pos < 0 ? 0 : s->bw.pos > 1 ? 1 : s->bw.pos; return fez_round(p * 32767); }   /* BWPOS */
   if (a == REG_BWSTAT) return s->bw.state;                               /* BWSTAT */
@@ -59,7 +67,7 @@ int fez_read(FezSynth *s, int a, int b, unsigned *fault) {
   if (in(a, REG_GPOS0, REG_GFLG7)) return s->mem[a];
   if (a == REG_GWIN) return s->mem[a];
   if (in(a, REG_PRATE0, REG_PRATE3)) return s->mem[a];                               /* pulser rates */
-  if (in(a, REG_BP0, REG_BP15) || a == REG_SQPUL || a == REG_GRPUL || a == REG_TMPUL || a == REG_KBPUL) return s->mem[a];   /* pulser masks */
+  if (a == REG_SQPUL || a == REG_GRPUL || a == REG_TMPUL) return s->mem[a];        /* pulser masks */
   if (in(a, REG_KBMODE, REG_KBOCT) || a == REG_KBROOT || in(a, REG_STKTYPE, REG_STKSWELL)) return s->mem[a];   /* keyboard (mode, swell, type, colour, note, gate, octave) and stick */
   if (in(a, REG_QON, REG_QROOT) || a == REG_TMCHANCE || a == REG_TMLEN) return s->mem[a];                  /* quantiser, and the Turing machine's settings */
   if (a == REG_TMBITS) return (int16_t)(s->tm.bits & 0xffff);                        /* TMBITS reads signed, like CAROW */
@@ -107,11 +115,12 @@ static int buf_write(FezSynth *s, int a, int v, unsigned *fault) {
 void fez_write(FezSynth *s, int a, int v, int b, unsigned *fault) {
   v = fez_clamp(v, -32768, 32767);
   if (a < 0 || a >= NUM_REGS) { *fault |= FAULT_ADDR; return; }
-  if (in(a, REG_CARULE, REG_CATRIG)) { fez_ca_write(s, a, v, fault); return; }
+  if (fez_is_trigger_set(a)) { s->mem[a] = (int16_t)v; return; }   /* a set of blocks: all 16 bits (v is already -32768..32767) */
+  if (in(a, REG_CARULE, REG_CABIT)) { fez_ca_write(s, a, v, fault); return; }
   if (in(a, REG_LZRATE, REG_LZSEED)) { fez_lz_write(s, a, v, fault); return; }
   if (buf_write(s, a, v, fault)) return;
   if (in(a, REG_PRATE0, REG_PRATE3)) { s->mem[a] = (int16_t)fez_clamp(v, PRATE_MIN, PRATE_MAX); return; }   /* pulses per minute: 10 is the slowest (use probability for rarer events) */
-  if (in(a, REG_BP0, REG_BP15) || a == REG_SQPUL || a == REG_GRPUL || a == REG_TMPUL || a == REG_KBPUL) { s->mem[a] = (int16_t)fez_clamp(v, 0, 15); return; }   /* pulser masks: 4 bits, one per pulser */
+  if (a == REG_SQPUL || a == REG_GRPUL || a == REG_TMPUL) { s->mem[a] = (int16_t)fez_clamp(v, 0, 15); return; }   /* pulser masks: 4 bits, one per pulser */
   if (a == REG_KBNOTE || a == REG_KBGATE) { *fault |= FAULT_ADDR; return; }                         /* keyboard state: read only */
   if (a == REG_KBOCT) { s->mem[a] = (int16_t)fez_clamp(v, 0, 8); return; }                        /* KBOCT */
   if (a == REG_KBMODE) { s->mem[a] = (int16_t)fez_clamp(v, 0, 2); return; }                      /* play, swell or pitch only */
@@ -129,7 +138,7 @@ void fez_write(FezSynth *s, int a, int v, int b, unsigned *fault) {
   if (a == REG_TMLEN) { s->mem[a] = (int16_t)fez_clamp(v, 2, 16); return; }                    /* TMLEN */
   if (a == REG_TMSTEP) { if (v != 0) fez_tm_step(s); return; }                                  /* TMSTEP */
   if (a == REG_TMBITS) { s->tm.bits = v & 0xffff; return; }                                     /* TMBITS */
-  if (a == REG_RUN) { if (v >= 0 && v < 16) s->sw_run |= 1u << v; else *fault |= FAULT_ADDR; return; }   /* RUN */
+  if (a == REG_RUN) { if (v >= 0 && v < NUM_BLOCKS) fez_trigger(s, 1 << v); else *fault |= FAULT_ADDR; return; }   /* RUN: trigger one block */
   if (a == REG_SQSTEP) { s->sq_cur = fez_clamp(v, 0, 7); return; }
   if (a == REG_SQCLK) { if (v != 0) fez_seq_clock(s); return; }
   if (a == REG_SQEN) { s->mem[a] = (int16_t)fez_clamp(v, 0, 255); return; }

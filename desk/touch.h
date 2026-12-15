@@ -12,19 +12,21 @@
 
 enum { DECK_PLAY, DECK_EDIT, DECK_PAGES };
 
-/* What a control is. `arg` in TouchCtl says which one: the page, the slider (0..7), the pulser (0..3), the screen (a TAB_
+/* What a control is. `arg` in TouchCtl says which one: the page, the slider (0..7), the pad (0..3), the screen (a TAB_
    number, or -1 for MENU), the screen's n-th action (-1: the note that there are none) or the handheld Button. */
-typedef enum { CTL_PAGE, CTL_SLIDER, CTL_PULSE, CTL_GATE, CTL_MUTE, CTL_BANK, CTL_PULSERS, CTL_SCREEN, CTL_ACTION, CTL_BUTTON,
+typedef enum { CTL_PAGE, CTL_SLIDER, CTL_PAD, CTL_GATE, CTL_MUTE, CTL_BANK, CTL_PULSERS, CTL_SCREEN, CTL_ACTION, CTL_BUTTON,
   /* the editor's deck: arg is the word list, the word in it, the register group, the register, the octave (1..5), the
      semitone, the common number or the keypad key (0..9, KEY_RUB, KEY_PUT); TOKEN is 0 for @ and 1 for ! */
   CTL_UNDO, CTL_LIST, CTL_WORD, CTL_GROUP, CTL_REG, CTL_OCTAVE, CTL_NOTE, CTL_PRESET, CTL_KEY, CTL_NUMBER, CTL_SHIFT,
   CTL_NEWLINE, CTL_TOKEN, CTL_DROP, CTL_MENU,
   CTL_QUIT, CTL_CIRCLE,
-  CTL_RUNS, CTL_RUN, CTL_GO, CTL_DRAG } CtlKind;   /* DROP: the PAGE button; MENU: the menu's n-th row; QUIT: 0 no, 1 yes, 2 the question;
+  CTL_RUNS, CTL_TRIG, CTL_GO, CTL_DRAG } CtlKind;   /* DROP: the PAGE button; MENU: the menu's n-th row; QUIT: 0 no, 1 yes, 2 the question;
+                              RUNS: the editor's TRIGGERS button (it opens the trigger pop-up, a row of TRIG over itself);
+                              TRIG: one cell of the trigger pop-up, shown on the deck (arg: the cell, see trigpick.c);
                               CIRCLE is not on the deck: the STICKS screen's circle (x, y its centre in the picture, w its radius);
                               nor is DRAG: a finger dragging a CTRL bar (x, y where it landed; see desk_drag) */
 enum { KEY_RUB = 10, KEY_PUT = 11 };
-enum { DROP_NONE, DROP_PAGES, DROP_MENU, DROP_QUIT, DROP_RUNS };   /* RUNS: the editor's "which pulsers run this block" */
+enum { DROP_NONE, DROP_PAGES, DROP_MENU, DROP_QUIT };
 
 typedef struct { CtlKind kind; int arg, x, y, w, h; } TouchCtl;   /* x, y: from the deck's top left corner */
 

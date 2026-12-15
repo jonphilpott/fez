@@ -181,7 +181,8 @@ int main(int argc, char **argv) {
   add(0.0, S_TAB, TAB_CTRL, 0, NULL, 0);
   add(3.0, S_CAPTION, 0, 0, "slow notes, written as code", 0);
   double t = add_typed(0.3, 0, BELLS, 34);                      /* bells */
-  add(t + 0.05, S_REG, REG_BP0, 5, NULL, 0);                      /* block 0 listens to pulsers 0 and 2 */
+  add(t + 0.05, S_REG, REG_PBLK0, 1, NULL, 0);                    /* pulsers 0 and 2 both trigger block 0 */
+  add(t + 0.05, S_REG, REG_PBLK2, 1, NULL, 0);
   add(t + 0.1, S_RUN, 0, 0, NULL, 0);                              /* the first note at once; the pulsers carry on from there */
   add(t + 0.2, S_PULSER, 0, 40, NULL, 0);                          /* a note about every 1.5 s ... */
   add(t + 0.9, S_PULSER, 2, 28, NULL, 0);                          /* ... and another about every 2.1 s */

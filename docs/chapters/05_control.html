@@ -3,36 +3,55 @@
 <p>The registers in this chapter come in these families.</p>
 <table class="regs fam">
 <tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
-<tr><td>pulsers</td><td><code>PRATE0</code> to <code>PRATE3</code>, <code>BP0</code> to <code>BP15</code>, <code>RUN</code></td><td>each pulser's rate, which pulsers run each block, and a way to run a block now</td></tr>
+<tr><td>pulsers</td><td><code>PRATE0</code> to <code>PRATE3</code>, <code>PBLK0</code> to <code>PBLK3</code>, <code>RUN</code></td><td>each pulser's rate, the blocks each pulser triggers, and a way to trigger a block now</td></tr>
+<tr><td>pads</td><td><code>PADBLK0</code> to <code>PADBLK3</code></td><td>the blocks each of the four pads triggers</td></tr>
 <tr><td>SQ</td><td><code>SQ0</code> to <code>SQ7</code>, <code>SQLEN</code>, <code>SQEN</code>, <code>SQSTEP</code>, <code>SQCLK</code>, <code>SQDRV</code>, <code>SQPUL</code>, <code>SQOUT</code></td><td>the step sequencer: its eight pitches and how it moves through them</td></tr>
 <tr><td>slew</td><td><code>CV0</code> to <code>CV3</code>, <code>SLT0</code> to <code>SLT3</code>, <code>SLO0</code> to <code>SLO3</code></td><td>numbers blocks write, their glide times, and the smoothed results</td></tr>
 <tr><td>sources</td><td><code>LFO</code>, <code>LFORATE</code>, <code>LFOWAVE</code>, <code>ENV</code>, <code>AMP</code>, <code>NOISE</code></td><td>things that change by themselves, for the matrix to use</td></tr>
 <tr><td>pots</td><td><code>MP0</code> to <code>MP15</code></td><td>knobs, sticks and MIDI controllers</td></tr>
 </table>
 
-<p>Two name endings appear across FEZ. A name ending in <code>PUL</code> is a mask of pulsers. For the sequencer (<code>SQPUL</code>), the Turing machine (<code>TMPUL</code>) and the grains (<code>GRPUL</code>), it holds the pulsers that move it on: each fire steps the sequencer or the Turing machine, or starts the next grain. For the keyboard (<code>KBPUL</code>) it holds the pulsers a key press fires. A device's name ending in <code>TRIG</code>, such as <code>CATRIG</code> or <code>LZTRIG</code>, holds the one pulser that device fires, with 4 for none. <code>GTRIG</code> and <code>BWTRIG</code> are different: writing to them starts something in the buffer.</p>
+<p>Two name endings appear across FEZ. A name ending in <code>PUL</code> is a mask of pulsers: for the sequencer (<code>SQPUL</code>), the Turing machine (<code>TMPUL</code>) and the grains (<code>GRPUL</code>), it holds the pulsers that move it on, so each fire steps the sequencer or the Turing machine, or starts the next grain. A name ending in <code>BLK</code> is a <b>set of blocks</b>: the blocks that something triggers (see <a href="#triggers">Triggers</a> below). <code>GTRIG</code> and <code>BWTRIG</code> are different: writing to them starts something in the buffer.</p>
 
 <h3 id="pulsers">Pulsers</h3>
 
 <p>A <b>pulser</b> is a clock that ticks at a steady rate. There are four, numbered 0 to 3. Each has an on/off switch and a rate in <b>pulses per minute</b>, and both are set on the PULSERS tab. At 60 a pulser fires once a second; at 120, twice. The rate is also a register, <code>PRATE0</code> to <code>PRATE3</code> (10 to 600), so a block can change it as it plays: <code>90 180 50 P ? PRATE1 !</code> sets pulser 1 to 90 or 180, at random, each time the block runs. <b>Ctrl+P</b> switches all four off and on again without losing their settings.</p>
 
-<p>A pulser does nothing by itself when it fires: it starts whatever is connected to it. Three kinds of thing can be connected:</p>
+<p>A pulser does nothing by itself when it fires: it starts whatever is connected to it. Two kinds of thing can be connected:</p>
 
 <ul>
-  <li><b>Blocks.</b> Each block has a register, <code>BP0</code> to <code>BP15</code>, holding a <b>mask</b>: a number whose binary digits say which pulsers run the block. Bit 0 is pulser 0, bit 1 is pulser 1, and so on, so <code>1</code> means pulser 0, <code>2</code> means pulser 1, and <code>3</code> means both. <code>1 BP0 !</code> makes pulser 0 run block 0 every time it fires. A block runs only once per tick, even if several of its pulsers fire together.</li>
-  <li><b>The sequencer</b>, through <code>SQPUL</code>: each fire moves it one step on (see below).</li>
-  <li><b>Devices</b> such as the grains (<code>GRPUL</code>), the cellular automaton and the Turing machine (<code>TMPUL</code>), described in <a href="#devices">Devices</a>.</li>
+  <li><b>Blocks.</b> Each pulser has a set of blocks it triggers, <code>PBLK0</code> to <code>PBLK3</code>. Every time pulser 0 fires, each block in <code>PBLK0</code> runs. How a set is written is explained in <a href="#triggers">Triggers</a>, next.</li>
+  <li><b>The sequencer and devices.</b> <code>SQPUL</code> moves the sequencer one step on each fire (see below); <code>GRPUL</code> starts grains and <code>TMPUL</code> steps the Turing machine, described in <a href="#devices">Devices</a>.</li>
 </ul>
 
-<p>You can also fire a pulser from code with <code>TRIG</code>: <code>2 TRIG</code> fires pulser 2 at the next tick. <b>F</b> on the PULSERS tab does the same by hand. A key on the KEYS page can fire pulsers too, through <code>KBPUL</code>.</p>
+<p>A pulser can do both at once: the same fire can run a block and step the sequencer. You can also fire a pulser from code with <code>TRIG</code>: <code>2 TRIG</code> fires pulser 2 at the next tick, which triggers its blocks and clocks whatever listens to it. <b>F</b> on the PULSERS tab does the same by hand.</p>
 
-<div class="handheld">The STICKS screen's four buttons, <b>A</b>, <b>B</b>, <b>X</b> and <b>Y</b>, fire pulsers 0 to 3 by hand. See <a href="#stick-page">the STICKS screen</a>.</div>
+<h3 id="triggers">Triggers</h3>
 
-<p>To run a block directly, without a pulser, write its number to <code>RUN</code>: <code>4 RUN !</code> runs block 4 at the next tick. A block that writes its own number to <code>RUN</code> runs again every tick, until you remove that line. This one, in block 4, sends how loud FEZ is to another program 200 times a second. Run it once to start it.</p>
+<p>Every block has a <b>trigger</b>: if anything triggers the block during a tick, it runs once at the next tick. It runs only once even if several things trigger it together. The things that can trigger blocks are called <b>trigger sources</b>, and each holds the set of blocks it triggers:</p>
+
+<table class="regs">
+<tr><th>Source</th><th>Register</th><th>Triggers its blocks when</th></tr>
+<tr><td>P0 to P3</td><td><code>PBLK0</code> to <code>PBLK3</code></td><td>the pulser fires</td></tr>
+<tr><td>CA</td><td><code>CABLK</code></td><td>a cell is born at the automaton's tap</td></tr>
+<tr><td>LZ</td><td><code>LZBLK</code></td><td>the Lorenz attractor's X crosses zero</td></tr>
+<tr><td>KB</td><td><code>KBBLK</code></td><td>a key is pressed on the KEYS page</td></tr>
+<tr><td>PAD0 to PAD3</td><td><code>PADBLK0</code> to <code>PADBLK3</code></td><td>a pad is pressed (see below)</td></tr>
+</table>
+
+<p>A set is one number whose binary digits say which blocks are in it: bit 0 is block 0, bit 1 is block 1, and so on up to bit 15, block 15. So <code>1</code> is block 0, <code>2</code> is block 1, <code>6</code> is blocks 1 and 2, and <code>0</code> is no block at all. <code>2 PBLK0 !</code> makes pulser 0 trigger block 1. Block 15 is the top bit, which makes the number negative, so you rarely type it; the pop-up below is easier. CTRL and the DEVICES pages show a set as four hexadecimal digits, such as <code>0x0012</code>: each digit covers four blocks, the last digit blocks 0 to 3 and the first blocks 12 to 15, so <code>0x0012</code> is blocks 1 and 4.</p>
+
+<p>You seldom need the numbers, because every set can be ticked in a <b>trigger pop-up</b>. There are two kinds. On a source (the PULSERS tab's row of boxes, <b>Enter</b> on a BLOCKS line of the DEVICES tab, or <b>Enter</b> on a set's row on CTRL, where Left and Right leave a set alone) the pop-up shows sixteen boxes, B0 to BF, one for each block the source can trigger; blocks are named in hexadecimal, so BA to BF are blocks 10 to 15. In the editor, <b>Ctrl+B</b> turns it round: the pop-up shows every source, and you tick the ones that trigger the block you are editing. Either way, the arrow keys move, <b>Space</b> or <b>Enter</b> ticks and unticks, and <b>Esc</b> closes. A ticked box is green, and it flashes magenta when the block runs.</p>
+
+<p>The <b>pads</b> are four buttons for triggering blocks by hand: <b>K</b>, <b>L</b>, <b>;</b> and <b>'</b> on the KEYS tab, <b>A</b>, <b>B</b>, <b>X</b> and <b>Y</b> on the STICKS screen, and four buttons on the tablet. At first pad 0 triggers block 0, pad 1 block 1, and so on. Shift with a pad's key (on the desktop) opens its pop-up to choose other blocks; the sets are saved with the patch. The desktop's PLAY tab goes further, with a key for every block (see <a href="#play-page">the PLAY tab</a>).</p>
+
+<div class="handheld">On the handheld, the STICKS screen's Menu has "Pad A blocks..." and the like to choose each pad's blocks. See <a href="#stick-page">the STICKS screen</a>.</div>
+
+<p>To trigger one block from code, write its number to <code>RUN</code>: <code>4 RUN !</code> runs block 4 at the next tick. A block that writes its own number to <code>RUN</code> runs again every tick, until you remove that line. This one, in block 4, sends how loud FEZ is to another program 200 times a second. Run it once to start it.</p>
 
 <pre class="fez">AMP @ OSC0 !   4 RUN !</pre>
 
-<figure class="shot pad"><img src="shots/pad-pulsers.png" alt="The four pulsers on the handheld"><figcaption>The four pulsers on the handheld. Each has a rate in pulses a minute and an on/off switch, and a row of sixteen boxes for the blocks it runs (pulser 0 runs block 0). The desktop PULSERS tab shows the same.</figcaption></figure>
+<figure class="shot pad"><img src="shots/pad-pulsers.png" alt="The four pulsers on the handheld"><figcaption>The four pulsers on the handheld. Each has a rate in pulses a minute and an on/off switch, and a row of sixteen boxes for the blocks it triggers (here pulser 0 triggers block 0). The desktop PULSERS tab shows the same.</figcaption></figure>
 
 <h3 id="sequencer">The sequencer</h3>
 
@@ -113,7 +132,7 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 5 SQLEN !                  \ a loop of five
 1 SQPUL !                  \ pulser 0 steps the sequencer
 240 PRATE0 !               \ four steps a second
-2 BP1 !                    \ pulser 1 runs block 1
+2 PBLK1 !                  \ pulser 1 triggers block 1
 15 PRATE1 !                \ every four seconds
 26000 SLT0 !               \ CV0 glides
 6000 CUTOFF !

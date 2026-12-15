@@ -133,8 +133,9 @@ static int clip_get(char *buf, int max) {
 static int note_key_char(SDL_Scancode sc) {
   if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z) return 'a' + (int)(sc - SDL_SCANCODE_A);
   if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9) return '1' + (int)(sc - SDL_SCANCODE_1);
-  if (sc == SDL_SCANCODE_SEMICOLON) return ';';             /* K L ; ' fire pulsers on the KEYS tab */
+  if (sc == SDL_SCANCODE_SEMICOLON) return ';';             /* K L ; ' press the pads on the KEYS tab */
   if (sc == SDL_SCANCODE_APOSTROPHE) return '\'';
+  if (sc == SDL_SCANCODE_COMMA) return ',';                    /* the PLAY tab's last block key, after M */
   return 0;
 }
 
@@ -478,7 +479,7 @@ static void desktop_event(SDL_Window *win, const SDL_Event *ev) {
     int nk = note_key_char(ev->key.keysym.scancode), played = 0;
     if (nk && !(mods & (MOD_CTRL | MOD_ALT))) {            /* on the KEYS tab a letter or digit plays a note (key repeats are swallowed there) */
       audio_lock();
-      played = desk_note_key(&desk, nk, 1);
+      played = desk_note_key(&desk, nk, 1, mods);
       /* the PLAY tab: a key pair moves a pot; a held key's repeats step faster, as a held arrow does on CTRL */
       if (!played) played = desk_pot_key(&desk, nk, mods | (ev->key.repeat ? MOD_REPEAT : 0));
       audio_unlock();
@@ -499,7 +500,7 @@ static void desktop_event(SDL_Window *win, const SDL_Event *ev) {
     }
   } else if (ev->type == SDL_KEYUP) {
     int nk = note_key_char(ev->key.keysym.scancode);
-    if (nk) { audio_lock(); desk_note_key(&desk, nk, 0); audio_unlock(); }
+    if (nk) { audio_lock(); desk_note_key(&desk, nk, 0, 0); audio_unlock(); }
   } else if (ev->type == SDL_DROPFILE) {
     /* A file dragged onto the window, or (macOS) a .fez double-clicked in Finder: Finder does not pass it as an
        argument but sends an "open file" message, which SDL delivers as a drop, also at start-up. */
@@ -715,12 +716,12 @@ int main(int argc, char **argv) {
           int flipped = was >= 0 && on != was;
           if (!desk.setup.switch_p3) told = 0;
           else if (flipped || !told) {
-            /* The position goes into pot MP4 (full: down, 0: up), which blocks and the matrix can read. A flip also fires
-               P3 on the next tick, as the word TRIG does. Both under one lock, so a block on P3 sees the new position.
-               The first reading, or ticking the option, sets the pot without firing. */
+            /* The position goes into pot MP4 (full: down, 0: up), which blocks and the matrix can read. A flip also presses
+               pad 3, so the blocks in its set (PADBLK3) run on the next tick. Both under one lock, so those blocks see the new
+               position. The first reading, or ticking the option, sets the pot without pressing. */
             audio_lock();
             fez_set_pot(desk.synth, SWITCH_POT, on ? 32767 : 0);
-            if (flipped) fez_pulse(desk.synth, 3);
+            if (flipped) fez_pad(desk.synth, 3);
             audio_unlock();
             told = 1;
           }

@@ -11,7 +11,7 @@ const RegGroup REG_GROUPS[] = {
   { "LFO, ENVELOPE, NOISE", REG_LFO }, { "VOICE", REG_PITCH },      { "CV", REG_CV0 },         { "MIXER", REG_MIXCX },
   { "MOD VOICE", REG_MDPITCH }, { "DELAY", REG_DLYTIME },  { "SLEW", REG_SLT0 },        { "SCRATCH", REG_S0 },
   { "CELLULAR", REG_CARULE },  { "LORENZ", REG_LZRATE },  { "SEQUENCER", REG_SQSTEP }, { "BUFFER", REG_BWMODE },
-  { "GRAINS", REG_GPOS0 },     { "PULSERS", REG_PRATE0 },    { "QUANTISER", REG_QON },    { "TURING", REG_TMPUL },
+  { "GRAINS", REG_GPOS0 },     { "PULSERS", REG_PRATE0 },    { "PADS", REG_PADBLK0 },     { "QUANTISER", REG_QON },    { "TURING", REG_TMPUL },
   { "KEYBOARD", REG_KBMODE }, { "STICK", REG_STKTYPE }, { "POTS", REG_MP0 },
   { "OSC OUT", REG_OSC0 } };
 const int REG_GROUP_COUNT = (int)(sizeof REG_GROUPS / sizeof REG_GROUPS[0]);
@@ -25,7 +25,7 @@ int regview_list(RegEntry *out, int max) {
     RegEntry e;
     e.name = NAME_TABLE[i].name; e.addr = a;
     e.ro = a == REG_LFO || a == REG_ENV || a == REG_NOISE || a == REG_AMP || a == REG_LEVEL || (a >= REG_MP0 && a <= REG_MP15) || (a >= REG_SLO0 && a <= REG_SLO3) || (a >= REG_CACOUNT && a <= REG_CADENS) || a == REG_CABIT || (a >= REG_LZX && a <= REG_LZZ) || a == REG_SQOUT || a == REG_BWPOS || a == REG_BWSTAT || a == REG_TMOUT || a == REG_KBNOTE || a == REG_KBGATE;
-    e.is_signed = a == REG_LFO || a == REG_NOISE || (a >= REG_CV0 && a <= REG_CV3) || (a >= REG_S0 && a <= REG_S15) || (a >= REG_OSC0 && a <= REG_OSC15);
+    e.is_signed = fez_is_trigger_set(a) || a == REG_LFO || a == REG_NOISE || (a >= REG_CV0 && a <= REG_CV3) || (a >= REG_S0 && a <= REG_S15) || (a >= REG_OSC0 && a <= REG_OSC15);
     e.wo = a == REG_CASTEP || a == REG_LZSEED || a == REG_GATE || a == REG_SQCLK || a == REG_BWTRIG || a == REG_GTRIG || a == REG_GSTOP || a == REG_TMSTEP || a == REG_RUN;
     int k = n++;
     while (k > 0 && out[k - 1].addr > a) { out[k] = out[k - 1]; k--; }
@@ -92,12 +92,20 @@ void regview_fmt_param(char *o, size_t n, int a, int v) {
   }
 }
 
+/* A set of blocks as four hex digits, 0x0000 to 0xFFFF: always six characters, so it fits CTRL's value column, and each
+   digit is four blocks (the last digit blocks 0 to 3, the first 12 to 15). 0x0012 is blocks 1 and 4. */
+void regview_fmt_blocks(char *o, size_t n, int set) {
+  snprintf(o, n, "0x%04X", (unsigned)set & 0xffff);
+}
+
 /* A device register that is not a tuned parameter, in friendly units. A buffer voice's position, rate, length or level
    (GPOS#, GRATE#, GLEN#, GLVL#) in the units the BUFFER page uses: ms of the tape, a note (C4 is normal speed), ms or
    "cont", a percentage; shared by that page and CTRL, so voice 3 reads the same as voice 0 everywhere. A slew time
-   (SLT0..SLT3): "off" at 0, else the time constant, as 1ms to 5.0s. Returns 1 if it formatted, 0 if a is not one of them. */
+   (SLT0..SLT3): "off" at 0, else the time constant, as 1ms to 5.0s. A trigger source's set of blocks: their numbers.
+   Returns 1 if it formatted, 0 if a is not one of them. */
 int regview_fmt_device(char *o, size_t n, const FezSynth *s, int a, int v) {
-  if (a >= REG_GPOS0 && a <= REG_GPOS7)        snprintf(o, n, "%dms", (int)(v / 32767.0 * s->mem[REG_BUFMS] + 0.5));
+  if (fez_is_trigger_set(a))                   regview_fmt_blocks(o, n, v);
+  else if (a >= REG_GPOS0 && a <= REG_GPOS7)        snprintf(o, n, "%dms", (int)(v / 32767.0 * s->mem[REG_BUFMS] + 0.5));
   else if (a >= REG_GRATE0 && a <= REG_GRATE7) regview_fmt_note(o, n, v);
   else if (a >= REG_GLEN0 && a <= REG_GLEN7)   { if (v == 0) snprintf(o, n, "cont"); else snprintf(o, n, "%dms", v); }
   else if (a >= REG_GLVL0 && a <= REG_GLVL7)   regview_fmt_pct(o, n, v);

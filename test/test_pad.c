@@ -82,12 +82,13 @@ void test_pad(void) {
   /* the volume buttons move the master level */
   int v0 = s.master_level; tap(BTN_VOLD); CHECK(s.master_level < v0, "Vol- lowers the level"); tap(BTN_VOLU); CHECK(s.master_level == v0, "Vol+ raises it again");
 
-  /* STICKS: A B X Y fire the four pulsers */
-  d.layouts[LAYOUT_HAND].tab[0] = TAB_STICKS;
-  s.vm.pending = 0; tap(BTN_A); CHECK(s.vm.pending == 1, "A fires P0");
-  s.vm.pending = 0; tap(BTN_B); CHECK(s.vm.pending == 2, "B fires P1");
-  s.vm.pending = 0; tap(BTN_X); CHECK(s.vm.pending == 4, "X fires P2");
-  s.vm.pending = 0; tap(BTN_Y); CHECK(s.vm.pending == 8, "Y fires P3");
+  /* STICKS: A B X Y press the four pads, which trigger blocks 0 to 3 at first (and fire no pulser) */
+  d.layouts[LAYOUT_HAND].tab[0] = TAB_STICKS; s.vm.pending = 0;
+  s.trig = 0; tap(BTN_A); CHECK(s.trig == 1, "A presses pad 0: block 0");
+  s.trig = 0; tap(BTN_B); CHECK(s.trig == 2, "B presses pad 1: block 1");
+  s.trig = 0; tap(BTN_X); CHECK(s.trig == 4, "X presses pad 2: block 2");
+  s.trig = 0; tap(BTN_Y); CHECK(s.trig == 8 && s.vm.pending == 0, "Y presses pad 3: block 3");
+  s.trig = 0;
 
   /* the menu opens and closes, and swallows buttons while open */
   tap(BTN_MENU); CHECK(pad.menu != -1, "Menu opens the menu");
@@ -212,8 +213,9 @@ void test_pad(void) {
   CHECK(pad.pick.cells[pad.pick.sel].row <= r0 + 1, "Up retraces the same rows (headings are skipped both ways)");
   tap(BTN_B);
 
-  /* the editor's "Runs on P#" checkboxes change the block's pulser mask and leave the menu open */
-  d.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR; s.mem[REG_BP0 + d.ed.blk] = 0;
+  /* the editor's "Triggered by..." opens the trigger pop-up for the block; the D-pad and A change which sources trigger it */
+  d.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
+  for (int i = 0; i < TRIG_SOURCE_COUNT; i++) s.mem[TRIG_SOURCE_TABLE[i].addr] = 0;
   tap(BTN_MENU); CHECK(pad.menu == 2, "the menu opens on this screen's actions when it has some");
   tap(BTN_RIGHT); CHECK(pad.menu == 0, "Right switches to the MENU tab");
   tap(BTN_L1); CHECK(pad.menu == 2, "L1 switches back to the actions");
@@ -228,18 +230,49 @@ void test_pad(void) {
   tap(BTN_A); tap(BTN_A); tap(BTN_A); CHECK(d.setup.mono == 0, "four presses go round to colour");
   tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.glow == 1 && pad.menu == 0, "the Glow checkbox turns the phosphor on and keeps the menu open");
   tap(BTN_A); CHECK(d.setup.glow == 0, "and A again turns it off");
-  tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.switch_p3 == 1 && pad.menu == 0, "the switch checkbox turns P3 firing on and keeps the menu open");
+  tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.switch_p3 == 1 && pad.menu == 0, "the switch checkbox turns pad 3 presses on and keeps the menu open");
   tap(BTN_A); CHECK(d.setup.switch_p3 == 0, "and off again");
   d.setup_apply = NULL; pad.msel = 0;
   tap(BTN_LEFT);
-  for (int i = 0; i < 9; i++) tap(BTN_DOWN);                                    /* past Run, Undo, Redo, Copy, Cut, Paste, New line, Clear, Reference: now on "Runs on P0" */
-  tap(BTN_A); CHECK(pad.menu == 2 && (s.mem[REG_BP0 + d.ed.blk] & 1), "A on Runs on P0 sets the bit and keeps the menu open");
-  tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_A); CHECK(pad.menu == 2 && s.mem[REG_BP0 + d.ed.blk] == 5, "P2 can be added without closing the menu");
-  tap(BTN_UP); tap(BTN_UP); tap(BTN_A); CHECK(s.mem[REG_BP0 + d.ed.blk] == 4, "A again clears the bit");
-  tap(BTN_B); tap(BTN_B); CHECK(pad.menu == -1, "B backs out");
+  for (int i = 0; i < 9; i++) tap(BTN_DOWN);                                    /* past Run, Undo, Redo, Copy, Cut, Paste, New line, Clear, Reference: now on "Triggered by..." */
+  tap(BTN_A); CHECK(pad.menu == -1 && d.tp.mode == TP_BLOCK && d.tp.target == d.ed.blk, "A on Triggered by... closes the menu and opens the pop-up");
+  int b = d.ed.blk;
+  tap(BTN_A); CHECK((s.mem[REG_PBLK0] >> b) & 1, "A ticks the first source, P0: pulser 0 now triggers the block");
+  tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_X); CHECK(fez_block_sources(&s, b) == 5, "Right twice and X tick P2 as well");
+  tap(BTN_DOWN); tap(BTN_A); CHECK((s.mem[REG_KBBLK] >> b) & 1, "Down goes to the devices' row, in the same column: KB");
+  tap(BTN_DOWN); tap(BTN_A); CHECK((s.mem[REG_PADBLK2] >> b) & 1, "and Down again to the pads' row: PAD2");
+  tap(BTN_UP); tap(BTN_UP); tap(BTN_LEFT); tap(BTN_LEFT); tap(BTN_A); CHECK(fez_block_sources(&s, b) == (4 | 64 | 512), "back to P0, and A again unticks it");
+  CHECK(!strcmp(pad_caption(&pad, BTN_A), "TOGGLE") && !strcmp(pad_caption(&pad, BTN_B), "DONE"), "the tablet's buttons say what they do in the pop-up");
+  tap(BTN_B); CHECK(d.tp.mode == TP_CLOSED && pad.menu == -1, "B closes the pop-up");
+  for (int i = 0; i < TRIG_SOURCE_COUNT; i++) s.mem[TRIG_SOURCE_TABLE[i].addr] = 0;
+
+  /* STICKS: A B X Y press the pads; the menu's "Pad A blocks..." chooses pad 0's set */
+  pad_goto(&pad, TAB_STICKS); s.mem[REG_PADBLK0] = 1; s.mem[REG_PADBLK3] = 8; s.trig = 0;
+  tap(BTN_Y); CHECK(s.trig == 8 && s.vm.pending == 0, "STICKS: Y presses pad 3, which triggers block 3");
+  tap(BTN_MENU); for (int i = 0; i < 1; i++) tap(BTN_DOWN); tap(BTN_A);
+  CHECK(d.tp.mode == TP_SOURCE && d.tp.target == REG_PADBLK0, "STICKS: the menu's Pad A blocks... opens pad 0's pop-up");
+  tap(BTN_RIGHT); tap(BTN_A); CHECK(s.mem[REG_PADBLK0] == 3, "and Right, A adds block 1 to pad 0's set");
+  tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_A);
+  CHECK(s.mem[REG_PADBLK0] == (int16_t)0x8003, "block 15 (the sign bit) can be added too");
+  tap(BTN_B); s.mem[REG_PADBLK0] = 1; s.trig = 0;
+  pad_goto(&pad, TAB_EDITOR);
+
+  /* CTRL: a set of blocks is not stepped (one step down from 0 would be -1, every block); A opens its pop-up instead, and
+     holding A does not keep toggling in it */
+  pad_goto(&pad, TAB_CTRL);
+  { int row = -1;
+    for (int r = 0; r < d.ncrow && row < 0; r++) if (d.crow[r] >= 0 && d.regs[d.crow[r]].addr == REG_PBLK0) row = r;
+    d.vl.sel = row; s.mem[REG_PBLK0] = 0;
+    tap(BTN_B); CHECK(s.mem[REG_PBLK0] == 0 && d.tp.mode == TP_CLOSED, "CTRL: STEP DOWN leaves a set alone");
+    pad_button(&pad, BTN_A, 1);
+    CHECK(s.mem[REG_PBLK0] == 0 && d.tp.mode == TP_SOURCE && d.tp.target == REG_PBLK0, "CTRL: A on a set opens its pop-up, unchanged");
+    d.now_ms += 2000; pad_tick(&pad); d.now_ms += 2000; pad_tick(&pad);
+    pad_button(&pad, BTN_A, 0);
+    CHECK(s.mem[REG_PBLK0] == 0, "CTRL: holding A does not repeat into the pop-up");
+    tap(BTN_A); CHECK(s.mem[REG_PBLK0] == 1, "CTRL: in the pop-up, A ticks block 0");
+    tap(BTN_B); s.mem[REG_PBLK0] = 0; }
 
   /* CTRL: the Menu's "Set value" opens the number dial on the selected register; A sets it exactly and closes */
-  pad_goto(&pad, TAB_CTRL);
   { int row = -1;
     for (int r = 0; r < d.ncrow && row < 0; r++) if (d.crow[r] >= 0 && d.regs[d.crow[r]].addr == REG_CUTOFF) row = r;
     d.vl.sel = row;

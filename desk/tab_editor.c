@@ -13,7 +13,8 @@
      Tab               complete the word (press again for the next choice); else two spaces
      Up, Down, Enter   while the completion popup shows: Up/Down move the highlight, then Enter inserts it (Esc hides the popup)
      Ctrl+Enter        apply the block        Ctrl+R   apply it and run it once now
-     [  ]  (plain)     previous / next block (also Ctrl+, and Ctrl+.)   Ctrl+1 to 4   toggle which pulsers run this block
+     [  ]  (plain)     previous / next block (also Ctrl+, and Ctrl+.)
+     Ctrl+B            which trigger sources trigger this block (the pop-up in trigpick.c)
      Note: [ and ] are not typed in the editor. They are the "previous / next page" keys of every tab, and no block needs them. */
 #include "desk.h"
 #include "words.h"
@@ -633,9 +634,7 @@ void tab_editor_key(Desk *d, int key, int mods) {
         break;                                                /* a compile error: apply_block has shown it, and nothing runs */
       case ',': switch_block(d, -1); break;
       case '.': switch_block(d, 1); break;
-      case '1': case '2': case '3': case '4':
-        d->synth->mem[REG_BP0 + e->blk] ^= (int16_t)(1 << (key - '1'));
-        break;
+      case 'b': trigpick_open_block(d, e->blk); break;        /* which sources trigger this block */
       default: break;
     }
     return;
@@ -905,7 +904,7 @@ void tab_editor_draw(Desk *d, View *v) {
   e->cursor = imin(e->cursor, len);
 
   /* 1. the grid of 16 blocks, one bordered cell each. The block being edited is filled amber; a square in the top
-        right corner means it has changes you have not applied, one in the bottom right that a pulser runs it. */
+        right corner means it has changes you have not applied, one in the bottom right that a trigger source triggers it. */
   {
     int sc = d->scale, pitch = (v->cols / NUM_BLOCKS >= 3 ? 3 : 2) * v->cw;
     int bh = v->rh + 4 * sc, by = v->y + (HEADER_ROWS * v->rh - bh) / 2, bw = pitch - 2 * sc, mark = 2 * sc;
@@ -921,7 +920,7 @@ void tab_editor_draw(Desk *d, View *v) {
       int tc = sel ? COL_AMB : bb->halted ? COL_RED : bb->c.count ? COL_FG : COL_DIM;
       gfx_text(&d->cv, x + (bw - GFX_CELL_W * sc) / 2, by + (bh - 8 * sc) / 2, label, sc, gfx_colour(tc));
       if (dirty) gfx_fill(&d->cv, x + bw - mark - sc - 1, by + sc + 1, mark, mark, gfx_colour(COL_AMB));
-      if (d->synth->mem[REG_BP0 + b]) gfx_fill(&d->cv, x + bw - mark - sc - 1, by + bh - mark - sc - 1, mark, mark, gfx_colour(COL_CYN));
+      if (fez_block_sources(d->synth, b)) gfx_fill(&d->cv, x + bw - mark - sc - 1, by + bh - mark - sc - 1, mark, mark, gfx_colour(COL_CYN));
     }
   }
 
@@ -942,19 +941,16 @@ void tab_editor_draw(Desk *d, View *v) {
   snprintf(line, sizeof line, "B%X  %d/%d", e->blk, tmp.ok ? tmp.count : blk->c.count, BLOCK_SLOTS);   /* the block's tab above carries the changed marker; the colour here repeats it */
   gfx_fill(&d->cv, v->x, v->y + (v->rows - 2) * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
   view_text(v, 0, v->rows - 2, line, dirty ? COL_AMB : COL_DIM);
-  /* the pulsers that run this block: one box at the right split into four sections numbered 0 to 3, each lit magenta when that
-     pulser fires the block (Ctrl+1 to 4 toggle). Each section is a text cell plus 2 pixels (at scale 1) of air either side of the
-     digit, and the box is the whole text row high, so the digits do not touch the border or the dividers. */
+  /* the trigger sources that trigger this block, at the right: "P0 CA PAD0" in magenta, or "no trigger" in grey
+     (Ctrl+B, or the menu's "Triggered by", opens the pop-up that changes them) */
   {
-    int s = d->scale, sw = v->cw + 4 * s, bx = v->x + (v->cols * v->cw) - NUM_PULSERS * sw, by = v->y + (v->rows - 2) * v->rh, bh = v->rh;
-    for (int p = 0; p < NUM_PULSERS; p++) {
-      int runs = (d->synth->mem[REG_BP0 + e->blk] >> p) & 1, sx = bx + p * sw;
-      char lab[2] = { (char)('0' + p), '\0' };
-      gfx_fill(&d->cv, sx, by, sw, bh, gfx_colour(runs ? COL_MAG : COL_PNL));
-      gfx_text(&d->cv, sx + (sw - GFX_CELL_W * s + s) / 2, by + (bh - 7 * s) / 2, lab, s, gfx_colour(runs ? COL_BG : COL_DIM));   /* centred; the digits are 7 pixels tall */
-      if (p > 0) gfx_fill(&d->cv, sx, by, 1, bh, gfx_colour(COL_LINE));                                                          /* the dividers */
-    }
-    gfx_frame(&d->cv, bx, by, NUM_PULSERS * sw, bh, gfx_colour(COL_LINE));
+    char who[64]; size_t k = 0;
+    int from = fez_block_sources(d->synth, e->blk);
+    for (int i = 0; i < TRIG_SOURCE_COUNT; i++)
+      if ((from >> i) & 1) k += (size_t)snprintf(who + k, sizeof who - k, "%s%s", k ? " " : "", TRIG_SOURCE_TABLE[i].name);
+    if (!k) snprintf(who, sizeof who, "no trigger");
+    int len = (int)strlen(line) + 2, room = v->cols - len;
+    if (room > 0) view_text_right(v, len, room, v->rows - 2, who, from ? COL_MAG : COL_DIM);
   }
   /* the second line, most important first: a halt, a compile error, a fault that did not stop the block, then help */
   char why[80];

@@ -61,7 +61,12 @@ typedef struct FezSynth {
 
   /* ---- clock ---- */
   struct { int on; double acc; unsigned long last_fire; } pulsers[NUM_PULSERS];   /* (the rate is the register PRATE0+i) acc: ms since last pulse; last_fire: tick_count when it last fired, 0 if never */
-  unsigned sw_run;                /* blocks asked to run on the next tick by writing RUN */
+  /* Every block has one trigger. Anything can trigger a block during a tick: a pulser, the automaton, the Lorenz
+     attractor, a key press, a pad, a MIDI CC, a write to RUN. On the next tick each triggered block runs once, however
+     many things triggered it. Each source keeps its own set of blocks in a register (PBLK0..3, CABLK, LZBLK, KBBLK,
+     PADBLK0..3): bit n of that register is block n. */
+  unsigned trig;                  /* bit n: block n is triggered and runs on the next tick (fez_trigger sets these) */
+  unsigned long block_last_run[NUM_BLOCKS];   /* tick_count when each block last ran from a trigger, 0 if never: for the screens' lights */
   unsigned long tick_count;
 
   /* ---- OSC output ---- */
@@ -80,8 +85,8 @@ typedef struct FezSynth {
   struct { double v; int phase; double atk, rel; } env;   /* control-rate envelope: a modulation source only */
 
   /* ---- devices ---- */
-  struct { int rule, row, tap, trig; unsigned gen; int hist[FEZ_RING]; } ca;   /* cellular automaton: 16 cells in a ring. gen counts generations run; hist keeps the last FEZ_RING rows (generation g is hist[g % FEZ_RING]), so a screen can draw every step, even several within one frame, or a step that changed nothing */
-  struct { double x, y, z; int rho, trig; } lz;    /* (its speed is the register LZRATE, a matrix destination) */     /* Lorenz attractor */
+  struct { int rule, row, tap; unsigned gen; int hist[FEZ_RING]; } ca;   /* cellular automaton: 16 cells in a ring. gen counts generations run; hist keeps the last FEZ_RING rows (generation g is hist[g % FEZ_RING]), so a screen can draw every step, even several within one frame, or a step that changed nothing */
+  struct { double x, y, z; int rho; } lz;    /* (its speed is the register LZRATE, a matrix destination) */     /* Lorenz attractor */
   int sq_cur, sq_count;           /* step sequencer position, number of clocks so far */
   struct { int bits; unsigned steps; int hist[FEZ_RING]; } tm;   /* Turing machine: the 16-bit ring (only the low TMLEN bits are used). steps and hist: the same record as ca.gen and ca.hist */
   int kb_held[KB_MAX_HELD], kb_n; /* keyboard device: MIDI notes held, oldest first; the newest one sounds */
@@ -117,9 +122,19 @@ void fez_set_pot(FezSynth *s, int pot, int value);
 /* Take the oldest waiting OSC output message: which register (0..15 for OSC0..OSC15) and the value written. Returns 0 if
    none waits. */
 int fez_osc_pop(FezSynth *s, int *n, int *value);
-/* Fire pulser n (0..3) on the next tick, as the word TRIG does: whatever blocks run on it run then. A button, a MIDI CC or an
-   OSC message uses this. Any other n is ignored. */
+/* Fire pulser n (0..3) on the next tick, as the word TRIG does: the blocks in its set (PBLKn) run then, and the sequencer,
+   grains or Turing machine step if its bit is in SQPUL, GRPUL or TMPUL. The Pulsers tab and an OSC message use this.
+   Any other n is ignored. */
 void fez_pulse(FezSynth *s, int n);
+/* Trigger a set of blocks (bit n = block n; only the low 16 bits count): each runs once on the next tick. A MIDI CC, the
+   devices and a write to RUN use this. */
+void fez_trigger(FezSynth *s, int set);
+/* Press pad n (0..3): trigger the blocks in its set, PADBLKn. The KEYS tab's K L ; ', the handheld's A B X Y on STICKS,
+   the tablet's pads and the slide switch use this. Any other n is ignored. */
+void fez_pad(FezSynth *s, int n);
+/* The trigger sources whose sets hold block b, as bits in TRIG_SOURCE_TABLE order (bit 0 = the first row). 0: nothing
+   triggers it (it runs only when code writes RUN, or from the editor). */
+int fez_block_sources(const FezSynth *s, int b);
 /* Wire a matrix source to a parameter with a weight (-32768..32767), as the word ROUTE does: src is the source's register
    (REG_LZX, REG_MP0 ...), dst the parameter's. A pair already wired just changes its weight. If src is not a source, dst
    is not a parameter (or is GATE), or all MAX_ROUTES are in use, nothing changes and FAULT_ADDR is set in *fault. */
@@ -152,7 +167,7 @@ int  fez_matrix_source(const FezSynth *s, int src);     /* a matrix source's cur
 void fez_fire_gate(FezSynth *s);
 
 /* ---- the keyboard device (also where MIDI will land) ---- Notes are MIDI numbers 0..127. */
-void fez_note_on(FezSynth *s, int note);                /* PITCH and KBNOTE take the note, the envelope fires and is held open, KBPUL pulsers fire */
+void fez_note_on(FezSynth *s, int note);                /* PITCH and KBNOTE take the note, the envelope fires and is held open, the blocks in KBBLK are triggered */
 void fez_note_off(FezSynth *s, int note);               /* the newest key up returns to the key before it; the last key up lets the envelope fall */
 void fez_all_notes_off(FezSynth *s);                    /* every key up (window lost focus, patch loaded) */
 int  fez_ca_read(const FezSynth *s, int addr);
@@ -177,6 +192,7 @@ void fez_push_buf_event(FezSynth *s, int type, int mask);
 int  fez_clamp(int x, int lo, int hi);
 int  fez_round(double x);                               /* round half up (C round() differs for -0.5) */
 int  fez_floor_div(int a, int b);                       /* a / b rounded toward minus infinity (C's / rounds toward zero) */
+int  fez_is_trigger_set(int addr);                      /* 1 for a trigger source's set of blocks (PBLK0, CABLK, ...: TRIG_SOURCE_TABLE) */
 int  fez_i16(int x);                                    /* wrap into -32768..32767, as a 16-bit register would */
 
 #endif

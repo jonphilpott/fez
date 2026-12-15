@@ -9,10 +9,28 @@
 #include <stdio.h>
 #include <string.h>
 
-/* A pulser's pad lights magenta for 200 ms (40 ticks of 5 ms) after the pulser fires, from a key or its own clock, then fades. */
-double pulse_light(const FezSynth *s, int p) {
-  unsigned long since = s->tick_count - s->pulsers[p].last_fire;
-  return s->pulsers[p].last_fire && since < 40 ? 1.0 - since / 40.0 : 0.0;
+/* How lit something is, 0..1, that last acted at tick `last` (0: never): magenta for 200 ms (40 ticks of 5 ms), fading. */
+static double light_since(const FezSynth *s, unsigned long last) {
+  unsigned long since = s->tick_count - last;
+  return last && since < 40 ? 1.0 - since / 40.0 : 0.0;
+}
+
+/* A pad lights after any block in its set runs. So it lights when it is pressed, and also in time with whatever else
+   triggers the same blocks (a pulser, a key, MIDI). */
+double pad_light(const FezSynth *s, int n) {
+  unsigned long last = 0;
+  for (int b = 0; b < NUM_BLOCKS; b++)
+    if (((s->mem[REG_PADBLK0 + n] >> b) & 1) && s->block_last_run[b] > last) last = s->block_last_run[b];
+  return light_since(s, last);
+}
+
+/* A pad's label, at most four characters: the block it triggers, by the editor's name ("B3", "BF"), the lowest one and a
+   "+" when it triggers more ("B3+"), or "--" when it triggers none. */
+void desk_pad_label(const FezSynth *s, int n, char *out, size_t cap) {
+  int set = s->mem[REG_PADBLK0 + n] & 0xffff, low = 0;
+  if (!set) { snprintf(out, cap, "--"); return; }
+  while (!((set >> low) & 1)) low++;
+  snprintf(out, cap, "B%X%s", low, set >> (low + 1) ? "+" : "");
 }
 
 /* The keyboard: a scrolling trace of the notes you play, newest at the right edge, with a line at every C. Held notes are
@@ -73,24 +91,27 @@ void tab_play_draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy,
     char name[24]; int oct = fez_reg_read(s, REG_KBOCT) + row;
     if (fez_reg_read(s, REG_KBTYPE)) snprintf(name, sizeof name, "degrees %d to %d", 7 * row, 7 * row + 6);   /* colour mode: steps, not octaves */
     else snprintf(name, sizeof name, "C%d to B%d", oct, oct);
-    if (v->cols - (lx + 16 + 5 * NUM_PULSERS) >= (int)strlen(name) + 1) view_text(v, lx + 17 + 5 * NUM_PULSERS, top + 1, name, COL_DIM);   /* after the pads, if there is room (OCTAVE's row says the range too) */
+    if (v->cols - (lx + 16 + 5 * 4) >= (int)strlen(name) + 1) view_text(v, lx + 17 + 5 * 4, top + 1, name, COL_DIM);   /* after the pads, if there is room (OCTAVE's row says the range too) */
   }
 
-  /* The pulser keys K L ; ' as four pads to the right of the piano, drawn as the STICKS tab draws its A B X Y pads: each lights
-     magenta for 200 ms (40 ticks) after its pulser fires, from a key or from its own clock, then fades. The label is on the
-     pad's first line and the key under it. They need about 6 columns each; on a narrow view they shrink, and below 4 are left out. */
-  int px0 = lx + 16, pw = (v->cols - px0 - 1) / NUM_PULSERS;                 /* right against the piano, 5 columns a pad at most */
+  /* The pad keys K L ; ' as four pads to the right of the piano, drawn as the STICKS tab draws its A B X Y pads: each lights
+     magenta for 200 ms (40 ticks) after a block in its set runs, then fades. The block it triggers is on the pad's first
+     line and the key under it. They need about 6 columns each; on a narrow view they shrink, and below 4 are left out.
+     On the spare line over them, a caption says how to choose their blocks (not in swell mode: the LPG bar is there). */
+  int px0 = lx + 16, pw = (v->cols - px0 - 1) / 4;                           /* right against the piano, 5 columns a pad at most */
   if (pw > 5) pw = 5;
-  if (pw >= 3) for (int p = 0; p < NUM_PULSERS; p++) {
-    double light = pulse_light(s, p);
+  if (pw >= 3) for (int p = 0; p < 4; p++) {
+    double light = pad_light(s, p);
     int x = v->x + (px0 + p * pw) * v->cw, y = v->y + ly * v->rh;
     gfx_fill(&d->cv, x, y, (pw - 1) * v->cw, 4 * v->rh, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light));
-    char lab[4], key[2] = { KB_KEYS_PULSE[p], 0 };
-    snprintf(lab, sizeof lab, "P%d", p);
+    char lab[8], key[2] = { KB_KEYS_PAD[p], 0 };
+    desk_pad_label(s, p, lab, sizeof lab);
     view_text(v, px0 + p * pw + 1, ly + 1, lab, light > 0.5 ? COL_BG : COL_FG);
     view_text(v, px0 + p * pw + 1, ly + 2, key, light > 0.5 ? COL_BG : COL_DIM);
     gfx_frame(&d->cv, x, y, (pw - 1) * v->cw, 4 * v->rh, gfx_colour(COL_LINE));   /* the box, so an unlit pad still shows */
   }
+  static const char HOW[] = "PADS (Shift: blocks)";
+  if (pw >= 3 && fez_reg_read(s, REG_KBMODE) != 1 && v->cols - px0 >= (int)sizeof HOW) view_text(v, px0, ly - 1, HOW, COL_DIM);
 }
 
 /* ---------------------------------------------------------------- the stick (handheld, or a gamepad on the desktop)
@@ -127,9 +148,9 @@ void desk_gamepad_axis(Desk *d, int axis, int raw) {
   fez_set_pot(d->synth, axis, v);
 }
 
-/* A gamepad's A B X Y (by SDL's names, 0 to 3) on the desktop: on the STICKS tab they fire pulsers P0 to P3. */
+/* A gamepad's A B X Y (by SDL's names, 0 to 3) on the desktop: on the STICKS tab they press pads 0 to 3. */
 void desk_gamepad_button(Desk *d, int button) {
-  if (d->layouts[d->layout].tab[d->focus] == TAB_STICKS) fez_pulse(d->synth, button);
+  if (d->layouts[d->layout].tab[d->focus] == TAB_STICKS) fez_pad(d->synth, button);
 }
 
 /* The stick's picture: the eight directions as a ring of note names (degree numbers for colours) round the centre, the one held lit, and a dot where
@@ -161,23 +182,25 @@ void tab_play_draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int
     view_text(v, sx, sy + n, "LPG", COL_DIM);
     view_bar(v, sx + 8, sy + n, swidth - 8 > 4 ? swidth - 8 : 4, fez_reg_read(s, REG_LPG) / 32767.0, COL_MAG, COL_SEL);
   }
-  /* The four face buttons fire the pulsers: one pad each, lit for 200 ms (40 ticks) after its pulser fires, by hand or by its clock. */
-  static const char *const BUTTON[NUM_PULSERS] = { "A", "B", "X", "Y" };
-  int py = sy + n + 1, pw = (swidth + 1) / NUM_PULSERS;
-  for (int p = 0; p < NUM_PULSERS; p++) {
-    double light = pulse_light(s, p);
+  /* The four face buttons press the pads: one each, with the block it triggers, lit for 200 ms (40 ticks) after a block in
+     its set runs. */
+  static const char *const BUTTON[4] = { "A", "B", "X", "Y" };
+  int py = sy + n + 1, pw = (swidth + 1) / 4;
+  for (int p = 0; p < 4; p++) {
+    double light = pad_light(s, p);
     int x = v->x + (sx + p * pw) * v->cw, y = v->y + py * v->rh;
     gfx_fill(&d->cv, x, y, (pw - 1) * v->cw, v->rh, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light));
-    char buf[12]; snprintf(buf, sizeof buf, "%s P%d", BUTTON[p], p);
+    char lab[8], buf[16]; desk_pad_label(s, p, lab, sizeof lab); snprintf(buf, sizeof buf, "%s %s", BUTTON[p], lab);
     view_text(v, sx + p * pw + 1, py, buf, light > 0.5 ? COL_BG : COL_FG);
   }
 }
 
 /* ---------------------------------------------------------------- PLAY (the desktop)
 
-   The tablet's PLAY deck for a keyboard: eight sliders for the pots, the pulser pads under them, and the state of the
-   pulsers and the mute. The keys are in desk_pot_key (desk.c) and desk_note_key (the pads); GATE, PULSERS and MUTE
-   keep their keys from everywhere else (Ctrl+G, Ctrl+P, Shift+Esc). */
+   The tablet's PLAY deck for a keyboard: eight sliders for the pots, under them sixteen block pads (one key each: the A row
+   for blocks 0 to 7, the Z row for 8 to 15), and the state of the pulsers and the mute. The keys are in desk_pot_key
+   (desk.c), Space (the bank) in tab_play_text; GATE, PULSERS and MUTE keep their keys from everywhere else (Ctrl+G,
+   Ctrl+P, Shift+Esc). */
 
 /* One slider: a panel, the part below the value filled with a dim wash of the ink, a bright line at the value, and the
    name under the travel. Shared with the tablet's deck (touch.c), so both look the same. */
@@ -194,17 +217,17 @@ void desk_draw_slider(Canvas *cv, int x, int y, int w, int h, int value, int ink
   gfx_text(cv, x + (w - (int)strlen(label) * GFX_CELL_W * scale + scale) / 2, y + h - foot, label, scale, gfx_colour(COL_FG));
 }
 
-/* The tile, top to bottom: a line saying which bank shows; the sliders; each slider's two keys; the four pulser pads
-   (three rows); a status line. The sliders take whatever height is left. */
+/* The tile, top to bottom: a line saying which bank shows; the sliders; each slider's two keys; two rows of eight block
+   pads (two text rows each); a status line. The sliders take whatever height is left. */
 void tab_play_draw(Desk *d, View *v) {
   FezSynth *s = d->synth;
   int sc = d->scale;
   /* 1) the top line */
   view_text(v, 0, 0, d->play_bank ? "MP8 TO MP15" : "MP0 TO MP7", COL_CYN);
-  view_text(v, 13, 0, "B: the other eight", COL_DIM);
+  view_text(v, 13, 0, "Space: the other eight", COL_DIM);
   /* 2) the sliders: eight equal columns. The first four are magenta and the rest cyan, as on the tablet. The one a key
         moved in the last 300 ms has an amber frame, so a held key shows which slider it is on. */
-  int pads = v->rows - 4, keys = pads - 1;                     /* the rows of the pads and of the key pairs */
+  int pads = v->rows - 5, keys = pads - 1;                     /* the rows of the pads and of the key pairs */
   int top = v->y + v->rh, bottom = v->y + keys * v->rh - sc, colw = v->w / 8;
   static const char UP[] = "12345678", DOWN[] = "QWERTYUI";
   for (int i = 0; i < 8; i++) {
@@ -216,17 +239,19 @@ void tab_play_draw(Desk *d, View *v) {
       desk_draw_slider(&d->cv, x + sc, top, colw - 2 * sc, bottom - top, fez_reg_read(s, REG_MP0 + pot), i < 4 ? COL_MAG : COL_CYN, lit, name, sc);
     gfx_text(&d->cv, x + (colw - 3 * v->cw) / 2, v->y + keys * v->rh, pair, sc, gfx_colour(lit ? COL_AMB : COL_DIM));
   }
-  /* 3) the pulser pads, lit as the KEYS tab lights them, with the key that fires each */
-  int pw = v->cols / NUM_PULSERS;
-  for (int p = 0; p < NUM_PULSERS; p++) {
-    double light = pulse_light(s, p);
-    int x = v->x + p * pw * v->cw, y = v->y + pads * v->rh;
-    gfx_fill(&d->cv, x, y, (pw - 1) * v->cw, 3 * v->rh, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light));
-    gfx_frame(&d->cv, x, y, (pw - 1) * v->cw, 3 * v->rh, gfx_colour(COL_LINE));
-    char lab[4], key[2] = { (char)(KB_KEYS_PULSE[p] >= 'a' ? KB_KEYS_PULSE[p] - 32 : KB_KEYS_PULSE[p]), 0 };   /* K L as capitals */
-    snprintf(lab, sizeof lab, "P%d", p);
-    view_text(v, p * pw + 1, pads, lab, light > 0.5 ? COL_BG : COL_AMB);
-    view_text(v, p * pw + 1, pads + 1, key, light > 0.5 ? COL_BG : COL_DIM);
+  /* 3) the sixteen block pads, in the sliders' columns: the block's name and its key. Each lights magenta when its block
+        runs, whatever triggered it; a block with no code is dim. */
+  for (int b = 0; b < NUM_BLOCKS; b++) {
+    double light = light_since(s, s->block_last_run[b]);
+    int row = pads + 2 * (b / 8), x = v->x + (b % 8) * colw + sc, y = v->y + row * v->rh;
+    gfx_fill(&d->cv, x, y, colw - 2 * sc, 2 * v->rh - sc, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light));
+    gfx_frame(&d->cv, x, y, colw - 2 * sc, 2 * v->rh - sc, gfx_colour(COL_LINE));
+    char lab[4], key[2] = { PLAY_BLOCK_KEYS[b], 0 };
+    if (key[0] >= 'a' && key[0] <= 'z') key[0] = (char)(key[0] - 32);   /* A S D as capitals (the comma stays) */
+    snprintf(lab, sizeof lab, "B%X", b);
+    int empty = !s->vm.blocks[b].src[0];
+    gfx_text(&d->cv, x + 2 * sc, y + sc, lab, sc, gfx_colour(light > 0.5 ? COL_BG : empty ? COL_DIM : COL_AMB));
+    gfx_text(&d->cv, x + colw - 2 * sc - 2 * v->cw, y + sc, key, sc, gfx_colour(light > 0.5 ? COL_BG : COL_DIM));
   }
   /* 4) the status line: green while the pulsers run, amber while muted (as the tablet lights its MUTE) */
   int on = desk_pulsers_running(d);
@@ -242,7 +267,7 @@ void tab_play_draw(Desk *d, View *v) {
   }
 }
 
-/* Every key the tab uses arrives through desk_pot_key and desk_note_key, as physical keys; the typed text that follows is
-   ignored here, so a letter never reaches anything else. */
+/* Every key the tab uses arrives through desk_pot_key, as physical keys; the typed text that follows is ignored here, so
+   a letter never reaches anything else. Space is the one exception: it swaps the bank. */
 void tab_play_key(Desk *d, int key, int mods) { (void)d; (void)key; (void)mods; }
-void tab_play_text(Desk *d, int ch) { (void)d; (void)ch; }
+void tab_play_text(Desk *d, int ch) { if (ch == ' ') d->play_bank = !d->play_bank; }   /* Space: the other eight pots */

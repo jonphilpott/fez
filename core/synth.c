@@ -52,6 +52,7 @@ void fez_default_registers(int16_t mem[NUM_REGS]) {
   mem[REG_STKSCALE] = 0; mem[REG_STKROOT] = 15360; mem[REG_STKSWELL] = 1000;   /* the stick: C major from C4; a D-pad swell takes a second */
   mem[REG_SQEN] = 255; mem[REG_SQLEN] = 8; mem[REG_SQDRV] = 3;                 /* SQEN all on, SQLEN 8, SQDRV pitch and gate */
   for (int i = 0; i < 8; i++) mem[REG_SQ0 + i] = (int16_t)seq_default[i];
+  for (int i = 0; i < 4; i++) mem[REG_PADBLK0 + i] = (int16_t)(1 << i);       /* pad n triggers block n (A runs block 0, B block 1 ...) */
   mem[REG_BWMODE] = 1; mem[REG_BWSRC] = 0; mem[REG_BWLEN] = 32767; mem[REG_BUFMS] = 2000; mem[REG_BIN] = 32767; mem[REG_GWIN] = 16000;
 }
 
@@ -71,7 +72,8 @@ static void reset_machine(FezSynth *s) {
   /* 2) code: every block empty */
   for (int i = 0; i < NUM_BLOCKS; i++) { vm_set_block(&s->vm, i, ""); s->vm.blocks[i].runs = 0; s->vm.blocks[i].steps = 0; }
   s->vm.pending = 0;
-  s->sw_run = 0;
+  s->trig = 0;
+  memset(s->block_last_run, 0, sizeof s->block_last_run);
 
   /* 3) pulsers off, at a usual rate; the matrix empty */
   for (int i = 0; i < NUM_PULSERS; i++) { s->pulsers[i].on = 0; s->pulsers[i].acc = 0; s->pulsers[i].last_fire = 0; }
@@ -107,12 +109,12 @@ void fez_load_patch(FezSynth *s, int index) {
   /* 2) code */
   for (int i = 0; i < NUM_BLOCKS; i++) vm_set_block(&s->vm, i, p->blocks[i]);
 
-  /* 3) pulsers. The patch says which block each pulser runs; the registers store it the other way round,
-     as a 4-bit mask of pulsers per block (BP0..BP15), plus one mask each for the sequencer (SQPUL) and the grains (GRPUL). */
+  /* 3) pulsers. Each names one block it triggers, added to its set PBLKn (a preset in step 1 may already hold more), or
+     the sequencer (16) or the grains (17), which keep a 4-bit mask of the pulsers that clock them (SQPUL, GRPUL). */
   for (int i = 0; i < NUM_PULSERS; i++) {
     s->pulsers[i].on = p->pulsers[i].on; s->mem[REG_PRATE0 + i] = (int16_t)p->pulsers[i].rate;
     int blk = p->pulsers[i].block;
-    if (blk < 16) s->mem[REG_BP0 + blk] |= (int16_t)(1 << i);
+    if (blk < 16) s->mem[REG_PBLK0 + i] = (int16_t)(s->mem[REG_PBLK0 + i] | (1 << blk));
     else if (blk == 16) s->mem[REG_SQPUL] |= (int16_t)(1 << i);
     else if (blk == 17) s->mem[REG_GRPUL] |= (int16_t)(1 << i);
   }
@@ -125,8 +127,8 @@ void fez_load_patch(FezSynth *s, int index) {
     s->routes[s->nroutes].src = src; s->routes[s->nroutes].dst = p->routes[i].dst; s->routes[s->nroutes].w = p->routes[i].w; s->nroutes++;
   }
   s->master_level = p->level;
-  s->ca.rule = p->ca.rule; s->ca.row = p->ca.row; s->ca.tap = p->ca.tap; s->ca.trig = p->ca.trig;
-  s->mem[REG_LZRATE] = (int16_t)p->lz.rate; s->lz.rho = p->lz.rho; s->lz.trig = p->lz.trig;
+  s->ca.rule = p->ca.rule; s->ca.row = p->ca.row; s->ca.tap = p->ca.tap; s->mem[REG_CABLK] = (int16_t)fez_i16(p->ca.blocks);
+  s->mem[REG_LZRATE] = (int16_t)p->lz.rate; s->lz.rho = p->lz.rho; s->mem[REG_LZBLK] = (int16_t)fez_i16(p->lz.blocks);
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
 
   /* 5) setup blocks run once (they fill scratch registers with scales, chords and so on) */
@@ -139,11 +141,12 @@ void fez_load_patch(FezSynth *s, int index) {
 void fez_load_blank(FezSynth *s) {
   reset_machine(s);
   s->master_level = 16384;
-  /* The devices start from their standard settings. Automaton: rule 30, the usual seed row, watching cell 0, no pulser
-     (trig 4). Lorenz: sigma 10 and beta 8/3 are fixed in the equations; rho 28 is the classic chaotic setting (register
-     15291 is 27.9995 on the scale of lz_rho, the nearest the 15-bit register can get); start point (1, 1, 1); no pulser. */
-  s->ca.rule = 30; s->ca.row = 0x2a54; s->ca.tap = 0; s->ca.trig = 4;
-  s->mem[REG_LZRATE] = 8000; s->lz.rho = 15291; s->lz.trig = 4;
+  /* The devices start from their standard settings. Automaton: rule 30, the usual seed row, watching cell 0, triggering
+     no blocks (CABLK 0, a register default). Lorenz: sigma 10 and beta 8/3 are fixed in the equations; rho 28 is the
+     classic chaotic setting (register 15291 is 27.9995 on the scale of lz_rho, the nearest the 15-bit register can get);
+     start point (1, 1, 1); no blocks (LZBLK 0). */
+  s->ca.rule = 30; s->ca.row = 0x2a54; s->ca.tap = 0;
+  s->mem[REG_LZRATE] = 8000; s->lz.rho = 15291;
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
   fez_compute_eff(s);
 }
@@ -180,7 +183,7 @@ void fez_note_on(FezSynth *s, int note) {
   kb_set_note(s, note);
   s->mem[REG_KBGATE] = 1; s->gate_hold = 1;
   fez_fire_gate(s);
-  for (int p = 0; p < NUM_PULSERS; p++) if ((s->mem[REG_KBPUL] >> p) & 1) fez_pulse(s, p);
+  fez_trigger(s, s->mem[REG_KBBLK]);                            /* the blocks a key press triggers */
 }
 
 void fez_note_off(FezSynth *s, int note) {
@@ -323,10 +326,24 @@ void fez_pulse(FezSynth *s, int n) {
   if (n >= 0 && n < NUM_PULSERS) s->vm.pending |= 1u << n;     /* fez_tick reads and clears these bits */
 }
 
+void fez_trigger(FezSynth *s, int set) {
+  s->trig |= (unsigned)set & 0xffffu;                          /* a set read from a register is signed: keep its 16 bits */
+}
+
+void fez_pad(FezSynth *s, int n) {
+  if (n >= 0 && n < 4) fez_trigger(s, s->mem[REG_PADBLK0 + n]);
+}
+
+int fez_block_sources(const FezSynth *s, int b) {
+  int who = 0;
+  for (int i = 0; i < TRIG_SOURCE_COUNT; i++) if ((s->mem[TRIG_SOURCE_TABLE[i].addr] >> b) & 1) who |= 1 << i;
+  return who;
+}
+
 void fez_tick(FezSynth *s, double dt_ms) {
   s->tick_count++;
 
-  /* 1) which pulsers fire: ones TRIGged last tick (by blocks or devices), plus any whose timer ran out */
+  /* 1) which pulsers fire: ones TRIGged last tick (by a block, the Pulsers tab or OSC), plus any whose timer ran out */
   unsigned fire = s->vm.pending;
   s->vm.pending = 0;
   for (int i = 0; i < NUM_PULSERS; i++) {
@@ -342,15 +359,16 @@ void fez_tick(FezSynth *s, double dt_ms) {
 
   for (int i = 0; i < NUM_PULSERS; i++) if ((fire >> i) & 1) s->pulsers[i].last_fire = s->tick_count;   /* for the screens' firing lights */
 
-  /* 2) which blocks run: the ones aimed at a firing pulser, plus any asked for by writing RUN. A block runs once
-     per tick however many pulsers fire. */
-  unsigned run = s->sw_run;
-  s->sw_run = 0;
-  for (int b = 0; b < NUM_BLOCKS; b++) if (s->mem[REG_BP0 + b] & fire) run |= 1u << b;
+  /* 2) which blocks run: every block triggered since the last tick (by a device, a key, a pad, MIDI or RUN), plus the
+     sets of the pulsers firing now. A block runs once per tick however many things triggered it. The pulsers also clock
+     the sequencer, the Turing machine and the grains, through their own 4-bit masks of pulsers. */
+  unsigned run = s->trig;
+  s->trig = 0;
+  for (int i = 0; i < NUM_PULSERS; i++) if ((fire >> i) & 1) run |= (unsigned)s->mem[REG_PBLK0 + i] & 0xffffu;
   if (s->mem[REG_SQPUL] & fire) fez_seq_clock(s);
   if (s->mem[REG_TMPUL] & fire) fez_tm_step(s);
   if (s->mem[REG_GRPUL] & fire) grain_trigger(s);
-  for (int b = 0; b < NUM_BLOCKS; b++) if ((run >> b) & 1) vm_run_block(&s->vm, b);
+  for (int b = 0; b < NUM_BLOCKS; b++) if ((run >> b) & 1) { s->block_last_run[b] = s->tick_count; vm_run_block(&s->vm, b); }
 
   /* 3) let time pass, then refresh the effective parameters */
   advance(s, dt_ms);

@@ -27,29 +27,34 @@ static void pick_button(Pad *p, Button b) {
 enum { MENU_CLOSED = -1, MENU_MAIN = 0, MENU_GOTO = 1, MENU_ACTIONS = 2 };
 
 /* What a tab can do that a plain button does not reach: each is a key the desktop tab already understands. */
-/* text: send the key as typed text, not a key press. check: a checkbox for "this block runs on pulser (key - '1')": it shows
-   its state, and the menu stays open after A. deck: the short label of its button on the tablet's deck, or NULL when the
+/* text: send the key as typed text, not a key press. deck: the short label of its button on the tablet's deck, or NULL when the
    deck needs none (a face or page button already does it; the editor's deck has its own buttons). page: on DEVICES, the
    one page it belongs to, as ON(DEV_x); 0 is every page. */
-typedef struct { const char *label; int key, mods, text, check; const char *deck; int page; } Action;
+typedef struct { const char *label; int key, mods, text; const char *deck; int page; } Action;
 #define ON(dev_page) ((dev_page) + 1)
-static const Action A_EDITOR[]  = { { "Apply and run", 'r', MOD_CTRL, 0, 0, NULL, 0 }, { "Undo", 'z', MOD_CTRL, 0, 0, NULL, 0 }, { "Redo", 'y', MOD_CTRL, 0, 0, NULL, 0 },
-  { "Copy", 'c', MOD_CTRL, 0, 0, NULL, 0 }, { "Cut", 'x', MOD_CTRL, 0, 0, NULL, 0 }, { "Paste", 'v', MOD_CTRL, 0, 0, NULL, 0 }, { "New line", KEY_ENTER, 0, 0, 0, NULL, 0 }, { "Clear block", 0, 0, 0, 0, NULL, 0 }, { "Reference", KEY_F3, 0, 0, 0, NULL, 0 },
-  { "Runs on P0", '1', MOD_CTRL, 0, 1, NULL, 0 }, { "Runs on P1", '2', MOD_CTRL, 0, 1, NULL, 0 }, { "Runs on P2", '3', MOD_CTRL, 0, 1, NULL, 0 }, { "Runs on P3", '4', MOD_CTRL, 0, 1, NULL, 0 } };
-static const Action A_PATCHES[] = { { "Save patch", 's', MOD_CTRL, 0, 0, NULL, 0 }, { "Delete patch", 'd', MOD_CTRL, 0, 0, NULL, 0 }, { "New blank patch", 'n', MOD_CTRL, 0, 0, "NEW BLANK", 0 }, { "My patches / examples", '[', 0, 1, 0, "MY PATCHES / EXAMPLES", 0 } };
+static const Action A_EDITOR[]  = { { "Apply and run", 'r', MOD_CTRL, 0, NULL, 0 }, { "Undo", 'z', MOD_CTRL, 0, NULL, 0 }, { "Redo", 'y', MOD_CTRL, 0, NULL, 0 },
+  { "Copy", 'c', MOD_CTRL, 0, NULL, 0 }, { "Cut", 'x', MOD_CTRL, 0, NULL, 0 }, { "Paste", 'v', MOD_CTRL, 0, NULL, 0 }, { "New line", KEY_ENTER, 0, 0, NULL, 0 }, { "Clear block", 0, 0, 0, NULL, 0 }, { "Reference", KEY_F3, 0, 0, NULL, 0 },
+  { "Triggered by...", 'b', MOD_CTRL, 0, NULL, 0 } };
+static const Action A_PATCHES[] = { { "Save patch", 's', MOD_CTRL, 0, NULL, 0 }, { "Delete patch", 'd', MOD_CTRL, 0, NULL, 0 }, { "New blank patch", 'n', MOD_CTRL, 0, "NEW BLANK", 0 }, { "My patches / examples", '[', 0, 1, "MY PATCHES / EXAMPLES", 0 } };
 /* "Set value": not a desktop key (the desktop types digits); run_action opens the number dial on the selected register */
 #define KEY_DIAL KEY_F4
-static const Action A_CTRL[]    = { { "Set value (dial)", KEY_DIAL, 0, 0, 0, "SET VALUE", 0 }, { "Units / raw", KEY_TAB, 0, 0, 0, NULL, 0 } };
-static const Action A_DEVICES[] = { { "Next page", ']', 0, 1, 0, NULL, 0 }, { "Previous page", '[', 0, 1, 0, NULL, 0 },
-  { "Lorenz: reset", 'r', 0, 1, 0, NULL, ON(DEV_LORENZ) },
-  { "Cellular: new row", 'n', 0, 1, 0, "NEW ROW", ON(DEV_CELLULAR) }, { "Cellular: single cell", 'c', 0, 1, 0, "SINGLE CELL", ON(DEV_CELLULAR) },
-  { "Turing: new bits", 'n', 0, 1, 0, "NEW BITS", ON(DEV_TURING) } };
-static const Action A_DELAY[]   = { { "Freeze / unfreeze", ' ', 0, 1, 0, NULL, 0 } };
-static const Action A_BUFFER[]  = { { "Trigger voice", ' ', 0, 1, 0, NULL, 0 }, { "Stop voice", 's', 0, 1, 0, "STOP VOICE", 0 }, { "Record one-shot", 'r', 0, 1, 0, "ONE-SHOT", 0 }, { "Freeze / run head", 'f', 0, 1, 0, "FREEZE HEAD", 0 }, { "Clear tape", 'c', 0, 1, 0, "CLEAR TAPE", 0 } };
-static const Action A_PULSERS[] = { { "Fire pulser", 'f', 0, 1, 0, "FIRE", 0 }, { "Rate up", '+', 0, 1, 0, "RATE +", 0 }, { "Rate down", '-', 0, 1, 0, "RATE -", 0 } };
-static const Action A_SEQ[]     = { { "Clock one step", KEY_ENTER, 0, 0, 0, NULL, 0 }, { "Length up", '+', 0, 1, 0, "LENGTH +", 0 }, { "Length down", '-', 0, 1, 0, "LENGTH -", 0 }, { "Pitch drive", 'p', 0, 1, 0, "PITCH DRV", 0 }, { "Trigger drive", 't', 0, 1, 0, "TRIG DRV", 0 }, { "Restart", 'r', 0, 1, 0, "RESTART", 0 } };
-static const Action A_MATRIX[]  = { { "Delete route", KEY_BACKSPACE, 0, 0, 0, NULL, 0 } };
-static const Action A_STICKS[]  = { { "Play / swell", ' ', 0, 1, 0, "PLAY / SWELL", 0 } };
+/* "Lorenz: blocks", "Pad A blocks" and the like: not desktop keys either (the desktop uses Enter on a BLOCKS setting, and
+   Shift with a pad's key); run_action opens the trigger pop-up on the set in register key - KEY_SET */
+#define KEY_SET 0x1000
+static const Action A_CTRL[]    = { { "Set value (dial)", KEY_DIAL, 0, 0, "SET VALUE", 0 }, { "Units / raw", KEY_TAB, 0, 0, NULL, 0 } };
+static const Action A_DEVICES[] = { { "Next page", ']', 0, 1, NULL, 0 }, { "Previous page", '[', 0, 1, NULL, 0 },
+  { "Lorenz: reset", 'r', 0, 1, NULL, ON(DEV_LORENZ) }, { "Lorenz: blocks...", KEY_SET + REG_LZBLK, 0, 0, "BLOCKS", ON(DEV_LORENZ) },
+  { "Cellular: new row", 'n', 0, 1, "NEW ROW", ON(DEV_CELLULAR) }, { "Cellular: single cell", 'c', 0, 1, "SINGLE CELL", ON(DEV_CELLULAR) },
+  { "Cellular: blocks...", KEY_SET + REG_CABLK, 0, 0, "BLOCKS", ON(DEV_CELLULAR) },
+  { "Turing: new bits", 'n', 0, 1, "NEW BITS", ON(DEV_TURING) } };
+static const Action A_DELAY[]   = { { "Freeze / unfreeze", ' ', 0, 1, NULL, 0 } };
+static const Action A_BUFFER[]  = { { "Trigger voice", ' ', 0, 1, NULL, 0 }, { "Stop voice", 's', 0, 1, "STOP VOICE", 0 }, { "Record one-shot", 'r', 0, 1, "ONE-SHOT", 0 }, { "Freeze / run head", 'f', 0, 1, "FREEZE HEAD", 0 }, { "Clear tape", 'c', 0, 1, "CLEAR TAPE", 0 } };
+static const Action A_PULSERS[] = { { "Fire pulser", 'f', 0, 1, "FIRE", 0 }, { "Rate up", '+', 0, 1, "RATE +", 0 }, { "Rate down", '-', 0, 1, "RATE -", 0 } };
+static const Action A_SEQ[]     = { { "Clock one step", KEY_ENTER, 0, 0, NULL, 0 }, { "Length up", '+', 0, 1, "LENGTH +", 0 }, { "Length down", '-', 0, 1, "LENGTH -", 0 }, { "Pitch drive", 'p', 0, 1, "PITCH DRV", 0 }, { "Trigger drive", 't', 0, 1, "TRIG DRV", 0 }, { "Restart", 'r', 0, 1, "RESTART", 0 } };
+static const Action A_MATRIX[]  = { { "Delete route", KEY_BACKSPACE, 0, 0, NULL, 0 } };
+static const Action A_STICKS[]  = { { "Play / swell", ' ', 0, 1, "PLAY / SWELL", 0 },
+  { "Pad A blocks...", KEY_SET + REG_PADBLK0, 0, 0, NULL, 0 }, { "Pad B blocks...", KEY_SET + REG_PADBLK1, 0, 0, NULL, 0 },
+  { "Pad X blocks...", KEY_SET + REG_PADBLK2, 0, 0, NULL, 0 }, { "Pad Y blocks...", KEY_SET + REG_PADBLK3, 0, 0, NULL, 0 } };
 #define ACT(a) a, (int)(sizeof a / sizeof *a)
 static const struct { const Action *a; int n; } ACTIONS[TAB_COUNT] = {
   [TAB_EDITOR] = { ACT(A_EDITOR) }, [TAB_PATCHES] = { ACT(A_PATCHES) }, [TAB_CTRL] = { ACT(A_CTRL) }, [TAB_DEVICES] = { ACT(A_DEVICES) }, [TAB_DELAY] = { ACT(A_DELAY) },
@@ -62,9 +67,8 @@ static int actions_here(const Pad *p, const Action *out[MAX_ACTIONS]) {
   int tab = cur_tab(p), n = 0;
   for (int i = 0; i < ACTIONS[tab].n && n < MAX_ACTIONS; i++) {
     const Action *a = &ACTIONS[tab].a[i];
-    /* The tablet's deck does these its own way: Reference opens the handheld's palette (the deck has its own word lists), and
-       the Runs on boxes are the deck's RUNS ON button */
-    if (p->d->tablet && (a->key == KEY_F3 || a->check)) continue;
+    /* The tablet's deck does this its own way: Reference opens the handheld's palette (the deck has its own word lists) */
+    if (p->d->tablet && a->key == KEY_F3) continue;
     if (!a->page || a->page == ON(p->d->dev.sub)) out[n++] = a;
   }
   return n;
@@ -91,7 +95,7 @@ static const char *main_label(const Pad *p, int row) {
     case MM_SCREEN: { static char b[32]; snprintf(b, sizeof b, "Screen: %s", GFX_MONO_NAMES[p->d->setup.mono]); return b; }
     case MM_TEXT: return p->d->setup.big_text ? "Text: large" : "Text: normal";
     case MM_GLOW: return p->d->setup.glow ? "[x] Glow (phosphor)" : "[ ] Glow (phosphor)";
-    case MM_SWITCH: return p->d->setup.switch_p3 ? "[x] Switch fires P3" : "[ ] Switch fires P3";
+    case MM_SWITCH: return p->d->setup.switch_p3 ? "[x] Switch presses pad 3" : "[ ] Switch presses pad 3";
     case MM_SPEED: { static char b[40]; if (p->d->bench_score > 0) snprintf(b, sizeof b, "Speed test: %.1fx", p->d->bench_score); else snprintf(b, sizeof b, "Speed test"); return b; }   /* short: the menu is 150 pixels wide */
     case MM_HELP: return "Button help";
     case MM_QUIT: return "Quit";
@@ -99,7 +103,7 @@ static const char *main_label(const Pad *p, int row) {
   }
 }
 
-/* Some MENU tab rows are not on every machine. "Switch fires P3" is there only where the launch script found the slide
+/* Some MENU tab rows are not on every machine. "Switch presses pad 3" is there only where the launch script found the slide
    switch (KNULLI). "Swap A/B and X/Y" is not on the tablet: it is for a handheld's own buttons, and a tablet has none. */
 static int main_shown(const Pad *p, int mm) {
   if (mm == MM_SWITCH) return p->d->has_switch;
@@ -133,21 +137,12 @@ const char *pad_caps(const char *s) {
   return b;
 }
 
-/* An action's menu text: a checkbox shows its state. */
-static const char *action_label(const Pad *p, const Action *a) {
-  if (!a->check) return a->label;
-  static char box[40];                                                    /* "[x] Runs on P0": the block's pulser mask bit, read live */
-  int on = (p->d->synth->mem[REG_BP0 + p->d->ed.blk] >> (a->key - '1')) & 1;
-  snprintf(box, sizeof box, "[%c] %s", on ? 'x' : ' ', a->label);
-  return box;
-}
-
 static const char *menu_label(const Pad *p, int row) {
   if (p->menu == MENU_GOTO) return TAB_NAMES[goto_tab(p, row)];
   if (p->menu == MENU_ACTIONS) {
     const Action *here[MAX_ACTIONS];
     if (!actions_here(p, here)) return "(none on this screen)";
-    return action_label(p, here[row]);
+    return here[row]->label;
   }
   return main_label(p, main_row(p, row));
 }
@@ -164,6 +159,7 @@ static void run_action(Pad *p, const Action *a) {
     return;
   }
   if (a->key == KEY_F3) { wordpick_open(&p->pick, 1); return; }   /* Reference: the palette with each word's help, as F3 gives on the desktop */
+  if (a->key >= KEY_SET) { trigpick_open_source(d, a->key - KEY_SET); return; }   /* a set of blocks: the trigger pop-up */
   if (a->key == KEY_DIAL && cur_tab(p) == TAB_CTRL) {             /* Set value: the dial, on the selected register */
     int addr = tab_ctrl_settable(d);
     if (addr >= 0) wordpick_open_value(&p->pick, addr);
@@ -189,7 +185,7 @@ static void menu_key(Pad *p, Button b) {
       const Action *here[MAX_ACTIONS];
       if (!actions_here(p, here)) return;
       const Action *a = here[row];
-      if (!a->check) p->menu = MENU_CLOSED;                                /* a checkbox changes in place; everything else closes the menu */
+      p->menu = MENU_CLOSED;
       run_action(p, a);
     }
     else switch (main_row(p, row)) {
@@ -276,11 +272,11 @@ static const char *const HELP_LINES[] = {
   "           quantiser (L2/R2: page)",
   "Delay      tape delay, spring or Fezverb",
   "Buffer     the tape and its voices",
-  "Pulsers    four timers that run blocks",
+  "Pulsers    four timers that trigger blocks",
   "Sequencer  eight steps",
   "Matrix     modulation routes",
   "Sticks     the left stick and D-pad play;",
-  "           A B X Y fire pulsers P0 to P3",
+  "           A B X Y press pads (Menu: blocks)",
   "Scope      the output waveform",
 };
 #define HELP_N ((int)(sizeof HELP_LINES / sizeof *HELP_LINES))
@@ -317,7 +313,7 @@ typedef enum {
   DO_DELETE_WORD,   /* the editor: delete the selected chip, or the one before the gap */
   DO_STEP_UP,       /* CTRL: one step up (a big one with Y held); on a write-only register it also fires it */
   DO_STEP_DOWN,     /* CTRL: one step down */
-  DO_PULSER         /* STICKS: fire pulser number `key` */
+  DO_PAD            /* STICKS: press pad number `key` (it triggers the blocks in its set) */
 } Does;
 
 typedef struct {
@@ -358,8 +354,8 @@ static const ScreenRules SCREEN_RULES[] = {
                        { "SNAP", "snap", DO_HELD, 0, 0 } }, NULL },
   { TAB_MATRIX, -1,  { { "PICK", "pick", DO_KEY, KEY_ENTER, 0 }, { "BACK", "back", DO_KEY, KEY_ESC, 0 },
                        { "DELETE", "delete", DO_KEY, KEY_BACKSPACE, 0 }, COARSE }, NULL },
-  { TAB_STICKS, -1,  { { "P0", NULL, DO_PULSER, 0, 0 }, { "P1", NULL, DO_PULSER, 1, 0 }, { "P2", NULL, DO_PULSER, 2, 0 },
-                       { "P3", NULL, DO_PULSER, 3, 0 } }, "Dpad play R2+Dpad set ABXY P0-3" },
+  { TAB_STICKS, -1,  { { "PAD A", NULL, DO_PAD, 0, 0 }, { "PAD B", NULL, DO_PAD, 1, 0 }, { "PAD X", NULL, DO_PAD, 2, 0 },
+                       { "PAD Y", NULL, DO_PAD, 3, 0 } }, "Dpad play R2+Dpad set ABXY pads" },
 };
 
 /* The Patches screen's questions (overwrite? delete? a new patch?): A says yes, B no. */
@@ -396,7 +392,7 @@ static const char *screen_hint(const Pad *p) {
 /* The buttons on an ordinary screen: the D-pad and L2 / R2 mean the same everywhere, A B X Y follow the table. */
 static void screen_key(Pad *p, Button b) {
   Desk *d = p->d;
-  int tab = cur_tab(p), shift = held(p, BTN_Y) && tab != TAB_STICKS ? MOD_SHIFT : 0;   /* on STICKS, Y is a pulser */
+  int tab = cur_tab(p), shift = held(p, BTN_Y) && tab != TAB_STICKS ? MOD_SHIFT : 0;   /* on STICKS, Y is a pad */
   int rep = p->repeating ? MOD_REPEAT : 0;                   /* a held button's repeat: values step faster (regview_step) */
   switch (b) {
     case BTN_UP:    desk_key(d, KEY_UP, shift); return;
@@ -417,7 +413,7 @@ static void screen_key(Pad *p, Button b) {
     case DO_DELETE_WORD: desk_key(d, KEY_BACKSPACE, MOD_CTRL); break;   /* the whole word (Ctrl+Backspace: tab_editor.c) */
     case DO_STEP_UP:   desk_key(d, KEY_RIGHT, shift | rep); desk_key(d, KEY_ENTER, 0); break;   /* Enter fires a write-only register */
     case DO_STEP_DOWN: desk_key(d, KEY_LEFT, shift | rep); break;
-    case DO_PULSER:    fez_pulse(d->synth, r->key); break;
+    case DO_PAD:       fez_pad(d->synth, r->key); break;
   }
 }
 
@@ -443,7 +439,7 @@ static void page_button(Pad *p, Button b) {
 
 static void press(Pad *p, Button b) {
   Desk *d = p->d;
-  if (desk_page(p)) { page_button(p, b); return; }
+  if (desk_page(p) || d->tp.mode != TP_CLOSED) { page_button(p, b); return; }   /* (the trigger pop-up: the D-pad moves, A or X toggles, B closes) */
   if (p->help) { help_key(p, b); return; }
   if (p->menu != MENU_CLOSED) { menu_key(p, b); return; }
   if (b == BTN_MENU) { p->menu = ACTIONS[cur_tab(p)].n ? MENU_ACTIONS : MENU_MAIN; p->msel = 0; return; }     /* opens on this screen's actions, if it has any */
@@ -482,6 +478,7 @@ const char *pad_caption(const Pad *p, Button b) {
 #define CAPS(a, b_, x, y) do { static const char *const c[4] = { a, b_, x, y }; return c[i]; } while (0)
   if (d->setup_open) CAPS("USE", "CLOSE", "MODE", NULL);
   if (d->help) CAPS(NULL, "CLOSE", NULL, NULL);
+  if (d->tp.mode != TP_CLOSED) CAPS("TOGGLE", "DONE", "TOGGLE", NULL);
   if (p->help) CAPS("CLOSE", "CLOSE", NULL, NULL);
   if (p->menu == MENU_GOTO) CAPS("CHOOSE", "BACK", NULL, NULL);
   if (p->menu != MENU_CLOSED) CAPS("CHOOSE", "CLOSE", NULL, NULL);
@@ -540,7 +537,7 @@ int pad_menu_count(const Pad *p) {
 const char *pad_menu_label(const Pad *p, int i) {
   const Action *here[MAX_ACTIONS];
   int n = actions_here(p, here);
-  return i < n ? action_label(p, here[i]) : i == n ? "Setup" : main_label(p, tablet_main(p, i - n - 1));
+  return i < n ? here[i]->label : i == n ? "Setup" : main_label(p, tablet_main(p, i - n - 1));
 }
 
 int pad_menu_is_quit(const Pad *p, int i) {
@@ -586,12 +583,13 @@ void pad_init(Pad *p, Desk *d) {
 static int dpad_plays(const Pad *p, Button b) {
   if (b != BTN_UP && b != BTN_DOWN && b != BTN_LEFT && b != BTN_RIGHT) return 0;
   if (p->dpad_edits) return 0;
-  return cur_tab(p) == TAB_STICKS && p->menu == MENU_CLOSED && !p->help && !p->pick.open && !held(p, BTN_R2);
+  return cur_tab(p) == TAB_STICKS && p->menu == MENU_CLOSED && !p->help && !p->pick.open && p->d->tp.mode == TP_CLOSED && !held(p, BTN_R2);   /* (the trigger pop-up: the D-pad moves in it) */
 }
 
 /* The d-pad repeats when held; so do A and B on the Control screen, where they step a value. */
 static int repeatable(const Pad *p, Button b) {
-  if (p->menu != MENU_CLOSED || p->help || p->pick.open || desk_page(p)) return b == BTN_UP || b == BTN_DOWN || b == BTN_LEFT || b == BTN_RIGHT;
+  if (p->menu != MENU_CLOSED || p->help || p->pick.open || desk_page(p) || p->d->tp.mode != TP_CLOSED)   /* (the trigger pop-up: a held A must not keep toggling) */
+    return b == BTN_UP || b == BTN_DOWN || b == BTN_LEFT || b == BTN_RIGHT;
   if (b == BTN_UP || b == BTN_DOWN || b == BTN_LEFT || b == BTN_RIGHT) return !dpad_plays(p, b);   /* a held note does not repeat */
   if (b < BTN_A || b > BTN_Y) return 0;
   Does does = rules_here(p)->abxy[b - BTN_A].does;

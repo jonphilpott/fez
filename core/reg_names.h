@@ -1,8 +1,8 @@
 /* The register map: one constant per register name, edited by hand. Each device owns one unbroken run of addresses
    (voice, mod voice, delay and spring, cellular, Lorenz, sequencer, buffer, grains, pulsers, quantiser, Turing, keyboard).
    To add a register, take the next free address in its group (or open a new group). Code never writes a bare address.
-   One constant per register name: REG_DLYTIME is the address of DLYTIME. Numbered families (BP0..BP15,
-   GPOS0..GPOS7, ...) are contiguous, so REG_BP0 + n is block n's pulser mask. */
+   One constant per register name: REG_DLYTIME is the address of DLYTIME. Numbered families (PBLK0..PBLK3,
+   GPOS0..GPOS7, ...) are contiguous, so REG_PBLK0 + n is the set of blocks pulser n triggers. */
 #ifndef FEZ_REG_NAMES_H
 #define FEZ_REG_NAMES_H
 enum {
@@ -102,13 +102,13 @@ enum {
   REG_CADENS = 404,
   REG_CATAP = 405,
   REG_CABIT = 406,
-  REG_CATRIG = 407,
+  REG_CABLK = 407,           /* the blocks a birth at the watched cell triggers (a trigger set: one bit per block) */
   REG_LZRATE = 410,
   REG_LZRHO = 411,
   REG_LZX = 412,
   REG_LZY = 413,
   REG_LZZ = 414,
-  REG_LZTRIG = 415,
+  REG_LZBLK = 415,           /* the blocks X crossing zero triggers (a trigger set) */
   REG_LZSEED = 416,
   REG_SQSTEP = 420,
   REG_SQCLK = 421,
@@ -183,22 +183,14 @@ enum {
   REG_PRATE1 = 507,
   REG_PRATE2 = 508,
   REG_PRATE3 = 509,
-  REG_BP0 = 510,
-  REG_BP1 = 511,
-  REG_BP2 = 512,
-  REG_BP3 = 513,
-  REG_BP4 = 514,
-  REG_BP5 = 515,
-  REG_BP6 = 516,
-  REG_BP7 = 517,
-  REG_BP8 = 518,
-  REG_BP9 = 519,
-  REG_BP10 = 520,
-  REG_BP11 = 521,
-  REG_BP12 = 522,
-  REG_BP13 = 523,
-  REG_BP14 = 524,
-  REG_BP15 = 525,
+  REG_PBLK0 = 510,           /* the blocks pulser 0 triggers (a trigger set: bit n is block n, so block 15 is the sign bit) */
+  REG_PBLK1 = 511,
+  REG_PBLK2 = 512,
+  REG_PBLK3 = 513,
+  REG_PADBLK0 = 514,         /* the blocks pad 0 triggers (KEYS K, STICKS A, ...): the first of the PADS group */
+  REG_PADBLK1 = 515,
+  REG_PADBLK2 = 516,
+  REG_PADBLK3 = 517,
   REG_RUN = 526,
   REG_QON = 530,
   REG_QSCALE = 531,
@@ -216,7 +208,7 @@ enum {
   REG_KBNOTE = 550,
   REG_KBGATE = 551,
   REG_KBOCT = 552,
-  REG_KBPUL = 553,
+  REG_KBBLK = 553,           /* the blocks each key press triggers (a trigger set) */
   REG_KBROOT = 554,          /* keyboard colour mode: the note step 0 plays, a pitch like PITCH (default C3) */
   REG_STKTYPE = 555,
   REG_STKSCALE = 556,

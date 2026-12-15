@@ -89,8 +89,11 @@ int main(int argc, char **argv) {
   tap(BTN_B);
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
   tap(BTN_MENU); dump(prefix, "12_menu");                 /* opens on the editor's actions */
-  synth.mem[REG_BP0] = 0;                                  /* so the two ticks below are the only ones */
-  for (int i = 0; i < 9; i++) { tap(BTN_DOWN); } tap(BTN_A); tap(BTN_DOWN); tap(BTN_DOWN); tap(BTN_A); dump(prefix, "12b_actions");   /* P0 and P2 ticked */
+  for (int i = 0; i < TRIG_SOURCE_COUNT; i++)               /* nothing triggers block 0, so the two ticks below are the only ones */
+    synth.mem[TRIG_SOURCE_TABLE[i].addr] = (int16_t)(synth.mem[TRIG_SOURCE_TABLE[i].addr] & ~1);
+  for (int i = 0; i < 9; i++) { tap(BTN_DOWN); } dump(prefix, "12b_actions");   /* on "Triggered by..." */
+  tap(BTN_A); tap(BTN_A); tap(BTN_RIGHT); tap(BTN_RIGHT); tap(BTN_A); dump(prefix, "12d_trigger");   /* the pop-up: P0 and P2 ticked */
+  tap(BTN_B); tap(BTN_MENU);
   tap(BTN_RIGHT); dump(prefix, "12c_menu_main");           /* the MENU tab */
   tap(BTN_A); dump(prefix, "13_goto");
   tap(BTN_B); tap(BTN_B);

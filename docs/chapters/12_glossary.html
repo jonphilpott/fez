@@ -5,7 +5,7 @@
   <dd>To compile a block and swap it in, so that it runs from now on. <b>Ctrl+Enter</b> applies the block in the editor, and <b>Ctrl+R</b> applies it and runs it once. Until you apply, what you type changes nothing. See <a href="#edit">Write a line</a>.</dd>
 
   <dt>Block</dt>
-  <dd>One of the sixteen short programs a patch holds, each up to 128 slots long. A block does nothing until something runs it, and then it goes once from top to bottom. See <a href="#blocks">Blocks and ticks</a>.</dd>
+  <dd>One of the sixteen short programs a patch holds, each up to 128 slots long. A block does nothing until something triggers it, and then it goes once from top to bottom. See <a href="#blocks">Blocks and ticks</a>.</dd>
 
   <dt>Buffer</dt>
   <dd>A ring of recorded sound, up to 30 seconds long. A write head records into it, and eight read voices play from it. See <a href="#buffer">the buffer</a>.</dd>
@@ -14,7 +14,7 @@
   <dd>One of sixteen five-note scales tuned in pure ratios, numbered 0 to 15. The word <code>COLOUR</code> gives their notes, and the keyboard and the handheld's STICKS screen can play them. Colour 10 is the minor pentatonic. See <a href="#colours">Colours</a>.</dd>
 
   <dt>Device</dt>
-  <dd>A part of FEZ that makes changing numbers without you writing them: the cellular automaton, the Lorenz attractor, the quantiser, the Turing machine and the keyboard. Devices write registers and can fire pulsers, but make no sound of their own. See <a href="#devices">Devices</a>.</dd>
+  <dd>A part of FEZ that makes changing numbers without you writing them: the cellular automaton, the Lorenz attractor, the quantiser, the Turing machine and the keyboard. Devices write registers, and some trigger blocks, but they make no sound of their own. See <a href="#devices">Devices</a>.</dd>
 
   <dt>Effective value</dt>
   <dd>A register's own value plus whatever the matrix adds to it. The sound reads the effective value, while the register keeps the number you wrote. See <a href="#matrix">the matrix</a>.</dd>
@@ -53,7 +53,7 @@
   <dd>A filter and a volume control in one, driven by the same signal, so a note that fades also grows duller. It makes notes sound plucked or struck. See <a href="#voice-path">the voice</a>.</dd>
 
   <dt>Mask</dt>
-  <dd>A number whose binary digits are separate on-off switches, bit 0 for the first thing, bit 1 for the second, and so on. <code>BP0</code>, which says which pulsers run block 0, is a mask: 1 is pulser 0, 2 is pulser 1, and 3 is both. See <a href="#pulsers">Pulsers</a>.</dd>
+  <dd>A number whose binary digits are separate on-off switches, bit 0 for the first thing, bit 1 for the second, and so on. <code>SQPUL</code>, which says which pulsers step the sequencer, is a mask: 1 is pulser 0, 2 is pulser 1, and 3 is both. A <b>set of blocks</b>, such as <code>PBLK0</code>, is a mask with a bit for each block. See <a href="#pulsers">Pulsers</a>.</dd>
 
   <dt>Matrix</dt>
   <dd>The modulation matrix: up to 16 routes, each adding a changing source to a register. It is set on the MATRIX tab or with the word <code>ROUTE</code>. See <a href="#matrix">the matrix</a>.</dd>
@@ -64,6 +64,9 @@
   <dt>Patch</dt>
   <dd>A whole setup of FEZ: its blocks, the registers that differ from the defaults, the routes and the pulsers. A patch is saved as a plain text file ending in <code>.fez</code>. See <a href="#patches">Patches</a>.</dd>
 
+  <dt>Pad</dt>
+  <dd>One of four buttons for triggering blocks by hand: K L ; ' on the desktop's KEYS tab, A B X Y on the STICKS screen, four large buttons on the tablet. Pad n triggers block n until you choose others. See <a href="#triggers">Triggers</a>.</dd>
+
   <dt>Pitch units</dt>
   <dd>How FEZ writes a note as a number: 256 to a semitone, so an octave is 3072 and middle C (C4) is 15360. See <a href="#pitch">Pitch</a>.</dd>
 
@@ -71,7 +74,7 @@
   <dd>One of the sixteen registers <code>MP0</code> to <code>MP15</code>, moved from outside: by a MIDI controller, a gamepad's sticks, the handheld's sticks or another program. They are matrix sources. See <a href="#setup">Sound output, MIDI and OSC</a>.</dd>
 
   <dt>Pulser</dt>
-  <dd>One of the four clocks, numbered 0 to 3, each firing at its own rate in pulses a minute. A pulser runs the blocks and devices connected to it. See <a href="#pulsers">Pulsers</a>.</dd>
+  <dd>One of the four clocks, numbered 0 to 3, each firing at its own rate in pulses a minute. Each time it fires it triggers the blocks in its set and steps the devices that listen to it. See <a href="#pulsers">Pulsers</a>.</dd>
 
   <dt>Quantise</dt>
   <dd>To round to the nearest allowed value. The quantiser rounds the pitch the voice plays to the nearest note of a scale. See <a href="#quantiser">the quantiser</a>.</dd>
@@ -113,7 +116,13 @@
   <dd>A read voice that sits a fixed distance behind the buffer's write head, which makes it a delay. See <a href="#buffer">the buffer</a>.</dd>
 
   <dt>Tick</dt>
-  <dd>FEZ's step of time, five milliseconds, so 200 a second. In each tick the pulsers that are due fire, their blocks run, and the sound reads the registers. See <a href="#blocks">Blocks and ticks</a>.</dd>
+  <dd>FEZ's step of time, five milliseconds, so 200 a second. In each tick the pulsers that are due fire, the blocks triggered since the last tick run, and the sound reads the registers. See <a href="#blocks">Blocks and ticks</a>.</dd>
+
+  <dt>Trigger</dt>
+  <dd>What makes a block run. Anything that triggers a block during a tick makes it run once at the next tick, however many things triggered it. See <a href="#triggers">Triggers</a>.</dd>
+
+  <dt>Trigger source</dt>
+  <dd>Something that triggers blocks: a pulser, the cellular automaton, the Lorenz attractor, the keyboard or a pad. Each holds the set of blocks it triggers, in a register whose name ends in <code>BLK</code>. See <a href="#triggers">Triggers</a>.</dd>
 
   <dt>Token</dt>
   <dd>One item of a program, separated from the next by a space: a number, a note name, a register name or a word. See <a href="#tokens">Tokens and slots</a>.</dd>

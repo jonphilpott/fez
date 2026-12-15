@@ -1,11 +1,11 @@
 /* The DEVICES tab: the virtual machines that make things happen on their own. One page per device, switched with [ and ].
 
    LORENZ    three numbers (X, Y, Z) that swirl forever and never repeat. The picture is X across and Z up: the famous
-             butterfly. RATE sets the speed, RHO how wild it is; X crossing zero can fire a pulser (TRIG).
+             butterfly. RATE sets the speed, RHO how wild it is; X crossing zero triggers the blocks in BLOCKS.
    CELLULAR  16 cells in a ring. Each generation a cell becomes 0 or 1 from itself and its two neighbours, by the bits of
              RULE. The picture is the history: the newest generation at the bottom, older ones above it. The automaton
              only moves when something steps it (a block writing CASTEP, or Space here). A "birth" in the TAP column
-             can fire a pulser (TRIG).
+             triggers the blocks in BLOCKS.
    TURING    a ring of bits that is read, sometimes flipped, and fed back in. The picture is its history, newest at the
              bottom; the bits slide left each step. CHANCE 0 repeats forever, 50 percent is random. It steps when a
              pulser in PULSERS fires, or on Space.
@@ -20,15 +20,16 @@
 
    KEYS      (drawn in tab_play.c, with STICKS and the gamepad) the computer keyboard as a piano (tracker layout, two rows). Hold a key and the voice sounds; let go and it
              falls over REL. Newest key wins; letting go of it returns to the one before. The picture is the notes you
-             played, scrolling left. OCTAVE moves the bottom key (C3 by default); PULSERS are fired on every key press, so
-             blocks can react to playing. Registers KBNOTE, KBGATE, KBOCT, KBPUL; matrix source KB.
+             played, scrolling left. OCTAVE moves the bottom key (C3 by default); every key press triggers the blocks in
+             BLOCKS, so blocks can react to playing. Registers KBNOTE, KBGATE, KBOCT, KBBLK; matrix source KB.
 
    Keys:  ] / [  or  Tab / Shift+Tab   next / previous device       Up/Down      choose a setting
           Left/Right        change it (Shift: coarse)    digits, Enter  type a value (not on KEYS: digits are notes there)
+          Enter on BLOCKS   open the pop-up that chooses which blocks the device triggers (trigpick.c)
           Space or Enter    CELLULAR: one generation     LORENZ: restart from a new point
                             QUANTISER: switch on/off     TURING: one step
           CELLULAR n: random row, c: one cell in the middle     LORENZ r: restart     TURING n: random bits
-          KEYS: Space or Enter lets go of every key     K L ; '  fire pulsers P0 to P3
+          KEYS: Space or Enter lets go of every key     K L ; '  press pads 0 to 3 (Shift: choose a pad's blocks)
 
    The pictures are recorded here, not in the core: once a frame we note what the devices look like now. If the
    automaton takes several steps within one frame, each is drawn (the core keeps the last FEZ_RING = 16 rows; if more run
@@ -41,9 +42,9 @@
 #include <string.h>
 
 static const Setting CA_SETTINGS[] = {
-  { "RULE", REG_CARULE, 0, 255, 1, 16 }, { "TAP", REG_CATAP, 0, 15, 1, 4 }, { "TRIG", REG_CATRIG, 0, 4, 1, 1 } };
+  { "RULE", REG_CARULE, 0, 255, 1, 16 }, { "TAP", REG_CATAP, 0, 15, 1, 4 }, { "BLOCKS", REG_CABLK, -32768, 32767, 0, 0 } };   /* a set of blocks: Enter opens the pop-up */
 static const Setting LZ_SETTINGS[] = {
-  { "RATE", REG_LZRATE, 0, 32767, 512, 4096 }, { "RHO", REG_LZRHO, 0, 32767, 512, 4096 }, { "TRIG", REG_LZTRIG, 0, 4, 1, 1 } };
+  { "RATE", REG_LZRATE, 0, 32767, 512, 4096 }, { "RHO", REG_LZRHO, 0, 32767, 512, 4096 }, { "BLOCKS", REG_LZBLK, -32768, 32767, 0, 0 } };
 static const Setting QT_SETTINGS[] = {
   { "ON", REG_QON, 0, 1, 1, 1 }, { "QSCALE", REG_QSCALE, 0, 255, 1, 1 }, { "ROOT", REG_QROOT, 0, 32767, 256, 1792 } };   /* ROOT: a semitone, or a fifth with Shift */
 static const Setting TM_SETTINGS[] = {
@@ -60,7 +61,7 @@ static const Setting DLY_SETTINGS[] = {
 static const char *const DEVICE_NAMES[DEV_COUNT] = { [DEV_DELAY] = "DELAY", [DEV_CELLULAR] = "CELLULAR", [DEV_LORENZ] = "LORENZ", [DEV_QUANTISER] = "QUANTISER", [DEV_TURING] = "TURING", [DEV_KEYS] = "KEYS", [DEV_STICK] = "LEFT STICK" };
 
 static const Setting KB_SETTINGS[] = {
-  { "OCTAVE", REG_KBOCT, 0, 8, 1, 1 }, { "PULSERS", REG_KBPUL, 0, 15, 1, 1 },
+  { "OCTAVE", REG_KBOCT, 0, 8, 1, 1 }, { "BLOCKS", REG_KBBLK, -32768, 32767, 0, 0 },
   { "TYPE", REG_KBTYPE, 0, 1, 1, 1 }, { "COLOUR", REG_KBCOL, 0, 15, 1, 4 },            /* chromatic, or the white keys play a colour */
   { "ROOT", REG_KBROOT, 0, 32767, 256, 1792 },                                         /* the colour's first step: a semitone, or a fifth with Shift */
   { "MODE", REG_KBMODE, 0, 2, 1, 1 }, { "SWELL", REG_KBSWELL, 50, 4000, 50, 500 } };   /* play notes, or swell LPG by time held */
@@ -116,13 +117,12 @@ void devices_watch(Desk *d) {
 
 /* ---------------------------------------------------------------- drawing */
 
-static void trig_name(char *out, size_t n, int v) { if (v >= 0 && v < NUM_PULSERS) snprintf(out, n, "P%d", v); else snprintf(out, n, "off"); }
-
-/* The words beside a setting's number: what the value means (a trigger's pulser, a note, a time in ms or Hz, "on" or "off").
+/* The words beside a setting's number: what the value means (a note, a time in ms or Hz, "on" or "off").
+   A set of blocks has none: its number is shown in hex, and when selected the words say how to change it (draw_settings).
    Worked out from `val`, so the page can show it for the stored value and again for the value modulation has made of it. */
 static void setting_extra(const Desk *d, int addr, int val, char *extra, size_t n) {
   extra[0] = '\0';
-    if (addr == REG_CATRIG || addr == REG_LZTRIG) trig_name(extra, n, val);
+    if (fez_is_trigger_set(addr)) { }
     else if (addr == REG_CARULE) for (int b = 7; b >= 0; b--) extra[7 - b] = (char)('0' + ((val >> b) & 1)), extra[8] = '\0';
     else if (addr == REG_LZRHO) snprintf(extra, n, "rho %.1f", lz_rho(val));
     else if (addr == REG_LZRATE) snprintf(extra, n, "%.1f/s", lz_units_per_sec(val));
@@ -150,7 +150,7 @@ static void setting_extra(const Desk *d, int addr, int val, char *extra, size_t 
     else if (addr == REG_STKROOT) regview_fmt_note(extra, n, val);
     else if (addr == REG_STKMODE) snprintf(extra, n, "%s", val ? "swell (LPG)" : "play notes");
     else if (addr == REG_STKSWELL) snprintf(extra, n, "%d ms (D-pad)", val);
-    else if (addr == REG_TMPUL || addr == REG_KBPUL) {
+    else if (addr == REG_TMPUL) {
       size_t l = 0; extra[0] = '\0';
       for (int p = 0; p < NUM_PULSERS; p++) if ((val >> p) & 1) l += (size_t)snprintf(extra + l, n - l, "%sP%d", l ? " " : "", p);
       if (!l) snprintf(extra, n, "none");
@@ -166,9 +166,12 @@ void draw_settings(Desk *d, View *v, int sub, int col, int row, int width) {
     char buf[48], extra[32] = "";
     if (sel) view_fill(v, col, row + i, width, 1, COL_AMBD);
     view_text(v, col, row + i, st[i].name, sel ? COL_AMB : COL_FG);
-    if (sel && d->dev.in.editing) snprintf(buf, sizeof buf, "%s_", d->dev.in.buf); else snprintf(buf, sizeof buf, "%d", val);
+    if (sel && d->dev.in.editing) snprintf(buf, sizeof buf, "%s_", d->dev.in.buf);
+    else if (fez_is_trigger_set(st[i].addr)) regview_fmt_blocks(buf, sizeof buf, val);   /* a set of blocks: 0x0012 */
+    else snprintf(buf, sizeof buf, "%d", val);
     view_text_right(v, col + nw, 6, row + i, buf, sel && d->dev.in.editing ? COL_AMB : COL_FG);
     setting_extra(d, st[i].addr, val, extra, sizeof extra);
+    if (sel && fez_is_trigger_set(st[i].addr)) snprintf(extra, sizeof extra, "%s", desk_buttons(d) ? "A: choose" : "Enter: choose");   /* it opens the pop-up */
     view_text(v, col + nw + 7, row + i, extra, COL_DIM);
     /* a register the matrix modulates also shows where modulation has put it now, in magenta at the right edge, as CTRL does */
     int a = st[i].addr;
@@ -511,6 +514,7 @@ static void page_key(Desk *d, int sub, int key, int mods) {
     case KEY_DOWN: *sel = (*sel + 1) % n; stop_entry(d); break;
     case KEY_LEFT: case KEY_RIGHT: {
       const Setting *t = &st[*sel];
+      if (fez_is_trigger_set(t->addr)) break;                    /* a set of blocks is not a number to step: Enter opens its pop-up */
       int dir = key == KEY_RIGHT ? 1 : -1, v = fez_reg_read(d->synth, t->addr);
       if (is_scale_row(d, t)) fez_reg_write(d->synth, t->addr, fez_scale_step(v, dir));
       else fez_reg_write(d->synth, t->addr, fez_clamp(v + dir * regview_step(t->step, t->coarse, desk_step_size(mods)), t->lo, setting_hi(d, t)));
@@ -520,6 +524,7 @@ static void page_key(Desk *d, int sub, int key, int mods) {
     }
     case KEY_ENTER:
       if (d->dev.in.editing) { fez_reg_write(d->synth, st[*sel].addr, fez_clamp(atoi(d->dev.in.buf), st[*sel].lo, setting_hi(d, &st[*sel]))); stop_entry(d); }
+      else if (fez_is_trigger_set(st[*sel].addr)) trigpick_open_source(d, st[*sel].addr);   /* which blocks the device triggers */
       else action(d, sub);
       break;
     case KEY_ESC: stop_entry(d); break;

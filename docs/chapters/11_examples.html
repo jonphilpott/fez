@@ -17,7 +17,7 @@
 <tr><td>Grain Cloud</td><td>slow notes smeared into a shimmering cloud</td><td>grains from the buffer</td></tr>
 <tr><td>Ambient Loops</td><td>soft notes returning at odd intervals</td><td>the buffer as a tape loop</td></tr>
 <tr><td>Deep Loop</td><td>phrases that return minutes later, dimmer</td><td>long delay, low DLYIN and four read voices</td></tr>
-<tr><td>Grainkrell</td><td>a dark drone chewed by grains; notes at chaotic times</td><td>the raw mixer as buffer source; looping grains started by a setup block; the Lorenz attractor firing a pulser; KEYS in swell and colour mode</td></tr>
+<tr><td>Grainkrell</td><td>a dark drone chewed by grains; notes at chaotic times</td><td>the raw mixer as buffer source; looping grains started by a setup block; the Lorenz attractor triggering two blocks; KEYS in swell and colour mode</td></tr>
 <tr><td>Random Tone</td><td>a new timbre on every note, over a low drone and an echo</td><td>a loop in a block that writes random values into many registers; a counter in a scratch register</td></tr>
 </table>
 
@@ -25,7 +25,7 @@
 
 <h4>Tide Pools</h4>
 
-<p>The patch has four blocks, and each is run by something different. Pulser 0 runs block 0 290 times a minute. The cellular automaton fires pulser 1 whenever one of its cells is born, and that runs block 1. The Lorenz attractor fires pulser 2 each time its X value crosses zero, and that runs block 2. Pulser 3 runs block 3 every three seconds. No block calls another: they share two scratch registers, <code>S0</code> (a mask, 7 when the patch loads) and <code>S1</code> (the root note, C3).</p>
+<p>The patch has four blocks, and each is triggered by something different. Pulser 0 triggers block 0 290 times a minute. The cellular automaton triggers block 1 whenever one of its cells is born. The Lorenz attractor triggers block 2 each time its X value crosses zero. Pulser 3 triggers block 3 every three seconds. No block calls another: they share two scratch registers, <code>S0</code> (a mask, 7 when the patch loads) and <code>S1</code> (the root note, C3).</p>
 
 <p>Block 0 is the pinging. It has two lines:</p>
 
@@ -82,9 +82,9 @@ CACOUNT @ 1 JNZ  0x0100 CAROW !  1 L
   <li><code>1 L</code> is label 1, where the jump lands, and <code>1 CASTEP !</code> runs one generation.</li>
 </ol>
 
-<p>Block 1 plays a note. Pulser 1 runs it, and the automaton fires pulser 1 on every birth at the watched cell:</p>
+<p>Block 1 plays a note. The automaton triggers it on every birth at the watched cell:</p>
 
-<pre class="fez">\ block 1, run by pulser 1 on every birth at the watched cell
+<pre class="fez">\ block 1, triggered by every birth at the watched cell
 CAROW @ 7 AND 13 COLOUR C3 + PITCH !
 CACOUNT @ 10 SHL FMAMT !
 1 GATE !</pre>
@@ -98,8 +98,10 @@ CACOUNT @ 10 SHL FMAMT !
 
 <p>Block 9 sets the automaton up once, when the patch loads:</p>
 
-<pre class="fez">\ setup, run once: tap cell 3; a birth fires pulser 1
-3 CATAP !  1 CATRIG !  30 CARULE !</pre>
+<pre class="fez">\ setup, run once: tap cell 3; a birth triggers block 1
+3 CATAP !  2 CABLK !  30 CARULE !</pre>
+
+<p><code>CABLK</code> is a set of blocks with one bit for each, so <code>2</code>, bit 1 alone, means block 1.</p>
 
 <h4>Deep Loop</h4>
 

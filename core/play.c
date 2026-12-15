@@ -6,7 +6,7 @@
 /* ---------------------------------------------------------------- shared by the players */
 
 /* Play an exact pitch (8.8) as a note. The keyboard device takes whole notes, so this presses the nearest key (the attack,
-   KBNOTE, KBPUL) and then sets PITCH exactly: a colour's just-intoned notes fall between the keys. Returns the key pressed. */
+   KBNOTE, KBBLK) and then sets PITCH exactly: a colour's just-intoned notes fall between the keys. Returns the key pressed. */
 static int pitch_on(FezSynth *s, int pitch) {
   int note = (pitch + 128) / 256;
   fez_note_on(s, note);
@@ -73,7 +73,7 @@ int play_key(PlayKeys *k, FezSynth *s, int key, int semitone, int down) {
     return 1;
   }
 
-  /* 3) play mode: a note through the keyboard device (the attack, KBNOTE, KBPUL), then the exact pitch */
+  /* 3) play mode: a note through the keyboard device (the attack, KBNOTE, KBBLK), then the exact pitch */
   k->key_note[key] = pitch_on(s, pitch) + 1;                                  /* remembered, so the key up lets go of this note even if KBOCT changes meanwhile */
   return 1;
 }

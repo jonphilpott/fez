@@ -29,6 +29,9 @@ void test_setup(void) {
   CHECK(b.switch_p3 == 0, "a setup file with no switchp3 line leaves the slide switch alone");
   CHECK(b.pad_swap == 1, "a setup file with no padswap line swaps A/B and X/Y, as the Brick needs");
   CHECK(b.osc_port == OSC_PORT, "a setup file with no osc line listens on the usual port");
+  CHECK(b.block_cc[0] == 20 && b.block_cc[11] == 31 && b.block_cc[12] == 102 && b.block_cc[15] == 105, "the blocks start on CCs 20 to 31, then 102 to 105");
+  setup_read(&b, "FEZ SETUP 1\npulse 2 50\nblock 9 off\n");
+  CHECK(b.block_cc[2] == 50 && b.block_cc[9] == -1, "an old file's \"pulse n\" line sets block n; \"off\" unmaps a block");
   CHECK(b.audio_buf == AUDIO_BUF_DEFAULT, "a setup file with no buffer line uses 512 frames");
   setup_read(&b, "FEZ SETUP 1\nbuffer 1000\n"); CHECK(b.audio_buf == AUDIO_BUF_DEFAULT, "a buffer that is not a power of two is ignored");
   CHECK(!strcmp(b.osc_out_host, "127.0.0.1") && b.osc_out_port == OSC_OUT_PORT, "with no oscout line it sends to this computer");
@@ -62,23 +65,32 @@ void test_setup(void) {
   send(rel + 7, 2); CHECK(fez_reg_read(&s, REG_MP2) == 16384 + 2 * 256, "REL2C: 127 is one click down");
   CHECK(!strcmp(d.midi_last, "CC 31 = 127  ch 1"), "the page shows the last message");
 
-  /* 4a) CCs fire pulsers: 20..23 by default; a value above 0 fires, 0 (a release) does not; a changed number follows */
-  s.vm.pending = 0;
-  unsigned char ccp[] = { 0xB0, 21, 127, 21, 0 };
-  send(ccp, 3); CHECK(s.vm.pending == 2, "CC 21 fires pulser P1");
-  s.vm.pending = 0; send(ccp + 3, 2); CHECK(s.vm.pending == 0, "a value of 0 (the release) is ignored");
-  d.setup.pulse_cc[3] = 99; d.setup.pulse_cc[1] = -1;
+  /* 4a) CCs trigger blocks: 20..31 and 102..105 by default; a value above 0 triggers, 0 (a release) does not; a changed
+         number follows. No pulser fires. */
+  s.trig = 0; s.vm.pending = 0;
+  unsigned char ccp[] = { 0xB0, 21, 127, 21, 0, 103, 1 };
+  send(ccp, 3); CHECK(s.trig == 2 && s.vm.pending == 0, "CC 21 triggers block 1");
+  s.trig = 0; send(ccp + 3, 2); CHECK(s.trig == 0, "a value of 0 (the release) is ignored");
+  send(ccp + 5, 2); CHECK(s.trig == 1u << 13, "CC 103 triggers block 13");
+  d.setup.block_cc[3] = 99; d.setup.block_cc[1] = -1;
   unsigned char ccp2[] = { 0xB0, 99, 1, 21, 127 };
-  send(ccp2, 3); CHECK(s.vm.pending == 8, "P3 moved to CC 99");
-  s.vm.pending = 0; send(ccp2 + 3, 2); CHECK(s.vm.pending == 0, "a pulser set to off hears nothing");
-  s.vm.pending = 0;
+  s.trig = 0; send(ccp2, 3); CHECK(s.trig == 8, "block 3 moved to CC 99");
+  s.trig = 0; send(ccp2 + 3, 2); CHECK(s.trig == 0, "a block set to off hears nothing");
+  d.setup.pot[5].cc = 24; d.setup.pot[5].mode = CC_ABS;
+  unsigned char knob[] = { 0xB0, 24, 90 };
+  s.trig = 0; send(knob, 3); CHECK(s.trig == 0 && fez_reg_read(&s, REG_MP5) > 0, "a CC a pot is mapped to moves the pot and triggers no block (block 4's default is 24)");
+  d.setup.pot[5].cc = -1;
+  s.trig = 0;
 
-  /* 4b) OSC: /fez/pot with a float and with an int, /fez/pulse pressed and let go, and the same inside a bundle.
+  /* 4b) OSC: /fez/pot with a float and with an int, /fez/block, /fez/pulse pressed and let go, and the same inside a bundle.
      Each packet is written out byte by byte: padded strings, then big-endian arguments (0x3F000000 is the float 0.5). */
   static const unsigned char pot_f[] = { '/','f','e','z','/','p','o','t',0,0,0,0, ',','i','f',0, 0,0,0,3, 0x3F,0,0,0 };
   desk_osc_packet(&d, pot_f, sizeof pot_f); CHECK(fez_reg_read(&s, REG_MP3) == 16384, "OSC: a float 0.5 is half way up");
   static const unsigned char pot_i[] = { '/','f','e','z','/','p','o','t',0,0,0,0, ',','i','i',0, 0,0,0,3, 0xFF,0xFF,0xF0,0 };
   desk_osc_packet(&d, pot_i, sizeof pot_i); CHECK(fez_reg_read(&s, REG_MP3) == -4096, "OSC: an int is taken as it is, sign and all");
+  static const unsigned char blk[] = { '/','f','e','z','/','b','l','o','c','k',0,0, ',','i',0,0, 0,0,0,13 };
+  s.trig = 0; s.vm.pending = 0; desk_osc_packet(&d, blk, sizeof blk); CHECK(s.trig == 1u << 13 && s.vm.pending == 0, "OSC: /fez/block 13 triggers block 13");
+  s.trig = 0;
   static const unsigned char pul[] = { '/','f','e','z','/','p','u','l','s','e',0,0, ',','f','f',0, 0x40,0,0,0, 0,0,0,0 };
   s.vm.pending = 0; desk_osc_packet(&d, pul, sizeof pul); CHECK(s.vm.pending == 0, "OSC: a button let go (second argument 0) fires nothing");
   unsigned char bun[16 + 4 + sizeof pul] = { '#','b','u','n','d','l','e',0 };
@@ -91,7 +103,7 @@ void test_setup(void) {
   CHECK(fez_reg_read(&s, REG_MP0) == 0, "OSC: a pot number too big for an int is refused (it is checked before the conversion)");
   s.vm.pending = 0;
 
-  /* 5) a gamepad on the desktop: STICKS shows only while one is plugged in; there its left stick plays and A B X Y fire pulsers */
+  /* 5) a gamepad on the desktop: STICKS shows only while one is plugged in; there its left stick plays and A B X Y press the pads */
   CHECK(!desk_tab_shown(&d, TAB_STICKS), "no gamepad: no STICKS tab on the desktop");
   d.gamepads = 1;
   CHECK(desk_tab_shown(&d, TAB_STICKS), "a gamepad plugged in shows it");
@@ -99,14 +111,14 @@ void test_setup(void) {
   desk_gamepad_axis(&d, 0, 0);
   d.layouts[d.layout].tab[d.focus] = TAB_STICKS;
   desk_gamepad_axis(&d, 1, -32767); CHECK(s.mem[REG_KBGATE] == 1 && s.mem[REG_KBNOTE] == 60 * 256, "on STICKS, up plays the root");
-  s.vm.pending = 0; desk_gamepad_button(&d, 3); CHECK(s.vm.pending == 8, "Y fires P3");
+  s.trig = 0; desk_gamepad_button(&d, 3); CHECK(s.trig == 8 && s.vm.pending == 0, "Y presses pad 3: block 3 is triggered");
   d.layouts[d.layout].tab[d.focus] = TAB_EDITOR; desk_tick(&d, 16);
   CHECK(s.mem[REG_KBGATE] == 0, "leaving STICKS lets go of the note");
   desk_gamepad_axis(&d, 1, 0);
-  s.vm.pending = 0; desk_gamepad_button(&d, 3); CHECK(s.vm.pending == 0, "elsewhere the buttons do nothing");
+  s.trig = 0; desk_gamepad_button(&d, 3); CHECK(s.trig == 0, "elsewhere the buttons do nothing");
   d.gamepads = 0;
 
-  /* 5b) the PLAY tab: 1..8 raise a pot and Q..I lower it, by the CTRL bars' steps; B swaps the bank; K fires P0 */
+  /* 5b) the PLAY tab: 1..8 raise a pot and Q..I lower it, by the CTRL bars' steps; B swaps the bank; K presses pad 0 */
   static uint32_t px[1024 * 600];
   desk_set_canvas(&d, px, 1024, 600);
   CHECK(desk_tab_shown(&d, TAB_PLAY), "the desktop has a PLAY tab");
@@ -127,12 +139,37 @@ void test_setup(void) {
   CHECK(fez_reg_read(&s, REG_MP1) == 64 + 256, "PLAY: a held key's repeats are not a double tap");
   fez_set_pot(&s, 2, 0); d.now_ms += 1000; desk_pot_key(&d, '3', 0); d.now_ms += 500; desk_pot_key(&d, '3', 0);
   CHECK(fez_reg_read(&s, REG_MP2) == 128, "PLAY: two taps far apart are two steps");
-  desk_pot_key(&d, 'b', 0); desk_pot_key(&d, '1', 0);
-  CHECK(fez_reg_read(&s, REG_MP8) == 64 && fez_reg_read(&s, REG_MP0) == 0, "PLAY: after B, 1 moves MP8");
+  desk_text(&d, ' '); desk_pot_key(&d, '1', 0);
+  CHECK(fez_reg_read(&s, REG_MP8) == 64 && fez_reg_read(&s, REG_MP0) == 0, "PLAY: after Space, 1 moves MP8");
   d.play_bank = 0;
-  CHECK(!desk_pot_key(&d, 'z', 0), "PLAY: other letters are not taken");
-  s.vm.pending = 0; desk_note_key(&d, 'k', 1); desk_note_key(&d, 'k', 0); CHECK(s.vm.pending == 1, "PLAY: K fires P0");
-  s.vm.pending = 0;
+  CHECK(!desk_pot_key(&d, 'o', 0) && !desk_pot_key(&d, 'l', 0), "PLAY: other letters are not taken");
+  /* the block keys: the A row triggers blocks 0 to 7, the Z row 8 to 15 (B is block 12 now, the bank is Space) */
+  s.trig = 0; s.vm.pending = 0;
+  CHECK(desk_pot_key(&d, 'a', 0) && desk_pot_key(&d, 'k', 0) && s.trig == (1u | 1u << 7) && s.vm.pending == 0, "PLAY: A and K trigger blocks 0 and 7, no pulser");
+  s.trig = 0; desk_pot_key(&d, 'z', 0); desk_pot_key(&d, 'b', 0); desk_pot_key(&d, ',', 0);
+  CHECK(s.trig == (1u << 8 | 1u << 12 | 1u << 15), "PLAY: Z, B and the comma trigger blocks 8, 12 and 15");
+  s.trig = 0; desk_pot_key(&d, 's', MOD_REPEAT); CHECK(s.trig == 0, "PLAY: a held key's repeats trigger nothing more");
+  CHECK(desk_note_key(&d, 'k', 1, 0) == 0 && s.trig == 0, "PLAY: K is not a pad here (the pads are on KEYS)");
+  desk_pot_key(&d, 'd', MOD_SHIFT);
+  CHECK(s.trig == 0 && d.tp.mode == TP_BLOCK && d.tp.target == 2, "PLAY: Shift+D opens block 2's trigger pop-up instead");
+  CHECK(!desk_pot_key(&d, 'f', 0) && s.trig == 0, "PLAY: while it is open, the block keys leave it the keys");
+  desk_key(&d, KEY_ESC, 0);
+  desk_draw(&d);                                               /* (UBSan watches the drawing) */
+  /* KEYS: K L ; ' press the pads */
+  d.layouts[d.layout].tab[d.focus] = TAB_KEYS;
+  s.trig = 0; desk_note_key(&d, 'k', 1, 0); desk_note_key(&d, 'k', 1, 0); desk_note_key(&d, 'k', 0, 0);
+  CHECK(s.trig == 1 && s.vm.pending == 0, "KEYS: K presses pad 0, which triggers block 0 (not a pulser)");
+  s.trig = 0; s.mem[REG_PADBLK0] = 0x0030; desk_note_key(&d, 'k', 1, 0); desk_note_key(&d, 'k', 0, 0);
+  CHECK(s.trig == 0x0030, "KEYS: a pad triggers every block in its set");
+  s.trig = 0; desk_note_key(&d, 'l', 1, MOD_SHIFT); desk_note_key(&d, 'l', 0, 0);
+  CHECK(s.trig == 0 && d.tp.mode == TP_SOURCE && d.tp.target == REG_PADBLK1, "KEYS: Shift+L opens pad 1's pop-up instead of pressing it");
+  desk_key(&d, KEY_RIGHT, 0); desk_key(&d, KEY_RIGHT, 0); desk_text(&d, ' ');
+  CHECK(s.mem[REG_PADBLK1] == 0x0006, "the pop-up: Right twice then Space adds block 2 to pad 1's set");
+  desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_ENTER, 0);
+  CHECK((s.mem[REG_PADBLK1] & 0xffff) == 0x4006, "Down three rows and Enter adds block 14 (B14 is under B2)");
+  desk_draw(&d);                                               /* (UBSan watches the drawing) */
+  desk_key(&d, KEY_ESC, 0); CHECK(d.tp.mode == TP_CLOSED, "Esc closes the pop-up");
+  s.mem[REG_PADBLK0] = 1; s.mem[REG_PADBLK1] = 2; s.trig = 0;
   desk_draw(&d);                                               /* (UBSan watches the drawing) */
   d.layouts[d.layout].tab[d.focus] = TAB_EDITOR;
 
@@ -141,7 +178,7 @@ void test_setup(void) {
   desk_draw(&d);
   d.setup_row = 0; desk_text(&d, ']'); CHECK(d.setup_row == 7, "] goes to the MIDI tab's first row (no devices here)");
   desk_text(&d, ']'); desk_text(&d, ']'); CHECK(d.setup_row == 12, "and on to OSC, then CONTROLS");
-  desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_UP, 0); desk_key(&d, KEY_UP, 0); CHECK(d.setup_row == 31, "Up wraps round inside a tab, to its last row");
+  desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_UP, 0); desk_key(&d, KEY_UP, 0); CHECK(d.setup_row == 43, "Up wraps round inside a tab, to its last row");
   desk_text(&d, '['); CHECK(d.setup_row == 9, "[ goes back a tab");
   d.setup_row = 9; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, glow, text, layout, speed test, default, buffer, none, channel, OSC */
   desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.osc_port == 8999, "Left steps the OSC port down");

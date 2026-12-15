@@ -9,11 +9,11 @@ typedef struct { const char *name; int addr; int def; double tau; } ParamDef;  /
 typedef struct { const char *name; int addr; } NameDef;
 typedef struct { const char *name; const char *text; } HelpDef;
 typedef struct { int addr; int value; } Preset;
-typedef struct { int on; int rate; int block; } PulserDef;   /* rate: pulses per minute; block 0..15, 16 = sequencer, 17 = grain */
+typedef struct { int on; int rate; int block; } PulserDef;   /* rate: pulses per minute; block: one block it triggers, 0..15 (more go in a PBLK preset), or 16 = it clocks the sequencer, 17 = it starts a grain */
 typedef struct { int src; int dst; int w; } RouteDef;       /* a live route: src is a row of SRC_TABLE */
 typedef struct { const char *src; int dst; int w; } RouteSpec;   /* a route in an example patch: the source by NAME, so moving a source cannot change it */
-typedef struct { int rule; int row; int tap; int trig; } CaDef;
-typedef struct { int rate; int rho; int trig; } LzDef;
+typedef struct { int rule; int row; int tap; int blocks; } CaDef;   /* blocks: the set a birth triggers (CABLK), bit n = block n */
+typedef struct { int rate; int rho; int blocks; } LzDef;           /* blocks: the set a zero crossing triggers (LZBLK) */
 
 typedef struct {
   const char *name;
@@ -35,6 +35,11 @@ extern const HelpDef  HELP_TABLE[];   extern const int HELP_COUNT;
 typedef struct { const char *name; int addr; const char *group, *help; } SrcDef;
 extern const SrcDef   SRC_TABLE[];    extern const int SRC_COUNT;   /* matrix sources by number (0 is "", none): name and register address */
 extern const PatchDef PATCH_TABLE[];  extern const int PATCH_COUNT;
+/* The trigger sources: each keeps the set of blocks it triggers in one register (bit n = block n). The screens list
+   them in this order (the editor's "triggered by" pop-up, the manual); fez_block_sources returns bits in this order.
+   row: which line of a pop-up it goes on (the pulsers, the devices, the pads). */
+typedef struct { const char *name; int addr; const char *what; int row; } TrigSourceDef;
+extern const TrigSourceDef TRIG_SOURCE_TABLE[];  extern const int TRIG_SOURCE_COUNT;
 
 extern const int HZ_TAB[257];
 extern const int HZ_K;

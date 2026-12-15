@@ -9,12 +9,12 @@
 const PatchDef PATCH_TABLE[] = {
   {
     "Tide Pools",
-    "Pings of grain over a slowly turning tape. Pulser 0 ticks 290 times a minute: each tick fires a random set of grain voices (GTRIG) and steps the cellular automaton. Whenever a cell is born, pulser 1 plays a note from colour 10 (minor pentatonic), the step count masked by S0 to pick the degree, over a root held in S1. The Lorenz attractor fires pulser 2 at each zero crossing: it records over the tape again and chooses a new mask, so the melody changes shape. Pulser 3 flips the root between C3 and F3 every 3 s. The buffer records the voice after the gate and feeds itself back; Fezverb and a long delay finish it.",
+    "Pings of grain over a slowly turning tape. Pulser 0 ticks 290 times a minute: each tick fires a random set of grain voices (GTRIG) and steps the cellular automaton. Whenever a cell is born, the automaton triggers block 1, which plays a note from colour 10 (minor pentatonic), the step count masked by S0 to pick the degree, over a root held in S1. The Lorenz attractor triggers block 2 at each zero crossing: it records over the tape again and chooses a new mask, so the melody changes shape. Pulser 3 flips the root between C3 and F3 every 3 s. The buffer records the voice after the gate and feeds itself back; Fezverb and a long delay finish it.",
     "Fast, glassy pings that settle into short pentatonic phrases, with the pattern turning over every few seconds.",
     { {REG_PITCH,14085}, {REG_CUTOFF,24288}, {REG_ATK,9541}, {REG_REL,25256}, {REG_LFORATE,6258}, {REG_MIXCX,12288}, {REG_NZTONE,20480}, {REG_MIXBF,20480}, {REG_MDPITCH,9216}, {REG_MDWAVE,28672}, {REG_MDCUT,20992}, {REG_DLYTIME,9007}, {REG_DLYFB,20672}, {REG_DLYMIX,12288}, {REG_DLYLP,20973}, {REG_DLYWOB,20992}, {REG_DLYNZ,8192}, {REG_SPRMIX,8064}, {REG_SPRDEC,24192}, {REG_SPRWID,16384}, {REG_SPRTYPE,32767}, {REG_S0,7}, {REG_S1,12288}, {REG_BWFB,16384}, {REG_BUFMS,8000}, {REG_GPOS0,2080}, {REG_GPOS1,10368}, {REG_GPOS2,20480}, {REG_GPOS3,16753}, {REG_GRATE0,21504}, {REG_GRATE1,12288}, {REG_GRATE2,20224}, {REG_GRATE3,18944}, {REG_GLEN0,50}, {REG_GLEN1,50}, {REG_GLEN2,50}, {REG_GLEN3,50}, {REG_GLVL0,4288}, {REG_GLVL1,28672}, {REG_GLVL2,20480}, {REG_GLVL3,24256}, {REG_GFLG0,1}, {REG_GFLG1,3}, {REG_GFLG2,1}, {REG_GFLG3,2} },
     { "\\ every tick (pulser 0, 290 a minute): fire a random set of grain voices, and step the cellular automaton\n255 RND GTRIG !\n1 CASTEP !",
-      "\\ a cell is born (pulser 1): a note from colour 10 above C3 or F3, then one grain jumps to a new place\nCTR @ S0 @ AND 10 COLOUR S1 @ + PITCH !\n1 GATE !\nBWLEN @ RND GPOS3 !",
-      "\\ the attractor crosses zero (pulser 2): record over the tape, and pick a new random mask for the notes\n1 BWTRIG !\n16 RND S0 !",
+      "\\ a cell is born (the automaton triggers this block): a note from colour 10 above C3 or F3, then one grain jumps to a new place\nCTR @ S0 @ AND 10 COLOUR S1 @ + PITCH !\n1 GATE !\nBWLEN @ RND GPOS3 !",
+      "\\ the attractor crosses zero (it triggers this block): record over the tape, and pick a new random mask for the notes\n1 BWTRIG !\n16 RND S0 !",
       "\\ every 3 s (pulser 3): the root of the notes is C3 or F3, an even chance\nC3 F3 50 P ? S1 !",
       "",
       "",
@@ -31,7 +31,7 @@ const PatchDef PATCH_TABLE[] = {
     { {1,290,0}, {0,120,1}, {0,120,2}, {1,20,3} },
     2, { {"LZX", REG_NZTONE, 8224}, {"LFO", REG_MDLVL, 16223} },
     0, { 0 },
-    {30,11601,0,1}, {0,15291,2},
+    {30,11601,0,0x0002}, {0,15291,0x0004},
     14912
   },
   {
@@ -58,12 +58,12 @@ const PatchDef PATCH_TABLE[] = {
     { {1,450,0}, {1,20,1}, {0,120,0}, {0,120,0} },
     2, { {"ENV", REG_CUTOFF, 20000}, {"ENV", REG_FOLD, 12000} },
     1, { 9 },
-    {30,10836,0,4}, {8000,15300,4},
+    {30,10836,0,0}, {8000,15300,0},
     16384
   },
   {
     "Rule 30 Rain",
-    "The cellular automaton plays the instrument. Pulser 0 steps it; whenever its tap cell is born, the device fires pulser 1, which reads the row as a pitch and sets FM depth from the cell count. If the row dies, block 0 reseeds it.",
+    "The cellular automaton plays the instrument. Pulser 0 steps it; whenever its tap cell is born, the device triggers block 1, which reads the row as a pitch and sets FM depth from the cell count. If the row dies, block 0 reseeds it.",
     "Irregular droplets in colour 13, brighter when the automaton is crowded. The envelope also opens the noise input of the mixer, so each drop starts with a little splash.",
     { {REG_DLYLP,24000}, {REG_FOLD,8000}, {REG_CUTOFF,22000}, {REG_ATK,67}, {REG_REL,5000}, {REG_MDPITCH,12296}, {REG_FMAMT,4000}, {REG_DLYTIME,450}, {REG_DLYFB,14000}, {REG_DLYMIX,8000}, {REG_SPRMIX,20000}, {REG_SPRDEC,20000} },
     { "\\ clock: reseed if the row died, then one generation\nCACOUNT @ 1 JNZ  0x0100 CAROW !  1 L\n1 CASTEP !",
@@ -75,7 +75,7 @@ const PatchDef PATCH_TABLE[] = {
       "",
       "",
       "",
-      "\\ setup: tap cell 3 fires pulser 1\n3 CATAP !  1 CATRIG !  30 CARULE !",
+      "\\ setup: a birth at tap cell 3 triggers block 1\n3 CATAP !  2 CABLK !  30 CARULE !",
       "",
       "",
       "",
@@ -85,7 +85,7 @@ const PatchDef PATCH_TABLE[] = {
     { {1,240,0}, {0,120,1}, {0,120,0}, {0,120,0} },
     4, { {"ENV", REG_CUTOFF, 8000}, {"CADENS", REG_CUTOFF, 12000}, {"CADENS", REG_FOLD, 6000}, {"ENV", REG_MIXNZ, 9000} },
     1, { 9 },
-    {30,256,3,1}, {8000,15300,4},
+    {30,256,3,0x0002}, {8000,15300,0},
     16384
   },
   {
@@ -112,12 +112,12 @@ const PatchDef PATCH_TABLE[] = {
     { {1,240,0}, {1,15,1}, {0,120,0}, {0,120,0} },
     2, { {"ENV", REG_CUTOFF, 18000}, {"LFO", REG_DLYTIME, 52} },
     1, { 9 },
-    {30,10836,0,4}, {8000,15300,4},
+    {30,10836,0,0}, {8000,15300,0},
     16384
   },
   {
     "Lorenz Walk",
-    "The Lorenz attractor plays itself. Every time X crosses zero it fires pulser 0, which reads Z as a note index in colour 10 and plays it. X and Y are also routed to the filter and the folder, so the timbre wanders along the same orbit, and the envelope opens a little noise on each hit.",
+    "The Lorenz attractor plays itself. Every time X crosses zero it triggers block 0, which reads Z as a note index in colour 10 and plays it. X and Y are also routed to the filter and the folder, so the timbre wanders along the same orbit, and the envelope opens a little noise on each hit.",
     "A never-repeating melody that stays in one scale, with slow brightness drift.",
     { {REG_DLYLP,24000}, {REG_FOLD,7000}, {REG_CUTOFF,15000}, {REG_ATK,135}, {REG_REL,12000}, {REG_MDPITCH,3321}, {REG_FMAMT,2500}, {REG_MIXNZ,0}, {REG_NZTONE,12000}, {REG_DLYTIME,869}, {REG_DLYFB,16000}, {REG_DLYMIX,9000}, {REG_SPRMIX,12000}, {REG_SPRDEC,20000} },
     { "\\ one note per zero crossing of LZX: Z picks a colour-10 note\nLZZ @ 5000 /  10 COLOUR C4 +  PITCH !\n1 GATE !",
@@ -139,7 +139,7 @@ const PatchDef PATCH_TABLE[] = {
     { {0,120,0}, {0,120,0}, {0,120,0}, {0,120,0} },
     4, { {"LZX", REG_CUTOFF, 9000}, {"LZY", REG_FOLD, 6000}, {"ENV", REG_CUTOFF, 8000}, {"ENV", REG_MIXNZ, 5000} },
     0, { 0 },
-    {30,10836,0,4}, {11500,15300,0},
+    {30,10836,0,0}, {11500,15300,0x0001},
     16384
   },
   {
@@ -166,12 +166,12 @@ const PatchDef PATCH_TABLE[] = {
     { {1,360,0}, {1,270,1}, {1,215,2}, {1,155,3} },
     3, { {"SLO0", REG_FOLD, 14000}, {"SLO0", REG_CUTOFF, 8000}, {"ENV", REG_CUTOFF, 12000} },
     1, { 9 },
-    {30,10836,0,4}, {8000,15300,4},
+    {30,10836,0,0}, {8000,15300,0},
     16384
   },
   {
     "Step Melody",
-    "The step sequencer playing an A minor pentatonic line with no code in the loop: pulser 0 clocks it (block field SEQ) and each step sets PITCH and fires the gate. Step 4 is switched off, so it is skipped. A slow second pulser runs block 0, which flips one random step on or off and never lets them all go dark. The current step also nudges the filter through the SQ matrix source.",
+    "The step sequencer playing an A minor pentatonic line with no code in the loop: pulser 0 clocks it (its SEQ cell on the Pulsers tab) and each step sets PITCH and fires the gate. Step 4 is switched off, so it is skipped. A slow second pulser runs block 0, which flips one random step on or off and never lets them all go dark. The current step also nudges the filter through the SQ matrix source.",
     "An eight-step line that keeps losing and regaining notes.",
     { {REG_DLYLP,24000}, {REG_FOLD,7000}, {REG_CUTOFF,17000}, {REG_ATK,101}, {REG_REL,8000}, {REG_CXWAVE,28000}, {REG_CXBLEND,10000}, {REG_FMAMT,0}, {REG_DLYTIME,762}, {REG_DLYFB,15000}, {REG_DLYMIX,9000}, {REG_SPRMIX,8000}, {REG_SPRDEC,18000}, {REG_SLT0,0}, {REG_SLT1,0}, {REG_SLT2,0}, {REG_SLT3,0}, {REG_SQ0,14592}, {REG_SQ1,15360}, {REG_SQ2,16384}, {REG_SQ3,17152}, {REG_SQ4,17664}, {REG_SQ5,17152}, {REG_SQ6,16384}, {REG_SQ7,15360}, {REG_SQEN,247}, {REG_SQLEN,8}, {REG_SQDRV,3} },
     { "\\ flip one random step on or off, never leave every step off\nSQEN @ 1 8 RND SHL XOR\n255 OVER 0 = ?\nSQEN !",
@@ -193,7 +193,7 @@ const PatchDef PATCH_TABLE[] = {
     { {1,300,16}, {1,20,0}, {0,120,0}, {0,120,0} },
     2, { {"ENV", REG_CUTOFF, 12000}, {"SQ", REG_CUTOFF, 4000} },
     0, { 0 },
-    {30,10836,0,4}, {8000,15300,4},
+    {30,10836,0,0}, {8000,15300,0},
     16384
   },
   {
@@ -220,7 +220,7 @@ const PatchDef PATCH_TABLE[] = {
     { {1,70,0}, {0,120,0}, {0,120,0}, {0,120,0} },
     2, { {"ENV", REG_FOLD, 8000}, {"LFO", REG_GPOS0, 200} },
     0, { 0 },
-    {30,10836,0,4}, {8000,15300,4},
+    {30,10836,0,0}, {8000,15300,0},
     16384
   },
   {
@@ -247,7 +247,7 @@ const PatchDef PATCH_TABLE[] = {
     { {1,45,0}, {1,540,17}, {1,600,1}, {0,120,0} },
     1, { {"ENV", REG_FOLD, 6000} },
     0, { 0 },
-    {30,10836,0,4}, {8000,15300,4},
+    {30,10836,0,0}, {8000,15300,0},
     16384
   },
   {
@@ -274,7 +274,7 @@ const PatchDef PATCH_TABLE[] = {
     { {1,10,0}, {1,13,1}, {1,11,2}, {0,120,0} },
     2, { {"ENV", REG_CUTOFF, 7000}, {"LFO", REG_MDCUT, 8000} },
     0, { 0 },
-    {30,10836,0,4}, {8000,15300,4},
+    {30,10836,0,0}, {8000,15300,0},
     16384
   },
   {
@@ -301,15 +301,15 @@ const PatchDef PATCH_TABLE[] = {
     { {1,10,0}, {1,13,1}, {1,11,2}, {0,120,0} },
     1, { {"ENV", REG_CUTOFF, 6000} },
     0, { 0 },
-    {30,10836,0,4}, {8000,15300,4},
+    {30,10836,0,0}, {8000,15300,0},
     24000
   },
   {
     "Grainkrell",
-    "A dark, slowly moving texture. The buffer records the raw mixer, before the gate (BWSRC 3): a saw-like complex wave and noise that never stop, so the 5.6 s tape always holds a drone. Three continuous voices loop it backwards at three pitches (as recorded, a fifth down, an octave down) and five looping grains of 250 to 350 ms sit at points along it; pulser 3 records over the tape again every 6 s. The Lorenz attractor runs slowly and fires pulser 1 each time X crosses zero: a soft note from colour 10 (minor pentatonic) over D3, its blend set by the attractor, and every grain jumps to a new place. Under it all the mod voice holds a C2 saw through the ladder filter, and a 10 s delay at 93 percent feedback smears the lot. The KEYS tab is set up to join in: swell mode, colour 10 from D3.",
+    "A dark, slowly moving texture. The buffer records the raw mixer, before the gate (BWSRC 3): a saw-like complex wave and noise that never stop, so the 5.6 s tape always holds a drone. Three continuous voices loop it backwards at three pitches (as recorded, a fifth down, an octave down) and five looping grains of 250 to 350 ms sit at points along it; pulser 3 records over the tape again every 6 s. The Lorenz attractor runs slowly and triggers blocks 0 and 1 each time X crosses zero: a soft note from colour 10 (minor pentatonic) over D3, its blend set by the attractor, and every grain jumps to a new place. Under it all the mod voice holds a C2 saw through the ladder filter, and a 10 s delay at 93 percent feedback smears the lot. The KEYS tab is set up to join in: swell mode, colour 10 from D3.",
     "A drone first; the first note arrives only when the attractor first crosses zero, about half a minute in, and later ones at chaotic times, each one shifting the grain cloud. On the KEYS tab, hold white keys to swell notes in the same colour.",
-    { {REG_FOLD,12000}, {REG_ATK,20000}, {REG_REL,24000}, {REG_CXWAVE,30000}, {REG_CXBLEND,18}, {REG_MIXCX,17920}, {REG_MIXNZ,18944}, {REG_NZTONE,13311}, {REG_MIXBF,2559}, {REG_MDPITCH,9216}, {REG_MDWAVE,30000}, {REG_MDCUT,8000}, {REG_MDLVL,16000}, {REG_DLYTIME,28124}, {REG_DLYFB,30384}, {REG_DLYMIX,24576}, {REG_DLYLP,19904}, {REG_DLYWOB,8704}, {REG_DLYNZ,3072}, {REG_DLYIN,13311}, {REG_SPRMIX,15360}, {REG_SPRWID,26624}, {REG_SPRTONE,28672}, {REG_BUFMS,5600}, {REG_GPOS0,5407}, {REG_GPOS1,9101}, {REG_GPOS2,9480}, {REG_GPOS3,2411}, {REG_GPOS4,1024}, {REG_GPOS5,5349}, {REG_GPOS6,9526}, {REG_GPOS7,6389}, {REG_GRATE1,14080}, {REG_GRATE2,12288}, {REG_GLEN3,300}, {REG_GLEN4,250}, {REG_GLEN5,350}, {REG_GLEN6,300}, {REG_GLEN7,250}, {REG_GLVL0,13312}, {REG_GLVL1,14848}, {REG_GLVL2,22016}, {REG_GLVL3,6144}, {REG_GLVL4,8192}, {REG_GLVL5,5632}, {REG_GLVL6,3072}, {REG_GLVL7,4608}, {REG_GFLG0,10}, {REG_GFLG1,10}, {REG_GFLG2,10}, {REG_GFLG3,8}, {REG_GFLG4,8}, {REG_GFLG5,8}, {REG_GFLG6,8}, {REG_GFLG7,8}, {REG_GWIN,11392}, {REG_KBMODE,1}, {REG_KBTYPE,1}, {REG_KBCOL,10}, {REG_KBROOT,12800}, {REG_BWSRC,3}, {REG_BP1,2} },
-    { "\\ a note at each zero crossing of the Lorenz X (LZTRIG fires pulser 1): colour 10, minor pentatonic, over D3\nLZX @ CXBLEND !     \\ the attractor sets the timbre\n8 RND 10 COLOUR D3 + PITCH !\n1 GATE !",
+    { {REG_FOLD,12000}, {REG_ATK,20000}, {REG_REL,24000}, {REG_CXWAVE,30000}, {REG_CXBLEND,18}, {REG_MIXCX,17920}, {REG_MIXNZ,18944}, {REG_NZTONE,13311}, {REG_MIXBF,2559}, {REG_MDPITCH,9216}, {REG_MDWAVE,30000}, {REG_MDCUT,8000}, {REG_MDLVL,16000}, {REG_DLYTIME,28124}, {REG_DLYFB,30384}, {REG_DLYMIX,24576}, {REG_DLYLP,19904}, {REG_DLYWOB,8704}, {REG_DLYNZ,3072}, {REG_DLYIN,13311}, {REG_SPRMIX,15360}, {REG_SPRWID,26624}, {REG_SPRTONE,28672}, {REG_BUFMS,5600}, {REG_GPOS0,5407}, {REG_GPOS1,9101}, {REG_GPOS2,9480}, {REG_GPOS3,2411}, {REG_GPOS4,1024}, {REG_GPOS5,5349}, {REG_GPOS6,9526}, {REG_GPOS7,6389}, {REG_GRATE1,14080}, {REG_GRATE2,12288}, {REG_GLEN3,300}, {REG_GLEN4,250}, {REG_GLEN5,350}, {REG_GLEN6,300}, {REG_GLEN7,250}, {REG_GLVL0,13312}, {REG_GLVL1,14848}, {REG_GLVL2,22016}, {REG_GLVL3,6144}, {REG_GLVL4,8192}, {REG_GLVL5,5632}, {REG_GLVL6,3072}, {REG_GLVL7,4608}, {REG_GFLG0,10}, {REG_GFLG1,10}, {REG_GFLG2,10}, {REG_GFLG3,8}, {REG_GFLG4,8}, {REG_GFLG5,8}, {REG_GFLG6,8}, {REG_GFLG7,8}, {REG_GWIN,11392}, {REG_KBMODE,1}, {REG_KBTYPE,1}, {REG_KBCOL,10}, {REG_KBROOT,12800}, {REG_BWSRC,3}, {REG_PBLK1,0x0002} },
+    { "\\ a note at each zero crossing of the Lorenz X (LZBLK triggers this block and block 1): colour 10, minor pentatonic, over D3\nLZX @ CXBLEND !     \\ the attractor sets the timbre\n8 RND 10 COLOUR D3 + PITCH !\n1 GATE !",
       "\\ at the same moment, every grain jumps to a new place in the first 1.7 s of the tape\n10000 RND GPOS0 !\n10000 RND GPOS1 !\n10000 RND GPOS2 !\n10000 RND GPOS3 !\n10000 RND GPOS4 !\n10000 RND GPOS5 !\n10000 RND GPOS6 !\n10000 RND GPOS7 !",
       "\\ every 6 s (pulser 3): record over the tape again, from the head\n1 BWTRIG !",
       "\\ setup, run once at load: start the five looping grains (voices 3 to 7)\n248 GTRIG !",
@@ -325,24 +325,24 @@ const PatchDef PATCH_TABLE[] = {
       "",
       "",
       "" },
-    { {0,60,0}, {0,120,0}, {0,120,0}, {1,10,2} },       /* pulser 1 (fired by the attractor) runs blocks 0 and 1: BP1 is preset; 0 and 2 are unused */
+    { {0,60,0}, {0,120,0}, {0,120,0}, {1,10,2} },       /* the attractor triggers blocks 0 and 1 (LZBLK below); the pulsers' blocks are unused but for pulser 3's */
     0, { { 0 } },
     1, { 3 },
-    {30,36653,0,4}, {3904,15291,1},
+    {30,36653,0,0}, {3904,15291,0x0003},
     29696
   },
   {
     "Random Tone",
-    "A new random voice every two seconds. Pulser 1 (60 a minute) runs block 0, which writes a random value into each of eight voice registers, one after another, by looping over a counter in S0 and reading the register list from the FOLD address up, then randomises DRIVE too. Pulser 0 (120 a minute) runs block 1: it plays a random degree of colour 12 over C3, opens the gate, and re-sets the echo, the Fezverb, a low drone on the mod voice and a random mod cutoff.",
+    "A new random voice every two seconds. Pulser 1 (60 a minute) triggers block 0, which writes a random value into each of eight voice registers, one after another, by looping over a counter in S0 and reading the register list from the FOLD address up, then randomises DRIVE too. Pulser 0 (120 a minute) runs block 1: it plays a random degree of colour 12 over C3, opens the gate, and re-sets the echo, the Fezverb, a low drone on the mod voice and a random mod cutoff.",
     "Every note has a different timbre, some bright, some dull, some fat with drive, over a low drone and a smeared echo.",
-    { {REG_PITCH,13563}, {REG_CUTOFF,7952}, {REG_ATK,23346}, {REG_REL,23874}, {REG_LFORATE,29675}, {REG_LFOWAVE,16991}, {REG_FMAMT,6257}, {REG_CXWAVE,26007}, {REG_CXBLEND,11851}, {REG_CV1,32767}, {REG_DRIVE,27667}, {REG_MDPITCH,9216}, {REG_MDWAVE,30000}, {REG_MDCUT,12694}, {REG_MDLVL,18000}, {REG_DLYTIME,2048}, {REG_DLYFB,16384}, {REG_DLYMIX,16384}, {REG_DLYLP,32767}, {REG_SPRMIX,16384}, {REG_SPRDEC,32767}, {REG_SPRTYPE,32767}, {REG_S1,102}, {REG_S2,32767}, {REG_S4,32767}, {REG_S9,32767}, {REG_BP0,2}, {REG_BP1,1} },
+    { {REG_PITCH,13563}, {REG_CUTOFF,7952}, {REG_ATK,23346}, {REG_REL,23874}, {REG_LFORATE,29675}, {REG_LFOWAVE,16991}, {REG_FMAMT,6257}, {REG_CXWAVE,26007}, {REG_CXBLEND,11851}, {REG_CV1,32767}, {REG_DRIVE,27667}, {REG_MDPITCH,9216}, {REG_MDWAVE,30000}, {REG_MDCUT,12694}, {REG_MDLVL,18000}, {REG_DLYTIME,2048}, {REG_DLYFB,16384}, {REG_DLYMIX,16384}, {REG_DLYLP,32767}, {REG_SPRMIX,16384}, {REG_SPRDEC,32767}, {REG_SPRTYPE,32767}, {REG_S1,102}, {REG_S2,32767}, {REG_S4,32767}, {REG_S9,32767}, {REG_PBLK1,0x0001}, {REG_PBLK0,0x0002} },
     { "\\ loop to write random values to all the voice parameters.\n8 S0 !\n1 L\nS0 @ DUP 2 JZ\nFOLD + \n32767 RND SWAP !\nS0 DEC 1 JMP\n2 L\n\\ tweak the mix drive too\n32767 RND DRIVE !\nDROP",
       "10 RND 12 COLOUR C3 + PITCH !\n1 GATE !\n\\ setup delays.\n32767 SPRTYPE !\n16384 DUP DUP DUP SPRMIX ! DLYMIX ! DLYFB ! 3 SHR DLYTIME !\n\\ drone voice\nC2 MDPITCH !\n18000 MDLVL !\n30000 MDWAVE !\n2000 12000 RND + MDCUT !",
       "", "", "", "", "", "", "", "", "", "", "", "", "", "" },
     { {1,120,1}, {1,60,0}, {0,120,0}, {0,120,0} },
     0, { { 0 } },
     0, { 0 },
-    {30,10836,0,4}, {8000,15291,4},
+    {30,10836,0,0}, {8000,15291,0},
     16384
   },
 };

@@ -46,11 +46,41 @@ void test_vm(void) {
   CHECK(run_and_read("600 PRATE0 !", REG_PRATE0) == 600 && run_and_read("5 PRATE0 !", REG_PRATE0) == 10, "PRATE is written by a block, clamped to 10..600");
   { static FezSynth s; fez_init(&s, 1);
     vm_set_block(&s.vm, 0, "600 PRATE0 !");
-    fez_reg_write(&s, REG_RUN, 0); fez_tick(&s, 5);                 /* sets the rate (block 0 is on no pulser, so it runs once) */
-    vm_set_block(&s.vm, 1, "S1 @ 1 + S1 !"); s.mem[REG_BP1] = 1;     /* block 1 counts pulser 0's pulses */
+    fez_reg_write(&s, REG_RUN, 0); fez_tick(&s, 5);                 /* sets the rate (RUN triggers block 0 once) */
+    vm_set_block(&s.vm, 1, "S1 @ 1 + S1 !"); s.mem[REG_PBLK0] = 2;   /* pulser 0 triggers only block 1, which counts its pulses */
     s.pulsers[0].on = 1; s.pulsers[0].acc = 0;
     for (int i = 0; i < 200; i++) fez_tick(&s, 5);
     CHECK(fez_reg_read(&s, REG_S1) == 10, "a pulser follows the rate a block wrote"); }
+
+  /* triggers: each source triggers the blocks in its set; a block triggered several times in one tick runs once */
+  { static FezSynth s; fez_init(&s, 1); fez_load_blank(&s);
+    for (int b = 0; b < NUM_BLOCKS; b++) {                        /* block b counts its runs in scratch register b */
+      char src[32]; snprintf(src, sizeof src, "S%d @ 1 + S%d !", b, b);
+      vm_set_block(&s.vm, b, src);
+    }
+    fez_reg_write(&s, REG_PBLK0, fez_i16(0x8001));             /* pulser 0: blocks 0 and 15 (15 is the sign bit) */
+    CHECK(fez_reg_read(&s, REG_PBLK0) == -32767, "a set holding block 15 reads negative");
+    fez_pulse(&s, 0); fez_pad(&s, 0); fez_reg_write(&s, REG_RUN, 0);   /* block 0 three ways at once (pad 0's set is block 0) */
+    fez_tick(&s, 5);
+    CHECK(fez_reg_read(&s, REG_S0) == 1 && fez_reg_read(&s, REG_S15) == 1, "a pulser triggers its whole set, and a block hit three times runs once");
+    CHECK(s.block_last_run[0] == s.tick_count && s.block_last_run[1] == 0, "the blocks that ran are stamped, for the lights");
+    fez_reg_write(&s, REG_CABLK, 2); fez_reg_write(&s, REG_CAROW, 0); fez_reg_write(&s, REG_CARULE, 255); fez_reg_write(&s, REG_CATAP, 0);
+    fez_reg_write(&s, REG_CASTEP, 1); fez_tick(&s, 5);            /* rule 255: every cell is born */
+    CHECK(fez_reg_read(&s, REG_S1) == 1, "a birth at the automaton's tap triggers CABLK's blocks");
+    fez_reg_write(&s, REG_KBBLK, 4 | 8); fez_note_on(&s, 60); fez_note_off(&s, 60); fez_tick(&s, 5);
+    CHECK(fez_reg_read(&s, REG_S2) == 1 && fez_reg_read(&s, REG_S3) == 1, "a key press triggers KBBLK's blocks");
+    fez_reg_write(&s, REG_PADBLK2, 1 << 4); fez_pad(&s, 2); fez_pad(&s, 7); fez_tick(&s, 5);
+    CHECK(fez_reg_read(&s, REG_S4) == 1, "a pad triggers its set (and a pad that does not exist does nothing)");
+    fez_reg_write(&s, REG_LZBLK, 1 << 5); s.lz.x = -0.001; s.lz.y = 1; s.lz.z = 1;   /* X about to cross zero upwards */
+    fez_tick(&s, 5); fez_tick(&s, 5);
+    CHECK(fez_reg_read(&s, REG_S5) == 1, "X crossing zero triggers LZBLK's blocks on the next tick");
+    unsigned f = 0; fez_write(&s, REG_RUN, 16, 0, &f);
+    CHECK(f == FAULT_ADDR && s.trig == 0, "RUN refuses a block that does not exist");
+    CHECK(fez_block_sources(&s, 0) == (1 | 1 << 7) && fez_block_sources(&s, 15) == 1 && fez_block_sources(&s, 6) == 0,
+          "fez_block_sources: block 0 is triggered by P0 and PAD0, block 15 by P0, block 6 by nothing");
+    s.mem[REG_SQPUL] = 1; s.mem[REG_PBLK0] = 0; int step = s.sq_cur;
+    fez_pulse(&s, 0); fez_tick(&s, 5);
+    CHECK(s.sq_cur != step && fez_reg_read(&s, REG_S0) == 1, "a pulser with no blocks still clocks the sequencer"); }
 
   /* every destination the matrix accepts really moves (ATK, REL and LFORATE once took routes and ignored them) */
   { static FezSynth s; unsigned f = 0;

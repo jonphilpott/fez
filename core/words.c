@@ -73,7 +73,7 @@ const WordDef WORD_TABLE[] = {
   { "DEC",   "( addr -- )",         "Take 1 from a register: P0 DEC is P0 @ 1 - P0 !. It sticks at -32768. Each register keeps its own limits, so CUTOFF DEC stops at 0, while S0 and P0 go below it." },
   { "BSET",  "( n addr -- )",       "Set bit n of a register to 1 and leave the other bits alone: 2 SQEN BSET turns step 2 on. Bits count from 0 to 15; only the low four bits of n count." },
   { "BCLR",  "( n addr -- )",       "Clear bit n of a register to 0 and leave the other bits alone: 2 SQEN BCLR turns step 2 off." },
-  { "BFLP",  "( n addr -- )",       "Flip bit n of a register, 0 to 1 or 1 to 0: 0 BP3 BFLP puts block 3 on pulser 0, or takes it off." },
+  { "BFLP",  "( n addr -- )",       "Flip bit n of a register, 0 to 1 or 1 to 0: 3 PBLK0 BFLP makes pulser 0 trigger block 3, or stops it." },
   { "DJNZ",  "( addr n -- )",       "Take 1 from a register, then jump to label n if it is still above 0, so a loop that counts down closes in one word: 5 S0 ! 1 L (body) S0 1 DJNZ runs the body 5 times. A register that starts at 0 or below does not jump, so the loop runs once and stops. (The name is the Z80 chip's: decrement, jump if not zero.)" },
 };
 

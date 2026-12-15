@@ -64,13 +64,16 @@ int main(int argc, char **argv) {
   for (touch.list = 0; touch.list < PICK_LISTS; touch.list++) shot(prefix, LISTS[touch.list]);
   touch.list = PT_REGS; touch.group = 13; shot(prefix, "regs_grains");
   touch.list = PT_STACK; touch.group = 0;
-  touch.drop = DROP_RUNS; shot(prefix, "runs");
+  trigpick_open_block(&desk, desk.ed.blk); shot(prefix, "triggers"); trigpick_close(&desk);   /* TRIGGERS: the row of sources over the button */
   touch.drop = DROP_PAGES; shot(prefix, "drop");
   touch.drop = DROP_MENU; shot(prefix, "touchmenu_editor"); touch.drop = 0;
   static const char *const DEVS[] = { "lorenz", "cellular", "turing", "quantiser" };
   pad_goto(&pad, TAB_DEVICES);
   for (desk.dev.sub = 0; desk.dev.sub < DEV_PAGES; desk.dev.sub++) shot(prefix, DEVS[desk.dev.sub]);
   desk.dev.sub = DEV_CELLULAR; touch.drop = DROP_PAGES; shot(prefix, "drop_cellular"); touch.drop = 0;
+  { int n; const Setting *st = settings_of(DEV_CELLULAR, &n);       /* its BLOCKS setting, and the row of sixteen A opens */
+    for (int i = 0; i < n; i++) if (st[i].addr == REG_CABLK) desk.dev.sel[DEV_CELLULAR] = i; }
+  trigpick_open_source(&desk, REG_CABLK); shot(prefix, "cellular_blocks"); trigpick_close(&desk); desk.dev.sel[DEV_CELLULAR] = 0;
   pad_goto(&pad, TAB_STICKS); shot(prefix, "circle");                 /* (drawn once, so the circle's place is known) */
   touch_down(&touch, 1, desk.circle_x + desk.circle_r / 2, desk.circle_y - desk.circle_r / 2);
   shot(prefix, "circle_played");

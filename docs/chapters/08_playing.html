@@ -42,7 +42,7 @@
   <li><b>MATRIX</b>: the routes. <b>Enter</b> picks or adjusts a cell, and <b>Backspace</b> deletes a route.</li>
   <li><b>KEYS</b>: the computer keyboard as a piano (see below).</li>
   <li><b>PLAY</b>: eight sliders for the modulation pots, moved from the keyboard (see <a href="#play-page">the PLAY tab</a>).</li>
-  <li><b>STICKS</b>: only while a gamepad is plugged in. Its left stick plays the notes of a scale, and A, B, X and Y fire pulsers 0 to 3, exactly as on the handheld (see <a href="#stick-page">the STICKS screen</a>).</li>
+  <li><b>STICKS</b>: only while a gamepad is plugged in. Its left stick plays the notes of a scale, and A, B, X and Y are the four pads, which trigger blocks 0 to 3 until you choose others, exactly as on the handheld (see <a href="#stick-page">the STICKS screen</a>).</li>
   <li><b>SCOPE</b>: a picture of the output wave, steadied by starting each sweep on a rising edge. Beside it, the WRITE LOG lists the registers that have changed, newest first, so you can see what a patch is doing. Entries fade as they age and stay, dim, until newer ones push them off the end. Registers that move by themselves all the time, such as LFO, ENV and the Lorenz outputs, are left out; the pots and LEVEL stay in.</li>
 </ul>
 
@@ -53,7 +53,7 @@
 <ul>
   <li><b>Ctrl+Enter</b> <b>applies</b> the block: it compiles the text and swaps it in. A mistake is shown in red with the line, and the word that failed is marked with a red block in the text. The old version keeps running. A <b>fault</b> that halted the block is cleared by applying it again.</li>
   <li><b>Ctrl+R</b> applies the block and runs it once, now. If it does not compile, nothing runs and the mistake is marked.</li>
-  <li><b>Ctrl+1</b> to <b>Ctrl+4</b> switch on or off whether pulsers 0 to 3 run this block.</li>
+  <li><b>Ctrl+B</b> opens the trigger pop-up for this block: tick the pulsers, devices and pads that trigger it (see <a href="#triggers">Triggers</a>). The line at the bottom right of the editor lists them, or says "no trigger".</li>
   <li><b>Tab</b> completes the word you are typing, and cycles through the matches if there are several. While the list of matches shows, <b>Up</b> and <b>Down</b> move the highlight and <b>Enter</b> inserts the highlighted word once you have moved the highlight or pressed <b>Tab</b>. Until then, Enter starts a new line as usual.</li>
   <li>The line under the code explains the word under the cursor: what an operation does, or what a register is for and what it holds now (<code>P0 = 5 in B2</code>), so you can watch a counter count.</li>
   <li><b>F3</b> opens the <b>palette</b>: every word and register, in ten lists (STACK, MATHS, CHANCE, LOGIC, MEMORY, FLOW, NOTES, NUMS, REGS under the CTRL headings, SCRATCH: S0 to S15 and P0 to P15). Type the first letters of a word to find it in any list, or move with the arrows; <b>Tab</b> or <b>[</b> <b>]</b> change the list, <b>Enter</b> puts the word in at the cursor, <b>Backspace</b> takes back a letter, and <b>Esc</b> or <b>F3</b> closes it. Ctrl keys work as usual while it is open. The box shows the highlighted word's help, and scrolls a long one by itself. It sits at the bottom of the editor, or at the top when the cursor is low down.</li>
@@ -66,7 +66,7 @@
 <ul>
   <li><b>Ctrl+G</b> fires the gate, once: one note.</li>
   <li><b>Ctrl+P</b> switches the four pulsers off and on together, remembering which were on.</li>
-  <li><b>Ctrl+7</b>, <b>Ctrl+8</b>, <b>Ctrl+9</b> and <b>Ctrl+0</b> fire pulsers P0 to P3 once each, from any screen. (They sit above Ctrl+1 to 4, which choose the pulsers that run the block in the editor.)</li>
+  <li><b>Ctrl+7</b>, <b>Ctrl+8</b>, <b>Ctrl+9</b> and <b>Ctrl+0</b> fire pulsers P0 to P3 once each, from any screen: the blocks each triggers run, and anything it clocks moves on.</li>
   <li><b>Shift+Esc</b> mutes and unmutes, with a 20 millisecond fade. The synth keeps running underneath. Plain <b>Esc</b> only cancels something you are typing.</li>
   <li><b>Ctrl+T</b> starts and stops a recording of the final output. See below.</li>
 </ul>
@@ -80,6 +80,8 @@
   S D   G H J          lower octave: black keys
  Z X C V B N M         lower octave: white keys</pre>
 
+<p>To the right of the piano, <b>K</b>, <b>L</b>, <b>;</b> and <b>'</b> are the four <b>pads</b>, which trigger blocks rather than play notes. At first pad 0 triggers block 0, pad 1 block 1, and so on; hold <b>Shift</b> and press a pad's key to open its pop-up and tick other blocks. Each pad lights as its blocks run.</p>
+
 <p>The notes are Z (C), S (C sharp), X (D), D (D sharp), C (E), V (F), G (F sharp), B (G), H (G sharp), N (A), J (A sharp) and M (B), and the upper row is the next octave, starting on Q. <b>Space</b> lets go of every key. Only this tab plays; the rest of the time the letters are for typing. If the window loses focus, every held note is released. How a key behaves is explained in <a href="#keyboard">the keyboard device</a>.</p>
 
 <h3 id="play-page">The PLAY tab</h3>
@@ -89,9 +91,10 @@
 <ul>
   <li>The number keys <b>1</b> to <b>8</b> raise the sliders, from left to right.</li>
   <li>The letters under them, <b>Q</b> to <b>I</b>, lower the same sliders.</li>
-  <li><b>B</b> swaps the sliders between <code>MP0</code> to <code>MP7</code> and <code>MP8</code> to <code>MP15</code>.</li>
-  <li><b>K</b>, <b>L</b>, <b>;</b> and <b>'</b> fire pulsers 0 to 3, as on the KEYS tab. Each pad lights as its pulser fires.</li>
+  <li><b>Space</b> swaps the sliders between <code>MP0</code> to <code>MP7</code> and <code>MP8</code> to <code>MP15</code>.</li>
 </ul>
+
+<p>Under the sliders are sixteen pads, one for each block, with a key each. The row of keys from <b>A</b> to <b>K</b> triggers blocks 0 to 7, and the row under it, <b>Z</b> to <b>,</b> (comma), triggers blocks 8 to 15. A block runs at the next tick, as if a pulser had triggered it, and holding a key down triggers it only once. Each pad shows the block's name and its key, and lights magenta whenever the block runs, whatever triggered it. A block with no code has a dim name. With <b>Shift</b>, a block key opens that block's trigger pop-up instead, to choose what else triggers it. (The four pads of the KEYS tab are not here: K is block 7's key.)</p>
 
 <p>The sliders move as the bars on CTRL do. A tap moves a slider a little, holding the key moves it faster, and Shift moves it in big jumps. Tap a key twice quickly and the slider goes all the way to the top or the bottom. A slider runs from 0 at the bottom to 32767 at the top. The line along the bottom shows whether the pulsers are running and whether the sound is muted, with the keys that change them: <b>Ctrl+P</b>, <b>Shift+Esc</b> and <b>Ctrl+G</b> for the gate.</p>
 
@@ -119,7 +122,7 @@
     </ul>
   </li>
   <li><b>LAST MESSAGE</b>: the most recent thing the input sent, such as <code>CC 74 = 90  ch 1</code>, or an OSC message such as <code>OSC /fez/pot 3 0.5</code>. Turn a knob and read its controller number here, then type it into that pot's row on the MIDI MAP tab, where the line is shown too (or let the pot learn it: see POTS below).</li>
-  <li><b>PULSERS</b>: which MIDI controller number (CC) fires each of <code>P0</code> to <code>P3</code>, set the same way as a pot's. They start on CC 20 to 23, and <b>off</b> is below 0. Any value above 0 fires the pulser on the next tick; a value of 0 is ignored, so a button that sends 127 when pressed and 0 when released fires once.</li>
+  <li><b>BLOCKS</b>: which MIDI controller number (CC) triggers each block, <code>B0</code> to <code>BF</code>, set the same way as a pot's. Blocks 0 to 11 start on CC 20 to 31 and blocks 12 to 15 on CC 102 to 105, numbers no instrument uses for anything else; <b>off</b> is below 0. Any value above 0 triggers the block, which runs on the next tick; a value of 0 is ignored, so a button that sends 127 when pressed and 0 when released triggers once. A CC that a pot is mapped to belongs to the pot, so a knob never triggers a block.</li>
   <li><b>POTS</b>: the sixteen modulation pots, <code>MP0</code> to <code>MP15</code>, which the <a href="#matrix">matrix</a> can route anywhere. For each pot, choose which MIDI controller number (CC) moves it: <b>Left</b> and <b>Right</b> step it (with <b>Shift</b>, by ten), or type the number and press <b>Enter</b>. Quicker still, press <b>Enter</b> without typing: the CC shows <b>?</b>, and the next controller you move becomes that pot's. Press <b>Enter</b> again, or any other key, to give up waiting. Below 0 is <b>off</b>. A bar shows where each pot is now.</li>
 </ul>
 
@@ -137,13 +140,15 @@
 
 <h3 id="osc">Other programs: OSC</h3>
 
-<p>Another program on the same computer can move the pots and fire the pulsers. It sends OSC (Open Sound Control), a small message format that most music software and programming languages can send. The messages travel over UDP, a way of sending short packets between programs, to the port set on the F2 page (9000 unless you change it). FEZ listens only on 127.0.0.1, the computer's address for itself, so nothing else on the network can reach it.</p>
+<p>Another program on the same computer can move the pots, trigger blocks and fire the pulsers. It sends OSC (Open Sound Control), a small message format that most music software and programming languages can send. The messages travel over UDP, a way of sending short packets between programs, to the port set on the F2 page (9000 unless you change it). FEZ listens only on 127.0.0.1, the computer's address for itself, so nothing else on the network can reach it.</p>
 
-<p>FEZ understands two messages. Each number may be sent as a whole number (an int) or a fraction (a float), since many programs send only floats.</p>
+<p>FEZ understands three messages. Each number may be sent as a whole number (an int) or a fraction (a float), since many programs send only floats.</p>
 
 <ul>
   <li><code>/fez/pot N V</code> sets pot <code>MP</code><i>N</i> (0 to 15) to <i>V</i>. A float runs from -1 to 1 and covers the pot's whole range, with 0 in the middle; an int is taken as it is, -32767 to 32767. The pot stays where it is put, as it does when a MIDI knob moves it.</li>
-  <li><code>/fez/pulse N</code> fires pulser <code>P</code><i>N</i> (0 to 3) on the next tick, as <code>TRIG</code> does, so every block aimed at it runs. If a second number is sent and it is 0, the message is ignored. On-screen buttons in OSC apps often send 1 when pressed and 0 when let go, and this way each press fires once.</li>
+  <li><code>/fez/block N</code> triggers block <i>N</i> (0 to 15), which runs on the next tick, as <code>N RUN !</code> does.</li>
+  <li><code>/fez/pulse N</code> fires pulser <code>P</code><i>N</i> (0 to 3) on the next tick, as <code>TRIG</code> does, so every block in its set runs and anything it clocks moves on.</li>
+  <li>For both, if a second number is sent and it is 0, the message is ignored. On-screen buttons in OSC apps often send 1 when pressed and 0 when let go, and this way each press acts once.</li>
 </ul>
 
 <p>Anything else is ignored. Messages sent together in an OSC bundle work too; FEZ acts on them at once and ignores the bundle's time. It reads them once a frame, so a message can take up to 16 ms to arrive, about the same as MIDI. To check that messages arrive, open the F2 page: the LAST MESSAGE line shows each one.</p>
@@ -174,7 +179,7 @@ out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
 
 <p>FEZ can also send OSC, to a program on this computer or another machine on the network. Sixteen registers, <code>OSC0</code> to <code>OSC15</code>, do the sending. Writing a number to <code>OSC3</code> sends it, as a whole number (an int), in the message <code>/fez/out/3</code>. Every write sends, even if the number has not changed. The numbers run from -32768 to 32767.</p>
 
-<p>How can another program follow the LFO? This line, in a block on a running pulser, sends its value each time the pulser fires:</p>
+<p>How can another program follow the LFO? This line, in a block that a running pulser triggers, sends its value each time the pulser fires:</p>
 
 <pre class="fez">LFO @ OSC0 !</pre>
 
@@ -231,11 +236,14 @@ while True:
 <tr><td>Ctrl+N</td><td>start a blank patch (asks first)</td></tr>
 <tr><td>Ctrl+T</td><td>start or stop recording</td></tr>
 <tr><td>Z S X D C V G B H N J M<br>Q 2 W 3 E R 5 T 6 Y 7 U</td><td>KEYS tab: play notes (lower and upper octave); Space lets go of every key</td></tr>
-<tr><td>1 to 8<br>Q to I<br>B</td><td>PLAY tab: raise a pot's slider; lower it (twice quickly: all the way); swap MP0-7 and MP8-15</td></tr>
+<tr><td>K L ; '<br>Shift+K L ; '</td><td>KEYS tab: press a pad; choose its blocks</td></tr>
+<tr><td>A to K, Z to ,<br>Shift+them</td><td>PLAY tab: trigger blocks 0 to 7 and 8 to 15; choose what triggers the block</td></tr>
+<tr><td>Arrows, Space, Enter, Esc</td><td>trigger pop-up: move; tick (either key); close</td></tr>
+<tr><td>1 to 8<br>Q to I<br>Space</td><td>PLAY tab: raise a pot's slider; lower it (twice quickly: all the way); swap MP0-7 and MP8-15</td></tr>
 <tr><td>Space, S</td><td>BUFFER tab: start or stop the picked voice</td></tr>
 <tr><td>R, F, C</td><td>BUFFER tab: record a one-shot; freeze; empty the tape</td></tr>
 <tr><td>Ctrl+Enter, Ctrl+R</td><td>in the editor: apply the block; apply it and run it once</td></tr>
-<tr><td>Ctrl+1 to 4</td><td>in the editor: choose which pulsers run this block</td></tr>
+<tr><td>Ctrl+B</td><td>in the editor: choose what triggers this block</td></tr>
 <tr><td>[ and ] (also Ctrl+, and Ctrl+.)</td><td>in the editor: previous and next block</td></tr>
 <tr><td>F3</td><td>in the editor: the palette of words and registers</td></tr>
 <tr><td>Tab</td><td>in the editor: complete the word (again: the next match)</td></tr>

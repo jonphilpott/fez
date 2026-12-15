@@ -84,7 +84,7 @@ that might truncate, and clang on the Mac does not. Size such buffers for the wo
                           ┌───────────────────────────── desk/ (screens: draw into a pixel array, no SDL) ──────┐
   keyboard, gamepad,      │  desk.c  tiles, tabs, global keys     tab_*.c  one screen each                     │
   touch, MIDI, OSC  ──►   │  pad.c   handheld buttons → desk keys touch.c  tablet deck → pad.c                 │
-        │                 │  wordpick.c  word palette             setup.c  F2 page, MIDI CCs, OSC packets      │
+        │                 │  wordpick.c  word palette, trigpick.c trigger pop-up; setup.c F2 page, MIDI, OSC   │
         │                 └─────────────┬───────────────────────────────────────────────▲────────────────────┘
         │                     writes (under audio_lock)                         reads (no lock)
         ▼                               ▼                                               │
@@ -121,7 +121,9 @@ Inside the core there are two halves, both in the one `FezSynth` struct.
 - **The control side** runs in *ticks* of 5 ms (`TICK_CHUNKS` chunks of `CHUNK` samples, `core/audio.h`). Each tick,
   `fez_tick` (`core/synth.c`):
   1. works out which pulsers fire (timers that ran out, plus any `TRIG`ged last tick);
-  2. runs every block aimed at a firing pulser, and clocks the sequencer, Turing machine and grains if they listen;
+  2. runs every triggered block once: those in `s->trig` (set since the last tick by `fez_trigger`: RUN, a pad, a key,
+     the automaton, Lorenz, MIDI) plus those in each firing pulser's set (`PBLK0`..`PBLK3`); then clocks the sequencer,
+     Turing machine and grains if they listen to a firing pulser;
   3. moves time forward for the Lorenz attractor, the LFO, the slew generators and the control envelope (`advance`);
   4. recomputes `eff`, the effective value of every parameter (section 4.3).
 - **The audio side** (`core/audio.c`) makes sound one sample at a time, but changes its parameters only once per chunk of
@@ -177,8 +179,8 @@ a few device outputs). Three exceptions live outside `mem`:
 
 The **register map**, `core/reg_names.h`, is one `enum` of `REG_` constants: `REG_DLYTIME` is the address of `DLYTIME`.
 It is grouped: each device owns one unbroken run of addresses (voice, mod voice, delay and spring, cellular, Lorenz,
-sequencer, buffer, grains, pulsers, quantiser, Turing, keyboard ...). Numbered families are contiguous, so `REG_BP0 + n`
-is block n's pulser mask. Code never writes a bare number for an address.
+sequencer, buffer, grains, pulsers, quantiser, Turing, keyboard ...). Numbered families are contiguous, so `REG_PBLK0 + n`
+is the set of blocks pulser n triggers. Code never writes a bare number for an address.
 
 The **tables** in `core/tables.c` say everything else about a register. Each is an array of small structs (the types are
 in `core/tables.h`), and each count is worked out by the compiler (`sizeof TABLE / sizeof TABLE[0]`), so adding a row
@@ -474,6 +476,18 @@ This is rare and touches many files; read how SEQ (`tab_seq.c`) is wired first.
    Mac, Windows and Brick downloads, then asks once before it commits, tags, pushes and publishes. `--dry-run` shows what
    it would do. If a build fails, it puts `VERSION` and the manual back.
 
+### 6.13 Add a trigger source
+
+1. Give it a register in its device's group in `core/reg_names.h` (a set of blocks, named `...BLK`), and rows in
+   `NAME_TABLE` and `HELP_TABLE`. A set is not in `PARAM_TABLE`: it holds all 16 bits, so it is signed.
+2. Add a row to `TRIG_SOURCE_TABLE` (`core/tables.c`): its short name, the register, what it waits for, and which row of
+   the block pop-up it sits on. `fez_read`/`fez_write`, `fez_block_sources`, the pop-up and the editor's source list all
+   read that table.
+3. Where the event happens in the core, call `fez_trigger(s, s->mem[REG_X])`. The blocks run at the next tick.
+4. Give its settings page a `BLOCKS` row (see the CELLULAR page in `tab_devices.c`), so Enter opens its pop-up.
+5. Add a test in `test/test_vm.c` that the event triggers the set, and a line to the table in the manual's
+   chapter 5 (`#triggers`).
+
 ---
 
 ## 7. Testing
@@ -621,7 +635,7 @@ buttons everywhere (`desk_gamepad_axis`, `desk_gamepad_button`). What a gesture 
 
 **`tab_buffer.c`** The BUFFER tab: the tape page (`TAPE[]` settings) and the eight voices.
 
-**`tab_pulsers.c`** The PULSERS tab: four clocks, their rates and which blocks each runs.
+**`tab_pulsers.c`** The PULSERS tab: four clocks, their rates and which blocks each triggers (`PBLK0`..`PBLK3`).
 
 **`tab_seq.c`** The SEQ tab: eight steps, each a pitch and an on/off.
 
@@ -637,6 +651,12 @@ map is in `pad.h`'s opening comment.
 **`touch.c`, `touch.h`** The tablet's touch deck: `touch_layout` (the one source of every control's rectangle),
 `touch_down` / `touch_move` / `touch_up`, and `touch_draw`. Taps on the screen part go through `desk_tap` and
 `desk_drag`, using where things were last drawn.
+
+**`trigpick.c`** The trigger pop-up, every UI's: one source's set of blocks (`trigpick_open_source`: a pulser, CA, LZ,
+KB or a pad) or one block's sources (`trigpick_open_block`, the editor's Ctrl+B). It reads `TRIG_SOURCE_TABLE`
+(`core/tables.c`), so a new source appears in it by itself. While it is open, `desk_key`, `desk_text` and the handheld's
+buttons go to it first. The tablet does not draw the box: `touch.c` shows the same cells as a row of boxes on its deck
+(`trigpick_cells`, `trigpick_cell_name`, `trigpick_cell_on`, `trigpick_toggle`), and a finger on the screen closes it.
 
 **`wordpick.c`, `wordpick.h`** The word palette and number dial (F3 on the desktop, A in the handheld editor, the
 tablet's editor deck). Its word lists are near the top. It never edits text itself; it calls the editor.
@@ -696,7 +716,10 @@ NextUI, KNULLI or the stock firmware; `probe.c` is a small program that reports 
 
 ## 9. Glossary
 
-**Block.** One of 16 short programs, each at most 128 slots, run when a pulser fires.
+**Block.** One of 16 short programs, each at most 128 slots, run at the tick after something triggers it.
+
+**Trigger source.** A pulser, the automaton, Lorenz, the keyboard or a pad: each holds a set of blocks (a signed
+register, bit n = block n, so block 15 is the sign bit) that it triggers. They are listed in `TRIG_SOURCE_TABLE`.
 
 **Chunk.** 16 samples. The audio side updates its parameters once per chunk.
 

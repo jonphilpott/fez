@@ -44,14 +44,14 @@
 
 <h3 id="q-pulse">5. Make it play by itself</h3>
 
-<p>A <b>pulser</b> is a clock that runs blocks of code. There are four, P0 to P3. Replace the code with:</p>
+<p>A <b>pulser</b> is a clock that triggers blocks of code. There are four, P0 to P3. Replace the code with:</p>
 
 <pre class="fez">\ a random note of a pentatonic scale, each time pulser 0 fires
 8 RND 13 COLOUR C4 + PITCH !
 1 GATE !</pre>
 
 <ol>
-  <li>Press <b>Ctrl+Enter</b> to apply it, then <b>Ctrl+1</b> so this block runs on pulser 0 (the P0 box above the code lights).</li>
+  <li>Press <b>Ctrl+Enter</b> to apply it, then <b>Ctrl+B</b>, <b>Space</b> and <b>Esc</b>: this ticks P0 in the block's trigger pop-up, so pulser 0 triggers it (P0 then shows at the editor's bottom right).</li>
   <li>Go to the <b>PULSERS</b> tab and switch P0 <b>ON</b> (Enter on its ON box). Notes start, twice a second.</li>
   <li>On the same tab, move to the slider and press Enter, then Left and Right to change the speed.</li>
 </ol>

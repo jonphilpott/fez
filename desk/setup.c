@@ -25,7 +25,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define PULSE_CC 20         /* the first default CC for the pulsers: P0..P3 start on CC 20..23 (undefined in the MIDI standard, so free for buttons) */
+/* The CC that triggers each block at first. All are undefined in the MIDI standard, so free for buttons: 20 to 31 for blocks
+   0 to 11, then 102 to 105. A pot mapped to one of them takes it over (see handle). */
+static const int BLOCK_CC[NUM_BLOCKS] = { 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 102, 103, 104, 105 };
 #define REL_STEP 256        /* one encoder click moves a pot 256 of 32767: 128 clicks from bottom to top. ponytail: fixed; a per-pot speed if anyone asks */
 #define COLW 40             /* characters in one column of the page */
 
@@ -36,7 +38,7 @@ static const char *const MODE_NAMES[CC_MODES] = { "abs", "rel64", "rel2c" };
 void setup_defaults(Setup *s) {
   memset(s, 0, sizeof *s);
   for (int i = 0; i < NUM_POTS; i++) s->pot[i].cc = -1;      /* nothing mapped until you choose */
-  for (int i = 0; i < NUM_PULSERS; i++) s->pulse_cc[i] = PULSE_CC + i;
+  for (int i = 0; i < NUM_BLOCKS; i++) s->block_cc[i] = BLOCK_CC[i];
   s->pad_swap = 1;
   s->osc_port = OSC_PORT;
   snprintf(s->osc_out_host, sizeof s->osc_out_host, "127.0.0.1");
@@ -52,9 +54,9 @@ int setup_write(const Setup *s, char *out, int cap) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
     else n += snprintf(out + n, (size_t)(cap - n), "pot %d %d %s\n", i, s->pot[i].cc, MODE_NAMES[s->pot[i].mode]);
   }
-  for (int i = 0; i < NUM_PULSERS && n < cap; i++) {
-    if (s->pulse_cc[i] < 0) n += snprintf(out + n, (size_t)(cap - n), "pulse %d off\n", i);
-    else n += snprintf(out + n, (size_t)(cap - n), "pulse %d %d\n", i, s->pulse_cc[i]);
+  for (int i = 0; i < NUM_BLOCKS && n < cap; i++) {
+    if (s->block_cc[i] < 0) n += snprintf(out + n, (size_t)(cap - n), "block %d off\n", i);
+    else n += snprintf(out + n, (size_t)(cap - n), "block %d %d\n", i, s->block_cc[i]);
   }
   return n < cap ? n : cap - 1;
 }
@@ -83,8 +85,8 @@ void setup_read(Setup *s, const char *text) {
     else if (sscanf(line, "osc %d", &ch) == 1) s->osc_port = fez_clamp(ch, 0, 65535);
     else if (sscanf(line, "glow %d", &ch) == 1) s->glow = ch != 0;
     else if (sscanf(line, "screen %15s", a) == 1) { for (int k = 0; k < GFX_MONO_MODES; k++) if (!strcmp(a, GFX_MONO_NAMES[k])) s->mono = k; }
-    else if (sscanf(line, "pulse %d %15s", &i, a) == 2 && i >= 0 && i < NUM_PULSERS)
-      s->pulse_cc[i] = sscanf(a, "%d", &cc) == 1 ? fez_clamp(cc, 0, 127) : -1;
+    else if ((sscanf(line, "block %d %15s", &i, a) == 2 || sscanf(line, "pulse %d %15s", &i, a) == 2) && i >= 0 && i < NUM_BLOCKS)
+      s->block_cc[i] = sscanf(a, "%d", &cc) == 1 ? fez_clamp(cc, 0, 127) : -1;   /* (an older file's "pulse n" line was for pulser n; it is read as block n, a different thing: set it again on the MIDI MAP tab) */
     else if (sscanf(line, "pot %d %15s %15s", &i, a, m) == 3 && i >= 0 && i < NUM_POTS) {
       s->pot[i].cc = sscanf(a, "%d", &cc) == 1 ? fez_clamp(cc, 0, 127) : -1;     /* "off" (or anything not a number) is unmapped */
       for (int k = 0; k < CC_MODES; k++) if (!strcmp(m, MODE_NAMES[k])) s->pot[i].mode = k;
@@ -122,10 +124,14 @@ static void handle(Desk *d, int status, int d1, int d2) {
   /* 2) notes play nothing for now: how a MIDI keyboard should play FEZ (the KEYS tab's modes, colours, swell) is not yet
         decided, and no support is better than support that ignores those modes. Only CCs act. */
   if (type == 0xB0) {
-    /* 3) the pulsers set to this CC fire on the next tick, as OSC's /fez/pulse and TRIG do. A value of 0 is a button's
-          release and is ignored, so one press fires once. */
-    for (int i = 0; i < NUM_PULSERS; i++)
-      if (d->setup.pulse_cc[i] == d1 && d2 > 0) fez_pulse(s, i);
+    /* 3) the blocks set to this CC are triggered: they run on the next tick, as OSC's /fez/block does. A value of 0 is a
+          button's release and is ignored, so one press triggers once. A CC a pot is mapped to belongs to the pot: a knob
+          sends a stream of values, and would run the block on every one (the blocks' default CCs could clash with a pot
+          mapped before blocks had CCs). */
+    int pot_owns = 0;
+    for (int i = 0; i < NUM_POTS; i++) if (d->setup.pot[i].cc == d1) pot_owns = 1;
+    for (int i = 0; i < NUM_BLOCKS && !pot_owns; i++)
+      if (d->setup.block_cc[i] == d1 && d2 > 0) fez_trigger(s, 1 << i);
     /* 4) every pot mapped to this CC (two pots may share one) */
     for (int i = 0; i < NUM_POTS; i++) {
       if (d->setup.pot[i].cc != d1) continue;
@@ -156,10 +162,13 @@ void desk_midi_bytes(Desk *d, const unsigned char *b, int n) {
 /* ---------------------------------------------------------------- OSC
 
    OSC ("Open Sound Control") is a small binary format other programs send over UDP; osc.c hands over each packet. FEZ
-   understands two messages:
+   understands three messages:
      /fez/pot   N V    pot MPN (0..15) to V: a float -1..1 (the whole signed range), or an int -32767..32767
-     /fez/pulse N      fire pulser PN (0..3) on the next tick, as TRIG does. An optional second argument of 0 is ignored,
-                       so a button that sends 1 when pressed and 0 when let go fires once.
+     /fez/block N      trigger block N (0..15): it runs on the next tick, as a MIDI CC does
+     /fez/pulse N      fire pulser PN (0..3) on the next tick, as TRIG does: the blocks in its set run, and whatever it clocks
+                       (sequencer, grains, Turing machine) steps
+   For /fez/block and /fez/pulse an optional second argument of 0 is ignored, so a button that sends 1 when pressed and 0
+   when let go acts once.
    Each argument may be an int or a float (many OSC apps send only floats). Anything else is ignored.
 
    A message's layout: the address ("/fez/pot"), then the type tags (",if" = an int then a float), then the arguments, 4
@@ -209,7 +218,7 @@ void desk_osc_packet(Desk *d, const unsigned char *b, int n) {
   /* 5) what it asks for */
   /* The range check comes BEFORE the conversion to int: converting a float too big for an int (1e30) is undefined in C,
      and on x86 it gives a large negative number that would slip past "k < NUM_POTS". (!(x >= 0) also refuses NaN.) */
-  if (na < 1 || !(arg[0] >= 0) || arg[0] >= NUM_POTS) return;        /* NUM_POTS (16) is more than NUM_PULSERS, so it bounds both */
+  if (na < 1 || !(arg[0] >= 0) || arg[0] >= NUM_POTS) return;        /* NUM_POTS (16) is as many as NUM_BLOCKS and more than NUM_PULSERS, so it bounds all three */
   int k = (int)arg[0];
   if (!strcmp(addr, "/fez/pot") && na == 2 && k < NUM_POTS) {
     double v = arg[1];
@@ -218,7 +227,9 @@ void desk_osc_packet(Desk *d, const unsigned char *b, int n) {
       if (v > 1) v = 1;
       fez_set_pot(d->synth, k, fez_round(v * 32767));
     } else fez_set_pot(d->synth, k, (int)v);                         /* fez_set_pot keeps it in range */
-  } else if (!strcmp(addr, "/fez/pulse") && k < NUM_PULSERS && !(na == 2 && arg[1] == 0))
+  } else if (!strcmp(addr, "/fez/block") && k < NUM_BLOCKS && !(na == 2 && arg[1] == 0))
+    fez_trigger(d->synth, 1 << k);
+  else if (!strcmp(addr, "/fez/pulse") && k < NUM_PULSERS && !(na == 2 && arg[1] == 0))
     fez_pulse(d->synth, k);
 }
 
@@ -237,10 +248,10 @@ int desk_osc_encode(unsigned char out[OSC_MSG], int n, int value) {
 /* ---------------------------------------------------------------- the page
 
    The rows, top to bottom (Up/Down walks them in this order): the screen; the speed test; "default" and each audio device; "none" and
-   each MIDI input; the channel; the OSC port; the OSC output's host and port; the four pulsers; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
-enum { R_SCREEN, R_GLOW, R_SCALE, R_LAYOUT, R_BENCH, R_AUDIO, R_BUF, R_MIDI, R_CHAN, R_OSC, R_OUTHOST, R_OUTPORT, R_PULSE, R_POT };
+   each MIDI input; the channel; the OSC port; the OSC output's host and port; the sixteen blocks; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
+enum { R_SCREEN, R_GLOW, R_SCALE, R_LAYOUT, R_BENCH, R_AUDIO, R_BUF, R_MIDI, R_CHAN, R_OSC, R_OUTHOST, R_OUTPORT, R_BLOCK, R_POT };
 #define FIXED_TOP 5         /* the rows before the audio devices: theme, glow, text size, layout, speed test */
-static int row_count(const Desk *d) { return FIXED_TOP + (1 + d->n_audio) + 1 + (1 + d->n_midi) + 4 + NUM_PULSERS + NUM_POTS; }
+static int row_count(const Desk *d) { return FIXED_TOP + (1 + d->n_audio) + 1 + (1 + d->n_midi) + 4 + NUM_BLOCKS + NUM_POTS; }
 static int row_kind(const Desk *d, int r, int *index) {                       /* index: -1 for default / none, else the device or pot */
   if (r < FIXED_TOP) { *index = 0; return r; }                               /* R_SCREEN..R_BENCH are 0..4, in this order */
   r -= FIXED_TOP;
@@ -255,13 +266,13 @@ static int row_kind(const Desk *d, int r, int *index) {                       /*
   if (r == 2) { *index = 0; return R_OUTHOST; }
   if (r == 3) { *index = 0; return R_OUTPORT; }
   r -= 4;
-  if (r < NUM_PULSERS) { *index = r; return R_PULSE; }
-  *index = r - NUM_PULSERS; return R_POT;
+  if (r < NUM_BLOCKS) { *index = r; return R_BLOCK; }
+  *index = r - NUM_BLOCKS; return R_POT;
 }
 
 /* The page has four tabs. Each is one unbroken run of rows, so the tab is worked out from the row under the cursor and
    there is no separate tab state: GENERAL (theme, speed test, output, buffer), MIDI (input, channel), OSC (three rows),
-   MIDI MAP (pulsers and pots). Up/Down stay inside a tab; [ and ] (or Tab) move to the first row of the next. */
+   MIDI MAP (blocks and pots). Up/Down stay inside a tab; [ and ] (or Tab) move to the first row of the next. */
 enum { T_GENERAL, T_MIDI, T_OSC, T_MAP, TABS };
 static const char *const TAB_NAMES[TABS] = { "GENERAL", "MIDI", "OSC", "MIDI MAP" };
 static int tab_first(const Desk *d, int t) {
@@ -326,8 +337,8 @@ void desk_setup_key(Desk *d, int key, int mods) {
          (Ctrl+= / Ctrl+- and Ctrl+Tab still change them for the session without touching the saved choice). */
       else if (kind == R_SCALE) { d->setup.scale = fez_clamp(d->setup.scale + dir, 0, 4); desk_set_scale(d, d->setup.scale); saved(d, SETUP_SAVE); }
       else if (kind == R_LAYOUT) { d->setup.layout = (d->setup.layout + dir + DESK_LAYOUTS) % DESK_LAYOUTS; desk_set_layout(d, d->setup.layout); saved(d, SETUP_SAVE); }
-      else if (kind == R_PULSE) {                                              /* -1 is "off", below CC 0 */
-        d->setup.pulse_cc[idx] = fez_clamp(d->setup.pulse_cc[idx] + dir * big, -1, 127);
+      else if (kind == R_BLOCK) {                                              /* -1 is "off", below CC 0 */
+        d->setup.block_cc[idx] = fez_clamp(d->setup.block_cc[idx] + dir * big, -1, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
       }
       else if (kind == R_POT) {
@@ -341,8 +352,8 @@ void desk_setup_key(Desk *d, int key, int mods) {
       else if (kind == R_GLOW) { d->setup.glow = !d->setup.glow; saved(d, SETUP_SAVE); }
       else if (kind == R_AUDIO) { snprintf(d->setup.audio, SETUP_NAME, "%s", idx < 0 ? "" : d->audio_names[idx]); saved(d, SETUP_AUDIO); }
       else if (kind == R_MIDI) { snprintf(d->setup.midi, SETUP_NAME, "%s", idx < 0 ? "" : d->midi_names[idx]); saved(d, SETUP_MIDI); }
-      else if (kind == R_PULSE && d->setup_in.editing) {
-        d->setup.pulse_cc[idx] = fez_clamp(atoi(d->setup_in.buf), 0, 127);
+      else if (kind == R_BLOCK && d->setup_in.editing) {
+        d->setup.block_cc[idx] = fez_clamp(atoi(d->setup_in.buf), 0, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
       } else if (kind == R_POT && d->setup_in.editing) {
         d->setup.pot[idx].cc = fez_clamp(atoi(d->setup_in.buf), 0, 127);
@@ -364,7 +375,7 @@ void desk_setup_key(Desk *d, int key, int mods) {
 
 void desk_setup_text(Desk *d, int ch) {
   int idx, kind = row_kind(d, d->setup_row, &idx);
-  if ((kind == R_POT || kind == R_PULSE) && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 3);
+  if ((kind == R_POT || kind == R_BLOCK) && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 3);
   else if ((kind == R_OSC || kind == R_OUTPORT) && ch >= '0' && ch <= '9') entry_add(&d->setup_in, ch, 5);
   else if (kind == R_OUTHOST && ((ch >= '0' && ch <= '9') || ch == '.')) entry_add(&d->setup_in, ch, 15);
   else if (kind == R_POT && ch == ' ') { d->setup.pot[idx].mode = (d->setup.pot[idx].mode + 1) % CC_MODES; saved(d, SETUP_SAVE); }
@@ -500,18 +511,18 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
     view_text(v, 0, row, buf, sel ? COL_AMB : COL_FG);
     row++;
   } else {
-    /* the pulsers (the CC that fires each one) and the pots; side by side when the window is wide enough */
+    /* the blocks (the CC that triggers each one) and the pots; side by side when the window is wide enough */
     int col = 0, prow = row;
-    view_text(v, col, prow++, "PULSERS", COL_MAG);
-    for (int i = 0; i < NUM_PULSERS; i++, r++, prow++) {
+    view_text(v, col, prow++, "BLOCKS", COL_MAG);
+    for (int i = 0; i < NUM_BLOCKS; i++, r++, prow++) {
       sel = r == d->setup_row;
       if (sel) hilite(v, col, prow);
-      snprintf(buf, sizeof buf, "P%d", i);
+      snprintf(buf, sizeof buf, "B%X", i);                                    /* the editor's name for the block */
       view_text(v, col, prow, buf, sel ? COL_AMB : COL_CYN);
       if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
-      else if (d->setup.pulse_cc[i] < 0) snprintf(buf, sizeof buf, "off");
-      else snprintf(buf, sizeof buf, "CC %d", d->setup.pulse_cc[i]);
-      view_text_right(v, col + 5, 6, prow, buf, d->setup.pulse_cc[i] < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
+      else if (d->setup.block_cc[i] < 0) snprintf(buf, sizeof buf, "off");
+      else snprintf(buf, sizeof buf, "CC %d", d->setup.block_cc[i]);
+      view_text_right(v, col + 5, 6, prow, buf, d->setup.block_cc[i] < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
     }
     prow++;
     if (wide) { col = COLW + 2; prow = row; }                                  /* else the pots go underneath */

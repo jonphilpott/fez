@@ -17,11 +17,12 @@
    The file is `return { ... }`, loadable with dofile. Lists are 1-based Lua arrays; things FEZ numbers itself (pulsers 0..3,
    blocks 0..15, grain voices 0..7) are keyed by FEZ's own number, so `blocks[0xA]` is block A. Times are seconds.
 
-     format        1
+     format        2  (2: pulsers carry their blocks, blocks their sources, ca its blocks, in place of the pulser masks)
      name, hash    the patch's name; an 8-digit hex hash (FNV-1a) of its patch-file text, the same for the same patch
      seed, sample_rate, tick_ms, seconds
-     pulsers[p]    { on = 0|1, rate = pulses per minute }
-     blocks[b]     { count = slots used (of 128), mask = pulsers that run it (bit p), runs = runs during this dump,
+     pulsers[p]    { on = 0|1, rate = pulses per minute, blocks = the blocks it triggers (bit n = block n) }
+     blocks[b]     { count = slots used (of 128), sources = what triggers it (bit i = row i of TRIG_SOURCE_TABLE in
+                     core/tables.c: P0 P1 P2 P3 CA LZ KB PAD0 PAD1 PAD2 PAD3), runs = runs during this dump,
                      halted = 0|1, fault = bits, slots = { ... }, labels = { [n] = index in slots of the slot after "n L" } }
                    a slot is a number, or the name of an operation as a string ("JMP", "DUP", ...). A jump's label number is
                    the slot just before the jump (JMP, JZ, JNZ); a SKIP steps over the one slot after it.
@@ -33,7 +34,7 @@
      series_hz     10
      series        { { src = "LZX", dst = "CUTOFF", w = weight, v = { ... } }, ... }   one per route, -1..1, series_hz a second
      amp           { ... }                  how loud the output is, 0..1, series_hz a second
-     devices.ca    { rule, tap, trig, t = { ... }, rows = { ... } }   rows[i] is generation i's 16 cells as an integer (bit n = cell n)
+     devices.ca    { rule, tap, blocks, t = { ... }, rows = { ... } }   rows[i] is generation i's 16 cells as an integer (bit n = cell n)
      devices.tm    { len, t = { ... }, rows = { ... } }               the Turing machine's low `len` bits after each step
      devices.lz    { every_ms, x = { ... }, y = { ... }, z = { ... } }
      snapshots[i]  { t, scope = { l = { ... }, r = { ... } },
@@ -248,17 +249,17 @@ int main(int argc, char **argv) {
   /* 2. write it */
   FILE *f = strcmp(outpath, "-") == 0 ? stdout : fopen(outpath, "w");
   if (!f) { perror(outpath); return 1; }
-  fprintf(f, "-- FEZ state dump from tools/dump.c; format in its header comment\nreturn {\n  format = 1, name = ");
+  fprintf(f, "-- FEZ state dump from tools/dump.c; format in its header comment\nreturn {\n  format = 2, name = ");
   put_str(f, info.name);
   fprintf(f, ", hash = \"%08x\", seed = %d, sample_rate = %d, tick_ms = 5, seconds = %g,\n", hash, SEED, FEZ_SAMPLE_RATE, seconds);
 
   fprintf(f, "  pulsers = {");
-  for (int p = 0; p < NUM_PULSERS; p++) fprintf(f, "%s[%d] = { on = %d, rate = %d }", p ? ", " : " ", p, synth.pulsers[p].on, synth.mem[REG_PRATE0 + p]);
+  for (int p = 0; p < NUM_PULSERS; p++) fprintf(f, "%s[%d] = { on = %d, rate = %d, blocks = %d }", p ? ", " : " ", p, synth.pulsers[p].on, synth.mem[REG_PRATE0 + p], synth.mem[REG_PBLK0 + p] & 0xffff);
   fprintf(f, " },\n  blocks = {\n");
   for (int b = 0; b < NUM_BLOCKS; b++) {
     const Block *k = &synth.vm.blocks[b];
     if (!k->c.count) continue;
-    fprintf(f, "    [%d] = { count = %d, mask = %d, runs = %d, halted = %d, fault = %u, slots = {", b, k->c.count, synth.mem[REG_BP0 + b], runs_total[b], k->halted, k->fault);
+    fprintf(f, "    [%d] = { count = %d, sources = %d, runs = %d, halted = %d, fault = %u, slots = {", b, k->c.count, fez_block_sources(&synth, b), runs_total[b], k->halted, k->fault);
     for (int i = 0; i < k->c.count; i++) {
       if (i) fputc(',', f);
       if (k->c.slots[i].is_op) put_str(f, OP_NAMES[k->c.slots[i].value]); else fprintf(f, "%d", k->c.slots[i].value);
@@ -286,7 +287,7 @@ int main(int argc, char **argv) {
   }
   fprintf(f, "  },\n  amp = "); put_floats(f, series + (size_t)nroutes * (size_t)nseries, ns, "%.3f");
 
-  fprintf(f, ",\n  devices = {\n    ca = { rule = %d, tap = %d, trig = %d,\n      t = ", synth.ca.rule, synth.ca.tap, synth.ca.trig);
+  fprintf(f, ",\n  devices = {\n    ca = { rule = %d, tap = %d, blocks = %d,\n      t = ", synth.ca.rule, synth.ca.tap, synth.mem[REG_CABLK] & 0xffff);
   put_times(f, ca_t, nca); fprintf(f, ",\n      rows = "); put_ints(f, ca_row, nca);
   int tmlen = fez_clamp(synth.mem[REG_TMLEN], 1, 16);
   fprintf(f, " },\n    tm = { len = %d,\n      t = ", tmlen);

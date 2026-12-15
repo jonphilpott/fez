@@ -12,7 +12,7 @@
 
 <p>A patch is a plain text file, named after the patch with the ending <code>.fez</code>. You can read it, edit it in any text editor, keep it in version control or mail it to a friend. Here is its shape, with comments added:</p>
 
-<pre>FEZ PATCH 7                 the format version
+<pre>FEZ PATCH 8                 the format version
 name Deep Loop
 desc Frippertronics at ambient speed...
 listen Soft notes that return minutes later
@@ -22,8 +22,9 @@ grains 120                  looping grain voices that were playing (bit n is voi
 reg CUTOFF 12000            a register, by name (only if not default)
 reg DLYFB 29000
 route ENV CUTOFF 6000       source, destination, weight
-ca 30 10836 0 4             automaton: rule, row, tap, trigger
-lz 8000 15300 4             Lorenz: rate, rho, trigger
+reg PBLK0 1                 the blocks pulser 0 triggers (a set: bit n is block n)
+ca 30 10836 0               automaton: rule, row, tap
+lz 8000 15300               Lorenz: rate, rho
 block 0                     its code; lines start "> "
 > 3 RND 0 =  1 JZ
 > ...</pre>
@@ -39,7 +40,7 @@ block 0                     its code; lines start "> "
 <ol>
   <li>Make one note you like with the CTRL tab: pitch, wave, filter, envelope.</li>
   <li>Write a block that plays it, and apply and run it with <b>Ctrl+R</b>.</li>
-  <li>Wire the block to a pulser: <b>Ctrl+1</b> in the editor, and switch the pulser on and set its rate on the PULSERS tab.</li>
+  <li>Let a pulser trigger the block: <b>Ctrl+B</b> in the editor and tick P0, then switch the pulser on and set its rate on the PULSERS tab.</li>
   <li>Add one thing that changes over time: a matrix route from the LFO or the envelope.</li>
   <li>Add space: the delay and the spring.</li>
   <li>Save it with <b>Ctrl+S</b>.</li>
@@ -51,7 +52,7 @@ block 0                     its code; lines start "> "
 
 <p>Here is the patch from <a href="#tutorial">A first patch</a>, as <b>Ctrl+S</b> writes it. The <code>PITCH</code> line holds whichever note was playing when you saved. Copy it into a file named <code>first.fez</code> in <code>~/FEZ/patches/</code> and it appears under MY PATCHES, or open it with <code>fez first.fez</code>.</p>
 
-<pre>FEZ PATCH 7
+<pre>FEZ PATCH 8
 name First Patch
 desc The patch from the tutorial
 listen Notes from C major pentatonic, two a second, with a filter sweep and an echo
@@ -68,10 +69,10 @@ reg CXBLEND 24576
 reg DLYTIME 1622
 reg DLYFB 16000
 reg DLYMIX 12000
-reg BP1 1
+reg PBLK0 2
 route LFO CUTOFF 8000
-ca 30 10836 0 4
-lz 8000 15291 4
+ca 30 10836 0
+lz 8000 15291
 block 0
 &gt; C3 PITCH !          \ the note: the C below middle C
 &gt; .75 CXBLEND !       \ three quarters triangle wave, one quarter sine

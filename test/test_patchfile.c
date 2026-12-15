@@ -19,8 +19,8 @@ static int same_setup(const FezSynth *a, const FezSynth *b) {
     if (a->pulsers[i].on != b->pulsers[i].on || a->mem[REG_PRATE0 + i] != b->mem[REG_PRATE0 + i]) return 0;
   if (a->tm.bits != b->tm.bits) return 0;
   if (a->master_level != b->master_level) return 0;
-  if (a->ca.rule != b->ca.rule || a->ca.row != b->ca.row || a->ca.tap != b->ca.tap || a->ca.trig != b->ca.trig) return 0;
-  if (a->mem[REG_LZRATE] != b->mem[REG_LZRATE] || a->lz.rho != b->lz.rho || a->lz.trig != b->lz.trig) return 0;
+  if (a->ca.rule != b->ca.rule || a->ca.row != b->ca.row || a->ca.tap != b->ca.tap) return 0;
+  if (a->mem[REG_LZRATE] != b->mem[REG_LZRATE] || a->lz.rho != b->lz.rho) return 0;   /* (the trigger sets are registers: the memcmp above) */
   for (int i = 0; i < NUM_BLOCKS; i++)
     if (strcmp(a->vm.blocks[i].src, b->vm.blocks[i].src)) return 0;
   return 1;
@@ -57,20 +57,21 @@ void test_patchfile(void) {
   /* the keyboard's settings are saved by name; its live state (KBNOTE, KBGATE) is not */
   {
     fez_init(&orig, 7); fez_load_blank(&orig);
-    fez_reg_write(&orig, REG_KBOCT, 5); fez_reg_write(&orig, REG_KBPUL, 3); fez_note_on(&orig, 61);
+    fez_reg_write(&orig, REG_KBOCT, 5); fez_reg_write(&orig, REG_KBBLK, 3); fez_note_on(&orig, 61);
     snprintf(info.name, sizeof info.name, "keys"); info.desc[0] = info.listen[0] = '\0';
     int n1 = patchfile_write(&orig, &info, text1, sizeof text1);
-    CHECK(n1 > 0 && strstr(text1, "reg KBOCT 5") && strstr(text1, "reg KBPUL 3"), "keyboard octave and pulsers are written by name");
+    CHECK(n1 > 0 && strstr(text1, "reg KBOCT 5") && strstr(text1, "reg KBBLK 3"), "keyboard octave and blocks are written by name");
     CHECK(!strstr(text1, "KBNOTE") && !strstr(text1, "KBGATE"), "the keyboard's live note and gate are not written");
     fez_init(&copy, 7);
-    CHECK(patchfile_read(&copy, text1, &back, err, sizeof err) == 0 && copy.mem[REG_KBOCT] == 5 && copy.mem[REG_KBPUL] == 3 && copy.mem[REG_KBGATE] == 0, "and read back, with no key held");
+    CHECK(patchfile_read(&copy, text1, &back, err, sizeof err) == 0 && copy.mem[REG_KBOCT] == 5 && copy.mem[REG_KBBLK] == 3 && copy.mem[REG_KBGATE] == 0, "and read back, with no key held");
   }
 
   /* the blank patch starts the devices from their standard settings */
   fez_load_blank(&copy);
   CHECK(lz_rho(copy.lz.rho) > 27.999 && lz_rho(copy.lz.rho) < 28.001, "blank Lorenz: rho is 28");
-  CHECK(copy.mem[REG_LZRATE] == 8000 && copy.lz.trig == 4 && copy.lz.x == 1 && copy.lz.y == 1 && copy.lz.z == 1, "blank Lorenz: default speed, no pulser, start at (1, 1, 1)");
-  CHECK(copy.ca.rule == 30 && copy.ca.row == 0x2a54 && copy.ca.trig == 4, "blank automaton: rule 30, the usual seed, no pulser");
+  CHECK(copy.mem[REG_LZRATE] == 8000 && copy.mem[REG_LZBLK] == 0 && copy.lz.x == 1 && copy.lz.y == 1 && copy.lz.z == 1, "blank Lorenz: default speed, no blocks, start at (1, 1, 1)");
+  CHECK(copy.ca.rule == 30 && copy.ca.row == 0x2a54 && copy.mem[REG_CABLK] == 0, "blank automaton: rule 30, the usual seed, no blocks");
+  CHECK(copy.mem[REG_PADBLK0] == 1 && copy.mem[REG_PADBLK3] == 8 && copy.mem[REG_PBLK0] == 0, "blank patch: pad n triggers block n, the pulsers nothing");
   CHECK(copy.nroutes == 0 && !copy.pulsers[0].on, "blank patch has no routes and no running pulsers");
 
   /* damaged and foreign files */
@@ -122,6 +123,23 @@ void test_patchfile(void) {
   CHECK(!strcmp(copy.vm.blocks[0].src, "8 RND 17 SCALE C3 + PITCH !\n3 16 scale  S0 @ 5 SCALE"), "version 6: the number before SCALE is renumbered");
   patchfile_read(&copy, "FEZ PATCH 7\nreg QSCALE 4\nblock 0\n> 4 SCALE\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_QSCALE] == 4 && !strcmp(copy.vm.blocks[0].src, "4 SCALE"), "version 7: scales as written");
+  /* Version 8 turned the routing round: each block's pulser mask (BPn) became each source's set of blocks, and the
+     automaton, the attractor, the keyboard and the pads trigger the blocks of the pulsers they fired. Here pulser 0 ran
+     blocks 1 and 15, pulser 1 ran block 1, pulser 2 nothing; the automaton fired pulser 1, the attractor pulser 0, the keys
+     pulsers 0 and 1. */
+  patchfile_read(&copy, "FEZ PATCH 7\nreg BP1 3\nreg BP15 1\nreg KBPUL 3\nca 30 5 3 1\nlz 8000 15291 0\n"
+                        "block 0\n> 1 CATRIG !  2 lzTrig !\n> 3 KBPUL ! CATRIG @ 0 KBPUL !\n", &back, err, sizeof err);
+  CHECK((copy.mem[REG_PBLK0] & 0xffff) == 0x8002 && copy.mem[REG_PBLK1] == 0x0002 && copy.mem[REG_PBLK2] == 0, "version 7: each pulser's set holds the blocks that ran on it");
+  CHECK(copy.mem[REG_CABLK] == 0x0002 && (copy.mem[REG_LZBLK] & 0xffff) == 0x8002 && (copy.mem[REG_KBBLK] & 0xffff) == 0x8002, "version 7: the devices and the keys trigger their pulsers' blocks");
+  CHECK((copy.mem[REG_PADBLK0] & 0xffff) == 0x8002 && copy.mem[REG_PADBLK1] == 0x0002 && copy.mem[REG_PADBLK3] == 0, "version 7: pad n triggers what pulser n ran");
+  CHECK(!strcmp(copy.vm.blocks[0].src, "2 CABLK !  0 LZBLK !\n32766 NEG KBBLK ! CATRIG @ 0 KBBLK !"), "version 7: numbers written to CATRIG, LZTRIG and KBPUL in code become sets");
+  CHECK(!copy.vm.blocks[0].c.ok, "version 7: other uses of an old name are left as they were, so the editor shows the error");
+  patchfile_read(&copy, "FEZ PATCH 7\nreg BP15 1\nblock 0\n> 0 CATRIG !\n", &back, err, sizeof err);
+  CHECK(!strcmp(copy.vm.blocks[0].src, "32767 NEG 1 - CABLK !") && copy.vm.blocks[0].c.ok, "version 7: a set of block 15 alone is written as -32768");
+  vm_run_block(&copy.vm, 0);
+  CHECK((copy.mem[REG_CABLK] & 0xffff) == 0x8000 && !copy.vm.blocks[0].halted, "and running it sets exactly block 15");
+  patchfile_read(&copy, "FEZ PATCH 8\nreg CABLK 5\nca 30 5 3\nlz 8000 15291\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_CABLK] == 5 && copy.ca.tap == 3 && copy.lz.rho == 15291, "version 8: sets as written, and the ca and lz lines without a pulser");
   /* FMRATE (gone in version 3): older files keep the mod oscillator's frequency, as MDPITCH */
   int bad0 = patchfile_read(&copy, "FEZ PATCH 1\nreg FMRATE 21300\n", &back, err, sizeof err);
   CHECK(bad0 == 0 && abs(copy.mem[REG_MDPITCH] - 11512) <= 2, "version 1: FMRATE 21300 (109.8 Hz) becomes MDPITCH just under A2, quietly");
@@ -162,8 +180,8 @@ void test_patchfile(void) {
   patchfile_read(&copy, "FEZ PATCH 1\nreg BUFMS 0\nreg ATK 5\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_BUFMS] == 50, "a file's BUFMS 0 is raised to the smallest length, as a block's write would be");
   CHECK(patchfile_read(&copy, "FEZ PATCH 1\nreg KBGATE 1\n", &back, err, sizeof err) == 1 && copy.mem[REG_KBGATE] == 0, "a read-only register in a file is refused");
-  patchfile_read(&copy, "FEZ PATCH 1\nca 30 5 3 -1\nlz 8000 15291 -1\n", &back, err, sizeof err);
-  CHECK(copy.ca.trig == 0 && copy.lz.trig == 0, "device trig numbers from a file are kept in range");
+  patchfile_read(&copy, "FEZ PATCH 7\nreg BP2 1\nca 30 5 3 -1\nlz 8000 15291 9\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_CABLK] == 4 && copy.mem[REG_LZBLK] == 0, "an old file's pulser numbers are kept in range (-1 is pulser 0, 9 none) before they become blocks");
 
   /* a very long line is cut short, not written past the end of a buffer */
   { static char longtext[3000];

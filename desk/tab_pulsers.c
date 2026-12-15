@@ -1,10 +1,10 @@
-/* The PULSERS tab: the four clocks, what each one runs, and how fast.
+/* The PULSERS tab: the four clocks, which blocks each one triggers, and how fast.
 
-   A pulser is a timer. Each time it fires it runs every block that has its bit set, and it can also clock the
-   sequencer (SEQ) or start a grain (GRN). Each pulser is a card of three rows:
+   A pulser is a timer and a trigger source. Each time it fires it triggers the blocks in its set (the register PBLKn),
+   and it can also clock the sequencer (SEQ) or start a grain (GRN). Each pulser is a card of three rows:
 
      P0 [ON ] [=====-----] 120 BPM  [SEQ] [GRN]   <- controls (the dot lights when it fires)
-     blocks 0 1 2 3 4 5 6 7 8 9 A B C D E F       <- the blocks it runs (lit = runs)
+     blocks 0 1 2 3 4 5 6 7 8 9 A B C D E F       <- the blocks it triggers (lit = in its set)
      running  every 0.50 s                         <- a summary
 
    A cursor sits on one cell. Up/Down step through the rows as drawn (controls, blocks, next pulser's controls, ...),
@@ -36,7 +36,7 @@ static void cell_help(char *buf, size_t size, int p, int field) {
   else if (field == F_RATE) snprintf(buf, size, "Pulses per minute, %d to %d", RATE_MIN, RATE_MAX);
   else if (field == F_SEQ)  snprintf(buf, size, "P%d steps the sequencer", p);
   else if (field == F_GRN)  snprintf(buf, size, "P%d starts a grain from the buffer", p);
-  else                      snprintf(buf, size, "P%d runs block %X each time it fires", p, field - F_BLOCK0);
+  else                      snprintf(buf, size, "P%d triggers block %X each time it fires", p, field - F_BLOCK0);
 }
 
 /* One row of the tab as a View of its own, `h` pixels tall at pixel `y`, so a row can be taller than a text row. */
@@ -106,10 +106,10 @@ void tab_pulsers_draw(Desk *d, View *v) {
     view_cell(&boxes0, 29, 0, 4, "SEQ", sq ? COL_GRN : COL_DIM, cur_field == F_SEQ ? COL_AMBD : COL_PNL, cur_field == F_SEQ);
     view_cell(&boxes0, 34, 0, 4, "GRN", gr ? COL_GRN : COL_DIM, cur_field == F_GRN ? COL_AMBD : COL_PNL, cur_field == F_GRN);
 
-    /* 3) blocks row: lit cells are the blocks this pulser runs */
+    /* 3) blocks row: lit cells are the blocks this pulser triggers */
     view_text(&text1, 0, 0, "blocks", COL_DIM);
     for (int b = 0; b < NUM_BLOCKS; b++) {
-      int runs = (s->mem[REG_BP0 + b] >> p) & 1, here = cur_field == F_BLOCK0 + b;
+      int runs = (s->mem[REG_PBLK0 + p] >> b) & 1, here = cur_field == F_BLOCK0 + b;
       char lab[2] = { "0123456789ABCDEF"[b], '\0' };
       view_cell(&boxes1, 7 + b * 2, 0, 2, lab, runs ? COL_BG : COL_DIM, runs ? COL_MAG : (here ? COL_AMBD : COL_PNL), here);
     }
@@ -131,7 +131,7 @@ static void toggle_field(Desk *d) {
   if (f == F_ON || f == F_RATE) s->pulsers[p].on = !s->pulsers[p].on;
   else if (f == F_SEQ) s->mem[REG_SQPUL] ^= (int16_t)(1 << p);
   else if (f == F_GRN) s->mem[REG_GRPUL] ^= (int16_t)(1 << p);
-  else s->mem[REG_BP0 + f - F_BLOCK0] ^= (int16_t)(1 << p);
+  else s->mem[REG_PBLK0 + p] = (int16_t)fez_i16(s->mem[REG_PBLK0 + p] ^ (1 << (f - F_BLOCK0)));   /* block 15 is the sign bit: fez_i16 keeps it */
 }
 
 static void step_rate(Desk *d, int dir, int coarse) {

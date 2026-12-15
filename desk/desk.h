@@ -101,10 +101,10 @@ typedef struct {
   char midi[SETUP_NAME];                     /* the MIDI input's name; "" = none */
   int chan;                                  /* the MIDI channel listened to: 0 = every channel, or 1..16 */
   struct { int cc, mode; } pot[NUM_POTS];    /* cc -1 = no CC moves this pot */
-  int pulse_cc[NUM_PULSERS];                  /* the CC that fires each pulser (any value above 0); -1 = none. Defaults 20..23 */
+  int block_cc[NUM_BLOCKS];                   /* the CC that triggers each block (any value above 0); -1 = none. Defaults: BLOCK_CC in setup.c */
   int pad_swap;                              /* the handheld UI: swap a gamepad's A with B and X with Y (1, the default: the Brick
                                                 needs it; 0 for an Xbox-style pad). A checkbox in the handheld's Menu. */
-  int switch_p3;                             /* 1: the handheld's slide switch sets pot MP4 and each flip fires pulser P3; 0 (the default): a flip
+  int switch_p3;                             /* 1: the handheld's slide switch sets pot MP4 and each flip presses pad 3; 0 (the default): a flip
                                                 does nothing in FEZ. A checkbox in the handheld's Menu. */
   int glow;                                  /* 1 = phosphor glow: trails and a soft halo (gfx_phosphor), by CPU, so off by default */
   int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */
@@ -178,7 +178,7 @@ typedef struct Desk {
   volatile int muted;            /* global mute (Shift+Esc): the app fades the output to silence; the synth keeps running. Read by the audio thread, hence volatile. */
   unsigned char pul_was[NUM_PULSERS];   /* each pulser's own on/off, kept while "all off" is in force */
   char loaded_name[PATCH_NAME_MAX]; int loaded_user;   /* the patch last loaded or saved, and whether it is a user patch (not an example) */
-  unsigned char pulse_held;       /* KEYS tab: bit n is set while the key for pulser Pn is down (so a held key fires once, not at the key repeat rate) */
+  unsigned char pad_held;         /* KEYS and PLAY: bit n is set while the key for pad n is down (so a held key presses once, not at the key repeat rate) */
   PlayKeys keys;                  /* the keyboard device's computer keys (core/play.h), named by their lower-case ASCII code */
   PlayStick stick;                /* the STICKS tab's left stick and D-pad (core/play.h) */
   int play_bank;                  /* the PLAY tab: 0, its sliders are MP0..7; 1, MP8..15 */
@@ -252,6 +252,7 @@ typedef struct Desk {
     Entry in;                                /* a weight being typed */
   } mtx;
   struct { int row, field, keep[2]; Entry in; int adjusting; } pul;   /* PULSERS: the cell under the cursor, and a rate being typed */
+  struct { int mode, target, sel; } tp;      /* the trigger pop-up (trigpick.c): TP_CLOSED, TP_SOURCE (target: a set's register) or TP_BLOCK (target: a block); sel: the cell under the cursor */
 
   /* the system clipboard, supplied by the platform layer (may be NULL) */
   void (*setup_scan)(struct Desk *d);               /* the platform layer lists the audio and MIDI devices (NULL: none, e.g. tests) */
@@ -306,6 +307,20 @@ void tab_patches_tap(Desk *d, int x, int y);   /* pick a list or a patch; the pi
 void tab_seq_tap(Desk *d, int x, int y);       /* pick a step; on ON switch it; on the bar start a drag of its note */
 void tab_matrix_tap(Desk *d, int x, int y);    /* pick a route and cell (again: open its list), drag a weight; in a list, pick (again: choose) */
 void desk_say(Desk *d, const char *msg);
+/* The trigger pop-up (trigpick.c): choose which blocks a trigger source triggers. While it is open, desk_key and desk_text
+   send everything to it. The tablet draws its cells on the deck (touch.c), and a finger on the screen closes it. */
+enum { TP_CLOSED, TP_SOURCE, TP_BLOCK };
+void trigpick_open_source(Desk *d, int addr);   /* one source (addr: PBLK0, CABLK, KBBLK, PADBLK0 ...): a cell per block */
+void trigpick_open_block(Desk *d, int block);   /* one block: a cell per source that could trigger it */
+void trigpick_close(Desk *d);
+void trigpick_key(Desk *d, int key, int mods);
+void trigpick_text(Desk *d, int ch);
+void trigpick_draw(Desk *d);                    /* on top of the screen; nothing when closed, or on the tablet */
+const char *trigpick_hint(const Desk *d);       /* the status bar's hint while it is open */
+int  trigpick_cells(const Desk *d);             /* the cells, for the tablet's deck: how many (0 when closed), */
+const char *trigpick_cell_name(const Desk *d, int i);   /* each one's name ("B3", or "CA"), */
+int  trigpick_cell_on(const Desk *d, int i);    /* whether it is ticked, */
+void trigpick_toggle(Desk *d, int i);           /* and a finger on it: select it and tick or untick it */
 void desk_bench_ask(Desk *d);                           /* start the speed test (main.c runs it a frame later, so the message shows first) */
 const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (only once it has run) */
 void desk_fire_gate(Desk *d);
@@ -346,9 +361,10 @@ void tab_devices_draw(Desk *d, View *v);  void tab_devices_key(Desk *d, int key,
 void tab_devices_stick(Desk *d, int x, int y);   /* the STICKS tab: the left stick moved (x right, y up, -32767..32767) */
 void tab_devices_stick_release(Desk *d);         /* let go of the stick's note and LPG (leaving the tab) */
 extern const char KB_KEYS_LOW[13], KB_KEYS_HIGH[13];   /* the keyboard device's two rows of keys, in semitone order */
-extern const char KB_KEYS_PULSE[4];   /* the KEYS tab's pulser keys, P0..P3: k l ; ' (by position, like the piano keys) */
-int  desk_note_key(Desk *d, int ch, int down);   /* a physical key (lower-case US letter or digit) went down or up: 1 if the keyboard device took it */
-int  desk_pot_key(Desk *d, int ch, int mods);    /* the PLAY tab: a physical key went down (mods may hold MOD_REPEAT): 1 if it moved a pot or the bank */
+extern const char KB_KEYS_PAD[4];     /* the KEYS tab's pad keys, pads 0..3: k l ; ' (by position, like the piano keys); Shift+key opens the pad's pop-up */
+extern const char PLAY_BLOCK_KEYS[NUM_BLOCKS + 1];   /* the PLAY tab's block keys: a s d f g h j k trigger blocks 0..7, z x c v b n m , blocks 8..15 */
+int  desk_note_key(Desk *d, int ch, int down, int mods);   /* a physical key (lower-case US letter or digit) went down or up: 1 if the keyboard device or a pad took it (Shift on a pad key opens its pop-up) */
+int  desk_pot_key(Desk *d, int ch, int mods);    /* the PLAY tab: a physical key went down (mods may hold MOD_REPEAT): 1 if it moved a pot or triggered a block */
 void desk_all_notes_off(Desk *d);            /* let go of every key (also when the window loses focus) */
 void devices_watch(Desk *d);                 /* once per frame: record what the devices are doing, for their pictures */
 void tab_buffer_draw(Desk *d, View *v);   void tab_buffer_key(Desk *d, int key, int mods);   void tab_buffer_text(Desk *d, int ch);
@@ -381,11 +397,12 @@ void tab_play_draw(Desk *d, View *v);     void tab_play_key(Desk *d, int key, in
 /* A pot's slider, as the PLAY tab and the tablet's deck draw it: value 0..32767 (below 0 shows as 0), ink its colour, lit
    an amber frame (under a finger, or just moved by a key), label one line under the travel at text size scale. */
 void desk_draw_slider(Canvas *cv, int x, int y, int w, int h, int value, int ink, int lit, const char *label, int scale);
-double pulse_light(const FezSynth *s, int p);   /* how lit pulser p's pad is: 1 as it fires, fading to 0 over 200 ms */
+double pad_light(const FezSynth *s, int n);     /* how lit pad n is: 1 as a block in its set runs, fading to 0 over 200 ms */
+void desk_pad_label(const FezSynth *s, int n, char *out, size_t cap);   /* pad n's label: "B3", "B3+" (more blocks) or "--" */
 void desk_hand_size(int screen_w, int screen_h, int *w, int *h, int *scale);   /* the handheld's picture for a screen: see desk.c */
 int  desk_tab_shown(const Desk *d, int tab);   /* this machine has the tab: KEYS needs a keyboard, STICKS a gamepad (the handheld, or d->gamepads) */
 void desk_gamepad_axis(Desk *d, int axis, int raw);   /* a stick moved (SDL axis 0..3, raw -32768..32767): pots MP0..MP3, or the STICKS tab's melody */
-void desk_gamepad_button(Desk *d, int button);        /* a gamepad's A B X Y (0..3) on the desktop: pulsers P0..P3 on the STICKS tab */
+void desk_gamepad_button(Desk *d, int button);        /* a gamepad's A B X Y (0..3) on the desktop: pads 0..3 on the STICKS tab */
 void desk_gamepad_dpad(Desk *d, int bit, int down);   /* a D-pad direction (1 up, 2 right, 4 down, 8 left) on the STICKS tab: plays like the stick */
 
 #endif

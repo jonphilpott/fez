@@ -26,9 +26,9 @@ static const TabDef TABS[TAB_COUNT] = {
   { "PULSERS", tab_pulsers_draw, tab_pulsers_key, tab_pulsers_text, "Left/Right cell  Space toggle  Enter on BPM: adjust  type BPM, Enter  F fire" },
   { "SEQ",     tab_seq_draw,     tab_seq_key,     tab_seq_text,     "Up/Down step  Left/Right value (Shift: snap to note)  Space on/off  type a note" },
   { "MATRIX",  tab_matrix_draw,  tab_matrix_key,  tab_matrix_text,  "Left/Right cell  Enter pick/adjust  type a weight  Backspace delete route" },
-  { "KEYS",    tab_keys_draw,    tab_keys_key,    tab_keys_text,    "Z S X D C V... and Q 2 W 3 E... play  Space all off  Up/Down Left/Right settings" },
-  { "PLAY",    tab_play_draw,    tab_play_key,    tab_play_text,    "1-8 raise  Q-I lower (hold: faster, Shift: coarse, twice: all the way)  B bank  K L ; ' fire P0-P3" },
-  { "STICKS",  tab_sticks_draw,  tab_sticks_key,  tab_sticks_text,  "left stick plays  A B X Y fire P0 to P3" },
+  { "KEYS",    tab_keys_draw,    tab_keys_key,    tab_keys_text,    "Z S X D C V... and Q 2 W 3 E... play  K L ; ' pads (Shift: their blocks)  Space all off  Up/Down Left/Right settings" },
+  { "PLAY",    tab_play_draw,    tab_play_key,    tab_play_text,    "1-8 raise  Q-I lower (hold: faster, Shift: coarse, twice: all the way)  A-K Z-, trigger blocks  Space bank" },
+  { "STICKS",  tab_sticks_draw,  tab_sticks_key,  tab_sticks_text,  "left stick plays  A B X Y press the pads" },
   { "SCOPE",   tab_scope_draw,   tab_scope_key,   tab_scope_text,   "the output waveform, and the registers that changed lately" },
 };
 
@@ -270,6 +270,7 @@ int desk_tab_shown(const Desk *d, int t) {
    a finger finds is what it saw. */
 int desk_tap(Desk *d, int x, int y) {
   d->drag.w = 0;                                               /* a new finger: no drag until a CTRL bar starts one */
+  if (d->tp.mode != TP_CLOSED) { trigpick_close(d); return -1; }   /* the trigger pop-up's boxes are on the deck: a finger on the screen closes it */
   if (y >= d->bar.y && y < d->bar.y + d->bar.h)
     for (int i = 0; i < d->bar.n; i++) if (x >= d->bar.x0[i] && x < d->bar.x1[i]) return d->bar.tab[i];
   switch (d->layouts[d->layout].tab[d->focus]) {
@@ -373,7 +374,7 @@ static void draw_status(Desk *d) {
   if (d->synth->audio.nan_count != d->nan_seen) { d->nan_seen = d->synth->audio.nan_count; d->nan_until = d->now_ms + 3000; }
   int nan = d->nan_until > d->now_ms;
   int flags_w = (nan && d->clip ? 2 : 1) * (clip_w + 4);                    /* room for CLIP; for NAN too only while both show (the handheld is narrow) */
-  const char *text = d->msg_until > d->now_ms ? d->msg : d->setup_open ? (desk_buttons(d) ? "A use  X mode  NEXT/PREV tab  B close" : "Up/Down pick  Enter use device  Left/Right or type CC  Space mode  F2 close")
+  const char *text = d->msg_until > d->now_ms ? d->msg : d->tp.mode != TP_CLOSED ? trigpick_hint(d) : d->setup_open ? (desk_buttons(d) ? "A use  X mode  NEXT/PREV tab  B close" : "Up/Down pick  Enter use device  Left/Right or type CC  Space mode  F2 close")
                    : d->hint_override ? d->hint_override : TABS[d->layouts[d->layout].tab[d->focus]].hint;
 
   /* The head: layout, patch name, pulsers. The tab's key hints matter more (they are the only reminder of a tab's letter
@@ -477,6 +478,7 @@ void desk_draw(Desk *d) {
   if (d->help) desk_help_draw(d);                         /* F1: the help page covers the tiles */
   else if (d->setup_open) desk_setup_draw(d);             /* F2: so does the setup page */
   draw_status(d);
+  trigpick_draw(d);                                       /* the trigger pop-up, over the screen (when open) */
   if (d->quit_ask) draw_quit_dialog(d);                   /* Ctrl+Q: on top of everything */
 }
 
@@ -509,7 +511,8 @@ static void move_focus(Desk *d, int dx, int dy) {
 const char KB_KEYS_LOW[13]  = "zsxdcvgbhnjm";
 const char KB_KEYS_HIGH[13] = "q2w3er5t6y7u";
 
-const char KB_KEYS_PULSE[4] = { 'k', 'l', ';', '\'' };
+const char KB_KEYS_PAD[4] = { 'k', 'l', ';', '\'' };
+const char PLAY_BLOCK_KEYS[NUM_BLOCKS + 1] = "asdfghjkzxcvbnm,";
 
 static int kb_semitones(int ch) {
   for (int i = 0; i < 12; i++) { if (KB_KEYS_LOW[i] == ch) return i; if (KB_KEYS_HIGH[i] == ch) return 12 + i; }
@@ -518,14 +521,15 @@ static int kb_semitones(int ch) {
 
 /* A computer key went down or up. Which keys play, and when, is the desktop's business (only the KEYS tab plays, never under
    a dialog); what they play is the keyboard device's (play_key in core/play.c). */
-int desk_note_key(Desk *d, int ch, int down) {
+int desk_note_key(Desk *d, int ch, int down, int mods) {
   if (ch < 0 || ch >= 128) return 0;
   int front = d->layouts[d->layout].tab[d->focus];
-  for (int p = 0; p < 4; p++) if (ch == KB_KEYS_PULSE[p]) {      /* k l ; ' fire pulser P0..P3, on the KEYS and PLAY tabs only */
-    if (!down) { int was = (d->pulse_held >> p) & 1; d->pulse_held &= (unsigned char)~(1 << p); return was; }
-    if (d->help || d->setup_open || d->quit_ask || (front != TAB_KEYS && front != TAB_PLAY)) return 0;
-    if (!((d->pulse_held >> p) & 1)) fez_pulse(d->synth, p);   /* key repeat: already down, fire once */
-    d->pulse_held |= (unsigned char)(1 << p);
+  for (int p = 0; p < 4; p++) if (ch == KB_KEYS_PAD[p]) {        /* k l ; ' press pads 0..3, on the KEYS tab only (PLAY has a key per block) */
+    if (!down) { int was = (d->pad_held >> p) & 1; d->pad_held &= (unsigned char)~(1 << p); return was; }
+    if (d->help || d->setup_open || d->quit_ask || d->tp.mode != TP_CLOSED || front != TAB_KEYS) return 0;   /* (the pop-up: the key goes to it) */
+    if (mods & MOD_SHIFT) trigpick_open_source(d, REG_PADBLK0 + p);   /* Shift: choose the pad's blocks instead */
+    else if (!((d->pad_held >> p) & 1)) fez_pad(d->synth, p);    /* key repeat: already down, press once */
+    d->pad_held |= (unsigned char)(1 << p);
     return 1;
   }
   if (!down) return play_key(&d->keys, d->synth, ch, 0, 0);    /* a key up is always honoured, even if the page was left meanwhile, or the note would hang */
@@ -545,8 +549,16 @@ int desk_note_key(Desk *d, int ch, int down) {
 
 int desk_pot_key(Desk *d, int ch, int mods) {
   static const char UP[] = "12345678", DOWN[] = "qwertyui";
-  if (d->help || d->setup_open || d->quit_ask || d->layouts[d->layout].tab[d->focus] != TAB_PLAY) return 0;
-  if (ch == 'b') { d->play_bank = !d->play_bank; return 1; }
+  if (d->help || d->setup_open || d->quit_ask || d->tp.mode != TP_CLOSED || d->layouts[d->layout].tab[d->focus] != TAB_PLAY) return 0;
+  /* the block keys: the A row triggers blocks 0 to 7 and the Z row 8 to 15, each block runs at the next tick. A held key's
+     repeats trigger nothing more. Shift opens the block's trigger pop-up instead (what else triggers it). */
+  const char *bk = ch ? strchr(PLAY_BLOCK_KEYS, ch) : NULL;
+  if (bk) {
+    int b = (int)(bk - PLAY_BLOCK_KEYS);
+    if (mods & MOD_SHIFT) trigpick_open_block(d, b);
+    else if (!(mods & MOD_REPEAT)) fez_trigger(d->synth, 1 << b);
+    return 1;
+  }
   const char *u = ch ? strchr(UP, ch) : NULL, *w = ch ? strchr(DOWN, ch) : NULL;   /* (strchr finds the ending '\0' too: ch 0 is no key) */
   if (!u && !w) return 0;
   int pot = d->play_bank * 8 + (int)(u ? u - UP : w - DOWN), dir = u ? 1 : -1;
@@ -565,7 +577,7 @@ int desk_pot_key(Desk *d, int ch, int mods) {
   return 1;
 }
 
-void desk_all_notes_off(Desk *d) { play_keys_off(&d->keys, d->synth); d->pulse_held = 0; }   /* also forget held pulser keys: their key-ups may never come */
+void desk_all_notes_off(Desk *d) { play_keys_off(&d->keys, d->synth); d->pad_held = 0; }   /* also forget held pad keys: their key-ups may never come */
 
 void desk_key(Desk *d, int key, int mods) {
   Layout *l = &d->layouts[d->layout];
@@ -578,6 +590,7 @@ void desk_key(Desk *d, int key, int mods) {
     d->quit_ask = 0;
     return;
   }
+  if (d->tp.mode != TP_CLOSED) { trigpick_key(d, key, mods); return; }          /* the trigger pop-up takes every key until Esc closes it */
   if (key == KEY_F2 && !d->help && (!d->handheld || d->tablet) && !d->setup_open) { desk_setup_open(d); return; }   /* F2 opens the setup page ... */
   if (d->setup_open) { desk_setup_key(d, key, mods); return; }                  /* ... which takes every key until F2 or Esc closes it */
   if (key == KEY_F1 && !d->help && (!d->handheld || d->tablet)) { d->help = 1; d->help_top = 0; return; }       /* F1 opens the help page ... */
@@ -608,7 +621,7 @@ void desk_key(Desk *d, int key, int mods) {
       case 't': d->rec_toggle = 1; return;                      /* record a take of the output: main.c does the work (Ctrl+R is the editor's run) */
       case 'g': desk_fire_gate(d); return;
       case 'p': desk_toggle_pulsers(d); return;
-      case '7': case '8': case '9': case '0':                    /* fire pulser P0..P3 from any tab, on the next tick (as TRIG does); 7 8 9 0 sit above the 1 2 3 4 that pick which pulsers run a block */
+      case '7': case '8': case '9': case '0':                    /* fire pulser P0..P3 from any tab, on the next tick (as TRIG does) */
         fez_pulse(d->synth, key == '0' ? 3 : key - '7');
         return;
       case 'n': *tab = TAB_PATCHES; desk_patches_begin_new(d); return;       /* new blank patch: asks first, in the Patches tab */
@@ -622,6 +635,7 @@ void desk_key(Desk *d, int key, int mods) {
 
 void desk_text(Desk *d, int ch) {
   if (d->help || d->quit_ask) return;                           /* a page or the quit dialog is open: typing does nothing */
+  if (d->tp.mode != TP_CLOSED) { trigpick_text(d, ch); return; }
   if (d->setup_open) { desk_setup_text(d, ch); return; }
   TABS[d->layouts[d->layout].tab[d->focus]].text(d, ch);
 }

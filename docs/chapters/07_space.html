@@ -114,7 +114,7 @@
 \ the tape loop itself
 19930 DLYTIME !  29000 DLYFB !  18000 DLYLP !  22000 DLYIN !</pre>
 
-<p>The voice has a long attack and release and a soft sine. Two pulsers a few seconds apart play it, each running a block that acts one time in three or four. Start from the example, and change one number at a time: <code>DLYIN</code> for how thickly the loop layers, <code>DLYFB</code> for how long it lasts, <code>DLYLP</code> for how dark it gets.</p>
+<p>The voice has a long attack and release and a soft sine. Two pulsers a few seconds apart play it, each triggering a block that acts one time in three or four. Start from the example, and change one number at a time: <code>DLYIN</code> for how thickly the loop layers, <code>DLYFB</code> for how long it lasts, <code>DLYLP</code> for how dark it gets.</p>
 
 <h3 id="space-try">Try it: sparse notes in a long echo</h3>
 
@@ -130,7 +130,7 @@
 12000 SPRMIX !
 26000 REL !
 40 PRATE0 !          \ pulser 0: every second and a half
-1 BP1 !              \ pulser 0 runs block 1</pre>
+2 PBLK0 !            \ pulser 0 triggers block 1</pre>
 
 <p>Then type block 1 and apply it with <b>Ctrl+Enter</b>:</p>
 

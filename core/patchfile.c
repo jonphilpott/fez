@@ -17,12 +17,14 @@
    went: major is ionian (0x00), natural minor aeolian (0x05), dorian 0x01, and the rest are group 1. */
 static const int OLD_SCALE[8] = { 0x10, 0x00, 0x05, 0x01, 0x11, 0x12, 0x13, 0x14 };
 
-/* In a block written before version 7, a number typed just before SCALE ("4 SCALE") is an old scale number: write the new
-   one in its place, so the block plays the notes it did. A scale number the code works out (S0 @ SCALE) cannot be found
-   this way and is left alone. If the longer text would not fit, the block is left as it was. */
-static void renumber_scales(char *src) {
+/* Old code sometimes has a number typed just before a word whose meaning changed ("4 SCALE", "1 CATRIG"). This finds each
+   such pair and writes new text in place of both: new_text[k] for the number k, then new_word (or the word as it was, if
+   new_word is NULL). count is how many numbers new_text covers; a bigger number is taken as count - 1 (the old words
+   clamped), or wrapped round when `wrap` is 1 (the old SCALE did that). A number the code works out (S0 @ SCALE) cannot
+   be found this way and is left alone. If the longer text would not fit, the block is left as it was. */
+static void swap_number_before(char *src, const char *word, const char *new_word, char new_text[][24], int count, int wrap) {
   char out[BLOCK_SRC_MAX];
-  size_t o = 0;
+  size_t o = 0, wl = strlen(word);
   const char *p = src;
   while (*p) {
     /* 1) copy any spaces, then find the next token [p, e) and the one after it [n, ne) */
@@ -30,21 +32,85 @@ static void renumber_scales(char *src) {
     const char *e = p; while (*e && !isspace((unsigned char)*e)) e++;
     const char *n = e; while (*n && isspace((unsigned char)*n)) n++;
     const char *ne = n; while (*ne && !isspace((unsigned char)*ne)) ne++;
-    /* 2) a run of digits, then SCALE (any case): swap the number. The old word wrapped its number into 0..7. */
-    int digits = 1, is_scale = ne - n == 5;
+    /* 2) is it a run of digits, then the word (any case)? */
+    int digits = 1, is_word = (size_t)(ne - n) == wl;
     for (const char *q = p; q < e; q++) if (!isdigit((unsigned char)*q)) digits = 0;
-    for (int k = 0; is_scale && k < 5; k++) if (toupper((unsigned char)n[k]) != "SCALE"[k]) is_scale = 0;
-    char num[8];
-    size_t len = (size_t)(e - p);
-    if (digits && e - p < 6 && is_scale) len = (size_t)snprintf(num, sizeof num, "%d", OLD_SCALE[atoi(p) % 8]);
-    else num[0] = '\0';
-    /* 3) write the token (or its new number) */
-    if (o + len >= sizeof out) return;
-    memcpy(out + o, num[0] ? num : p, len); o += len;
-    p = e;
+    for (size_t k = 0; is_word && k < wl; k++) if (toupper((unsigned char)n[k]) != word[k]) is_word = 0;
+    if (!digits || e - p >= 6 || !is_word) {                     /* no: copy the token as it is */
+      if (o + (size_t)(e - p) >= sizeof out) return;
+      memcpy(out + o, p, (size_t)(e - p)); o += (size_t)(e - p);
+      p = e;
+      continue;
+    }
+    /* 3) yes: write the new number, the spaces between, and the new word */
+    int k = atoi(p);
+    k = wrap ? k % count : fez_clamp(k, 0, count - 1);
+    const char *w = new_word ? new_word : n;                     /* no new word: the old one, as it was typed ("scale" stays lower case) */
+    size_t len = strlen(new_text[k]), between = (size_t)(n - e), wlen = new_word ? strlen(new_word) : wl;
+    if (o + len + between + wlen >= sizeof out) return;
+    memcpy(out + o, new_text[k], len); o += len;
+    memcpy(out + o, e, between); o += between;
+    memcpy(out + o, w, wlen); o += wlen;
+    p = ne;
   }
   out[o] = '\0';
   memcpy(src, out, o + 1);
+}
+
+/* In a block written before version 7, a number typed just before SCALE ("4 SCALE") is an old scale number: write the new
+   one in its place, so the block plays the notes it did. The old word wrapped its number into 0..7. */
+static void renumber_scales(char *src) {
+  char text[8][24];
+  for (int i = 0; i < 8; i++) snprintf(text[i], sizeof text[i], "%d", OLD_SCALE[i]);
+  swap_number_before(src, "SCALE", NULL, text, 8, 1);
+}
+
+/* A set of blocks as code that leaves it on the stack. Literals are 0..32767, so a set holding block 15 (bit 15, which
+   reads negative) is written as a negative: 65535 is "1 NEG", and block 15 alone, -32768, is "32767 NEG 1 -". */
+static void set_as_code(char out[24], int set) {
+  set &= 0xffff;
+  if (set < 0x8000) snprintf(out, 24, "%d", set);
+  else if (set > 0x8000) snprintf(out, 24, "%d NEG", 0x10000 - set);
+  else snprintf(out, 24, "32767 NEG 1 -");
+}
+
+/* Before version 8 each block held a mask of the pulsers that ran it (BP0..BP15), and the automaton, the attractor and the
+   keyboard fired pulsers (CATRIG and LZTRIG: a pulser's number, 4 for none; KBPUL: a mask of pulsers). Now each source
+   holds the set of blocks it triggers. The old values were read into `old` (see patchfile_read); this works out the sets
+   that run the same blocks:
+     - pulser p's set is every block whose old mask had bit p;
+     - the automaton, the attractor and the keyboard trigger the blocks of the pulsers they fired;
+     - pad p fired pulser p, so it now triggers pulser p's blocks.
+   What cannot carry over: a pulser fired by the automaton, the attractor or a key also clocked the sequencer, grains or
+   Turing machine if its bit was in SQPUL, GRPUL or TMPUL; the new sets reach blocks only. Code that wrote BPn now fails
+   to compile, and shows the error in the editor. Code that wrote a number to CATRIG, LZTRIG or KBPUL is rewritten. */
+typedef struct { int bp[NUM_BLOCKS], catrig, lztrig, kbpul; } OldTriggers;
+
+static void convert_triggers(FezSynth *s, const OldTriggers *old) {
+  /* 1) each pulser's set */
+  int pblk[NUM_PULSERS] = { 0 };
+  for (int b = 0; b < NUM_BLOCKS; b++)
+    for (int p = 0; p < NUM_PULSERS; p++) if ((old->bp[b] >> p) & 1) pblk[p] |= 1 << b;
+  for (int p = 0; p < NUM_PULSERS; p++) { s->mem[REG_PBLK0 + p] = (int16_t)fez_i16(pblk[p]); s->mem[REG_PADBLK0 + p] = (int16_t)fez_i16(pblk[p]); }
+  /* 2) a pulser number (4 for none) or a mask of pulsers, as the set of blocks it reached */
+  int by_number[NUM_PULSERS + 1], by_mask[16];
+  for (int p = 0; p <= NUM_PULSERS; p++) by_number[p] = p < NUM_PULSERS ? pblk[p] : 0;
+  for (int m = 0; m < 16; m++) { by_mask[m] = 0; for (int p = 0; p < NUM_PULSERS; p++) if ((m >> p) & 1) by_mask[m] |= pblk[p]; }
+  s->mem[REG_CABLK] = (int16_t)fez_i16(by_number[fez_clamp(old->catrig, 0, NUM_PULSERS)]);
+  s->mem[REG_LZBLK] = (int16_t)fez_i16(by_number[fez_clamp(old->lztrig, 0, NUM_PULSERS)]);
+  s->mem[REG_KBBLK] = (int16_t)fez_i16(by_mask[fez_clamp(old->kbpul, 0, 15)]);
+  /* 3) the same in code: "1 CATRIG" becomes "<pulser 1's set> CABLK" */
+  char number_text[NUM_PULSERS + 1][24], mask_text[16][24];
+  for (int p = 0; p <= NUM_PULSERS; p++) set_as_code(number_text[p], by_number[p]);
+  for (int m = 0; m < 16; m++) set_as_code(mask_text[m], by_mask[m]);
+  for (int b = 0; b < NUM_BLOCKS; b++) {
+    char src[BLOCK_SRC_MAX];
+    memcpy(src, s->vm.blocks[b].src, sizeof src);
+    swap_number_before(src, "CATRIG", "CABLK", number_text, NUM_PULSERS + 1, 0);
+    swap_number_before(src, "LZTRIG", "LZBLK", number_text, NUM_PULSERS + 1, 0);
+    swap_number_before(src, "KBPUL", "KBBLK", mask_text, 16, 0);
+    if (strcmp(src, s->vm.blocks[b].src) != 0) vm_set_block(&s->vm, b, src);
+  }
 }
 
 /* The register's name, or NULL if it has none. */
@@ -128,8 +194,8 @@ int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t 
     const char *dst = name_of(s->routes[i].dst);
     put(&o, "route %s %s %d\n", SRC_TABLE[s->routes[i].src].name, dst ? dst : "?", s->routes[i].w);
   }
-  put(&o, "ca %d %d %d %d\n", s->ca.rule, s->ca.row, s->ca.tap, s->ca.trig);
-  put(&o, "lz %d %d %d\n", s->mem[REG_LZRATE], s->lz.rho, s->lz.trig);
+  put(&o, "ca %d %d %d\n", s->ca.rule, s->ca.row, s->ca.tap);    /* the sets of blocks they trigger, CABLK and LZBLK, are reg lines */
+  put(&o, "lz %d %d\n", s->mem[REG_LZRATE], s->lz.rho);
   for (int i = 0; i < NUM_BLOCKS; i++) put_source(&o, "block", i, s->vm.blocks[i].src);
   return o.over ? -1 : (int)o.n;
 }
@@ -169,6 +235,7 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
   int grains = 0;                                              /* looping grains to start again (the "grains" line) */
   int fmrate = 8000;                                           /* FMRATE, which files before version 3 may hold (8000 was its default) */
   int kind = 0, index = 0;                                     /* source being collected: 1 block, 2 an old word (ignored) */
+  OldTriggers old = { { 0 }, 4, 4, 0 };                        /* files before version 8: see convert_triggers (4 was "no pulser") */
   char src[BLOCK_SRC_MAX];
   size_t srclen = 0;
   const char *p = strchr(text, '\n');                          /* skip the header line */
@@ -215,6 +282,8 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
     }
     else if (!strcmp(word, "grains") && sscanf(rest, "%d", &a) == 1) grains = a & 255;
     else if (!strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "FMRATE")) fmrate = a;   /* gone: see step 3 */
+    else if (version < 8 && !strcmp(word, "reg") && sscanf(rest, "BP%d %d", &b, &a) == 2 && b >= 0 && b < NUM_BLOCKS) old.bp[b] = a & 15;   /* gone: see step 6 */
+    else if (version < 8 && !strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "KBPUL")) old.kbpul = a & 15;
     else if (!strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2) {
       int addr = addr_of(nm);
       if (addr < 0) complain(err, errcap, &bad, lineno, "unknown register", nm);
@@ -236,15 +305,17 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
       else fez_set_route(s, SRC_TABLE[a].addr, dst, fez_clamp(b, -32768, 32767), &f);
       if (f) complain(err, errcap, &bad, lineno, "bad route", rest);
     }
-    /* the devices: through their own register writers, so the same limits apply as for code (a trig of -1 would shift by -1) */
-    else if (!strcmp(word, "ca") && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) {
+    /* the devices: through their own register writers, so the same limits apply as for code (a tap of -1 would shift by -1).
+       Before version 8 each line ended with the pulser it fired (see convert_triggers). */
+    else if (!strcmp(word, "ca") && sscanf(rest, "%d %d %d", &a, &b, &c) == 3) {
       unsigned f = 0;
-      fez_ca_write(s, REG_CARULE, a & 255, &f); fez_ca_write(s, REG_CAROW, b, &f);
-      fez_ca_write(s, REG_CATAP, c, &f);        fez_ca_write(s, REG_CATRIG, d, &f);
+      fez_ca_write(s, REG_CARULE, a & 255, &f); fez_ca_write(s, REG_CAROW, b, &f); fez_ca_write(s, REG_CATAP, c, &f);
+      if (version < 8 && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) old.catrig = d;
     }
-    else if (!strcmp(word, "lz") && sscanf(rest, "%d %d %d", &a, &b, &c) == 3) {
+    else if (!strcmp(word, "lz") && sscanf(rest, "%d %d", &a, &b) == 2) {
       unsigned f = 0;
-      fez_lz_write(s, REG_LZRATE, a, &f); fez_lz_write(s, REG_LZRHO, b, &f); fez_lz_write(s, REG_LZTRIG, c, &f);
+      fez_lz_write(s, REG_LZRATE, a, &f); fez_lz_write(s, REG_LZRHO, b, &f);
+      if (version < 8 && sscanf(rest, "%d %d %d", &a, &b, &c) == 3) old.lztrig = c;
     }
     else if (!strcmp(word, "block") && sscanf(rest, "%d", &e) == 1 && e >= 0 && e < NUM_BLOCKS) { kind = 1; index = e; src[0] = '\0'; srclen = 0; }
     else if (!strcmp(word, "word")) kind = 2;                   /* words (W) were removed on 28 Nov 2026: an old file's word and its source are read and ignored */
@@ -288,7 +359,10 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
     if (!s->mem[REG_STKTYPE]) fez_reg_write(s, REG_STKSCALE, OLD_SCALE[fez_clamp(s->mem[REG_STKSCALE], 0, 7)]);
   }
 
-  /* 6) state that follows from the registers */
+  /* 6) the trigger sets came in version 8 (convert_triggers above) */
+  if (version < 8) convert_triggers(s, &old);
+
+  /* 7) state that follows from the registers */
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
   fez_compute_eff(s);
   if (grains) fez_push_buf_event(s, EV_TRIG, grains);         /* after the load's own "empty the tape", so they restart on the new tape */

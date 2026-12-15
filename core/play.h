@@ -41,7 +41,7 @@ int  play_key_held(const PlayKeys *k, int key);            /* 1 while that key i
 /* ---- a stick that plays a scale ----
    The stick's direction picks a degree: up is degree 0 and each 45 degrees clockwise is the next, so the eight directions
    are degrees 0 to 7 of the scale (or colour) STKTYPE and STKSCALE pick, above STKROOT. STKMODE picks how it sounds:
-     play   pushing out plays the note (through fez_note_on, like a key: the envelope fires and holds; KBPUL pulsers fire);
+     play   pushing out plays the note (through fez_note_on, like a key: the envelope fires and holds; the KBBLK blocks are triggered);
             moving round to another direction plays the next, and letting the stick go back to the centre lets go.
      swell  the direction sets PITCH without a new attack, and how far the stick is pushed sets LPG (the gate held
             open by hand), so a note swells in and fades as the stick returns.

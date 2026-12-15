@@ -1,6 +1,6 @@
 /* Virtual devices on the control side: the cellular automaton, the Lorenz attractor and the step sequencer.
-   Each device exposes registers (read and write functions here, called from the register file in regs.c) and can
-   fire pulsers (fez_pulse); the next tick runs whatever is aimed at those pulsers. */
+   Each device exposes registers (read and write functions here, called from the register file in regs.c). The automaton
+   and the attractor can trigger blocks (fez_trigger, with their sets CABLK and LZBLK); those blocks run on the next tick. */
 #include "fez.h"
 #include "scales.h"
 #include "tables.h"
@@ -23,7 +23,6 @@ int fez_ca_read(const FezSynth *s, int addr) {
     case REG_CADENS: { int d = popcount16(s->ca.row) * 2048; return d > 32767 ? 32767 : d; }   /* density: a matrix source */
     case REG_CATAP: return s->ca.tap;
     case REG_CABIT: return (s->ca.row >> s->ca.tap) & 1;                            /* state of the watched cell */
-    case REG_CATRIG: return s->ca.trig;
     default:  return 0;                                                       /* CASTEP reads as 0 */
   }
 }
@@ -36,8 +35,7 @@ static void ca_step(FezSynth *s, int generations) {
       if ((s->ca.rule >> (left * 4 + mid * 2 + right)) & 1) next |= 1 << i;
     }
     int before = (r >> s->ca.tap) & 1, after = (next >> s->ca.tap) & 1;
-    if (before == 0 && after == 1 && s->ca.trig < 4)                          /* a "birth" at the watched cell */
-      fez_pulse(s, s->ca.trig);
+    if (before == 0 && after == 1) fez_trigger(s, s->mem[REG_CABLK]);         /* a "birth" at the watched cell triggers its blocks */
     s->ca.row = next; s->ca.hist[s->ca.gen % FEZ_RING] = next; s->ca.gen++;
   }
 }
@@ -48,7 +46,6 @@ void fez_ca_write(FezSynth *s, int addr, int v, unsigned *fault) {
     case REG_CAROW: s->ca.row = v & 0xffff; break;
     case REG_CASTEP: ca_step(s, fez_clamp(v, 0, 16)); break;
     case REG_CATAP: s->ca.tap = fez_clamp(v, 0, 15); break;
-    case REG_CATRIG: s->ca.trig = fez_clamp(v, 0, 4); break;
     default:  *fault |= FAULT_ADDR;                                           /* CACOUNT, CADENS, CABIT are read-only */
   }
 }
@@ -73,7 +70,6 @@ int fez_lz_read(const FezSynth *s, int addr) {
     case REG_LZX: return lz_out(s->lz.x, 1600.0, 0.0);
     case REG_LZY: return lz_out(s->lz.y, 1200.0, 0.0);
     case REG_LZZ: return lz_out(s->lz.z, 1300.0, 25.0);
-    case REG_LZTRIG: return s->lz.trig;
     default:  return 0;                                                       /* LZSEED reads as 0 */
   }
 }
@@ -82,7 +78,6 @@ void fez_lz_write(FezSynth *s, int addr, int v, unsigned *fault) {
   switch (addr) {
     case REG_LZRATE: s->mem[REG_LZRATE] = (int16_t)fez_clamp(v, 0, 32767); break;
     case REG_LZRHO: s->lz.rho = fez_clamp(v, 0, 32767); break;
-    case REG_LZTRIG: s->lz.trig = fez_clamp(v, 0, 4); break;
     case REG_LZSEED: s->lz.x = 0.1 + (v & 0x7fff) / 3277.0; s->lz.y = 1; s->lz.z = 1; break;   /* restart from a new point */
     default:  *fault |= FAULT_ADDR;                                           /* X, Y, Z are read-only */
   }
@@ -107,8 +102,8 @@ void fez_lz_advance(FezSynth *s, double dt_ms) {
     s->lz.y = fez_clampd(y + h * k2y, -100, 100);
     s->lz.z = fez_clampd(z + h * k2z, -100, 200);
   }
-  /* X crossing zero fires the chosen pulser */
-  if (s->lz.trig < 4 && ((x0 < 0) != (s->lz.x < 0)) && x0 != 0) fez_pulse(s, s->lz.trig);
+  /* X crossing zero triggers the blocks in LZBLK */
+  if (((x0 < 0) != (s->lz.x < 0)) && x0 != 0) fez_trigger(s, s->mem[REG_LZBLK]);
 }
 
 /* ---------------------------------------------------------------- quantiser

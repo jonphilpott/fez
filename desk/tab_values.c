@@ -189,6 +189,7 @@ static void step(Desk *d, int dir, int size) {
   int a = e->addr;
   entry_clear(&l->in);
   if (locked(e) || e->wo) return;
+  if (fez_is_trigger_set(a)) { desk_say(d, "ENTER CHOOSES ITS BLOCKS"); return; }   /* a set of blocks is not a number to step: -1 would be every block */
   if (is_param(d->synth, a) && !d->ctl_raw) regview_pstep(d->synth, a, dir, size);     /* a musical step */
   else regview_write(d->synth, a, fez_clamp(regview_read(d->synth, a) + dir * (size == STEP_COARSE ? 256 : 1), -32768, 32767));   /* raw: always 1 (256 coarse) */
 }
@@ -208,6 +209,7 @@ void tab_ctrl_key(Desk *d, int key, int mods) {
         else regview_write(d->synth, a, fez_clamp(atoi(l->in.buf), -32768, 32767));
         entry_clear(&l->in);
       } else if (e->wo) regview_write(d->synth, a, 1);          /* a write-only register: Enter pokes a 1 (fires it) */
+      else if (fez_is_trigger_set(a)) trigpick_open_source(d, a);   /* a set of blocks: the trigger pop-up */
       break;
     case KEY_ESC: entry_clear(&l->in); break;
     case KEY_BACKSPACE: entry_backspace(&l->in); break;
