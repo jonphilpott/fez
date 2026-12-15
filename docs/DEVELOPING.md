@@ -55,7 +55,7 @@ You need a C compiler, `make` and SDL2 (`brew install sdl2` on a Mac, `libsdl2-d
 | `make render && build/render all` | Renders every example and prints peak, RMS, NaN and silence for each. |
 | `build/render 3 10 out.wav` | Renders example 3 for 10 seconds to a WAV file you can listen to. |
 | `make deskshot` / `padshot` / `tabshot` | Draws the desktop, handheld or tablet screens to `.ppm` pictures, with no window. |
-| `tools/shots.sh` | Remakes the manual's screenshots in `docs/shots/` (macOS: uses `sips`). |
+| `tools/shots.sh` | Remakes the manual's screenshots in `docs/shots/` (converts with `sips`, ImageMagick, `pnmtopng` or Python's Pillow, whichever it finds). |
 | `make manual` | Rebuilds `docs/manual.html` and `docs/quickstart.html`. |
 | `make lib` | Builds `build/libfez.a`: the core and the screens, without SDL, for another program to embed. |
 | `brick/build.sh` | Cross-builds for the TrimUI Brick inside Docker. |

@@ -1,13 +1,26 @@
 #!/bin/sh
 # Remakes the manual's screenshots, docs/shots/*.png, from the real screen-drawing code (no window is opened).
 # Run it after a change to how a screen looks, then `make manual` (which embeds the pictures in the page).
-# It needs `sips`, the picture converter that comes with macOS. On another system, replace the `conv` line with
-# ImageMagick's `convert $1 $2` or netpbm's `pnmtopng`.
+# The pictures are drawn as PPM files and converted to PNG by whichever converter it finds first: `sips` (it comes with
+# macOS), ImageMagick (`magick`, or `convert` in its older versions), netpbm's `pnmtopng`, or Python with Pillow (PIL).
 set -e
 cd "$(dirname "$0")/.."
 make deskshot padshot tabshot
 t=$(mktemp -d)
-conv() { sips -s format png "$1" --out "docs/shots/$2.png" >/dev/null; }
+# conv PPM NAME: converts one picture to docs/shots/NAME.png with the converter found below
+if command -v sips >/dev/null 2>&1; then
+  conv() { sips -s format png "$1" --out "docs/shots/$2.png" >/dev/null; }
+elif command -v magick >/dev/null 2>&1; then
+  conv() { magick "$1" "docs/shots/$2.png"; }
+elif command -v convert >/dev/null 2>&1; then
+  conv() { convert "$1" "docs/shots/$2.png"; }
+elif command -v pnmtopng >/dev/null 2>&1; then
+  conv() { pnmtopng "$1" > "docs/shots/$2.png"; }
+elif python3 -c "import PIL" >/dev/null 2>&1; then
+  conv() { python3 -c "import sys; from PIL import Image; Image.open(sys.argv[1]).save(sys.argv[2])" "$1" "docs/shots/$2.png"; }
+else
+  echo "shots.sh: no picture converter found (sips, ImageMagick, pnmtopng or Python's Pillow)" >&2; exit 1
+fi
 
 # the handheld screens, each from the example patch that shows it best
 build/padshot 1  "$t/gb"  >/dev/null     # Tide Pools
