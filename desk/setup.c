@@ -383,15 +383,18 @@ void desk_setup_text(Desk *d, int ch) {
   else if (ch == 'r' || ch == 'R') desk_setup_open(d);                        /* look for devices again (one was just plugged in) */
 }
 
-/* The cursor's highlight bar on a row. It also notes which screen line that was, so the page can scroll to keep it in view. */
-static int seen_line;
+/* The cursor's highlight bar on a row. It also notes which screen line that was, so the page can scroll to keep it in view.
+   The first row under a heading also notes the heading's line in seen_head, so that scrolling up to that row shows the
+   heading too (otherwise the page stops one line short and the heading stays hidden). */
+static int seen_line, seen_head;
 static int imin(int a, int b) { return a < b ? a : b; }
 static void hilite(View *v, int col, int row) { view_fill(v, col, row, COLW - 2, 1, COL_AMBD); seen_line = row; }
 
-/* One row of a device list: a mark on the one in use, the cursor's highlight. */
-static void device_row(Desk *d, View *v, int col, int row, int r, const char *name, int in_use) {
+/* One row of a device list: a mark on the one in use, the cursor's highlight. head: the line of the list's heading, for
+   its first row (-1 for the others). */
+static void device_row(Desk *d, View *v, int col, int row, int r, const char *name, int in_use, int head) {
   int sel = r == d->setup_row;
-  if (sel) hilite(v, col, row);
+  if (sel) { hilite(v, col, row); seen_head = head; }
   view_text(v, col, row, in_use ? "*" : " ", COL_GRN);
   char buf[COLW]; snprintf(buf, sizeof buf, "%.*s", COLW - 5, name);
   view_text(v, col + 2, row, buf, sel ? COL_AMB : in_use ? COL_GRN : COL_FG);
@@ -459,17 +462,18 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
     row++;
     view_text(v, 0, row++, "SPEED TEST", COL_MAG);                           /* Enter runs it; the score is x times real time */
     sel = r == d->setup_row;
-    if (sel) hilite(v, 0, row);
+    if (sel) { hilite(v, 0, row); seen_head = row - 1; }                       /* keep SPEED TEST in view with it */
     if (d->bench_score > 0) { view_text(v, 0, row, "Run again", sel ? COL_AMB : COL_FG); view_text(v, 14, row, desk_bench_text(d), COL_GRN); }
     else view_text(v, 0, row, "Run the speed test", sel ? COL_AMB : COL_FG);
     row++;
     r++;
     view_text(v, 0, row++, desk_buttons(d) ? "A: run (4 s, sound stops)" : "Enter: run (4 s, sound stops)", COL_DIM);      /* always there, so the rows below never move */
     row++;
+    int head = row;
     view_text(v, 0, row++, "AUDIO OUTPUT", COL_MAG);
-    device_row(d, v, 0, row++, r++, "default (the system's choice)", d->setup.audio[0] == '\0');
+    device_row(d, v, 0, row++, r++, "default (the system's choice)", d->setup.audio[0] == '\0', head);
     found = !d->setup.audio[0];
-    for (int i = 0; i < d->n_audio; i++) { int on = !strcmp(d->audio_names[i], d->setup.audio); found |= on; device_row(d, v, 0, row++, r++, d->audio_names[i], on); }
+    for (int i = 0; i < d->n_audio; i++) { int on = !strcmp(d->audio_names[i], d->setup.audio); found |= on; device_row(d, v, 0, row++, r++, d->audio_names[i], on, -1); }
     if (!found) { char b[COLW + 24]; snprintf(b, sizeof b, "  saved %.*s: not found", COLW - 20, d->setup.audio); view_text(v, 0, row++, b, COL_RED); }
     row++;
     sel = r == d->setup_row;                                                   /* the buffer: Left/Right halve or double it */
@@ -477,10 +481,11 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
     snprintf(buf, sizeof buf, "BUFFER  < %d >  %.1f ms", d->setup.audio_buf, 1000.0 * d->setup.audio_buf / FEZ_SAMPLE_RATE);
     view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
   } else if (tab == T_MIDI) {
+    int head = row;
     view_text(v, 0, row++, "MIDI INPUT", COL_MAG);
-    device_row(d, v, 0, row++, r++, "none", d->setup.midi[0] == '\0');
+    device_row(d, v, 0, row++, r++, "none", d->setup.midi[0] == '\0', head);
     found = !d->setup.midi[0];
-    for (int i = 0; i < d->n_midi; i++) { int on = !strcmp(d->midi_names[i], d->setup.midi); found |= on; device_row(d, v, 0, row++, r++, d->midi_names[i], on); }
+    for (int i = 0; i < d->n_midi; i++) { int on = !strcmp(d->midi_names[i], d->setup.midi); found |= on; device_row(d, v, 0, row++, r++, d->midi_names[i], on, -1); }
     if (!found) { char b[COLW + 24]; snprintf(b, sizeof b, "  saved %.*s: not found", COLW - 20, d->setup.midi); view_text(v, 0, row++, b, COL_RED); }
     row++;
     sel = r == d->setup_row;
@@ -516,7 +521,7 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
     view_text(v, col, prow++, "BLOCKS", COL_MAG);
     for (int i = 0; i < NUM_BLOCKS; i++, r++, prow++) {
       sel = r == d->setup_row;
-      if (sel) hilite(v, col, prow);
+      if (sel) { hilite(v, col, prow); if (i == 0) seen_head = row; }           /* B0 keeps BLOCKS in view */
       snprintf(buf, sizeof buf, "B%X", i);                                    /* the editor's name for the block */
       view_text(v, col, prow, buf, sel ? COL_AMB : COL_CYN);
       if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
@@ -526,11 +531,12 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
     }
     prow++;
     if (wide) { col = COLW + 2; prow = row; }                                  /* else the pots go underneath */
+    int pots_head = prow;
     view_text(v, col, prow++, "POTS", COL_MAG);                               /* CC number, mode, and the pot's value now (watch a knob move it) */
     view_text(v, col, prow++, "pot    CC    mode   now", COL_DIM);
     for (int i = 0; i < NUM_POTS; i++, r++, prow++) {
       sel = r == d->setup_row;
-      if (sel) hilite(v, col, prow);
+      if (sel) { hilite(v, col, prow); if (i == 0) seen_head = pots_head; }     /* MP0 keeps POTS and its column names in view */
       snprintf(buf, sizeof buf, "MP%d", i);
       view_text(v, col, prow, buf, sel ? COL_AMB : COL_CYN);
       int learning = d->setup_learn == i + 1;
@@ -579,10 +585,11 @@ void desk_setup_draw(Desk *d) {
     gfx_unclip(cv);
     gfx_fill(cv, v.x, v.y + top * v.rh, v.w, (bot - top + 1) * v.rh, gfx_colour(COL_BG));
     gfx_clip(cv, v.x, v.y + top * v.rh, v.w, (bot - top + 1) * v.rh);
-    seen_line = -1;
+    seen_line = seen_head = -1;
     end = draw_tab(d, &v, tab, top - d->setup_scroll);
     int old = d->setup_scroll;
-    if (seen_line >= 0 && seen_line < top) d->setup_scroll -= top - seen_line;                    /* cursor above the window */
+    int above = seen_head >= 0 ? seen_head : seen_line;                                            /* the highest line to show */
+    if (seen_line >= 0 && above < top) d->setup_scroll -= top - above;                             /* cursor (or its heading) above the window */
     else if (seen_line > bot) d->setup_scroll += seen_line - bot;                                  /* below it */
     else if (end <= bot && d->setup_scroll > 0) d->setup_scroll -= imin(d->setup_scroll, bot + 1 - end);   /* room to spare: scroll back */
     if (d->setup_scroll < 0) d->setup_scroll = 0;
