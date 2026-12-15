@@ -145,9 +145,12 @@ static void draw_pick(Desk *d, View *v) {
       if (bar_cols >= 4) draw_weight_bar(d, v, VAL_COL, bar_cols, row, fez_matrix_source(s, item + 1), 1);
     } else {                                                  /* the parameter's value now, as CTRL shows it */
       int a = pick_item(d, item), val = regview_read(s, a);
-      if (a == REG_MDPITCH && s->mem[REG_MDTRACK] >= 16384) regview_fmt_interval(buf, sizeof buf, val);
-      else if (!regview_fmt_device(buf, sizeof buf, s, a, val)) regview_fmt_param(buf, sizeof buf, a, val);
-      view_text(v, VAL_COL, row, buf, sel ? COL_AMB : COL_DIM);
+      if (fez_is_trigger_set(a)) view_blocks(v, VAL_COL, 5, row, val, sel ? COL_AMB : COL_DIM);   /* a set of blocks: dots, starting where text would */
+      else {
+        if (a == REG_MDPITCH && s->mem[REG_MDTRACK] >= 16384) regview_fmt_interval(buf, sizeof buf, val);
+        else if (!regview_fmt_device(buf, sizeof buf, s, a, val)) regview_fmt_param(buf, sizeof buf, a, val);
+        view_text(v, VAL_COL, row, buf, sel ? COL_AMB : COL_DIM);
+      }
     }
   }
   if (!n) view_text(v, 0, first, "no match", COL_DIM);

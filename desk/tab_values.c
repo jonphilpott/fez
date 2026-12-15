@@ -142,6 +142,7 @@ void tab_ctrl_draw(Desk *d, View *v) {
     }
     if (e->wo) view_text_right(v, val_col, valw, row, "-", COL_FG);
     else if (sel && l->in.editing) { entry_text(l, buf, sizeof buf); view_text_right(v, val_col, valw, row, buf, COL_AMB); }
+    else if (fez_is_trigger_set(a) && !d->ctl_raw) view_blocks(v, val_col, valw, row, base, sel ? COL_AMB : COL_FG);   /* a set of blocks: dots */
     else {
       ctrl_value_text(d, buf, sizeof buf, a, base);
       view_text_right(v, val_col, valw, row, buf, sel ? COL_AMB : COL_FG);

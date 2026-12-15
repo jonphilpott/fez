@@ -167,9 +167,9 @@ void draw_settings(Desk *d, View *v, int sub, int col, int row, int width) {
     if (sel) view_fill(v, col, row + i, width, 1, COL_AMBD);
     view_text(v, col, row + i, st[i].name, sel ? COL_AMB : COL_FG);
     if (sel && d->dev.in.editing) snprintf(buf, sizeof buf, "%s_", d->dev.in.buf);
-    else if (fez_is_trigger_set(st[i].addr)) regview_fmt_blocks(buf, sizeof buf, val);   /* a set of blocks: 0x0012 */
     else snprintf(buf, sizeof buf, "%d", val);
-    view_text_right(v, col + nw, 6, row + i, buf, sel && d->dev.in.editing ? COL_AMB : COL_FG);
+    if (fez_is_trigger_set(st[i].addr) && !(sel && d->dev.in.editing)) view_blocks(v, col + nw, 6, row + i, val, sel ? COL_AMB : COL_FG);   /* a set of blocks: dots */
+    else view_text_right(v, col + nw, 6, row + i, buf, sel && d->dev.in.editing ? COL_AMB : COL_FG);
     setting_extra(d, st[i].addr, val, extra, sizeof extra);
     if (sel && fez_is_trigger_set(st[i].addr)) snprintf(extra, sizeof extra, "%s", desk_buttons(d) ? "A: choose" : "Enter: choose");   /* it opens the pop-up */
     view_text(v, col + nw + 7, row + i, extra, COL_DIM);

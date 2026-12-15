@@ -345,6 +345,7 @@ void view_text_right(View *v, int col, int width, int row, const char *s, int co
 void view_cell(View *v, int col, int row, int cols, const char *label, int text_colour, int fill_colour, int cursor);
 void view_pages(View *v, const char *const names[], int n, int showing);   /* the page names along a tab's top row, the showing one lit */
 void view_fill(View *v, int col, int row, int cols, int rows, int colour);
+void view_blocks(View *v, int col, int width, int row, int set, int colour);   /* a set of blocks as 8x2 dots, right-aligned in width cells */
 void view_bar(View *v, int col, int row, int cols, double value, int fg, int bg);
 void view_scrollbar(View *v, int top, int visible, int total, int row, int rows);
 /* n lines (each with its colour) in `rows` rows from (col, row). If they do not fit they scroll by themselves, one line at

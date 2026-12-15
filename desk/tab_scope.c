@@ -122,7 +122,8 @@ static void draw_changes(Desk *d, View *v) {
     char buf[24];
     ctrl_value_text(d, buf, sizeof buf, d->regs[i].addr, d->chg.last[i]);
     view_text(v, col, row, d->regs[i].name, ink);
-    view_text_right(v, col + 9, 7, row, buf, ink);
+    if (fez_is_trigger_set(d->regs[i].addr) && !d->ctl_raw) view_blocks(v, col + 9, 7, row, d->chg.last[i], ink);   /* a set of blocks: dots */
+    else view_text_right(v, col + 9, 7, row, buf, ink);
   }
 }
 

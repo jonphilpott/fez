@@ -173,6 +173,21 @@ void view_text_right(View *v, int col, int width, int row, const char *s, int co
   view_text(v, col + width - len, row, s, colour);
 }
 
+/* A set of blocks (a trigger set: bit n is block n) as a picture, right-aligned in `width` cells: sixteen 2x2 dots
+   (times the scale) a pixel apart, in two rows of eight: blocks 0 to 7 along the top, 8 to F along the bottom, as the
+   editor numbers them. A block in the set is a dot in `colour` (the row's ink), one not in it a dark grey dot. The
+   picture is 23 x 5 pixels at scale 1, so it fits the 6-character value column the hex "0x0012" used to fill (30 x 9);
+   a row of sixteen would need 31 pixels across even with 1-pixel dots. */
+void view_blocks(View *v, int col, int width, int row, int set, int colour) {
+  int s = v->d->scale, dot = 2 * s, step = 3 * s;                            /* a dot and the space it takes with its gap */
+  int right = v->x + (col + width) * v->cw - s;                              /* where right-aligned text ends (letters leave their last column blank) */
+  int x0 = right - (8 * step - s), y0 = v->y + row * v->rh + (v->rh - (2 * step - s)) / 2;   /* centred in the row's height */
+  for (int b = 0; b < 16; b++) {
+    int on = (set >> b) & 1;
+    gfx_fill(&v->d->cv, x0 + (b % 8) * step, y0 + (b / 8) * step, dot, dot, gfx_colour(on ? colour : COL_LINE));
+  }
+}
+
 /* A small box with a centred label, in the cell grid: col, row and width in cells. The outline is amber under the cursor. */
 void view_cell(View *v, int col, int row, int cols, const char *label, int text_colour, int fill_colour, int cursor) {
   int s = v->d->scale, x = v->x + col * v->cw, y = v->y + row * v->rh, w = cols * v->cw - 2 * s, h = v->rh - 2 * s;
