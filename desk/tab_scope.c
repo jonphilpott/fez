@@ -22,7 +22,8 @@ static void draw_lane(Desk *d, int px, int py, int pw, int ph, int ch, unsigned 
   gfx_fill(cv, px, py + ph / 4, pw, 1, gfx_colour(COL_SEL));                    /* plus and minus one half */
   gfx_fill(cv, px, py + 3 * ph / 4, pw, 1, gfx_colour(COL_SEL));
   int sc = d->scale;
-  uint32_t core = gfx_mix(gfx_colour(colour), gfx_colour(COL_FG), 0.12);       /* the beam: bright, a touch toward white */
+  /* the beam: bright, a touch toward white. In mono the plain ink, because the mono pass knows its shade but would dim a blend. */
+  uint32_t core = gfx_mono ? gfx_colour(colour) : gfx_mix(gfx_colour(colour), gfx_colour(COL_FG), 0.12);
   uint32_t glow = gfx_mix(gfx_colour(COL_BG), gfx_colour(colour), 0.45);       /* the halo around it */
   Canvas tile = *cv;                                                           /* remember the tile's clip, to put it back after */
   gfx_clip(cv, px, py, pw, ph);                                                /* a tall wave must not spill into the other lane */

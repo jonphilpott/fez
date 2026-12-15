@@ -97,8 +97,8 @@ static void draw_wave(Desk *d, int x0, int y0, int w, int h) {
 }
 
 /* Is voice i making sound right now? A grain while its envelope is up, a continuous voice while its level is up. */
-/* A sounding voice's ink. In colour it is magenta (movement). In a mono mode magenta is only a hair brighter than green,
-   cyan and white text, so it is drawn in red instead: mono turns red into the hottest shade, underlined, which stands out. */
+/* A sounding voice's ink. In colour it is magenta (movement). In a mono mode magenta is the same shade as the waveform (cyan) and
+   green, so it is drawn in red instead: mono turns red into the hottest shade, underlined, which stands out. */
 #define ACTIVE_INK (gfx_mono ? COL_RED : COL_MAG)
 static int voice_active(const FezSynth *s, int i) { return s->audio.buf.vo[i].env > 0.001; }
 
