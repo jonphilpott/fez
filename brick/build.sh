@@ -17,8 +17,9 @@ docker info >/dev/null 2>&1 || { echo "docker is installed but not running. With
 IMAGE=ghcr.io/loveretro/tg5040-toolchain:latest
 docker image inspect "$IMAGE" >/dev/null 2>&1 || docker pull "$IMAGE"
 
-# 2) compile inside the container; the repo is mounted at /src and the binaries land in dist/
-docker run --rm -v "$PWD":/src -w /src "$IMAGE" make brick
+# 2) compile inside the container; the repo is mounted at /src and the binaries land in dist/. It runs as you (--user): on
+#    Linux the container would otherwise write dist/ as root, and the copying below could not write into it.
+docker run --rm --user "$(id -u):$(id -g)" -v "$PWD":/src -w /src "$IMAGE" make brick
 
 # 3) lay out the paks: a folder per app with its launch.sh
 rm -rf dist/FEZ-probe.pak dist/FEZ.pak

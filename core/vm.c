@@ -192,7 +192,7 @@ void vm_compile(Compiled *c, const char *src, int max_slots) {
     }
   }
   if (!err[0] && total > max_slots) { snprintf(err, sizeof err, "too long: %d of %d slots", total, max_slots); c->err_pos = over_pos; }
-  snprintf(c->err, sizeof c->err, "%s", err);        /* err is the bigger buffer: cut to fit, never overrun */
+  snprintf(c->err, sizeof c->err, "%.*s", (int)sizeof c->err - 1, err);   /* err is the bigger buffer: cut on purpose (%.*s tells gcc so) */
   c->ok = err[0] == '\0';
 }
 

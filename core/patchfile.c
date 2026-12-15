@@ -136,8 +136,9 @@ int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t 
 
 /* ---------------------------------------------------------------- reading */
 
+/* Copy a line of text, cut to fit dst (cap is at least 1). Saying the cut in the format (%.*s) tells gcc it is meant. */
 static void copy_text(char *dst, size_t cap, const char *src) {
-  snprintf(dst, cap, "%s", src);
+  snprintf(dst, cap, "%.*s", (int)cap - 1, src);
 }
 
 /* Remember the first problem only: the user fixes that one, then sees the next. */
