@@ -5,9 +5,14 @@
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: 1rem; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* no text enlarging on phones */
+/* Every size below is in rem (the root font size), so this one line sets the scale of the whole page. A screen at least 75rem
+   (1200 px) wide gets everything half as big again (24 px, as a browser zoomed to 150% would show it), so the text is easy to
+   read and fills a wide window; narrower screens and paper keep 16 px. Only the pixel-font headings and the screenshots are
+   set in px (they must stay whole pixels), so that media query (near the end, after the rules it overrides) sets them too. */
+html { font-size: 16px; }
 body {
   margin: 0; background: var(--bg); color: var(--fg);
-  font: 15px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
+  font: .9375rem/1.65 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 }
 a { color: var(--cyn); }
 a:hover { color: var(--amb); }
@@ -133,6 +138,15 @@ table.keys { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
 table.keys th, table.keys td { text-align: left; vertical-align: top; padding: .2rem .6rem .2rem 0; border-top: 1px solid var(--sel); }
 table.keys th { color: var(--amb); white-space: nowrap; font-weight: bold; }
 table.keys.words th { color: var(--cyn); }
+
+/* ---- a wide screen: everything half as big again (see html at the top) ---- */
+@media screen and (min-width: 75rem) {   /* in a media query rem is always 16 px, whatever html says */
+  html { font-size: 24px; }
+  header.top h1 { --px: 15px; }
+  section.chapter > h2 { --px: 5px; }
+  figure.pad img { width: 768px; }   /* three times the handheld's 256 px */
+  figure.tab img { width: 852px; }   /* twice the tablet's 426 px */
+}
 
 /* ---- a narrow screen: the contents list goes above the text ---- */
 @media screen and (max-width: 52rem) {   /* screen only: a printed page is narrow too, but has room for the tables */
