@@ -138,6 +138,11 @@ void test_patchfile(void) {
   CHECK(!strcmp(copy.vm.blocks[0].src, "32767 NEG 1 - CABLK !") && copy.vm.blocks[0].c.ok, "version 7: a set of block 15 alone is written as -32768");
   vm_run_block(&copy.vm, 0);
   CHECK((copy.mem[REG_CABLK] & 0xffff) == 0x8000 && !copy.vm.blocks[0].halted, "and running it sets exactly block 15");
+  /* BWKP was a crossfade before version 9: the new sound (BIN, BWFB) is turned down by (1 - keep) so it sounds the same */
+  patchfile_read(&copy, "FEZ PATCH 8\nreg BWKP 8192\nreg BWFB 20000\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_BWKP] == 8192 && abs(copy.mem[REG_BIN] - 24575) <= 1 && abs(copy.mem[REG_BWFB] - 15000) <= 1, "version 8: BWKP a quarter, so BIN and BWFB three quarters");
+  patchfile_read(&copy, "FEZ PATCH 9\nreg BWKP 8192\nreg BWFB 20000\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_BIN] == 32767 && copy.mem[REG_BWFB] == 20000, "version 9: BIN and BWFB as written");
   patchfile_read(&copy, "FEZ PATCH 8\nreg CABLK 5\nca 30 5 3\nlz 8000 15291\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_CABLK] == 5 && copy.ca.tap == 3 && copy.lz.rho == 15291, "version 8: sets as written, and the ca and lz lines without a pulser");
   /* FMRATE (gone in version 3): older files keep the mod oscillator's frequency, as MDPITCH */

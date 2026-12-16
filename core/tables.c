@@ -387,7 +387,7 @@ const HelpDef HELP_TABLE[] = {
   { "SQ#", "Step # pitch, 256 to a semitone" },
   { "BWMODE", "Write head: 0 frozen, 1 running, 2 one-shot" },
   { "BWFB", "Buffer feedback, soft clipped" },
-  { "BWKP", "Keep: blend in the old tape under the head" },
+  { "BWKP", "Keep: level of the old tape under the head" },
   { "BWSRC", "Record: post-gate, raw osc, raw mod voice, mixer" },
   { "BWLEN", "One-shot record length, fraction of buffer" },
   { "BWTRIG", "Write nonzero to start a one-shot recording" },

@@ -362,7 +362,16 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
   /* 6) the trigger sets came in version 8 (convert_triggers above) */
   if (version < 8) convert_triggers(s, &old);
 
-  /* 7) state that follows from the registers */
+  /* 7) BWKP was a crossfade before version 9: new x (1 - keep) + old x keep. Now it is the old tape's level alone, added
+        to the new sound, so the new sound (BIN and BWFB, the two parts of it) is turned down by (1 - keep) to match.
+        A route to BWKP from the matrix is not converted: it now moves the old tape's level only. */
+  if (version < 9 && s->mem[REG_BWKP] > 0) {
+    double rest = 1 - s->mem[REG_BWKP] / 32767.0;
+    fez_reg_write(s, REG_BIN, (int)lround(s->mem[REG_BIN] * rest));
+    fez_reg_write(s, REG_BWFB, (int)lround(s->mem[REG_BWFB] * rest));
+  }
+
+  /* 8) state that follows from the registers */
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
   fez_compute_eff(s);
   if (grains) fez_push_buf_event(s, EV_TRIG, grains);         /* after the load's own "empty the tape", so they restart on the new tape */

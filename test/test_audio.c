@@ -133,12 +133,12 @@ void test_audio(void) {
     fez_render_stereo(&s, buf, 480);
     CHECK(b->state == 1 && fez_reg_read(&s, REG_BWSTAT) == 1, "1 BWMODE ! after a one-shot starts the head again"); }
 
-  /* BWKP (keep) crossfades the write between the new sound and the old tape under the head: 0 overwrites, full leaves the
-     tape exactly as it was (even loud samples: the clip is not applied to the old part) */
+  /* BWKP (keep) is the level of the old tape under the head, added to the new sound: 0 overwrites, full with nothing new
+     leaves the tape as it was (below 0.8, where the soft clip does nothing), and full with a loud input stays bounded */
   { static float buf[2 * 4800], a[4800];
     fez_init(&s, 1); fez_load_blank(&s);
-    fez_reg_write(&s, REG_BUFMS, 100); fez_reg_write(&s, REG_BWSRC, 1);
-    for (int i = 0; i < 4; i++) fez_render_stereo(&s, buf, 4800);                          /* the tape holds a drone */
+    fez_reg_write(&s, REG_BUFMS, 100); fez_reg_write(&s, REG_BWSRC, 1); fez_reg_write(&s, REG_BIN, 16384);
+    for (int i = 0; i < 4; i++) fez_render_stereo(&s, buf, 4800);                          /* the tape holds a drone at half level */
     fez_reg_write(&s, REG_BWMODE, 0);                                                      /* freeze the head, and look at the tape */
     fez_render_stereo(&s, buf, 480);
     const BufEngine *e = &s.audio.buf;
@@ -148,7 +148,13 @@ void test_audio(void) {
     for (int i = 0; i < 4; i++) fez_render_stereo(&s, buf, 4800);
     int same = 1;
     for (int i = 0; i < e->len && i < 4800; i++) same &= e->buf[i] == a[i];
-    CHECK(same, "BWKP at full leaves the tape exactly as it was");
+    CHECK(same, "BWKP at full, BIN 0: the tape is exactly as it was");
+    fez_reg_write(&s, REG_BIN, 32767);                                                     /* sound on sound, full level, many passes */
+    for (int i = 0; i < 40; i++) fez_render_stereo(&s, buf, 4800);
+    float peak = 0;
+    for (int i = 0; i < e->len; i++) peak = fmaxf(peak, fabsf(e->buf[i]));
+    CHECK(peak > 0.8f && peak < 1.0f, "BWKP at full with a loud input: the layers pile up but stay below 1");
+    fez_reg_write(&s, REG_BIN, 0);
     fez_reg_write(&s, REG_BWKP, 0);                                                        /* no keep: the silence overwrites */
     for (int i = 0; i < 4; i++) fez_render_stereo(&s, buf, 4800);
     int silent = 1;
