@@ -16,7 +16,6 @@
 
    `fez --tablet` is the handheld UI held upright with a touch deck below it (desk/touch.c), for Linux tablets. */
 #include <SDL.h>
-#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -224,111 +223,6 @@ static Button controller_to_button(Uint8 b) {
   }
 }
 
-/* Touch screens (any touch screen SDL reports): fingers move the modulation pots. A finger on the left half of the
-   screen moves MP0 (across) and MP1 (up and down), one on the right half MP2 and MP3, so two fingers reach all four.
-   A drag is relative, like a trackpad: the pots move by how far the finger travels from where it landed (a fifth of the
-   screen's height is half the pot's range, which runs -32767..32767 like a stick's) and stay where they are when it lifts, so the next drag carries on from there.
-   The exception is the STICKS tab, where a left finger is a stick that plays notes: there it goes through
-   desk_gamepad_axis as a real gamepad's stick would, and springs back to the centre on release (which ends the note). */
-typedef struct { int on, stick; SDL_FingerID id; float x0, y0; int pot_x, pot_y; } TouchDrag;
-static TouchDrag touch_drag[2];                   /* [0] the left half, [1] the right half; one finger each */
-
-/* Trails: where each finger has been in the last TRAIL_MS, drawn over the finished picture as dots, magenta for the left
-   half's finger and cyan for the right's, that shrink and fade with age, so a drag leaves a short comet tail and the tail fades out after the finger lifts.
-   Each half of the screen keeps a ring of its last TRAIL_N touch points, in 0..1 of the window like SDL's touch events.
-   ponytail: a fixed ring per half; a very fast drag that sends more than TRAIL_N points in TRAIL_MS loses the oldest early */
-#define TRAIL_MS 300
-#define TRAIL_N  64
-typedef struct { float x, y; Uint32 t; int start; } TrailPoint;     /* start: a finger's first point (no line from the one before) */
-static TrailPoint trail[2][TRAIL_N];
-static int trail_next[2];                                             /* where the next point goes in each ring */
-
-static void trail_add(int s, float x, float y, int start) {
-  trail[s][trail_next[s]] = (TrailPoint){ x, y, SDL_GetTicks() | 1, start };   /* | 1: t 0 means "empty slot" */
-  trail_next[s] = (trail_next[s] + 1) % TRAIL_N;
-}
-
-/* Draw the trails over the picture. w and h are the renderer's size in its own units (the window's, or the handheld's logical
-   picture), which the 0..1 touch positions are scaled to. Steps: walk each ring from oldest to newest; skip points older than
-   TRAIL_MS; join each point to the one before with dots every few units (touch events come in jumps, and a dotted line keeps
-   the trail whole); each dot's size and opacity fall with its age. */
-/* Any trail still fading: the window must be redrawn while one is (see "nothing changed" in the main loop). */
-static int trail_live(Uint32 now) {
-  for (int s = 0; s < 2; s++)
-    for (int k = 0; k < TRAIL_N; k++) if (trail[s][k].t && now - trail[s][k].t < TRAIL_MS) return 1;
-  return 0;
-}
-
-static void trail_draw(SDL_Renderer *ren, int w, int h, Uint32 now) {
-  SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);             /* so the alpha below fades the dots over the picture */
-  float big = h / 60.0f;                                              /* a fresh dot: about 13 points on a 768-high screen */
-  for (int s = 0; s < 2; s++) {
-    uint32_t c = gfx_colour(s == 0 ? COL_MAG : COL_CYN);               /* left half magenta, right half cyan */
-    const TrailPoint *prev = NULL;
-    for (int k = 0; k < TRAIL_N; k++) {
-      const TrailPoint *p = &trail[s][(trail_next[s] + k) % TRAIL_N];  /* oldest first */
-      if (!p->t || now - p->t >= TRAIL_MS) { prev = NULL; continue; }
-      float life = 1.0f - (float)(now - p->t) / TRAIL_MS;              /* 1 just touched, 0 gone */
-      SDL_SetRenderDrawColor(ren, (c >> 16) & 255, (c >> 8) & 255, c & 255, (Uint8)(200 * life));
-      float x1 = p->x * w, y1 = p->y * h, x0 = x1, y0 = y1;
-      if (prev && !p->start) { x0 = prev->x * w; y0 = prev->y * h; }
-      float len = sqrtf((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0));
-      int steps = 1 + (int)(len / 3);                                   /* a dot every 3 units along the segment */
-      float size = 2 + big * life;
-      for (int i = 1; i <= steps; i++) {
-        float x = x0 + (x1 - x0) * i / steps, y = y0 + (y1 - y0) * i / steps;
-        SDL_Rect r = { (int)(x - size / 2), (int)(y - size / 2), (int)size, (int)size };
-        SDL_RenderFillRect(ren, &r);
-      }
-      prev = p;
-    }
-  }
-}
-
-static void touch_event(SDL_Window *win, const SDL_TouchFingerEvent *f, Uint32 type) {
-  /* 1) only real touch screens: a Mac trackpad also sends finger events (as "indirect" touches), and those must not move pots */
-  if (SDL_GetTouchDeviceType(f->touchId) != SDL_TOUCH_DEVICE_DIRECT) return;
-  /* 2) find the drag: a new finger takes its half if that half is free, and notes the pots' values as its starting point;
-        a moving or lifted finger is looked up by its id */
-  int s = -1;
-  audio_lock();
-  if (type == SDL_FINGERDOWN) {
-    s = f->x < 0.5f ? 0 : 1;
-    if (touch_drag[s].on) { audio_unlock(); return; }   /* a second finger on the same half is ignored */
-    int stick = s == 0 && desk.layouts[desk.layout].tab[desk.focus] == TAB_STICKS;   /* decided once, so a drag keeps its kind */
-    touch_drag[s] = (TouchDrag){ 1, stick, f->fingerId, f->x, f->y,
-                                 fez_reg_read(&synth, REG_MP0 + 2 * s), fez_reg_read(&synth, REG_MP0 + 2 * s + 1) };
-  } else {
-    for (int i = 0; i < 2; i++) if (touch_drag[i].on && touch_drag[i].id == f->fingerId) s = i;
-    if (s < 0) { audio_unlock(); return; }
-  }
-  TouchDrag *t = &touch_drag[s];
-  trail_add(s, f->x, f->y, type == SDL_FINGERDOWN);             /* the picture's trail (drawn each frame by trail_draw) */
-  /* 3) how far the finger has moved since it landed, in units of `reach`. SDL gives positions as 0..1 of the window's width
-        and height, so both are turned into pixels first, which keeps the same distance worth the same both ways. */
-  int w, h;
-  SDL_GetWindowSize(win, &w, &h);
-  float reach = h / 5.0f;
-  float dx = (f->x - t->x0) * w / reach, dy = (f->y - t->y0) * h / reach;   /* screen y grows downwards */
-  if (type == SDL_FINGERUP) t->on = 0;
-  if (t->stick) {
-    /* 4a) the STICKS tab: a stick, -32767..32767 with a full push at `reach`; lifting the finger sends the centre */
-    int rx = 0, ry = 0;
-    if (type != SDL_FINGERUP) {
-      rx = (int)(32767 * (dx < -1 ? -1 : dx > 1 ? 1 : dx));
-      ry = (int)(32767 * (dy < -1 ? -1 : dy > 1 ? 1 : dy));   /* down is positive, as a gamepad's Y; desk_gamepad_axis flips it */
-    }
-    desk_gamepad_axis(&desk, 0, rx);
-    desk_gamepad_axis(&desk, 1, ry);
-  } else if (type != SDL_FINGERUP) {
-    /* 4b) anywhere else: the starting values plus the movement (up raises the pot); fez_set_pot keeps them in -32767..32767.
-           Lifting the finger changes nothing. */
-    fez_set_pot(&synth, 2 * s,     t->pot_x + (int)(dx * 32767));
-    fez_set_pot(&synth, 2 * s + 1, t->pot_y - (int)(dy * 32767));
-  }
-  audio_unlock();
-}
-
 /* ---- the tablet (--tablet): fingers and the mouse go to the touch deck (desk/touch.c) */
 
 /* Where an event happened, in pixels of our w x h picture. This is the one place that knows how SDL reports positions
@@ -453,12 +347,9 @@ static void hand_event(SDL_Window *win, const SDL_Event *ev) {
   }
 }
 
-/* The desktop: the keyboard (keys, typed text, the KEYS tab's piano), a gamepad (STICKS), fingers on a touch screen (pots),
-   dropped files and focus. The tablet sends its keyboard's events and dropped files here too. */
+/* The desktop: the keyboard (keys, typed text, the KEYS tab's piano), a gamepad (STICKS), dropped files and focus. The tablet sends its keyboard's events and dropped files here too. */
 static void desktop_event(SDL_Window *win, const SDL_Event *ev) {
-  if (ev->type == SDL_FINGERDOWN || ev->type == SDL_FINGERMOTION || ev->type == SDL_FINGERUP) {   /* fingers are sticks */
-    touch_event(win, &ev->tfinger, ev->type);
-  } else if (ev->type == SDL_CONTROLLERDEVICEADDED) {       /* a gamepad plugged in shows the STICKS tab */
+  if (ev->type == SDL_CONTROLLERDEVICEADDED) {       /* a gamepad plugged in shows the STICKS tab */
     if (SDL_GameControllerOpen(ev->cdevice.which)) desk.gamepads++;
   } else if (ev->type == SDL_CONTROLLERDEVICEREMOVED) {
     SDL_GameController *gc = SDL_GameControllerFromInstanceID(ev->cdevice.which);
@@ -787,7 +678,7 @@ int main(int argc, char **argv) {
     size_t bytes = (size_t)pw * (size_t)ph * sizeof *pixels;
     if (!repaint && !memcmp(pixels, shown, bytes)) same_frames++;
     else { memcpy(shown, pixels, bytes); same_frames = 0; }
-    int changed = repaint || same_frames < (desk.setup.glow ? GLOW_SETTLE : 1) || (!brick_mode && trail_live(now));
+    int changed = repaint || same_frames < (desk.setup.glow ? GLOW_SETTLE : 1);
     repaint = 0;
     Canvas whole = { pixels, pw, ph, 0, 0, pw, ph };         /* (on the tablet the desk has only the top of the picture) */
     if (changed) {
@@ -810,10 +701,9 @@ int main(int argc, char **argv) {
     last_frame = now;
     if (changed) {
       SDL_UpdateTexture(tex, NULL, pixels, pw * (int)sizeof *pixels);
-      SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);             /* the clear is black (the trails leave their own colour set) */
+      SDL_SetRenderDrawColor(ren, 0, 0, 0, 255);             /* the clear is black */
       SDL_RenderClear(ren);
       SDL_RenderCopy(ren, tex, NULL, NULL);                  /* (brick mode: the logical size does the placing) */
-      if (!brick_mode) trail_draw(ren, w, h, now);
       SDL_RenderPresent(ren);
     }
     if (desk.bench_req == 1) desk.bench_req = 2;             /* the message is on screen now: run the test on the next pass */
