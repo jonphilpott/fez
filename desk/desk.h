@@ -193,8 +193,8 @@ typedef struct Desk {
   int typing;                    /* the tablet: a real keyboard was used last, so the editor and hints behave as on the desktop */
   const char *hint_override;     /* if set, the status bar shows this instead of the tab's own key hint (the handheld's button hints) */
   /* A finger on the tablet's screen (desk_tap) needs to know where things were last drawn: the focused tile's tab bar (each
-     name's span; "<" and ">" count as the hidden tab next to them; the tablet has none), and the list on CTRL, PATCHES, SEQ
-     or MATRIX. `drag` is a bar being dragged sideways (desk_drag): what it sets (a register, or route `route`'s weight when
+     name's span; "<" and ">" count as the hidden tab next to them; the tablet has none), and the list on CTRL, PATCHES, SEQ,
+     MATRIX or PULSERS (its top table; pul.grid_y holds its second). `drag` is a bar being dragged sideways (desk_drag): what it sets (a register, or route `route`'s weight when
      that is 0 or more), the value when the finger landed, the bar's width in pixels (0: no drag), how much the whole width
      is worth (span), the limits, and a step to round to (1: none). */
   struct { int y, h, n, tab[TAB_COUNT + 2], x0[TAB_COUNT + 2], x1[TAB_COUNT + 2]; } bar;
@@ -251,7 +251,7 @@ typedef struct Desk {
     int help_key; double help_since;         /* pick lists: which entry's help is showing, and since when (a long one scrolls) */
     Entry in;                                /* a weight being typed */
   } mtx;
-  struct { int row, field, keep[2]; Entry in; int adjusting; } pul;   /* PULSERS: the cell under the cursor, and a rate being typed */
+  struct { int row, field, keep[2]; Entry in; int adjusting, grid_y, cols; } pul;   /* PULSERS: the cell under the cursor, a rate being typed; where BLOCKS was last drawn and the tile's width in columns (for a finger) */
   struct { int mode, target, sel; } tp;      /* the trigger pop-up (trigpick.c): TP_CLOSED, TP_SOURCE (target: a set's register) or TP_BLOCK (target: a block); sel: the cell under the cursor */
 
   /* the system clipboard, supplied by the platform layer (may be NULL) */
@@ -298,7 +298,7 @@ int  desk_editor_replace(Desk *d, const char *word);
 void desk_editor_tap(Desk *d, int x, int y);
 /* The tablet: a finger landed on the screen at picture pixel x, y. On the tab bar it returns that tab, for the caller to go to
    (through pad_goto, which tidies up); elsewhere the screen takes it (a chip, a CTRL row, a patch) and it returns -1.
-   desk_drag: that finger has moved dx pixels sideways since it landed (on a CTRL or SEQ row or a MATRIX weight, the bar follows it). */
+   desk_drag: that finger has moved dx pixels sideways since it landed (on a CTRL or SEQ row, a MATRIX weight or a PULSERS rate, the bar follows it). */
 int  desk_tap(Desk *d, int x, int y);
 void desk_drag(Desk *d, int dx);
 void tab_ctrl_tap(Desk *d, int x, int y);      /* select the row; start a drag on its bar */
@@ -306,6 +306,7 @@ int  tab_ctrl_settable(const Desk *d);         /* the selected CTRL row's regist
 void tab_patches_tap(Desk *d, int x, int y);   /* pick a list or a patch; the picked patch again loads it */
 void tab_seq_tap(Desk *d, int x, int y);       /* pick a step; on ON switch it; on the bar start a drag of its note */
 void tab_matrix_tap(Desk *d, int x, int y);    /* pick a route and cell (again: open its list), drag a weight; in a list, pick (again: choose) */
+void tab_pulsers_tap(Desk *d, int x, int y);   /* pick a cell and toggle it; on the rate bar start a drag of the rate */
 void desk_say(Desk *d, const char *msg);
 /* The trigger pop-up (trigpick.c): choose which blocks a trigger source triggers. While it is open, desk_key and desk_text
    send everything to it. The tablet draws its cells on the deck (touch.c), and a finger on the screen closes it. */

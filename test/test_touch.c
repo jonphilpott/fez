@@ -399,6 +399,28 @@ void test_touch(void) {
     touch_move(&t, 1, bar_x + d.list.bar_w / 48 * 2 + 1, ty);     /* about two semitones' worth (the bar is 48) */
     CHECK(s.mem[REG_SQ0 + 2] == 15360 + 2 * 256, "touch: SEQ, a drag moves the note two whole semitones");
     touch_up(&t, 1); }
+  /* PULSERS: a finger on TM toggles the pulser's bit in TMPUL, one on a block cell its block, and a drag along the rate
+     bar sets the rate; the keys keep Left/Right within a table and Up/Down come back to the column they left */
+  pad_goto(&pad, TAB_PULSERS); fez_load_patch(&s, 0); s.mem[REG_TMPUL] = 0; s.mem[REG_PBLK0 + 1] = 0; s.mem[REG_PRATE0 + 3] = 120;
+  touch_tick(&t); desk_draw(&d);
+  { int cw = d.list.cw, rh = d.list.rh, tm_x = d.list.x + (d.pul.cols - 11) * cw + cw;   /* TM: the second of the three 5-column cells at the right */
+    touch_down(&t, 1, tm_x, d.list.y + 2 * rh + rh / 2); touch_up(&t, 1);
+    CHECK(s.mem[REG_TMPUL] == 4 && d.pul.row == 2, "touch: PULSERS, a finger on P2's TM sets its bit in TMPUL");
+    int block_px = (d.pul.cols - 1 - 3) * cw / NUM_BLOCKS, b5_x = d.list.x + 3 * cw + 5 * block_px + block_px / 2;   /* (the tablet's cells are not capped) */
+    touch_down(&t, 1, b5_x, d.pul.grid_y + rh + rh / 2); touch_up(&t, 1);
+    CHECK(s.mem[REG_PBLK0 + 1] == 1 << 5 && d.pul.row == 1, "touch: PULSERS, a finger on P1's block 5 puts it in PBLK1");
+    int bar_x = d.list.x + 10 * cw, ty = d.list.y + 3 * rh + rh / 2;
+    touch_down(&t, 1, bar_x, ty);
+    CHECK(s.mem[REG_PRATE0 + 3] == 120, "touch: PULSERS, landing on the rate bar changes nothing");
+    touch_move(&t, 1, bar_x + d.list.bar_w, ty);
+    CHECK(s.mem[REG_PRATE0 + 3] == 600, "touch: PULSERS, a bar's width right is the top rate");
+    touch_up(&t, 1);
+    d.pul.row = 0; d.pul.field = 4; desk_key(&d, KEY_RIGHT, 0);       /* GRN, then Right: round to RUN, not into the blocks */
+    CHECK(d.pul.field == 0, "PULSERS: Right from GRN goes round to RUN");
+    d.pul.field = 3; desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_DOWN, 0);
+    CHECK(d.pul.row == 0 && d.pul.field >= 5, "PULSERS: Down from P3's row goes into the blocks");
+    desk_key(&d, KEY_UP, 0);
+    CHECK(d.pul.row == 3 && d.pul.field == 3, "PULSERS: Up again comes back to TM"); }
   /* MATRIX: a row picks the route and cell, the same cell again opens its list, a tap in the list picks and a second
      chooses; a drag along the bar sets the weight */
   pad_goto(&pad, TAB_MATRIX); fez_load_patch(&s, 0); desk_reload_editor(&d); touch_tick(&t); desk_draw(&d);

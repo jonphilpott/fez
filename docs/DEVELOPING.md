@@ -635,7 +635,7 @@ buttons everywhere (`desk_gamepad_axis`, `desk_gamepad_button`). What a gesture 
 
 **`tab_buffer.c`** The BUFFER tab: the tape page (`TAPE[]` settings) and the eight voices.
 
-**`tab_pulsers.c`** The PULSERS tab: four clocks, their rates and which blocks each triggers (`PBLK0`..`PBLK3`).
+**`tab_pulsers.c`** The PULSERS tab: a table of the four clocks (on/off, rate, and the `SQPUL`, `TMPUL` and `GRPUL` bits), then a grid of the blocks each triggers (`PBLK0`..`PBLK3`).
 
 **`tab_seq.c`** The SEQ tab: eight steps, each a pitch and an on/off.
 

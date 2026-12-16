@@ -294,6 +294,7 @@ int desk_tap(Desk *d, int x, int y) {
     case TAB_PATCHES: tab_patches_tap(d, x, y); break;
     case TAB_SEQ:     tab_seq_tap(d, x, y); break;
     case TAB_MATRIX:  tab_matrix_tap(d, x, y); break;
+    case TAB_PULSERS: tab_pulsers_tap(d, x, y); break;
     default: break;
   }
   return -1;
