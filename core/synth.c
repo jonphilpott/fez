@@ -110,11 +110,12 @@ void fez_load_patch(FezSynth *s, int index) {
   for (int i = 0; i < NUM_BLOCKS; i++) vm_set_block(&s->vm, i, p->blocks[i]);
 
   /* 3) pulsers. Each names one block it triggers, added to its set PBLKn (a preset in step 1 may already hold more), or
-     the sequencer (16) or the grains (17), which keep a 4-bit mask of the pulsers that clock them (SQPUL, GRPUL). */
+     the sequencer (16) or the grains (17), which keep a 4-bit mask of the pulsers that clock them (SQPUL, GRPUL), or
+     nothing (-1): an unused pulser must not trigger block 0. */
   for (int i = 0; i < NUM_PULSERS; i++) {
     s->pulsers[i].on = p->pulsers[i].on; s->mem[REG_PRATE0 + i] = (int16_t)p->pulsers[i].rate;
     int blk = p->pulsers[i].block;
-    if (blk < 16) s->mem[REG_PBLK0 + i] = (int16_t)(s->mem[REG_PBLK0 + i] | (1 << blk));
+    if (blk >= 0 && blk < 16) s->mem[REG_PBLK0 + i] = (int16_t)(s->mem[REG_PBLK0 + i] | (1 << blk));
     else if (blk == 16) s->mem[REG_SQPUL] |= (int16_t)(1 << i);
     else if (blk == 17) s->mem[REG_GRPUL] |= (int16_t)(1 << i);
   }

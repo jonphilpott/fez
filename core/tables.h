@@ -9,7 +9,7 @@ typedef struct { const char *name; int addr; int def; double tau; } ParamDef;  /
 typedef struct { const char *name; int addr; } NameDef;
 typedef struct { const char *name; const char *text; } HelpDef;
 typedef struct { int addr; int value; } Preset;
-typedef struct { int on; int rate; int block; } PulserDef;   /* rate: pulses per minute; block: one block it triggers, 0..15 (more go in a PBLK preset), or 16 = it clocks the sequencer, 17 = it starts a grain */
+typedef struct { int on; int rate; int block; } PulserDef;   /* rate: pulses per minute; block: one block it triggers, 0..15 (more go in a PBLK preset), 16 = it clocks the sequencer, 17 = it starts a grain, or -1 = nothing (an unused pulser) */
 typedef struct { int src; int dst; int w; } RouteDef;       /* a live route: src is a row of SRC_TABLE */
 typedef struct { const char *src; int dst; int w; } RouteSpec;   /* a route in an example patch: the source by NAME, so moving a source cannot change it */
 typedef struct { int rule; int row; int tap; int blocks; } CaDef;   /* blocks: the set a birth triggers (CABLK), bit n = block n */
