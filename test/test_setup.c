@@ -29,7 +29,7 @@ void test_setup(void) {
   CHECK(b.switch_p3 == 0, "a setup file with no switchp3 line leaves the slide switch alone");
   CHECK(b.pad_swap == 1, "a setup file with no padswap line swaps A/B and X/Y, as the Brick needs");
   CHECK(b.osc_port == OSC_PORT, "a setup file with no osc line listens on the usual port");
-  CHECK(b.block_cc[0] == 20 && b.block_cc[11] == 31 && b.block_cc[12] == 102 && b.block_cc[15] == 105, "the blocks start on CCs 20 to 31, then 102 to 105");
+  CHECK(b.block_cc[0] == 20 && b.block_cc[11] == 31 && b.block_cc[12] == 32 && b.block_cc[15] == 35, "the blocks start on CCs 20 to 35");
   setup_read(&b, "FEZ SETUP 1\npulse 2 50\nblock 9 off\n");
   CHECK(b.block_cc[2] == 50 && b.block_cc[9] == -1, "an old file's \"pulse n\" line sets block n; \"off\" unmaps a block");
   CHECK(b.audio_buf == AUDIO_BUF_DEFAULT, "a setup file with no buffer line uses 512 frames");
@@ -65,13 +65,13 @@ void test_setup(void) {
   send(rel + 7, 2); CHECK(fez_reg_read(&s, REG_MP2) == 16384 + 2 * 256, "REL2C: 127 is one click down");
   CHECK(!strcmp(d.midi_last, "CC 31 = 127  ch 1"), "the page shows the last message");
 
-  /* 4a) CCs trigger blocks: 20..31 and 102..105 by default; a value above 0 triggers, 0 (a release) does not; a changed
+  /* 4a) CCs trigger blocks: 20..35 by default; a value above 0 triggers, 0 (a release) does not; a changed
          number follows. No pulser fires. */
   s.trig = 0; s.vm.pending = 0;
-  unsigned char ccp[] = { 0xB0, 21, 127, 21, 0, 103, 1 };
+  unsigned char ccp[] = { 0xB0, 21, 127, 21, 0, 33, 1 };
   send(ccp, 3); CHECK(s.trig == 2 && s.vm.pending == 0, "CC 21 triggers block 1");
   s.trig = 0; send(ccp + 3, 2); CHECK(s.trig == 0, "a value of 0 (the release) is ignored");
-  send(ccp + 5, 2); CHECK(s.trig == 1u << 13, "CC 103 triggers block 13");
+  send(ccp + 5, 2); CHECK(s.trig == 1u << 13, "CC 33 triggers block 13");
   d.setup.block_cc[3] = 99; d.setup.block_cc[1] = -1;
   unsigned char ccp2[] = { 0xB0, 99, 1, 21, 127 };
   s.trig = 0; send(ccp2, 3); CHECK(s.trig == 8, "block 3 moved to CC 99");

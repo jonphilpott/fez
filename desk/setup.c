@@ -25,9 +25,10 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* The CC that triggers each block at first. All are undefined in the MIDI standard, so free for buttons: 20 to 31 for blocks
-   0 to 11, then 102 to 105. A pot mapped to one of them takes it over (see handle). */
-static const int BLOCK_CC[NUM_BLOCKS] = { 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 102, 103, 104, 105 };
+/* The CC that triggers each block at first: block n on CC 20 + n, so 20 to 35 in one run, easy to set on a controller.
+   20 to 31 are undefined in the MIDI standard; 32 to 35 are the fine (LSB) halves of CCs 0 to 3, which only a controller
+   sending 14-bit bank select or mod wheel uses. A pot mapped to one of them takes it over (see handle). */
+static const int BLOCK_CC[NUM_BLOCKS] = { 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35 };
 #define REL_STEP 256        /* one encoder click moves a pot 256 of 32767: 128 clicks from bottom to top. ponytail: fixed; a per-pot speed if anyone asks */
 #define COLW 40             /* characters in one column of the page */
 
