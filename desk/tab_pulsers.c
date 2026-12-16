@@ -4,7 +4,8 @@
    and it can also step the sequencer (SQPUL), the Turing machine (TMPUL) or start a grain (GRPUL). The page is two
    tables, one row per pulser in each, like MATRIX and SEQ:
 
-     PULSERS                                         2 of 4 running
+     PULSERS                                         2 of 4 running   <- with a blank row under it, where there is room
+
         RUN  RATE                  BPM  EVERY   SEQ  TM  GRN
      P0 [ON ] ========-----------  290  0.21s  [ON][  ][  ]     <- the name glows magenta as the pulser fires
      P1 [off] ===----------------  120  0.50s  [  ][  ][  ]
@@ -117,11 +118,11 @@ static void draw_cell(View *v, int x, int y, int h, int w, const char *label, in
   gfx_text(&d->cv, cell_text_x(x, w, (int)strlen(label), s), cy + (ch - 8 * s) / 2, label, s, gfx_colour(on ? COL_BG : COL_DIM));
 }
 
-/* A column head on text row 1, centred over the cells that start at text column `col` (as draw_cell centres their labels). */
-static void cell_head(View *v, int col, const char *label) {
+/* A column head on text row `row`, centred over the cells that start at text column `col` (as draw_cell centres their labels). */
+static void cell_head(View *v, int col, int row, const char *label) {
   int s = v->d->scale;
   int x = cell_text_x(v->x + col * v->cw, CELL_W * v->cw - 2 * s, (int)strlen(label), s);   /* draw_cell's width, less its gap */
-  gfx_text(&v->d->cv, x, v->y + v->rh, label, s, gfx_colour(COL_DIM));
+  gfx_text(&v->d->cv, x, v->y + row * v->rh, label, s, gfx_colour(COL_DIM));
 }
 
 /* Text at a text column, centred in a row `h` pixels tall at pixel `y` (right-aligned in `width` columns if right). */
@@ -138,14 +139,21 @@ void tab_pulsers_draw(Desk *d, View *v) {
   Columns c = columns_of(v->cols, v->cw, d->tablet);
   char buf[48];
 
-  /* 1) The layout, top to bottom: the title, the column heads, four pulser rows, the BLOCKS heading, four block rows,
-        and the help on the tile's last row. Each pulser row is `th` pixels tall: one text row with a little air, and
-        up to two text rows where the tile has room (as SEQ does), so the page fills a tall tile; on the tablet up to
-        four, so each cell is a finger's height. A tile too short for all of it shows what fits from the top. */
-  int fixed = 3 * rh + rh + 2 * sc;                           /* title, heads, BLOCKS heading; the help and its rule */
+  /* 1) The layout, top to bottom: the title and a blank row, the column heads, four pulser rows, the BLOCKS heading,
+        four block rows, and the help on the tile's last row. A tile with no room for the title and its blank row (the
+        handheld) leaves both out and starts with the heads: the tab bar above already names the page. Each pulser row is
+        `th` pixels tall: one text row with a little air, and up to two text rows where the tile has room (as SEQ does),
+        so the page fills a tall tile; on the tablet up to four, so each cell is a finger's height. A tile too short for
+        all of it shows what fits from the top. */
+  int least_th = (8 + 2 * CELL_PAD + 3) * sc;                 /* at least a cell and a pixel between rows (the handheld has just that) */
+  int head_row = 2;                                           /* the heads' text row: under the title and a blank row ... */
+  int fixed = (head_row + 2) * rh + rh + 2 * sc;              /* title, the gap, heads, BLOCKS heading; the help and its rule */
+  if (fixed + 2 * NUM_PULSERS * least_th > v->h) {            /* ... unless they would push the help off (the handheld) */
+    head_row = 0; fixed -= 2 * rh;
+  }
   int th = (v->h - fixed) / (2 * NUM_PULSERS);
-  th = fez_clamp(th, (8 + 2 * CELL_PAD + 3) * sc, (d->tablet ? 4 : 2) * rh);   /* at least a cell and a pixel between rows (the handheld has just that) */
-  int table_y = v->y + 2 * rh, grid_y = table_y + NUM_PULSERS * th + rh;   /* the first row of each table */
+  th = fez_clamp(th, least_th, (d->tablet ? 4 : 2) * rh);
+  int table_y = v->y + (head_row + 1) * rh, grid_y = table_y + NUM_PULSERS * th + rh;   /* the first row of each table */
   int bottom = v->y + v->h - rh - 2 * sc;                     /* rows stop above the help */
   int help_shown = grid_y + NUM_PULSERS * th <= bottom;       /* room for the help below the grid */
   if (!help_shown) bottom = v->y + v->h;
@@ -155,20 +163,22 @@ void tab_pulsers_draw(Desk *d, View *v) {
   d->list.top = 0; d->list.rows = NUM_PULSERS; d->list.bar_w = c.bar_cols >= 3 ? c.bar_cols * v->cw : 0;
   d->pul.grid_y = grid_y; d->pul.cols = v->cols;
 
-  /* 2) the title, how many run, and the column heads (lined up with the cells below, as MATRIX does) */
-  view_text(v, 0, 0, "PULSERS", COL_AMB);
-  int running = 0;
-  for (int p = 0; p < NUM_PULSERS; p++) running += s->pulsers[p].on;
-  if (running) snprintf(buf, sizeof buf, "%d of %d running", running, NUM_PULSERS);
-  else snprintf(buf, sizeof buf, desk_buttons(d) ? "all off" : "all off (Ctrl+P)");
-  view_text_right(v, 8, v->cols - 9, 0, buf, running ? COL_DIM : COL_RED);
-  cell_head(v, C_ON, "RUN");                  /* each head centred over its cell */
-  if (c.bar_cols >= 3) view_text(v, C_BAR, 1, "RATE", COL_DIM);
-  view_text_right(v, c.bpm, 3, 1, "BPM", COL_DIM);
-  view_text_right(v, c.every, 5, 1, "EVERY", COL_DIM);
-  cell_head(v, c.seq, "SEQ");
-  cell_head(v, c.tm, "TM");
-  cell_head(v, c.grn, "GRN");
+  /* 2) the title and how many run (if there is room), and the column heads (lined up with the cells below, as MATRIX does) */
+  if (head_row > 0) {
+    view_text(v, 0, 0, "PULSERS", COL_AMB);
+    int running = 0;
+    for (int p = 0; p < NUM_PULSERS; p++) running += s->pulsers[p].on;
+    if (running) snprintf(buf, sizeof buf, "%d of %d running", running, NUM_PULSERS);
+    else snprintf(buf, sizeof buf, desk_buttons(d) ? "all off" : "all off (Ctrl+P)");
+    view_text_right(v, 8, v->cols - 9, 0, buf, running ? COL_DIM : COL_RED);
+  }
+  cell_head(v, C_ON, head_row, "RUN");                        /* each head centred over its cell */
+  if (c.bar_cols >= 3) view_text(v, C_BAR, head_row, "RATE", COL_DIM);
+  view_text_right(v, c.bpm, 3, head_row, "BPM", COL_DIM);
+  view_text_right(v, c.every, 5, head_row, "EVERY", COL_DIM);
+  cell_head(v, c.seq, head_row, "SEQ");
+  cell_head(v, c.tm, head_row, "TM");
+  cell_head(v, c.grn, head_row, "GRN");
 
   /* 3) the top table: one row per pulser */
   for (int p = 0; p < NUM_PULSERS; p++) {
