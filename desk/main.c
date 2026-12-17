@@ -568,6 +568,15 @@ int main(int argc, char **argv) {
   uint32_t *shown = NULL;
   int same_frames = 0, repaint = 1;
   enum { GLOW_SETTLE = 12 };
+  /* macOS: every frame is shown, changed or not. When frames came in bursts (a hint scrolling, then seconds of nothing),
+     the Mac showed the same pixels at two brightnesses, switching between them every second or two (seen on PULSERS and
+     SEQ; screenshots did not catch it, as they read the pixels before the screen does). A steady stream of frames keeps it
+     in one state. A Mac has CPU to spare; the small boards keep the saving. */
+#ifdef __APPLE__
+  enum { EVERY_FRAME = 1 };
+#else
+  enum { EVERY_FRAME = 0 };
+#endif
   while (!desk.quit) {
     SDL_Event ev;
     int got = SDL_WaitEventTimeout(&ev, 16);
@@ -678,7 +687,7 @@ int main(int argc, char **argv) {
     size_t bytes = (size_t)pw * (size_t)ph * sizeof *pixels;
     if (!repaint && !memcmp(pixels, shown, bytes)) same_frames++;
     else { memcpy(shown, pixels, bytes); same_frames = 0; }
-    int changed = repaint || same_frames < (desk.setup.glow ? GLOW_SETTLE : 1);
+    int changed = repaint || EVERY_FRAME || same_frames < (desk.setup.glow ? GLOW_SETTLE : 1);
     repaint = 0;
     Canvas whole = { pixels, pw, ph, 0, 0, pw, ph };         /* (on the tablet the desk has only the top of the picture) */
     if (changed) {

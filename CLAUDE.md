@@ -77,7 +77,7 @@ judged by ear: render catches silence, clipping, NaN and runaway feedback, nothi
 - The tablet has no tab bar (PAGE changes screen). Fingers on the screen go through `desk_tap` / `desk_drag`, using where
   things were last drawn (`Desk.list`, `Desk.drag`). `touch_layout` is the one source of the deck's rectangles.
 - Colours: each ink has one job (amber selection, cyan names and waves, green on, red errors, magenta movement).
-- Frames are only uploaded when the picture changed (main.c), so anything that animates must change the picture.
+- Frames are only uploaded when the picture changed (main.c; macOS uploads every frame), so anything that animates must change the picture.
 - Keys: plain `[` `]` change page, Ctrl+`[` `]` change tab; F1 help lists every key, so keep it in step.
 - No autosave. MIDI notes play nothing for now (only CCs act). Settings live in `~/FEZ/setup.txt`, never in patches.
 
