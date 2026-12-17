@@ -297,6 +297,10 @@ int touch_layout(const Touch *t, int page, TouchCtl *out) {
 /* Whether a control does anything just now. One that does not is drawn dim, stays where it is and ignores fingers. */
 static int enabled(const Touch *t, const TouchCtl *c) {
   int overlay = pad_overlay(t->pad), tab = cur_screen(t);
+  /* The trigger pop-up is open: only its boxes and the ways to close it work (TRIGGERS on the editor's deck, DONE on the
+     others), so everything else is dim until it closes. A finger on the screen above the deck closes it too. */
+  if (t->d->tp.mode != TP_CLOSED)
+    return c->kind == CTL_TRIG || c->kind == CTL_RUNS || (c->kind == CTL_BUTTON && c->arg == BTN_B && !touch_coding(t));
   switch (c->kind) {
     case CTL_PAGE:   return !overlay || c->arg == DECK_EDIT;
     case CTL_SCREEN: return !overlay;
