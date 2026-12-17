@@ -1,6 +1,7 @@
 /* The F2 setup page's two jobs that need no hardware: the settings survive a write and read back, and MIDI bytes do the
    right thing (notes play nothing for now, CCs move the pots in each of the three modes). The device code itself
    (midi.c) talks to the operating system and is not built into the tests. */
+#include <math.h>
 #include "patchfile.h"
 #include <stdio.h>
 #include <string.h>
@@ -20,13 +21,14 @@ void test_setup(void) {
   /* 1) the settings as text, and back */
   Setup a; setup_defaults(&a);
   snprintf(a.audio, SETUP_NAME, "MacBook Pro Speakers"); snprintf(a.midi, SETUP_NAME, "Arturia BeatStep");
-  a.chan = 3; a.pad_swap = 0; a.switch_p3 = 1; a.mono = 2; a.osc_port = 0; snprintf(a.osc_out_host, sizeof a.osc_out_host, "10.0.0.7"); a.osc_out_port = 1234; a.audio_buf = 2048; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
+  a.chan = 3; a.pad_swap = 0; a.switch_p3 = 1; a.mono = 2; a.backdrop = 1; a.osc_port = 0; snprintf(a.osc_out_host, sizeof a.osc_out_host, "10.0.0.7"); a.osc_out_port = 1234; a.audio_buf = 2048; a.pot[0].cc = 74; a.pot[0].mode = CC_ABS; a.pot[15].cc = 10; a.pot[15].mode = CC_REL2C;
   char text[2048]; setup_write(&a, text, sizeof text);
   Setup b; setup_read(&b, text);
   CHECK(!memcmp(&a, &b, sizeof a), "the setup survives a write and read back (names with spaces too)");
   setup_read(&b, "FEZ SETUP 1\npot 99 5 abs\npot 2 off rel64\nchannel 40\nnonsense\n");
   CHECK(b.pot[2].cc == -1 && b.pot[2].mode == CC_REL64 && b.chan == 16, "bad lines are skipped and numbers kept in range");
   CHECK(b.switch_p3 == 0, "a setup file with no switchp3 line leaves the slide switch alone");
+  CHECK(b.backdrop == 0, "the scope backdrop starts off");
   CHECK(b.pad_swap == 1, "a setup file with no padswap line swaps A/B and X/Y, as the Brick needs");
   CHECK(b.osc_port == OSC_PORT, "a setup file with no osc line listens on the usual port");
   CHECK(b.block_cc[0] == 20 && b.block_cc[11] == 31 && b.block_cc[12] == 32 && b.block_cc[15] == 35, "the blocks start on CCs 20 to 35");
@@ -176,24 +178,38 @@ void test_setup(void) {
   /* 6) the page: F2 opens it, it draws, Esc closes it */
   desk_key(&d, KEY_F2, 0); CHECK(d.setup_open, "F2 opens the setup page");
   desk_draw(&d);
-  d.setup_row = 0; desk_text(&d, ']'); CHECK(d.setup_row == 7, "] goes to the MIDI tab's first row (no devices here)");
-  desk_text(&d, ']'); desk_text(&d, ']'); CHECK(d.setup_row == 12, "and on to OSC, then CONTROLS");
-  desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_UP, 0); desk_key(&d, KEY_UP, 0); CHECK(d.setup_row == 43, "Up wraps round inside a tab, to its last row");
-  desk_text(&d, '['); CHECK(d.setup_row == 9, "[ goes back a tab");
-  d.setup_row = 9; d.setup.osc_port = 9000;                    /* no devices in the tests: rows are screen, glow, text, layout, speed test, default, buffer, none, channel, OSC */
+  d.setup_row = 0; desk_text(&d, ']'); CHECK(d.setup_row == 8, "] goes to the MIDI tab's first row (no devices here)");
+  desk_text(&d, ']'); desk_text(&d, ']'); CHECK(d.setup_row == 13, "and on to OSC, then CONTROLS");
+  desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_UP, 0); desk_key(&d, KEY_UP, 0); CHECK(d.setup_row == 44, "Up wraps round inside a tab, to its last row");
+  desk_text(&d, '['); CHECK(d.setup_row == 10, "[ goes back a tab");
+  d.setup_row = 10; d.setup.osc_port = 9000;                   /* no devices in the tests: rows are screen, glow, backdrop, text, layout, speed test, default, buffer, none, channel, OSC */
   desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.osc_port == 8999, "Left steps the OSC port down");
   desk_text(&d, '7'); desk_text(&d, '0'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_port == 70, "a typed port is taken on Enter");
-  d.setup_open = 1; d.setup_row = 10;                         /* the next two rows: where OSC output goes */
+  d.setup_open = 1; d.setup_row = 11;                         /* the next two rows: where OSC output goes */
   for (const char *c = "192.168.100.200"; *c; c++) desk_text(&d, *c);
   desk_key(&d, KEY_ENTER, 0); CHECK(!strcmp(d.setup.osc_out_host, "192.168.100.200"), "a typed host is taken on Enter, all 15 characters");
   desk_key(&d, KEY_DOWN, 0); desk_text(&d, '5'); desk_text(&d, '7'); desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.osc_out_port == 57, "and a typed output port");
-  d.setup_row = 2; desk_key(&d, KEY_RIGHT, 0); CHECK(d.setup.scale == 1 && d.scale == 1, "TEXT steps from auto to 1 and applies it");
+  d.setup_row = 2; desk_key(&d, KEY_RIGHT, 0); CHECK(d.setup.backdrop == 1, "BACKDROP switches on");
+  desk_key(&d, KEY_ENTER, 0); CHECK(d.setup.backdrop == 0, "and Enter switches it off");
+  d.setup_row = 3; desk_key(&d, KEY_RIGHT, 0); CHECK(d.setup.scale == 1 && d.scale == 1, "TEXT steps from auto to 1 and applies it");
   desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_LEFT, 0); CHECK(d.setup.layout == DESK_LAYOUTS - 1 && d.layout == DESK_LAYOUTS - 1, "LAYOUT wraps to the last and applies it");
   { char t[2048]; Setup back; setup_write(&d.setup, t, sizeof t); setup_read(&back, t);
     CHECK(back.scale == 1 && back.layout == DESK_LAYOUTS - 1, "text size and layout survive a save"); }
   desk_set_scale(&d, 0); desk_set_layout(&d, 0);
   desk_draw(&d);
   desk_key(&d, KEY_ESC, 0); CHECK(!d.setup_open, "Esc closes it");
+
+  /* the scope backdrop: a sine in the scope ring, the screen drawn without and with it. Only pixels that were the bare
+     background may change, and they must (the wave crosses empty space) */
+  { static float ring[2 * SCOPE_RING]; static uint32_t before[1024 * 600]; unsigned head = SCOPE_RING;
+    for (int i = 0; i < SCOPE_RING; i++) ring[2 * i] = ring[2 * i + 1] = 0.8f * (float)sin(i * 0.02);
+    d.scope = ring; d.scope_head = &head;
+    desk_draw(&d); memcpy(before, px, sizeof before);
+    d.setup.backdrop = 1; desk_draw(&d);
+    int changed = 0, wrong = 0;
+    for (int i = 0; i < 1024 * 600; i++) if (px[i] != before[i]) { changed++; if (before[i] != gfx_colour(COL_BG)) wrong++; }
+    CHECK(changed > 1000 && wrong == 0, "the backdrop draws the wave, and only on the bare background");
+    d.setup.backdrop = 0; d.scope = NULL; d.scope_head = NULL; }
 
   /* OSC output: writes to OSC0..OSC15 queue in order, and become "/fez/out/N value" */
   { int n = -1, v = 0; unsigned f = 0;

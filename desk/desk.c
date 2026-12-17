@@ -525,6 +525,7 @@ void desk_draw(Desk *d) {
   draw_status(d);
   trigpick_draw(d);                                       /* the trigger pop-up, over the screen (when open) */
   if (d->quit_ask) draw_quit_dialog(d);                   /* Ctrl+Q: on top of everything */
+  if (d->setup.backdrop) scope_backdrop(d);               /* last: it only paints what is still bare background */
 }
 
 /* ---------------------------------------------------------------- keys */

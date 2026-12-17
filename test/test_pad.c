@@ -230,6 +230,8 @@ void test_pad(void) {
   tap(BTN_A); tap(BTN_A); tap(BTN_A); CHECK(d.setup.mono == 0, "four presses go round to colour");
   tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.glow == 1 && pad.menu == 0, "the Glow checkbox turns the phosphor on and keeps the menu open");
   tap(BTN_A); CHECK(d.setup.glow == 0, "and A again turns it off");
+  tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.backdrop == 1 && pad.menu == 0, "the Scope backdrop checkbox turns it on and keeps the menu open");
+  tap(BTN_A); CHECK(d.setup.backdrop == 0, "and A again turns it off");
   tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.switch_p3 == 1 && pad.menu == 0, "the switch checkbox turns pad 3 presses on and keeps the menu open");
   tap(BTN_A); CHECK(d.setup.switch_p3 == 0, "and off again");
   d.setup_apply = NULL; pad.msel = 0;

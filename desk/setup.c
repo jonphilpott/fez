@@ -48,8 +48,8 @@ void setup_defaults(Setup *s) {
 }
 
 int setup_write(const Setup *s, char *out, int cap) {
-  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nbigtext %d\nscreen %s\nglow %d\ntextsize %d\nlayout %d\nosc %d\noscout %s %d\nbuffer %d\n",
-                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, s->big_text, GFX_MONO_NAMES[s->mono], s->glow, s->scale, s->layout + 1,
+  int n = snprintf(out, (size_t)cap, "FEZ SETUP 1\naudio %s\nmidi %s\nchannel %d\npadswap %d\nswitchp3 %d\nbigtext %d\nscreen %s\nglow %d\nbackdrop %d\ntextsize %d\nlayout %d\nosc %d\noscout %s %d\nbuffer %d\n",
+                   s->audio, s->midi, s->chan, s->pad_swap, s->switch_p3, s->big_text, GFX_MONO_NAMES[s->mono], s->glow, s->backdrop, s->scale, s->layout + 1,
                    s->osc_port, s->osc_out_host, s->osc_out_port, s->audio_buf);
   for (int i = 0; i < NUM_POTS && n < cap; i++) {
     if (s->pot[i].cc < 0) n += snprintf(out + n, (size_t)(cap - n), "pot %d off %s\n", i, MODE_NAMES[s->pot[i].mode]);
@@ -85,6 +85,7 @@ void setup_read(Setup *s, const char *text) {
     else if (sscanf(line, "layout %d", &ch) == 1) s->layout = fez_clamp(ch, 1, DESK_LAYOUTS) - 1;  /* written 1..5, kept 0..4 */
     else if (sscanf(line, "osc %d", &ch) == 1) s->osc_port = fez_clamp(ch, 0, 65535);
     else if (sscanf(line, "glow %d", &ch) == 1) s->glow = ch != 0;
+    else if (sscanf(line, "backdrop %d", &ch) == 1) s->backdrop = ch != 0;
     else if (sscanf(line, "screen %15s", a) == 1) { for (int k = 0; k < GFX_MONO_MODES; k++) if (!strcmp(a, GFX_MONO_NAMES[k])) s->mono = k; }
     else if ((sscanf(line, "block %d %15s", &i, a) == 2 || sscanf(line, "pulse %d %15s", &i, a) == 2) && i >= 0 && i < NUM_BLOCKS)
       s->block_cc[i] = sscanf(a, "%d", &cc) == 1 ? fez_clamp(cc, 0, 127) : -1;   /* (an older file's "pulse n" line was for pulser n; it is read as block n, a different thing: set it again on the MIDI MAP tab) */
@@ -250,11 +251,11 @@ int desk_osc_encode(unsigned char out[OSC_MSG], int n, int value) {
 
    The rows, top to bottom (Up/Down walks them in this order): the screen; the speed test; "default" and each audio device; "none" and
    each MIDI input; the channel; the OSC port; the OSC output's host and port; the sixteen blocks; the sixteen pots. Their number changes with the devices found, so a row is worked out from its index. */
-enum { R_SCREEN, R_GLOW, R_SCALE, R_LAYOUT, R_BENCH, R_AUDIO, R_BUF, R_MIDI, R_CHAN, R_OSC, R_OUTHOST, R_OUTPORT, R_BLOCK, R_POT };
-#define FIXED_TOP 5         /* the rows before the audio devices: theme, glow, text size, layout, speed test */
+enum { R_SCREEN, R_GLOW, R_BACKDROP, R_SCALE, R_LAYOUT, R_BENCH, R_AUDIO, R_BUF, R_MIDI, R_CHAN, R_OSC, R_OUTHOST, R_OUTPORT, R_BLOCK, R_POT };
+#define FIXED_TOP 6         /* the rows before the audio devices: theme, glow, backdrop, text size, layout, speed test */
 static int row_count(const Desk *d) { return FIXED_TOP + (1 + d->n_audio) + 1 + (1 + d->n_midi) + 4 + NUM_BLOCKS + NUM_POTS; }
 static int row_kind(const Desk *d, int r, int *index) {                       /* index: -1 for default / none, else the device or pot */
-  if (r < FIXED_TOP) { *index = 0; return r; }                               /* R_SCREEN..R_BENCH are 0..4, in this order */
+  if (r < FIXED_TOP) { *index = 0; return r; }                               /* R_SCREEN..R_BENCH are 0..5, in this order */
   r -= FIXED_TOP;
   if (r < 1 + d->n_audio) { *index = r - 1; return R_AUDIO; }
   r -= 1 + d->n_audio;
@@ -333,6 +334,7 @@ void desk_setup_key(Desk *d, int key, int mods) {
       else if (kind == R_OSC) { d->setup.osc_port = fez_clamp(d->setup.osc_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
       else if (kind == R_OUTPORT) { d->setup.osc_out_port = fez_clamp(d->setup.osc_out_port + dir * big, 0, 65535); entry_clear(&d->setup_in); saved(d, SETUP_OSC); }
       else if (kind == R_GLOW) { d->setup.glow = !d->setup.glow; saved(d, SETUP_SAVE); }
+      else if (kind == R_BACKDROP) { d->setup.backdrop = !d->setup.backdrop; saved(d, SETUP_SAVE); }
       else if (kind == R_SCREEN) { d->setup.mono = (d->setup.mono + dir + GFX_MONO_MODES) % GFX_MONO_MODES; saved(d, SETUP_SAVE); }
       /* Text size and layout: what the desktop starts with. Each takes effect at once too, so you see what you chose
          (Ctrl+= / Ctrl+- and Ctrl+Tab still change them for the session without touching the saved choice). */
@@ -351,6 +353,7 @@ void desk_setup_key(Desk *d, int key, int mods) {
     case KEY_ENTER:
       if (kind == R_BENCH) desk_bench_ask(d);
       else if (kind == R_GLOW) { d->setup.glow = !d->setup.glow; saved(d, SETUP_SAVE); }
+      else if (kind == R_BACKDROP) { d->setup.backdrop = !d->setup.backdrop; saved(d, SETUP_SAVE); }
       else if (kind == R_AUDIO) { snprintf(d->setup.audio, SETUP_NAME, "%s", idx < 0 ? "" : d->audio_names[idx]); saved(d, SETUP_AUDIO); }
       else if (kind == R_MIDI) { snprintf(d->setup.midi, SETUP_NAME, "%s", idx < 0 ? "" : d->midi_names[idx]); saved(d, SETUP_MIDI); }
       else if (kind == R_BLOCK && d->setup_in.editing) {
@@ -435,28 +438,33 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
   if (tab == T_GENERAL) {
     sel = r == d->setup_row;                                                   /* the theme: Left/Right steps colour, white, amber, green */
     if (sel) hilite(v, 0, row);
-    snprintf(buf, sizeof buf, "THEME   < %s >", GFX_MONO_NAMES[d->setup.mono]);
+    snprintf(buf, sizeof buf, "THEME    < %s >", GFX_MONO_NAMES[d->setup.mono]);
     view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
     r++;
     sel = r == d->setup_row;                                 /* the glow: Left/Right (or Enter) switch it */
     if (sel) hilite(v, 0, row);
-    snprintf(buf, sizeof buf, "GLOW    < %s >", d->setup.glow ? "on" : "off");
+    snprintf(buf, sizeof buf, "GLOW     < %s >", d->setup.glow ? "on" : "off");
+    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+    r++;
+    sel = r == d->setup_row;                                 /* the scope backdrop: Left/Right (or Enter) switch it */
+    if (sel) hilite(v, 0, row);
+    snprintf(buf, sizeof buf, "BACKDROP < %s >", d->setup.backdrop ? "on" : "off");
     view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
     r++;
     if (d->handheld) r++;                                    /* the small screen has one text size and one layout: neither row */
     else {
       sel = r == d->setup_row;                                                   /* the text size at start: auto, then 1..4 */
       if (sel) hilite(v, 0, row);
-      if (d->setup.scale) snprintf(buf, sizeof buf, "TEXT    < %d >", d->setup.scale);
-      else snprintf(buf, sizeof buf, "TEXT    < auto >");
+      if (d->setup.scale) snprintf(buf, sizeof buf, "TEXT     < %d >", d->setup.scale);
+      else snprintf(buf, sizeof buf, "TEXT     < auto >");
       view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
       r++;
       sel = r == d->setup_row;                                                   /* the layout at start, by its number and name */
       if (sel) hilite(v, 0, row);
       static const char *const LAYOUT_DESC[DESK_LAYOUTS] = {                     /* what each starts with (init_layouts in desk.c) */
         "editor, scope, ctrl", "editor | ctrl", "scope / ctrl, devices", "three columns", "editor, whole window" };
-      /* "LAYOUT  < n >  " takes 15 of the highlight's COLW - 2 characters; %.*s cuts a longer description to the rest */
-      snprintf(buf, sizeof buf, "LAYOUT  < %d >  %.*s", d->setup.layout + 1, COLW - 2 - 15, LAYOUT_DESC[d->setup.layout]);
+      /* "LAYOUT   < n >  " takes 16 of the highlight's COLW - 2 characters; %.*s cuts a longer description to the rest */
+      snprintf(buf, sizeof buf, "LAYOUT   < %d >  %.*s", d->setup.layout + 1, COLW - 2 - 16, LAYOUT_DESC[d->setup.layout]);
       view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
     }
     r++;
@@ -479,7 +487,7 @@ static int draw_tab(Desk *d, View *v, int tab, int row) {
     row++;
     sel = r == d->setup_row;                                                   /* the buffer: Left/Right halve or double it */
     if (sel) hilite(v, 0, row);
-    snprintf(buf, sizeof buf, "BUFFER  < %d >  %.1f ms", d->setup.audio_buf, 1000.0 * d->setup.audio_buf / FEZ_SAMPLE_RATE);
+    snprintf(buf, sizeof buf, "BUFFER   < %d >  %.1f ms", d->setup.audio_buf, 1000.0 * d->setup.audio_buf / FEZ_SAMPLE_RATE);
     view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
   } else if (tab == T_MIDI) {
     int head = row;

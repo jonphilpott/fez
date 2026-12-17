@@ -108,6 +108,7 @@ typedef struct {
                                                 does nothing in FEZ. A checkbox in the handheld's Menu. */
   int glow;                                  /* 1 = phosphor glow: trails and a soft halo (gfx_phosphor), by CPU, so off by default */
   int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */
+  int backdrop;                              /* 1 = the output's waveform drawn dimly behind everything (scope_backdrop); off by default */
   int scale;                                 /* the desktop's text scale at start: 0 = pick from the window size, else 1..4 */
   int layout;                                /* the desktop's layout at start: 0..DESK_LAYOUTS-1 (shown and saved as 1..5) */
   int osc_port;                              /* the UDP port OSC arrives on, on 127.0.0.1 only; 0 = off */
@@ -395,6 +396,7 @@ int desk_osc_encode(unsigned char out[OSC_MSG], int n, int value);   /* the mess
 void ctrl_build_rows(Desk *d);            /* once, after d->regs is filled: the CTRL list with its headings */
 const char *ctrl_heading_name(int h);     /* the name of group heading h, where a heading row in d->crow is stored as -(h + 1) */
 void tab_scope_draw(Desk *d, View *v);    void tab_scope_key(Desk *d, int key, int mods);    void tab_scope_text(Desk *d, int ch);
+void scope_backdrop(Desk *d);                /* the output's waveform, dim, behind every screen (Setup.backdrop; desk_draw calls it last) */
 void changes_watch(Desk *d);              /* once per frame: note which registers changed (for the SCOPE tab's list) */
 void ctrl_value_text(Desk *d, char *buf, size_t n, int a, int v);   /* a register's value as CTRL shows it */
 void tab_delay_draw(Desk *d, View *v);    void tab_delay_key(Desk *d, int key, int mods);    void tab_delay_text(Desk *d, int ch);    /* in tab_devices.c */

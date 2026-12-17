@@ -1364,10 +1364,12 @@ build/fez</pre>
 
 <h3 id="setup">Sound output, MIDI and OSC: F2</h3>
 
-<p>Press <b>F2</b> for the setup page. It covers the window, like the help page, and <b>F2</b> or <b>Esc</b> closes it. The page has four tabs, <b>GENERAL</b> (the theme, text size, layout, speed test, sound output and buffer), <b>MIDI</b>, <b>OSC</b> and <b>MIDI MAP</b> (the pulsers and pots); <b>[</b> and <b>]</b> or <b>Tab</b> change tab, and <b>Up</b> and <b>Down</b> move through the rows of the one you are on. The <b>LAST MESSAGE</b> line at the foot of the MIDI, OSC and MIDI MAP tabs shows the latest message that arrived. Your choices are saved in <code>~/FEZ/setup.txt</code> as soon as you make them, and come back the next time FEZ starts. They are not part of any patch, because they describe your computer and your controllers, not a sound.</p>
+<p>Press <b>F2</b> for the setup page. It covers the window, like the help page, and <b>F2</b> or <b>Esc</b> closes it. The page has four tabs, <b>GENERAL</b> (the theme, glow, backdrop, text size, layout, speed test, sound output and buffer), <b>MIDI</b>, <b>OSC</b> and <b>MIDI MAP</b> (the pulsers and pots); <b>[</b> and <b>]</b> or <b>Tab</b> change tab, and <b>Up</b> and <b>Down</b> move through the rows of the one you are on. The <b>LAST MESSAGE</b> line at the foot of the MIDI, OSC and MIDI MAP tabs shows the latest message that arrived. Your choices are saved in <code>~/FEZ/setup.txt</code> as soon as you make them, and come back the next time FEZ starts. They are not part of any patch, because they describe your computer and your controllers, not a sound.</p>
 
 <ul>
   <li><b>THEME</b>: <b>Left</b> and <b>Right</b> choose full colour, or one ink on black: white, amber or green.</li>
+  <li><b>GLOW</b>: the look of an old phosphor display: movement leaves a short trail and bright text has a soft halo. <b>Left</b>, <b>Right</b> or <b>Enter</b> switch it on or off. It is off at first, because it uses a little more of the processor.</li>
+  <li><b>BACKDROP</b>: the sound's waveform, the one the SCOPE tab shows (left and right mixed into one line), drawn dimly behind every screen, in the empty space between things, so you can see the sound whatever you are doing. <b>Left</b>, <b>Right</b> or <b>Enter</b> switch it on or off. It is off at first: while there is sound the whole picture changes every frame, which uses a little more of the processor.</li>
   <li><b>TEXT</b>: the text size the desktop starts with. <b>auto</b> (the first choice) picks one from the window's width; 1 to 4 fix it. The change shows at once. <b>Ctrl+=</b> and <b>Ctrl+-</b> still change the size for the session without changing this.</li>
   <li><b>LAYOUT</b>: which of the five layouts the desktop starts in. It too shows at once, and <b>Ctrl+Tab</b> still moves between layouts without changing it.</li>
   <li><b>AUDIO OUTPUT</b>: the sound devices. <b>Enter</b> on one sends the sound there; <b>default</b> follows whatever the system uses. If the saved device is missing when FEZ starts, for example because it is unplugged, the sound goes to the default instead.</li>
@@ -1711,6 +1713,7 @@ while True:
   <li><b>Pulsers</b>: switch them all off or on.</li>
   <li><b>Swap A/B and X/Y</b>: a tick box, on by default because the Brick reports A and B the wrong way round. Untick it for another handheld or a gamepad whose buttons come out swapped. FEZ remembers the choice (in <code>FEZ/setup.txt</code>).</li>
   <li><b>Glow (phosphor)</b>: a tick box that gives the screen the look of an old phosphor display: movement leaves a short trail and bright text has a soft halo. It is off by default and uses a little more of the processor. FEZ remembers the choice.</li>
+  <li><b>Scope backdrop</b>: a tick box that draws the sound's waveform dimly behind every screen, in the empty space between things. It is off by default and uses a little more of the processor. FEZ remembers the choice.</li>
   <li><b>Button help</b>: a list of these buttons, on the device.</li>
   <li><b>Quit</b>: leave FEZ and return to the launcher.</li>
 </ul>

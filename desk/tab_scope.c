@@ -1,7 +1,8 @@
 /* The SCOPE tab, information only: the output waveform on the left, and on the right the registers that changed lately.
    The waveform: the audio thread copies every sample it renders into a ring buffer (d->scope); here we find a rising zero
    crossing so a steady tone holds still, and draw the next stretch.
-   The changes: see changes_watch below. */
+   The changes: see changes_watch below.
+   Also here: the backdrop (scope_backdrop), the same waveform drawn dimly behind every screen when Setup.backdrop is on. */
 #include "desk.h"
 #include <stdio.h>
 #include <string.h>
@@ -43,6 +44,17 @@ static void draw_lane(Desk *d, int px, int py, int pw, int ph, int ch, unsigned 
   gfx_text(cv, px + 2, py + 1, ch ? "R" : "L", sc, gfx_colour(colour));
 }
 
+/* Where a trace starts: the newest SHOWN samples are always drawable, so look earlier in the LEFT channel, back to SEARCH
+   samples, for a rising zero crossing, so a steady tone holds still; with none, the newest SHOWN. */
+static unsigned trigger_start(const Desk *d) {
+  unsigned head = *d->scope_head, mask = SCOPE_RING - 1, start = head - SHOWN;
+  for (unsigned back = SHOWN; back < SEARCH; back++) {
+    unsigned i = head - back;
+    if (d->scope[2 * ((i - 1) & mask)] < 0.0f && d->scope[2 * (i & mask)] >= 0.0f) { start = i; break; }
+  }
+  return start;
+}
+
 static void draw_scope(Desk *d, View *v) {
   char info[64];
   snprintf(info, sizeof info, "%.0f ms  peak %.2f", SHOWN * 1000.0 / FEZ_SAMPLE_RATE, d->peak);
@@ -54,18 +66,46 @@ static void draw_scope(Desk *d, View *v) {
   int px = v->x, py = v->y + v->rh, pw = v->w, ph = v->h - v->rh;
   if (pw < 8 || ph < 16) return;
 
-  /* 1. the newest SHOWN samples are always drawable; look earlier in the LEFT channel for a rising crossing to start from.
-     Both lanes start at the same sample, so any time difference between the ears shows as a shift between the two traces. */
-  unsigned head = *d->scope_head, mask = SCOPE_RING - 1;
-  unsigned newest_start = head - SHOWN, start = newest_start;
-  for (unsigned back = SHOWN; back < SEARCH; back++) {
-    unsigned i = head - back;
-    if (d->scope[2 * ((i - 1) & mask)] < 0.0f && d->scope[2 * (i & mask)] >= 0.0f) { start = i; break; }
-  }
+  /* 1. where to start: both lanes start at the same sample, so any time difference between the ears shows as a shift
+     between the two traces */
+  unsigned start = trigger_start(d);
   /* 2. two lanes, left above right, with a small gap */
   int gap = 3, lane = (ph - gap) / 2;
   draw_lane(d, px, py, pw, lane, 0, start, COL_GRN);
   draw_lane(d, px, py + lane + gap, pw, lane, 1, start, COL_CYN);
+}
+
+/* ---------------------------------------------------------------- the backdrop
+
+   The same stretch of the output the scope shows, left and right mixed into one trace, across the whole window behind every
+   screen: a dim cyan beam through the middle, swinging up to 40% of the window's height either way at full scale. It is
+   drawn after everything else, but only onto pixels still the plain background colour, so it shows in the empty space and
+   never covers a letter, bar or panel. While there is sound it moves, so every frame is new and is uploaded (main.c): that
+   costs a little CPU, which is why it is a setting, off at first. */
+#define BACKDROP_INK 0.275       /* how far the beam is mixed from the background toward cyan */
+
+void scope_backdrop(Desk *d) {
+  Canvas *cv = &d->cv;
+  if (!d->scope || !d->scope_head || cv->w < 2) return;
+  unsigned start = trigger_start(d), mask = SCOPE_RING - 1;
+  uint32_t bg = gfx_colour(COL_BG), ink = gfx_mix(bg, gfx_colour(COL_CYN), BACKDROP_INK);
+  int mid = cv->h / 2, swing = cv->h * 40 / 100, thick = d->scale, prev = mid;
+  for (int x = 0; x < cv->w; x++) {
+    /* 1) the sample under this column, left and right averaged, kept to full scale */
+    unsigned i = (start + (unsigned)((long long)x * SHOWN / cv->w)) & mask;
+    float v = 0.5f * (d->scope[2 * i] + d->scope[2 * i + 1]);
+    v = v > 1 ? 1 : v < -1 ? -1 : v;
+    int y = mid - (int)(v * swing);
+    /* 2) the column from the last height to this one, so a steep edge stays joined up, thickened up and down */
+    int top = (x ? (prev < y ? prev : y) : y) - thick, bottom = (x ? (prev > y ? prev : y) : y) + thick;
+    if (top < 0) top = 0;
+    if (bottom > cv->h - 1) bottom = cv->h - 1;
+    for (int yy = top; yy <= bottom; yy++) {
+      uint32_t *p = &cv->px[yy * cv->w + x];
+      if (*p == bg) *p = ink;                                  /* only the bare background */
+    }
+    prev = y;
+  }
 }
 
 /* ---------------------------------------------------------------- the registers that changed lately
