@@ -232,6 +232,7 @@ typedef struct Desk {
     int page;                                /* BFP_TAPE or BFP_VOICES */
     int set;                                 /* TAPE: the setting under the cursor */
     int voice, cell;                         /* VOICES: the row, and the cell in it (0 pos, 1 rate, 2 length, 3 level, 4 to 7 the flags) */
+    int cols;                                /* VOICES: the tile's width in text columns when last drawn (tab_buffer_tap places the columns from it) */
     int mode; Entry in;                      /* adjusting a value, or typing one */
   } bf;
   struct {                                   /* DEVICES */
@@ -306,6 +307,7 @@ int  tab_ctrl_settable(const Desk *d);         /* the selected CTRL row's regist
 void tab_patches_tap(Desk *d, int x, int y);   /* pick a list or a patch; the picked patch again loads it */
 void tab_seq_tap(Desk *d, int x, int y);       /* pick a step; on ON switch it; on the bar start a drag of its note */
 void tab_matrix_tap(Desk *d, int x, int y);    /* pick a route and cell (again: open its list), drag a weight; in a list, pick (again: choose) */
+void tab_buffer_tap(Desk *d, int x, int y);    /* VOICES: pick a cell, switch a flag; on the position bar start a drag */
 void tab_pulsers_tap(Desk *d, int x, int y);   /* pick a cell and toggle it; on the rate bar start a drag of the rate */
 void desk_say(Desk *d, const char *msg);
 /* The trigger pop-up (trigpick.c): choose which blocks a trigger source triggers. While it is open, desk_key and desk_text
@@ -343,7 +345,14 @@ void editor_watch_blocks(Desk *d);           /* once per frame: note which block
 void view_text(View *v, int col, int row, const char *s, int colour);
 void view_help_foot(View *v, const char *help);   /* a help caption on the tile's last pixel row, under a rule */
 void view_text_right(View *v, int col, int width, int row, const char *s, int colour);
-void view_cell(View *v, int col, int row, int cols, const char *label, int text_colour, int fill_colour, int cursor);
+/* A toggle cell, as PULSERS, BUFFER's VOICES and the trigger pop-up draw them, in pixels: x, y, the row's height h and
+   the cell's width w. Green when on, an amber frame under the cursor, glow (0..1) a magenta flash. VIEW_CELL_H is the
+   least height one takes: the text, VIEW_CELL_PAD pixels (at scale 1) above and below it, and the frame's two lines. */
+#define VIEW_CELL_PAD 2
+#define VIEW_CELL_H(scale) ((8 + 2 * VIEW_CELL_PAD + 2) * (scale))
+void view_cell(View *v, int x, int y, int h, int w, const char *label, int on, int cursor, double glow);
+void view_row_text(View *v, int col, int width, int y, int h, const char *s, uint32_t rgb, int right);   /* text centred in a tall row (see desk.c) */
+void view_cell_head(View *v, int col, int cols, int row, const char *label);   /* a column head on text row `row`, centred over cells `cols` text columns wide from `col` */
 void view_pages(View *v, const char *const names[], int n, int showing);   /* the page names along a tab's top row, the showing one lit */
 void view_fill(View *v, int col, int row, int cols, int rows, int colour);
 void view_blocks(View *v, int col, int width, int row, int set, int colour);   /* a set of blocks as 8x2 dots, right-aligned in width cells */

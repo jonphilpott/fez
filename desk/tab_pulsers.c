@@ -48,11 +48,6 @@ enum { F_ON, F_RATE, F_SEQ, F_TM, F_GRN, F_BLOCK0, FIELD_COUNT = F_BLOCK0 + NUM_
 #define C_BAR  (C_ON + CELL_W + 1)
 #define C_GRID 3                     /* where the block cells start */
 
-/* The inner margin of every cell, in pixels at scale 1, so its text never touches its frame. Across, each cell is a
-   column or more wider than its text, so only the height needs keeping to it: a cell is never less than the glyphs'
-   8 pixels plus this above and below. */
-#define CELL_PAD 2
-
 typedef struct { int bpm, every, seq, tm, grn, bar_cols, block_px; } Columns;
 
 /* The columns for a tile `cols` text columns of `cw` pixels wide. The block cells are measured in pixels, not columns,
@@ -93,45 +88,6 @@ static void cell_help(char *buf, size_t size, int p, int field) {
   else                      snprintf(buf, size, "P%d triggers block %X each time it fires", p, field - F_BLOCK0);
 }
 
-/* Where text of `len` letters starts so it sits centred in a cell drawn `w` pixels wide at pixel x. Most letters leave
-   their last column blank, so count it out (+ s) or the text sits a pixel left of centre. The cells and their column
-   heads both use this, so a head is centred over its cell whatever its length. */
-static int cell_text_x(int x, int w, int len, int s) {
-  return x + (w - len * GFX_CELL_W * s + s) / 2;
-}
-
-/* A cell as the trigger pop-up draws one: `w` pixels wide (less a gap of a pixel or so to the next) from pixel `x`, in a
-   row `h` pixels tall at pixel `y`. It is the text plus CELL_PAD above and below, a little taller in a tall row, and on
-   the tablet as tall as the row allows, for a finger. Green with dark text when on; an amber frame under the cursor (and
-   a dark amber fill when off); `glow` (0..1) mixes in magenta, for something that has just acted. */
-static void draw_cell(View *v, int x, int y, int h, int w, const char *label, int on, int cursor, double glow) {
-  Desk *d = v->d;
-  int s = d->scale, least = (8 + 2 * CELL_PAD + 2) * s;      /* the text, its margins and the frame's two lines */
-  int ch = h - 4 * s;
-  if (ch > (d->tablet ? h : least + 2 * s)) ch = d->tablet ? h : least + 2 * s;
-  if (ch < least) ch = least;
-  w -= 2 * s;
-  int cy = y + (h - ch) / 2;                                  /* centred in the row */
-  uint32_t fill = gfx_mix(gfx_colour(on ? COL_GRN : cursor ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), glow);
-  gfx_box(&d->cv, x, cy, w, ch, fill, gfx_colour(cursor ? COL_AMB : COL_LINE));
-  gfx_text(&d->cv, cell_text_x(x, w, (int)strlen(label), s), cy + (ch - 8 * s) / 2, label, s, gfx_colour(on ? COL_BG : COL_DIM));
-}
-
-/* A column head on text row `row`, centred over the cells that start at text column `col` (as draw_cell centres their labels). */
-static void cell_head(View *v, int col, int row, const char *label) {
-  int s = v->d->scale;
-  int x = cell_text_x(v->x + col * v->cw, CELL_W * v->cw - 2 * s, (int)strlen(label), s);   /* draw_cell's width, less its gap */
-  gfx_text(&v->d->cv, x, v->y + row * v->rh, label, s, gfx_colour(COL_DIM));
-}
-
-/* Text at a text column, centred in a row `h` pixels tall at pixel `y` (right-aligned in `width` columns if right). */
-static void row_text(View *v, int col, int width, int y, int h, const char *str, int colour, int right) {
-  int len = (int)strlen(str), sc = v->d->scale;
-  if (right && len > width) { str += len - width; len = width; }
-  int x = v->x + (right ? col + width - len : col) * v->cw;
-  gfx_text(&v->d->cv, x, y + (h - 8 * sc) / 2, str, sc, gfx_colour(colour));
-}
-
 void tab_pulsers_draw(Desk *d, View *v) {
   FezSynth *s = d->synth;
   int sc = d->scale, rh = v->rh;
@@ -144,7 +100,7 @@ void tab_pulsers_draw(Desk *d, View *v) {
         `th` pixels tall: one text row with a little air, and up to two text rows where the tile has room (as SEQ does),
         so the page fills a tall tile; on the tablet up to four, so each cell is a finger's height. A tile too short for
         all of it shows what fits from the top. */
-  int least_th = (8 + 2 * CELL_PAD + 3) * sc;                 /* at least a cell and a pixel between rows (the handheld has just that) */
+  int least_th = VIEW_CELL_H(sc) + sc;                 /* at least a cell and a pixel between rows (the handheld has just that) */
   int head_row = 2;                                           /* the heads' text row: under the title and a blank row ... */
   int fixed = (head_row + 2) * rh + rh + 2 * sc;              /* title, the gap, heads, BLOCKS heading; the help and its rule */
   if (fixed + 2 * NUM_PULSERS * least_th > v->h) {            /* ... unless they would push the help off (the handheld) */
@@ -171,13 +127,13 @@ void tab_pulsers_draw(Desk *d, View *v) {
     else snprintf(buf, sizeof buf, desk_buttons(d) ? "all off" : "all off (Ctrl+P)");
     view_text_right(v, 8, v->cols - 9, 0, buf, running ? COL_DIM : COL_RED);
   }
-  cell_head(v, C_ON, head_row, "RUN");                        /* each head centred over its cell */
+  view_cell_head(v, C_ON, CELL_W, head_row, "RUN");          /* each head centred over its cell */
   if (c.bar_cols >= 3) view_text(v, C_BAR, head_row, "RATE", COL_DIM);
   view_text_right(v, c.bpm, 3, head_row, "BPM", COL_DIM);
   view_text_right(v, c.every, 5, head_row, "EVERY", COL_DIM);
-  cell_head(v, c.seq, head_row, "SEQ");
-  cell_head(v, c.tm, head_row, "TM");
-  cell_head(v, c.grn, head_row, "GRN");
+  view_cell_head(v, c.seq, CELL_W, head_row, "SEQ");
+  view_cell_head(v, c.tm, CELL_W, head_row, "TM");
+  view_cell_head(v, c.grn, CELL_W, head_row, "GRN");
 
   /* 3) the top table: one row per pulser */
   for (int p = 0; p < NUM_PULSERS; p++) {
@@ -192,7 +148,7 @@ void tab_pulsers_draw(Desk *d, View *v) {
     snprintf(buf, sizeof buf, "P%d", p);
     gfx_text(&d->cv, v->x + C_NAME * v->cw, y + (th - 8 * sc) / 2, buf, sc, gfx_mix(gfx_colour(sel ? COL_AMB : COL_FG), gfx_colour(COL_MAG), glow));
 
-    draw_cell(v, v->x + C_ON * v->cw, y, th, CELL_W * v->cw, on ? "ON" : "off", on, cur == F_ON, 0);
+    view_cell(v, v->x + C_ON * v->cw, y, th, CELL_W * v->cw, on ? "ON" : "off", on, cur == F_ON, 0);
 
     /* the rate: a bar across RATE_MIN..RATE_MAX (green while it is being adjusted, amber under the cursor), then the number */
     int adjusting = cur == F_RATE && d->pul.adjusting;
@@ -206,21 +162,21 @@ void tab_pulsers_draw(Desk *d, View *v) {
     int typing = sel && d->pul.in.editing;
     if (cur == F_RATE) gfx_fill(&d->cv, v->x + c.bpm * v->cw, y + (th - rh) / 2, 4 * v->cw, rh, gfx_colour(adjusting ? COL_GRN : COL_AMBD));
     if (typing) snprintf(buf, sizeof buf, "%s_", d->pul.in.buf); else snprintf(buf, sizeof buf, "%d", rate);
-    row_text(v, c.bpm, 4, y, th, buf, adjusting ? COL_BG : cur == F_RATE || typing ? COL_AMB : on ? COL_FG : COL_DIM, 1);
+    view_row_text(v, c.bpm, 4, y, th, buf, gfx_colour(adjusting ? COL_BG : cur == F_RATE || typing ? COL_AMB : on ? COL_FG : COL_DIM), 1);
     snprintf(buf, sizeof buf, "%.2fs", 60.0 / rate);
-    row_text(v, c.every, 5, y, th, buf, on ? COL_FG : COL_DIM, 1);
+    view_row_text(v, c.every, 5, y, th, buf, gfx_colour(on ? COL_FG : COL_DIM), 1);
 
     /* what it clocks, each cell glowing as the pulser fires if it is on */
     for (int f = F_SEQ; f <= F_GRN; f++) {
       int col = f == F_SEQ ? c.seq : f == F_TM ? c.tm : c.grn, set = (s->mem[mask_reg(f)] >> p) & 1;
-      draw_cell(v, v->x + col * v->cw, y, th, CELL_W * v->cw, f == F_SEQ ? "SEQ" : f == F_TM ? "TM" : "GRN", set, cur == f, set ? glow : 0);
+      view_cell(v, v->x + col * v->cw, y, th, CELL_W * v->cw, f == F_SEQ ? "SEQ" : f == F_TM ? "TM" : "GRN", set, cur == f, set ? glow : 0);
     }
   }
 
   /* 4) BLOCKS: a heading with a rule along to the edge (as CTRL's), then a row of sixteen cells per pulser */
   int head_y = grid_y - rh;
   if (head_y + rh <= bottom) {
-    row_text(v, 0, 0, head_y, rh, "BLOCKS", COL_DIM, 0);
+    view_row_text(v, 0, 0, head_y, rh, "BLOCKS", gfx_colour(COL_DIM), 0);
     gfx_fill(&d->cv, v->x + 7 * v->cw, head_y + rh / 2, v->w - 7 * v->cw - v->cw, 1, gfx_colour(COL_LINE));
   }
   for (int p = 0; p < NUM_PULSERS; p++) {
@@ -234,7 +190,7 @@ void tab_pulsers_draw(Desk *d, View *v) {
     for (int b = 0; b < NUM_BLOCKS; b++) {
       int set = (s->mem[REG_PBLK0 + p] >> b) & 1;
       char lab[2] = { "0123456789ABCDEF"[b], '\0' };
-      draw_cell(v, v->x + C_GRID * v->cw + b * c.block_px, y, th, c.block_px, lab, set, cur == b, set ? glow : 0);
+      view_cell(v, v->x + C_GRID * v->cw + b * c.block_px, y, th, c.block_px, lab, set, cur == b, set ? glow : 0);
     }
   }
 

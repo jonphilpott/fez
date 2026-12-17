@@ -188,13 +188,41 @@ void view_blocks(View *v, int col, int width, int row, int set, int colour) {
   }
 }
 
-/* A small box with a centred label, in the cell grid: col, row and width in cells. The outline is amber under the cursor. */
-void view_cell(View *v, int col, int row, int cols, const char *label, int text_colour, int fill_colour, int cursor) {
-  int s = v->d->scale, x = v->x + col * v->cw, y = v->y + row * v->rh, w = cols * v->cw - 2 * s, h = v->rh - 2 * s;
-  gfx_box(&v->d->cv, x, y + s, w, h, gfx_colour(fill_colour), gfx_colour(cursor ? COL_AMB : COL_LINE));
-  int len = (int)strlen(label);
-  /* centred; most letters leave their last column blank, so count it out (+ s) or the text sits a pixel left of centre */
-  gfx_text(&v->d->cv, x + (w - len * GFX_CELL_W * s + s) / 2, y + s + (h - 8 * s) / 2, label, s, gfx_colour(text_colour));
+/* Where text of `len` letters starts so it sits centred in a cell drawn `w` pixels wide at pixel x. Most letters leave
+   their last column blank, so count it out (+ s) or the text sits a pixel left of centre. The cells and their column
+   heads both use this, so a head is centred over its cell whatever its length. */
+static int cell_text_x(int x, int w, int len, int s) { return x + (w - len * GFX_CELL_W * s + s) / 2; }
+
+/* A cell as the trigger pop-up draws one: `w` pixels wide (less a gap of a pixel or so to the next) from pixel `x`, in a
+   row `h` pixels tall at pixel `y`. It is the text plus VIEW_CELL_PAD above and below, a little taller in a tall row, and
+   on the tablet as tall as the row allows, for a finger. Green with dark text when on; an amber frame under the cursor
+   (and a dark amber fill when off); `glow` (0..1) mixes in magenta, for something that has just acted. */
+void view_cell(View *v, int x, int y, int h, int w, const char *label, int on, int cursor, double glow) {
+  Desk *d = v->d;
+  int s = d->scale, least = VIEW_CELL_H(s);
+  int ch = h - 4 * s;
+  if (ch > (d->tablet ? h : least + 2 * s)) ch = d->tablet ? h : least + 2 * s;
+  if (ch < least) ch = least;
+  w -= 2 * s;
+  int cy = y + (h - ch) / 2;                                  /* centred in the row */
+  uint32_t fill = gfx_mix(gfx_colour(on ? COL_GRN : cursor ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), glow);
+  gfx_box(&d->cv, x, cy, w, ch, fill, gfx_colour(cursor ? COL_AMB : COL_LINE));
+  gfx_text(&d->cv, cell_text_x(x, w, (int)strlen(label), s), cy + (ch - 8 * s) / 2, label, s, gfx_colour(on ? COL_BG : COL_DIM));
+}
+
+/* Text at text column `col`, centred in a row `h` pixels tall at pixel `y`: a row taller than a line of text, as PULSERS
+   and BUFFER's VOICES draw theirs. Right-aligned in `width` columns if `right` (and cut from the left to fit). */
+void view_row_text(View *v, int col, int width, int y, int h, const char *str, uint32_t rgb, int right) {
+  int len = (int)strlen(str), sc = v->d->scale;
+  if (right && len > width) { str += len - width; len = width; }
+  int x = v->x + (right ? col + width - len : col) * v->cw;
+  gfx_text(&v->d->cv, x, y + (h - 8 * sc) / 2, str, sc, rgb);
+}
+
+void view_cell_head(View *v, int col, int cols, int row, const char *label) {
+  int s = v->d->scale;
+  int x = cell_text_x(v->x + col * v->cw, cols * v->cw - 2 * s, (int)strlen(label), s);   /* view_cell's width, less its gap */
+  gfx_text(&v->d->cv, x, v->y + row * v->rh, label, s, gfx_colour(COL_DIM));
 }
 
 void view_fill(View *v, int col, int row, int cols, int rows, int colour) {
@@ -294,6 +322,7 @@ int desk_tap(Desk *d, int x, int y) {
     case TAB_SEQ:     tab_seq_tap(d, x, y); break;
     case TAB_MATRIX:  tab_matrix_tap(d, x, y); break;
     case TAB_PULSERS: tab_pulsers_tap(d, x, y); break;
+    case TAB_BUFFER:  tab_buffer_tap(d, x, y); break;
     default: break;
   }
   return -1;
