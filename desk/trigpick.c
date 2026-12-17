@@ -190,8 +190,7 @@ void trigpick_draw(Desk *d) {
     int x = b.gx + c * CELL_CHARS * b.cw, y = b.gy + r * b.rh, w = CELL_CHARS * b.cw - 2 * s, h = b.rh - 2 * s;
     int on = cell_on(d, i);
     uint32_t fill = gfx_mix(gfx_colour(on ? COL_GRN : i == sel ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), cell_light(d, i));
-    gfx_fill(cv, x, y, w, h, fill);
-    gfx_frame(cv, x, y, w, h, gfx_colour(i == sel ? COL_AMB : COL_LINE));
+    gfx_box(cv, x, y, w, h, fill, gfx_colour(i == sel ? COL_AMB : COL_LINE));
     const char *lab = trigpick_cell_name(d, i);
     int len = (int)strlen(lab);
     gfx_text(cv, x + (w - len * b.cw + s) / 2, y + (h - 8 * s) / 2, lab, s, gfx_colour(on ? COL_BG : COL_DIM));

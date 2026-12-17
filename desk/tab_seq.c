@@ -64,7 +64,7 @@ void tab_seq_draw(Desk *d, View *v) {
     int on = (en >> i) & 1, dim = i >= len, value = s->mem[STEP0 + i];
     int ty = y + (h - 8 * sc) / 2;                              /* text, centred in the row */
 
-    gfx_fill(&d->cv, x, y, w, h, gfx_colour(cur ? COL_AMBD : COL_PNL));
+    gfx_round_fill(&d->cv, x, y, w, h, gfx_round(w, h), gfx_colour(cur ? COL_AMBD : COL_PNL));
     if (sel || cur) gfx_frame(&d->cv, x, y, w, h, gfx_colour(sel ? COL_CYN : COL_AMB));
 
     snprintf(buf, sizeof buf, "%d", i + 1);

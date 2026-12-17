@@ -207,7 +207,7 @@ static void draw_history(Desk *d, View *v, const uint16_t *hist, int n, int prow
       if (((bits >> c) & 1) && ((live_mask >> c) & 1))
         gfx_fill(&d->cv, x0 + bit_col(c, bit0_left) * cs + sc, y + sc, cs - 2 * sc, cs - 2 * sc, gfx_colour(r == 0 ? COL_AMB : COL_CYN));
   }
-  gfx_frame(&d->cv, x0, y0, 16 * cs, rows * cs, gfx_colour(COL_LINE));
+  gfx_square_frame(&d->cv, x0, y0, 16 * cs, rows * cs, gfx_colour(COL_LINE));   /* square: the columns run right to its edge */
 }
 
 /* The rule's legend, as the textbooks draw it: the eight patterns a cell and its two neighbours can make, 111 down to 000,
@@ -226,10 +226,10 @@ static void draw_rule_legend(Desk *d, View *v, int rule, int x, int y, int w, in
     int pat = 7 - k;                                                   /* 111 first, as in the textbooks */
     int px = x + (k % 4) * 4 * cs, py = y + (k / 4) * 3 * cs;
     for (int c = 0; c < 3; c++) {                                      /* the pattern: left, centre, right */
-      gfx_frame(&d->cv, px + c * cs, py, cs, cs, gfx_colour(COL_LINE));
+      gfx_square_frame(&d->cv, px + c * cs, py, cs, cs, gfx_colour(COL_LINE));   /* cells are square, not buttons */
       if ((pat >> (2 - c)) & 1) gfx_fill(&d->cv, px + c * cs + 1, py + 1, cs - 2, cs - 2, gfx_colour(COL_CYN));
     }
-    gfx_frame(&d->cv, px + cs, py + cs, cs, cs, gfx_colour(COL_LINE));    /* the answer, under the centre cell, amber like the newest generation */
+    gfx_square_frame(&d->cv, px + cs, py + cs, cs, cs, gfx_colour(COL_LINE));    /* the answer, under the centre cell, amber like the newest generation */
     if ((rule >> pat) & 1) gfx_fill(&d->cv, px + cs + 1, py + cs + 1, cs - 2, cs - 2, gfx_colour(COL_AMB));
   }
 }
@@ -264,7 +264,7 @@ static void draw_keyboard(Desk *d, int x0, int y0, int w, int h, int mask, int r
   for (int i = 0; i < 7; i++) {
     int lit = (mask >> ((WHITE[i] - root_pc + 12) % 12)) & 1, x = x0 + i * kw;
     gfx_fill(&d->cv, x + sc, y0, kw - 2 * sc, h, gfx_colour(lit ? COL_CYN : COL_SEL));
-    if (WHITE[i] == root_pc) gfx_frame(&d->cv, x + sc, y0, kw - 2 * sc, h, gfx_colour(COL_AMB));
+    if (WHITE[i] == root_pc) gfx_square_frame(&d->cv, x + sc, y0, kw - 2 * sc, h, gfx_colour(COL_AMB));
     gfx_text(&d->cv, x + (kw - GFX_CELL_W * sc) / 2, y0 + h - 10 * sc, LABEL[i], sc, gfx_colour(lit ? COL_BG : COL_DIM));
     if (WHITE[i] == heard_pc) gfx_fill(&d->cv, x + kw / 2 - 2 * sc, y0 + h - 16 * sc, 4 * sc, 4 * sc, gfx_colour(COL_AMB));
   }
@@ -272,7 +272,7 @@ static void draw_keyboard(Desk *d, int x0, int y0, int w, int h, int mask, int r
     int lit = (mask >> ((BLACK_PC[i] - root_pc + 12) % 12)) & 1, x = x0 + (BLACK_AFTER[i] + 1) * kw - bw / 2;
     gfx_fill(&d->cv, x, y0, bw, bh, gfx_colour(COL_BG));
     if (lit) gfx_fill(&d->cv, x + sc, y0, bw - 2 * sc, bh - sc, gfx_mix(gfx_colour(COL_BG), gfx_colour(COL_CYN), 0.7));
-    if (BLACK_PC[i] == root_pc) gfx_frame(&d->cv, x, y0, bw, bh, gfx_colour(COL_AMB));
+    if (BLACK_PC[i] == root_pc) gfx_square_frame(&d->cv, x, y0, bw, bh, gfx_colour(COL_AMB));
     if (BLACK_PC[i] == heard_pc) gfx_fill(&d->cv, x + bw / 2 - 2 * sc, y0 + bh - 6 * sc, 4 * sc, 4 * sc, gfx_colour(COL_AMB));
   }
 }

@@ -113,8 +113,7 @@ static void draw_cell(View *v, int x, int y, int h, int w, const char *label, in
   w -= 2 * s;
   int cy = y + (h - ch) / 2;                                  /* centred in the row */
   uint32_t fill = gfx_mix(gfx_colour(on ? COL_GRN : cursor ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), glow);
-  gfx_fill(&d->cv, x, cy, w, ch, fill);
-  gfx_frame(&d->cv, x, cy, w, ch, gfx_colour(cursor ? COL_AMB : COL_LINE));
+  gfx_box(&d->cv, x, cy, w, ch, fill, gfx_colour(cursor ? COL_AMB : COL_LINE));
   gfx_text(&d->cv, cell_text_x(x, w, (int)strlen(label), s), cy + (ch - 8 * s) / 2, label, s, gfx_colour(on ? COL_BG : COL_DIM));
 }
 

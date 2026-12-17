@@ -647,8 +647,7 @@ static void draw_button(Touch *t, const TouchCtl *c) {
   if (c->kind == CTL_QUIT && c->arg == 2) on = 1, fill = COL_BG, ink = COL_RED;   /* the question: not a button, but not faded */
   uint32_t text = on ? gfx_colour(ink) : gfx_mix(gfx_colour(COL_BG), gfx_colour(here ? COL_CYN : COL_DIM), 0.45);
   uint32_t edge = on ? gfx_colour(lit || here ? fill : COL_LINE) : gfx_mix(gfx_colour(COL_BG), gfx_colour(COL_LINE), 0.4);
-  gfx_fill(cv, c->x, c->y, c->w, c->h, gfx_colour(on ? fill : COL_BG));
-  gfx_frame(cv, c->x, c->y, c->w, c->h, edge);
+  gfx_box(cv, c->x, c->y, c->w, c->h, gfx_colour(on ? fill : COL_BG), edge);
   if (c->kind == CTL_TRIG && c->arg == t->d->tp.sel) gfx_frame(cv, c->x + 1, c->y + 1, c->w - 2, c->h - 2, gfx_colour(COL_AMB));   /* the cell the D-pad or arrows are on */
   centred(cv, c, c->y + (c->h - lines * GFX_CELL_H * scale + scale) / 2, label, scale, text);
   if (c->kind == CTL_BUTTON && c->arg <= BTN_RIGHT) arrow(cv, c, (Button)c->arg, text);

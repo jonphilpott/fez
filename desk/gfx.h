@@ -24,7 +24,15 @@ uint32_t gfx_mix(uint32_t a, uint32_t b, double t);   /* blend two colours: t = 
 void gfx_clip(Canvas *c, int x, int y, int w, int h);   /* limit drawing to a box (also kept inside the canvas) */
 void gfx_unclip(Canvas *c);
 void gfx_fill(Canvas *c, int x, int y, int w, int h, uint32_t rgb);
-void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb);        /* 1 pixel outline */
+/* Boxes have slightly rounded corners (see CORNER in gfx.c). The roundness is a level, 0 (square) to GFX_ROUND_MAX;
+   gfx_round picks it from the box's size, so small cells only lose a pixel at each corner and big panels lose more. */
+#define GFX_ROUND_MAX 3
+int  gfx_round(int w, int h);
+void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb);        /* 1 pixel outline, corners rounded to suit its size */
+void gfx_square_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb);  /* square corners: for pictures of square things (cells, keys) */
+void gfx_box(Canvas *c, int x, int y, int w, int h, uint32_t fill, uint32_t edge);   /* a filled box with an outline, both rounded */
+void gfx_round_fill(Canvas *c, int x, int y, int w, int h, int level, uint32_t rgb);    /* level: at most what gfx_round gives */
+void gfx_round_frame(Canvas *c, int x, int y, int w, int h, int level, uint32_t rgb);
 void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb);
 void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb);
 void gfx_panel(Canvas *c, int x, int y, int w, int h);    /* a box over the picture: the background colour, framed in amber */

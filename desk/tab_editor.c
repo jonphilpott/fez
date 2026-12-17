@@ -775,8 +775,7 @@ static void draw_chips(Desk *d, View *v, int bad_s) {
     char word[64];
     int show = imin(imin(c->len, 63), (w - 2 * CHIP_PAD * s - 2 + s) / v->cw);                   /* a long comment is cut to fit */
     memcpy(word, t + c->start, (size_t)show); word[show] = '\0';
-    gfx_fill(&d->cv, x, y, w, h, gfx_colour(fill));
-    gfx_frame(&d->cv, x, y, w, h, gfx_colour(bad ? COL_RED : sel ? COL_AMB : COL_DIM));   /* red wins, so a selected error still shows */   /* (light grey: the block cells above use the dark grey) */
+    gfx_box(&d->cv, x, y, w, h, gfx_colour(fill), gfx_colour(bad ? COL_RED : sel ? COL_AMB : COL_DIM));   /* red wins, so a selected error still shows */   /* (light grey: the block cells above use the dark grey) */
     gfx_text(&d->cv, x + CHIP_PAD * s + 1, y + CHIP_PAD * s + 1, word, s, gfx_colour(ink));
   }
   /* 3) the gap cursor, as tall as a chip and a pixel scale more either side */
@@ -914,8 +913,8 @@ void tab_editor_draw(Desk *d, View *v) {
       int sel = b == e->blk, dirty = strcmp(e->text[b], bb->src) != 0, x = v->x + b * pitch;
       /* a block that just ran flashes magenta and fades back over a quarter of a second */
       double age = d->now_ms - e->flash_at[b], flash = e->flash_at[b] > 0 && age < FLASH_MS ? 1.0 - age / FLASH_MS : 0.0;
-      gfx_fill(&d->cv, x, by, bw, bh, gfx_mix(gfx_colour(sel ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), flash * 0.7));
-      gfx_frame(&d->cv, x, by, bw, bh, gfx_mix(gfx_colour(sel ? COL_AMB : bb->halted ? COL_RED : COL_LINE), gfx_colour(COL_MAG), flash));
+      gfx_box(&d->cv, x, by, bw, bh, gfx_mix(gfx_colour(sel ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), flash * 0.7),
+              gfx_mix(gfx_colour(sel ? COL_AMB : bb->halted ? COL_RED : COL_LINE), gfx_colour(COL_MAG), flash));
       char label[2] = { "0123456789ABCDEF"[b], '\0' };
       int tc = sel ? COL_AMB : bb->halted ? COL_RED : bb->c.count ? COL_FG : COL_DIM;
       gfx_text(&d->cv, x + (bw - GFX_CELL_W * sc) / 2, by + (bh - 8 * sc) / 2, label, sc, gfx_colour(tc));

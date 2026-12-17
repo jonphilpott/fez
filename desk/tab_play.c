@@ -210,7 +210,7 @@ void desk_draw_slider(Canvas *cv, int x, int y, int w, int h, int value, int ink
   int travel = h - foot - 4;
   if (travel < 1) travel = 1;
   int level = y + 2 + travel - value * travel / 32767;         /* (32767 x travel fits an int for any screen) */
-  gfx_fill(cv, x, y, w, h, gfx_colour(COL_PNL));
+  gfx_round_fill(cv, x, y, w, h, gfx_round(w, h), gfx_colour(COL_PNL));
   gfx_fill(cv, x + 2, level, w - 4, y + 2 + travel - level, gfx_mix(gfx_colour(COL_PNL), gfx_colour(ink), 0.35));
   gfx_fill(cv, x + 2, level - 1, w - 4, 3, gfx_colour(ink));
   gfx_frame(cv, x, y, w, h, gfx_colour(lit ? COL_AMB : COL_LINE));
@@ -244,8 +244,7 @@ void tab_play_draw(Desk *d, View *v) {
   for (int b = 0; b < NUM_BLOCKS; b++) {
     double light = light_since(s, s->block_last_run[b]);
     int row = pads + 2 * (b / 8), x = v->x + (b % 8) * colw + sc, y = v->y + row * v->rh;
-    gfx_fill(&d->cv, x, y, colw - 2 * sc, 2 * v->rh - sc, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light));
-    gfx_frame(&d->cv, x, y, colw - 2 * sc, 2 * v->rh - sc, gfx_colour(COL_LINE));
+    gfx_box(&d->cv, x, y, colw - 2 * sc, 2 * v->rh - sc, gfx_mix(gfx_colour(COL_PNL), gfx_colour(COL_MAG), light), gfx_colour(COL_LINE));
     char lab[4], key[2] = { PLAY_BLOCK_KEYS[b], 0 };
     if (key[0] >= 'a' && key[0] <= 'z') key[0] = (char)(key[0] - 32);   /* A S D as capitals (the comma stays) */
     snprintf(lab, sizeof lab, "B%X", b);

@@ -191,8 +191,7 @@ void view_blocks(View *v, int col, int width, int row, int set, int colour) {
 /* A small box with a centred label, in the cell grid: col, row and width in cells. The outline is amber under the cursor. */
 void view_cell(View *v, int col, int row, int cols, const char *label, int text_colour, int fill_colour, int cursor) {
   int s = v->d->scale, x = v->x + col * v->cw, y = v->y + row * v->rh, w = cols * v->cw - 2 * s, h = v->rh - 2 * s;
-  gfx_fill(&v->d->cv, x, y + s, w, h, gfx_colour(fill_colour));
-  gfx_frame(&v->d->cv, x, y + s, w, h, gfx_colour(cursor ? COL_AMB : COL_LINE));
+  gfx_box(&v->d->cv, x, y + s, w, h, gfx_colour(fill_colour), gfx_colour(cursor ? COL_AMB : COL_LINE));
   int len = (int)strlen(label);
   /* centred; most letters leave their last column blank, so count it out (+ s) or the text sits a pixel left of centre */
   gfx_text(&v->d->cv, x + (w - len * GFX_CELL_W * s + s) / 2, y + s + (h - 8 * s) / 2, label, s, gfx_colour(text_colour));
@@ -371,8 +370,9 @@ static void draw_tile(Desk *d, int i) {
      one, so the focused tile is plain at a glance. The content starts 5 pixels in, so a frame up to 4 thick never covers it. */
   gfx_clip(cv, x, y, w, h);
   if (focused) {
-    int t = s < 2 ? 2 : s > 4 ? 4 : s;
-    for (int k = 0; k < t; k++) gfx_frame(cv, x + k, y + k, w - 2 * k, h - 2 * k, gfx_colour(COL_AMB));
+    int t = s < 2 ? 2 : s > 4 ? 4 : s, round = gfx_round(w, h);
+    /* each ring one level less round than the one outside it, so the rings fit inside each other with no gaps at the corners */
+    for (int k = 0; k < t; k++) gfx_round_frame(cv, x + k, y + k, w - 2 * k, h - 2 * k, round - k < 0 ? 0 : round - k, gfx_colour(COL_AMB));
   } else gfx_frame(cv, x, y, w, h, gfx_colour(COL_SEL));
 }
 

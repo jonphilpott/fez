@@ -36,15 +36,56 @@ void gfx_fill(Canvas *c, int x, int y, int w, int h, uint32_t rgb) {
   for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) c->px[j * c->w + i] = rgb;
 }
 
-void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb) {
-  gfx_fill(c, x, y, w, 1, rgb); gfx_fill(c, x, y + h - 1, w, 1, rgb);
-  gfx_fill(c, x, y, 1, h, rgb); gfx_fill(c, x + w - 1, y, 1, h, rgb);
+/* Rounded corners, drawn the way the old black-and-white Macintosh drew its buttons: no blending, just a staircase of
+   whole pixels. CORNER[level] says, for the top rows of a box, how far in from the side each row starts; the rows after
+   the list start at the side itself. The bottom rows are the same, upside down. For example level 3, {3, 1, 1}:
+
+       ...#######...      row 0 starts 3 in
+       .##.......##.      row 1 starts 1 in (and joins on to row 0)
+       .#.........#.      row 2 starts 1 in
+       #...........#      every row after that is the plain side
+*/
+static const unsigned char CORNER[GFX_ROUND_MAX + 1][GFX_ROUND_MAX] = { { 0 }, { 1 }, { 2, 1 }, { 3, 1, 1 } };
+
+static int corner_inset(int level, int row) { return row < level ? CORNER[level][row] : 0; }
+
+int gfx_round(int w, int h) {
+  int side = w < h ? w : h, level = side / 6;          /* a 14-pixel button gets level 2, a big panel level 3 */
+  return level < 0 ? 0 : level > GFX_ROUND_MAX ? GFX_ROUND_MAX : level;
 }
 
-void gfx_panel(Canvas *c, int x, int y, int w, int h) {
-  gfx_fill(c, x, y, w, h, gfx_colour(COL_BG));
-  gfx_frame(c, x, y, w, h, gfx_colour(COL_AMB));
+void gfx_round_fill(Canvas *c, int x, int y, int w, int h, int level, uint32_t rgb) {
+  if (level > gfx_round(w, h)) level = gfx_round(w, h);   /* a small box cannot take a big corner */
+  for (int j = 0; j < h; j++) {
+    int from_edge = j < h - 1 - j ? j : h - 1 - j;          /* rows from the nearer of the top and bottom */
+    int in = corner_inset(level, from_edge);
+    gfx_fill(c, x + in, y + j, w - 2 * in, 1, rgb);
+  }
 }
+
+void gfx_round_frame(Canvas *c, int x, int y, int w, int h, int level, uint32_t rgb) {
+  if (level > gfx_round(w, h)) level = gfx_round(w, h);
+  for (int j = 0; j < h; j++) {
+    int from_edge = j < h - 1 - j ? j : h - 1 - j;
+    int lo = corner_inset(level, from_edge);
+    if (from_edge == 0) { gfx_fill(c, x + lo, y + j, w - 2 * lo, 1, rgb); continue; }   /* the top or bottom edge */
+    /* A side pixel, plus enough pixels towards the row before's start that the staircase has no gaps in it. */
+    int above = corner_inset(level, from_edge - 1), hi = above - 1 > lo ? above - 1 : lo;
+    gfx_fill(c, x + lo, y + j, hi - lo + 1, 1, rgb);                  /* left side */
+    gfx_fill(c, x + w - 1 - hi, y + j, hi - lo + 1, 1, rgb);          /* right side, mirrored */
+  }
+}
+
+void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb) { gfx_round_frame(c, x, y, w, h, gfx_round(w, h), rgb); }
+
+void gfx_square_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb) { gfx_round_frame(c, x, y, w, h, 0, rgb); }
+
+void gfx_box(Canvas *c, int x, int y, int w, int h, uint32_t fill, uint32_t edge) {
+  gfx_round_fill(c, x, y, w, h, gfx_round(w, h), fill);
+  gfx_frame(c, x, y, w, h, edge);
+}
+
+void gfx_panel(Canvas *c, int x, int y, int w, int h) { gfx_box(c, x, y, w, h, gfx_colour(COL_BG), gfx_colour(COL_AMB)); }
 
 /* Bresenham's line: walk from one end to the other one pixel at a time, always stepping along the longer axis and
    stepping along the shorter one when the accumulated error says it is time. Integer maths only. */
