@@ -70,6 +70,8 @@ int main(int argc, char **argv) {
     if (p == DEV_CELLULAR) for (int k = 0; k < 14; k++) { tap(BTN_X); fez_render_stereo(&synth, out, 480); desk_tick(&desk, 16); }   /* step the automaton so the picture has a history */
     dump(prefix, n);
   }
+  desk.layouts[LAYOUT_HAND].tab[0] = TAB_BUFFER;                   /* the Buffer tab's VOICES page (R2), then back to TAPE */
+  tap(BTN_R2); dump(prefix, "05b_voices"); tap(BTN_L2);
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
   tap(BTN_A); dump(prefix, "10_palette");                  /* A in the editor opens the palette */
   tap(BTN_R2); tap(BTN_R2); tap(BTN_R2); tap(BTN_R2); tap(BTN_R2); tap(BTN_R2); dump(prefix, "11_palette_notes");

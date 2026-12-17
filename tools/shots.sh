@@ -48,6 +48,7 @@ conv "$t/r30_03b_cellular.ppm"   pad-cellular
 conv "$t/lz_03_devices.ppm"      pad-lorenz
 conv "$t/sm_07_seq.ppm"           pad-seq
 conv "$t/dl_05_buffer.ppm"        pad-buffer
+conv "$t/dl_05b_voices.ppm"        pad-buffer-voices
 
 # the desktop layouts, at the width of the manual's text column so they are shown at full sharpness
 FEZ_SHOT_CLEAN=1 build/deskshot 1 648 380 "$t/dk"  >/dev/null
