@@ -18,9 +18,9 @@ typedef struct {
   int clip_x0, clip_y0, clip_x1, clip_y1;   /* drawing outside this box is ignored (x1, y1 are exclusive) */
 } Canvas;
 
-uint32_t gfx_colour(int palette_index);     /* a COL_ constant from palette.h as a pixel value */
+uint32_t gfx_colour(int palette_index);     /* a COL_ constant from palette.h as a pixel value, in the current ink */
+uint32_t gfx_shade(double level);          /* the current ink at a level: 0 the black background, 1 the full ink */
 
-uint32_t gfx_mix(uint32_t a, uint32_t b, double t);   /* blend two colours: t = 0 gives a, t = 1 gives b */
 
 void gfx_clip(Canvas *c, int x, int y, int w, int h);   /* limit drawing to a box (also kept inside the canvas) */
 void gfx_unclip(Canvas *c);
@@ -40,14 +40,14 @@ void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb);
 void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb);
 
 /* The screen is one ink on black: 0 white, 1 amber, 2 green phosphor. The choice is Setup.mono (saved in setup.txt; F2
-   page, the handheld Menu, Ctrl+M); main.c copies it here every frame. Screens draw with the palette's COL_ indexes; each
-   has its own brightness (MONO_LEVEL in gfx.c), and gfx_mono_pass turns the finished picture into shades of the one ink. */
+   page, the handheld Menu, Ctrl+M); main.c copies it here every frame. Screens draw with the palette's COL_ indexes;
+   gfx_colour gives each one's shade of the ink (its level, FEZ_MONO_LEVEL in palette.c) straight away, so the picture is
+   final as it is drawn. */
 extern int gfx_mono;
 #define GFX_MONO_MODES FEZ_INKS
 #define GFX_MONO_NAMES FEZ_INK_NAMES   /* "white", "amber", "green" (palette.c) */
-void gfx_mono_pass(Canvas *c);
 
-/* Phosphor glow (Setup.glow): run on the finished picture, after gfx_mono_pass. Each pixel fades over a few frames instead
+/* Phosphor glow (Setup.glow): run on the finished picture. Each pixel fades over a few frames instead
    of vanishing, so anything that moves leaves a short trail, and bright pixels bleed a little into their neighbours. */
 void gfx_phosphor(Canvas *c);
 

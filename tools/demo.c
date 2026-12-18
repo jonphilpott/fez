@@ -263,7 +263,6 @@ int main(int argc, char **argv) {
       continue;
     }
     desk_draw(&desk);
-    gfx_mono_pass(&desk.cv);                            /* the screen is one ink, as the app shows it */
     gfx_fill(&desk.cv, 0, 0, W, TOP_Y, 0x000000);       /* keep the margins black */
     gfx_fill(&desk.cv, 0, 0, SIDE_X, H, 0x000000);
     gfx_fill(&desk.cv, W - SIDE_X, 0, SIDE_X, H, 0x000000);

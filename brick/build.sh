@@ -27,12 +27,13 @@ mkdir -p dist/FEZ-probe.pak dist/FEZ.pak
 cp dist/probe dist/FEZ-probe.pak/probe
 cp brick/probe.pak.sh dist/FEZ-probe.pak/launch.sh
 cp dist/fez dist/FEZ.pak/fez
+cp dist/drawbench dist/FEZ.pak/drawbench   # the drawing timer, run over ssh: ./drawbench (see tools/drawbench.c)
 cp brick/fez.pak.sh dist/FEZ.pak/launch.sh
 chmod +x dist/FEZ-probe.pak/launch.sh dist/FEZ.pak/launch.sh
 # 4) the KNULLI layout: launchers in ports/, the program in ports/.data/FEZ/
 rm -rf dist/knulli
 mkdir -p dist/knulli/ports/.data/FEZ
-cp dist/fez dist/probe dist/knulli/ports/.data/FEZ/
+cp dist/fez dist/probe dist/drawbench dist/knulli/ports/.data/FEZ/
 cp brick/knulli-fez.sh "dist/knulli/ports/FEZ.sh"
 cp brick/knulli-probe.sh "dist/knulli/ports/FEZ Probe.sh"
 cp brick/knulli-update.sh "dist/knulli/ports/Update FEZ.sh"   # installs the newest release over Wi-Fi, from the handheld
@@ -47,6 +48,7 @@ for app in FEZ FEZProbe; do
   cp brick/icon.png dist/trimui/Apps/$app/icon.png
 done
 cp dist/fez dist/trimui/Apps/FEZ/fez
+cp dist/drawbench dist/trimui/Apps/FEZ/drawbench
 cp brick/trimui-fez.sh dist/trimui/Apps/FEZ/launch.sh
 printf '{\n  "label": "FEZ",\n  "icon": "",\n  "icontop": "icon.png",\n  "launch": "launch.sh",\n  "description": "Personal Sound Computer"\n}\n' > dist/trimui/Apps/FEZ/config.json
 cp dist/probe dist/trimui/Apps/FEZProbe/probe

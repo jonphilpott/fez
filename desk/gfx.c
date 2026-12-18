@@ -4,18 +4,29 @@
 #include <stdlib.h>
 #include <string.h>
 
-uint32_t gfx_colour(int i) {
-  const unsigned char *c = FEZ_PALETTE[i];
-  return 0xff000000u | (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2];
+int gfx_mono;
+
+/* A shade of the ink: level 0 is the black background, and anything above it is blended from the glass grey (level just
+   above 0) up to the ink (level 1). Not from black: dim orange over black reads as brown, over the glass grey it reads as
+   faint phosphor, as on a real tube (see palette.c). The pixel comes out final, so nothing has to recolour the picture. */
+uint32_t gfx_shade(double level) {
+  if (level <= 0) return 0xff000000u;
+  if (level > 1) level = 1;
+  int m = gfx_mono >= 0 && gfx_mono < GFX_MONO_MODES ? gfx_mono : 0;
+  uint32_t out = 0xff000000u;
+  for (int ch = 0; ch < 3; ch++)
+    out |= (uint32_t)(FEZ_GLASS[ch] + (FEZ_INK[m][ch] - FEZ_GLASS[ch]) * level + 0.5) << (16 - 8 * ch);
+  return out;
 }
 
-uint32_t gfx_mix(uint32_t a, uint32_t b, double t) {
-  uint32_t out = 0xff000000u;
-  for (int shift = 0; shift <= 16; shift += 8) {
-    double ca = (a >> shift) & 255, cb = (b >> shift) & 255;
-    out |= (uint32_t)(ca + (cb - ca) * t + 0.5) << shift;
-  }
-  return out;
+/* A palette entry: its level of the ink (FEZ_MONO_LEVEL). Worked out once for each ink and kept, since pages ask for
+   colours thousands of times a frame. */
+uint32_t gfx_colour(int i) {
+  static uint32_t table[GFX_MONO_MODES][COL_COUNT];
+  static int made[GFX_MONO_MODES];
+  int m = gfx_mono >= 0 && gfx_mono < GFX_MONO_MODES ? gfx_mono : 0;
+  if (!made[m]) { for (int k = 0; k < COL_COUNT; k++) table[m][k] = gfx_shade(FEZ_MONO_LEVEL[k]); made[m] = 1; }
+  return table[m][i >= 0 && i < COL_COUNT ? i : COL_FG];
 }
 
 void gfx_unclip(Canvas *c) { c->clip_x0 = 0; c->clip_y0 = 0; c->clip_x1 = c->w; c->clip_y1 = c->h; }
@@ -120,14 +131,7 @@ void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb) {
 }
 
 /* Each character is 8 rows of 5 bits; bit 4 of a row is the leftmost pixel. Anything outside ASCII 32..126 shows as '?'. */
-int gfx_mono;
 
-/* Saturation (0 grey .. 1 pure hue) and value (the brightest channel, 0..1) of a pixel: the HSV model's S and V. */
-static void sat_val(uint32_t rgb, double *s, double *v) {
-  int r = (rgb >> 16) & 255, g = (rgb >> 8) & 255, b = rgb & 255;
-  int hi = r > g ? (r > b ? r : b) : (g > b ? g : b), lo = r < g ? (r < b ? r : b) : (g < b ? g : b);
-  *v = hi / 255.0; *s = hi ? (double)(hi - lo) / hi : 0;
-}
 
 void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb) {
   for (int k = 0; s[k]; k++) {
@@ -140,71 +144,51 @@ void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb) {
   }
 }
 
-/* The mono picture: every pixel becomes a brightness of one phosphor ink. Each palette ink has its own step, so the
-   jobs the hues did survive as intensity. Any other colour
-   (a blend made by gfx_mix) gets the value squared, times 0.72 for a grey and 1.0 for a full colour. Screens repeat a few
-   colours, so the last answer is kept and most pixels cost one comparison. */
-/* The levels, the inks and the glass are in palette.c (FEZ_MONO_LEVEL, FEZ_INK, FEZ_GLASS), shared with the manual. */
+/* Phosphor glow, done on the CPU because the app draws into a pixel array and has no shader stage. (A real shader would
+   need OpenGL, which SDL's renderer does not give us, and would be a separate path for macOS, the Pi and the Brick: the
+   very dependency trouble this project avoids.)
+   Every pixel on the screen is black or a shade of the one ink (gfx_shade), and each ink has one channel at full 255
+   (blue for white, red for amber, green for green). So that channel alone says how bright a pixel is, and the glow works
+   on one brightness byte a pixel instead of three colour channels, and turns brightness back into the ink's colour
+   through a table of 256 colours only at the end. A pixel the glow leaves alone comes back exactly as it was drawn.
+   Three steps:
+   1) Persistence: a real phosphor keeps glowing after the beam has passed. We keep the last picture's brightness in
+      `prev`, fade it (PERSIST/256 a frame, about 60 percent: a tail of under a tenth of a second at 60 frames a second),
+      and each pixel is the brighter of the new one and the faded old one. `prev` holds this result.
+   2) Halo (bloom): shrink `prev` by HALO_SHRINK in width and height (each small pixel is the average of a HALO_SHRINK
+      square block), blur that small picture, and stretch it back up smoothly. Blurring the small picture is cheap and,
+      because each small pixel covers HALO_SHRINK real ones, the blur spreads light several real pixels.
+   3) Each pixel gets the halo by a "screen" blend (self + halo * (1 - self)), done on each colour channel: a lit pixel,
+      such as text, hardly changes, and the glow shows in the dark around it, so the text keeps its contrast. Done per
+      channel, the channels the ink lacks rise too where the glow is strong, so a bright amber glow runs hot towards
+      yellow, as the brightest phosphor on a tube does. The halo is read from `prev`, never from
+      the picture being changed, so it does not feed back into the next frame's trail.
+   The buffers are static and remade when the picture's size changes. drawbench (tools/drawbench.c) times it. */
+#define PERSIST 154
+#define HALO_SHRINK 2                                    /* the halo is worked out at 1/HALO_SHRINK size in each direction */
 
-static double mono_level(uint32_t p) {
-  for (int i = 0; i < COL_COUNT; i++) if ((p | 0xff000000u) == gfx_colour(i)) return FEZ_MONO_LEVEL[i];
-  double sat, val; sat_val(p, &sat, &val);
-  return val * val * (0.72 + 0.28 * sat);
-}
+#if HALO_SHRINK != 2
+#error "the halo's shrink step below averages 2 x 2 blocks"
+#endif
 
-/* Every shade is blended from FEZ_GLASS (level 0) up to the ink (level 1), not from black (see palette.c for why).
-   The background itself (level 0) is black, as on the colour screens: only what is drawn on it is blended from the glass. */
-void gfx_mono_pass(Canvas *c) {
-  /* HOT: the top shade (selection, errors), level 2. Amber's is Jon's terminal yellow (255, 255, 0); white's is white;
-     green's is a paler green, kept well short of white so it still reads as green. */
-  static const double HOT[GFX_MONO_MODES][3] = { { 255, 255, 255 }, { 255, 255, 0 }, { 140, 255, 150 } };
-  int m = gfx_mono >= 0 && gfx_mono < GFX_MONO_MODES ? gfx_mono : 0;
-  const double *ink = FEZ_INK[m], *hot = HOT[m];
-  uint32_t last_in = 0, last_out = 0;                         /* 0 has no alpha, so it never matches a pixel: the first one is worked out */
-  for (int i = 0; i < c->w * c->h; i++) {
-    uint32_t p = c->px[i];
-    if (p != last_in) {
-      double k = mono_level(p);
-      last_in = p;
-      last_out = 0xff000000u;
-      for (int ch = 0; ch < 3; ch++) {
-        /* 0..1 blends glass to ink; 1..2 blends ink to HOT, so the top shade (selection, errors) is a hotter colour than
-           everything else, not just a little brighter, as the brightest phosphor on a tube is */
-        double v = k <= 0 ? 0 : k <= 1 ? FEZ_GLASS[ch] + (ink[ch] - FEZ_GLASS[ch]) * k : ink[ch] + (hot[ch] - ink[ch]) * (k - 1);
-        last_out |= (uint32_t)(v + 0.5) << (16 - 8 * ch);
-      }
-    }
-    c->px[i] = last_out;
+/* The small picture blurred along its rows: out = (left + 2 * self + right) / 4, the edges repeating themselves. The two
+   ends are done on their own, so the loop over the middle has no tests in it (and the compiler can do several at once). */
+static void halo_blur_rows(const unsigned char *in, unsigned char *out, int lw, int lh) {
+  for (int y = 0; y < lh; y++) {
+    const unsigned char *r = in + y * lw; unsigned char *o = out + y * lw;
+    if (lw == 1) { o[0] = r[0]; continue; }
+    o[0] = (unsigned char)((3 * r[0] + r[1]) / 4);
+    for (int x = 1; x < lw - 1; x++) o[x] = (unsigned char)((r[x - 1] + 2 * r[x] + r[x + 1]) / 4);
+    o[lw - 1] = (unsigned char)((r[lw - 2] + 3 * r[lw - 1]) / 4);
   }
 }
 
-/* Phosphor glow, done on the CPU because the app draws into a pixel array and has no shader stage. (A real shader would
-   need OpenGL, which SDL's renderer does not give us, and would be a separate path for macOS, the Pi and the Brick: the
-   very dependency trouble this project avoids. The same blur done at a fraction of the size costs little here.) Two steps:
-   1) Persistence: a real phosphor keeps glowing after the beam has passed. We keep the last picture in `prev`, fade it
-      (PERSIST/256 a frame, about 53 percent: a tail of under a tenth of a second at 60 frames a second), and each
-      channel of the new picture is the brighter of the new pixel and the faded old one. `prev` holds this result.
-   2) Halo (bloom): shrink `prev` by HALO_SHRINK in width and height (each small pixel is the average of a HALO_SHRINK square block),
-      blur that small picture, and stretch it back up smoothly. Blurring the small picture is cheap and, because each
-      small pixel covers HALO_SHRINK real ones, a three-pixel blur there spreads light about 3 * HALO_SHRINK (now 6) real pixels. Then each pixel gets
-      the halo by a "screen" blend (self + halo * (1 - self)): a lit pixel, such as text, hardly changes, and the glow shows
-      in the dark around it, so the text keeps its contrast. The halo is read from `prev`, never from the picture being
-      changed, so it does not feed back into the next frame's trail.
-   The buffers are static and remade when the picture's size changes. */
-#define PERSIST 154
-#define HALO_SHRINK 2                                    /* the halo is worked out at 1/HALO_SHRINK size in each direction */
-#define HALO_GAIN 1                                      /* the small picture is multiplied by this before blending (text is mostly dark between strokes, so it needs a lift) */
-
-/* One channel (sh = 0, 8 or 16) of the small picture, blurred along one direction: out = (a + 2*b + c) / 4 of the three
-   neighbours, the edges repeating themselves. `across` is 1 to blur along the rows, 0 to blur down the columns. */
-static void halo_blur(const uint32_t *in, uint32_t *out, int lw, int lh, int across) {
-  for (int y = 0; y < lh; y++) for (int x = 0; x < lw; x++) {
-    int i = y * lw + x;
-    int a = across ? (x > 0 ? i - 1 : i) : (y > 0 ? i - lw : i);
-    int b = across ? (x < lw - 1 ? i + 1 : i) : (y < lh - 1 ? i + lw : i);
-    uint32_t o = 0;
-    for (int sh = 0; sh <= 16; sh += 8) o |= ((((in[a] >> sh) & 255) + 2 * ((in[i] >> sh) & 255) + ((in[b] >> sh) & 255)) / 4) << sh;
-    out[i] = o;
+/* The same down the columns: each row mixed with the rows above and below (the first and last repeat themselves). */
+static void halo_blur_cols(const unsigned char *in, unsigned char *out, int lw, int lh) {
+  for (int y = 0; y < lh; y++) {
+    const unsigned char *up = in + (y > 0 ? y - 1 : y) * lw, *mid = in + y * lw, *down = in + (y < lh - 1 ? y + 1 : y) * lw;
+    unsigned char *o = out + y * lw;
+    for (int x = 0; x < lw; x++) o[x] = (unsigned char)((up[x] + 2 * mid[x] + down[x]) / 4);
   }
 }
 
@@ -219,53 +203,78 @@ static void halo_at(int x, int n, int *j0, int *j1, int *frac) {
   if (*j0 > n - 1) *j0 = n - 1;
 }
 
+/* The colour of each brightness 0..255 (the ink's full channel) in the current ink, one byte for each channel: on the
+   line from black to the glass grey below the glass's own brightness, and on gfx_shade's line from the glass to the ink
+   above it, so a drawn shade maps back to itself. */
+static void ink_table(unsigned char table[3][256], int m) {
+  int full = 0;                                            /* the ink's full channel: 0 red, 1 green, 2 blue */
+  for (int ch = 1; ch < 3; ch++) if (FEZ_INK[m][ch] > FEZ_INK[m][full]) full = ch;
+  double glass = FEZ_GLASS[full], top = FEZ_INK[m][full];
+  for (int v = 0; v < 256; v++)
+    for (int ch = 0; ch < 3; ch++) {
+      double c = v < glass ? FEZ_GLASS[ch] * v / glass
+                           : FEZ_GLASS[ch] + (FEZ_INK[m][ch] - FEZ_GLASS[ch]) * (v - glass) / (top - glass);
+      table[ch][v] = (unsigned char)(c + 0.5);
+    }
+}
+
 void gfx_phosphor(Canvas *c) {
-  static uint32_t *prev, *lo, *tmp; static int pw, ph;
+  static unsigned char *prev, *lo, *tmp, *row; static int *col0, *col1, *colf, pw, ph;
+  static unsigned char table[3][256]; static int table_ink = -1;   /* red, green, blue of each brightness */
+  /* The blend's answer for every pixel brightness and halo, worked out once for each ink: blend[ch][self][halo]. 192 KB,
+     but a screen uses only a few shades, so the rows in use stay in the processor's cache and a lookup is quicker than
+     working it out. */
+  static unsigned char blend[3][256][256];
   int w = c->w, h = c->h, lw = (w + HALO_SHRINK - 1) / HALO_SHRINK, lh = (h + HALO_SHRINK - 1) / HALO_SHRINK;
   if (w != pw || h != ph) {
-    free(prev); free(lo); free(tmp);
-    prev = calloc((size_t)w * (size_t)h, sizeof *prev);
-    lo = calloc((size_t)lw * (size_t)lh, sizeof *lo); tmp = calloc((size_t)lw * (size_t)lh, sizeof *tmp);
+    free(prev); free(lo); free(tmp); free(row); free(col0); free(col1); free(colf);
+    prev = calloc((size_t)w * (size_t)h, 1);
+    lo = calloc((size_t)lw * (size_t)lh, 1); tmp = calloc((size_t)lw * (size_t)lh, 1); row = calloc((size_t)lw, 1);
+    col0 = calloc((size_t)w, sizeof *col0); col1 = calloc((size_t)w, sizeof *col1); colf = calloc((size_t)w, sizeof *colf);
     pw = w; ph = h;
+    if (col0 && col1 && colf) for (int x = 0; x < w; x++) halo_at(x, lw, &col0[x], &col1[x], &colf[x]);   /* the same for every row */
   }
-  if (!prev || !lo || !tmp) return;
-  /* 1) persistence */
-  for (int i = 0; i < w * h; i++) {
-    uint32_t cur = c->px[i], old = prev[i], out = 0xff000000u;
-    for (int sh = 0; sh <= 16; sh += 8) {                    /* blue, green, red */
-      uint32_t a = (cur >> sh) & 255, b = (((old >> sh) & 255) * PERSIST) >> 8;
-      out |= (a > b ? a : b) << sh;
+  if (!prev || !lo || !tmp || !row || !col0 || !col1 || !colf) return;
+  int m = gfx_mono >= 0 && gfx_mono < GFX_MONO_MODES ? gfx_mono : 0;
+  if (table_ink != m) {
+    ink_table(table, m); table_ink = m;
+    for (int ch = 0; ch < 3; ch++) for (int a = 0; a < 256; a++) for (int b = 0; b < 256; b++) {
+      unsigned self = table[ch][a];
+      blend[ch][a][b] = (unsigned char)(self + table[ch][b] * (255 - self) / 255);   /* the "screen" blend: never above 255 */
     }
-    prev[i] = out;
   }
-  /* 2) halo: average each block of HALO_SHRINK x HALO_SHRINK pixels into the small picture... */
-  for (int ly = 0; ly < lh; ly++) for (int lx = 0; lx < lw; lx++) {
-    uint32_t sum[3] = { 0, 0, 0 }, n = 0;
-    for (int y = ly * HALO_SHRINK; y < (ly + 1) * HALO_SHRINK && y < h; y++)
-      for (int x = lx * HALO_SHRINK; x < (lx + 1) * HALO_SHRINK && x < w; x++, n++)
-        for (int k = 0; k < 3; k++) sum[k] += (prev[y * w + x] >> (8 * k)) & 255;
-    uint32_t o = 0;
-    for (int k = 0; k < 3; k++) o |= (sum[k] / n) << (8 * k);
-    lo[ly * lw + lx] = o;
+  int full = 0;
+  for (int ch = 1; ch < 3; ch++) if (FEZ_INK[m][ch] > FEZ_INK[m][full]) full = ch;
+  int shift = 16 - 8 * full;                               /* where the full channel sits in a pixel */
+  /* 1) persistence: the brighter of the new pixel and the faded old one */
+  for (int i = 0; i < w * h; i++) {
+    unsigned now = (c->px[i] >> shift) & 255, old = (prev[i] * PERSIST) >> 8;
+    prev[i] = (unsigned char)(now > old ? now : old);
+  }
+  /* 2) halo: average each 2 x 2 block into the small picture (an odd last row or column repeats itself)... */
+  for (int ly = 0; ly < lh; ly++) {
+    const unsigned char *a = prev + 2 * ly * w, *b = 2 * ly + 1 < h ? a + w : a;
+    unsigned char *o = lo + ly * lw;
+    for (int lx = 0; lx < lw; lx++) {
+      int x0 = 2 * lx, x1 = x0 + 1 < w ? x0 + 1 : x0;
+      o[lx] = (unsigned char)((a[x0] + a[x1] + b[x0] + b[x1]) / 4);
+    }
   }
   /* ... blur it three times each way (a bigger spread than one pass, still smooth) ... */
-  for (int pass = 0; pass < 3; pass++) { halo_blur(lo, tmp, lw, lh, 1); halo_blur(tmp, lo, lw, lh, 0); }
-  /* ... and blend the stretched-up result over every pixel. */
+  for (int pass = 0; pass < 3; pass++) { halo_blur_rows(lo, tmp, lw, lh); halo_blur_cols(tmp, lo, lw, lh); }
+  /* 3) ... and blend the stretched-up result over every pixel, then turn brightness back into the ink */
   for (int y = 0; y < h; y++) {
+    /* bilinear, in two steps: first the two small rows around this row are mixed into one (`row`), ... */
     int y0, y1, fy; halo_at(y, lh, &y0, &y1, &fy);
+    const unsigned char *r0 = lo + y0 * lw, *r1 = lo + y1 * lw, *self = prev + y * w;
+    for (int lx = 0; lx < lw; lx++) row[lx] = (unsigned char)((r0[lx] * (unsigned)(HALO_SHRINK - fy) + r1[lx] * (unsigned)fy) / HALO_SHRINK);
+    uint32_t *out = c->px + y * w;
     for (int x = 0; x < w; x++) {
-      int x0, x1, fx; halo_at(x, lw, &x0, &x1, &fx);
-      uint32_t out = 0xff000000u;
-      for (int sh = 0; sh <= 16; sh += 8) {
-        /* bilinear: blend left/right on both rows, then the rows; weights are in HALO_SHRINKths, so divide by HALO_SHRINK squared at the end */
-        uint32_t top = ((lo[y0 * lw + x0] >> sh) & 255) * (HALO_SHRINK - fx) + ((lo[y0 * lw + x1] >> sh) & 255) * fx;
-        uint32_t bot = ((lo[y1 * lw + x0] >> sh) & 255) * (HALO_SHRINK - fx) + ((lo[y1 * lw + x1] >> sh) & 255) * fx;
-        uint32_t halo = (top * (HALO_SHRINK - fy) + bot * fy) * HALO_GAIN / (HALO_SHRINK * HALO_SHRINK);
-        if (halo > 255) halo = 255;
-        uint32_t self = (prev[y * w + x] >> sh) & 255;
-        out |= (self + halo * (255 - self) / 255) << sh;       /* "screen" blend */
-      }
-      c->px[y * w + x] = out;
+      /* ... then each pixel mixes the two small pixels left and right of it in that row (weights in HALO_SHRINKths) */
+      int fx = colf[x];
+      unsigned halo = (row[col0[x]] * (unsigned)(HALO_SHRINK - fx) + row[col1[x]] * (unsigned)fx) / HALO_SHRINK;
+      unsigned s = self[x];
+      out[x] = 0xff000000u | (uint32_t)blend[0][s][halo] << 16 | (uint32_t)blend[1][s][halo] << 8 | blend[2][s][halo];
     }
   }
 }

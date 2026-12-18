@@ -78,7 +78,7 @@ check: test $(B)/render $(B)/ubsan_test $(B)/ubsan_render
 	@echo "check ok"
 
 # Short names: make fez, make render and so on build the file in build/.
-fez render dump test_core padshot tabshot deskshot uishot demo fez_mac: %: $(B)/%
+fez render dump test_core padshot tabshot deskshot uishot drawbench demo fez_mac: %: $(B)/%
 
 # Install the desktop app (Linux and macOS): make install, or make install PREFIX=~/.local. DESTDIR is for packagers.
 # The program, and on Linux its menu entries (linux/fez.desktop, and fez-tablet.desktop for `--tablet --fullscreen`) and icon, so launchers and docks show FEZ with its icon;
@@ -135,7 +135,11 @@ clean:
 # Cross-build for the TrimUI Brick: run inside the toolchain container (brick/build.sh does that). The container's environment
 # supplies CC (an aarch64 compiler) and pkg-config pointing at the Brick's own SDL2. Output goes to dist/, so it never overwrites
 # the ./fez you run on this machine.
-brick: dist/fez dist/probe
+brick: dist/fez dist/probe dist/drawbench
+
+dist/drawbench: $(CORE) $(DESK) tools/drawbench.c core/*.h desk/*.h
+	mkdir -p dist
+	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) $(UI) tools/drawbench.c -o $@ -lm
 
 dist/fez: $(CORE) $(DESK) core/*.h desk/*.h VERSION
 	mkdir -p dist
@@ -239,7 +243,7 @@ win-zip: dist/FEZ.exe
 	cd dist && zip -q FEZ-win-v$(VERSION).zip FEZ.exe
 	@echo "made dist/FEZ-win-v$(VERSION).zip"
 
-.PHONY: all test check fez render dump test_core padshot tabshot deskshot uishot demo fez_mac install uninstall lib install-lib uninstall-lib clean brick manual brick-zip mac-app mac-zip mac-dmg win-sdl win-zip
+.PHONY: all test check fez render dump test_core padshot tabshot deskshot uishot drawbench demo fez_mac install uninstall lib install-lib uninstall-lib clean brick manual brick-zip mac-app mac-zip mac-dmg win-sdl win-zip
 
 # Draws every handheld screen to a picture file without a window (see tools/padshot.c).
 $(B)/padshot: $(CORE) $(DESK) tools/padshot.c core/*.h desk/*.h
@@ -260,6 +264,11 @@ $(B)/demo: $(CORE) $(DESK) tools/demo.c core/*.h desk/*.h
 $(B)/uishot: $(CORE) $(DESK) tools/uishot.c core/*.h desk/*.h
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) $(UI) tools/uishot.c -o $@ -lm
+
+# Times the drawing of every screen, without a window (see tools/drawbench.c).
+$(B)/drawbench: $(CORE) $(DESK) tools/drawbench.c core/*.h desk/*.h
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) $(UI) tools/drawbench.c -o $@ -lm
 
 # Draws the desktop layouts to picture files without a window (see tools/deskshot.c).
 $(B)/deskshot: $(CORE) $(DESK) tools/deskshot.c core/*.h desk/*.h

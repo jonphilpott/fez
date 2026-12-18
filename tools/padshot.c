@@ -17,7 +17,7 @@ static uint32_t px[1024 * 768];
 
 static void dump(const char *prefix, const char *name) {
   desk_tick(&desk, 16); pad_tick(&pad);
-  desk_draw(&desk); pad_draw(&pad); gfx_mono_pass(&desk.cv);
+  desk_draw(&desk); pad_draw(&pad);
   char path[256]; snprintf(path, sizeof path, "%s_%s.ppm", prefix, name);
   FILE *f = fopen(path, "wb");
   if (!f) return;

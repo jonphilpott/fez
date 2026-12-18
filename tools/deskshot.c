@@ -72,7 +72,6 @@ int main(int argc, char **argv) {
     desk.focus = shown[desk.layout];
     desk_draw(&desk);
     if (getenv("FEZ_SHOT_PALETTE")) { static WordPick pick; wordpick_init(&pick, &desk); pick.open = 1; wordpick_desk_draw(&pick); }   /* the F3 palette open */
-    gfx_mono_pass(&desk.cv);
     if (getenv("FEZ_GLOW")) gfx_phosphor(&desk.cv);   /* one frame: shows the halo, not the trail */
     static const char *names[] = { "layout1", "layout2", "layout3", "layout4", "layout5" };
     dump(prefix, names[l], px, w, h);

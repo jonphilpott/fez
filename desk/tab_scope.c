@@ -25,9 +25,9 @@ static void draw_lane(Desk *d, UiPage *p, int px, int py, int pw, int ph, int ch
   gfx_fill(cv, px, py + ph / 4, pw, 1, gfx_colour(COL_LINE));                   /* plus and minus one half */
   gfx_fill(cv, px, py + 3 * ph / 4, pw, 1, gfx_colour(COL_LINE));
   int sc = d->scale;
-  /* the beam: the plain ink, because the mono pass knows its shade but would dim a blend */
+  /* the beam: the colour's own shade, with a faint halo around it at about a seventh of its level */
   uint32_t core = gfx_colour(colour);
-  uint32_t glow = gfx_mix(gfx_colour(COL_BG), gfx_colour(colour), 0.45);       /* the halo around it */
+  uint32_t glow = gfx_shade(0.15 * FEZ_MONO_LEVEL[colour]);
   Canvas tile = *cv;                                                           /* remember the tile's clip, to put it back after */
   gfx_clip(cv, px, py, pw, ph);                                                /* a tall wave must not spill into the other lane */
   for (int pass = 0; pass < 2; pass++) {
@@ -85,13 +85,13 @@ static void draw_scope(Desk *d, View *v) {
    drawn after everything else, but only onto pixels still the plain background colour, so it shows in the empty space and
    never covers a letter, bar or panel. While there is sound it moves, so every frame is new and is uploaded (main.c): that
    costs a little CPU, which is why it is a setting, off at first. */
-#define BACKDROP_INK 0.275       /* how far the beam is mixed from the background toward cyan */
+#define BACKDROP_INK 0.055       /* the beam's level of the ink: just above the panel shade, so pages read over it */
 
 void scope_backdrop(Desk *d) {
   Canvas *cv = &d->cv;
   if (!d->scope || !d->scope_head || cv->w < 2) return;
   unsigned start = trigger_start(d), mask = SCOPE_RING - 1;
-  uint32_t bg = gfx_colour(COL_BG), ink = gfx_mix(bg, gfx_colour(COL_FG), BACKDROP_INK);
+  uint32_t bg = gfx_colour(COL_BG), ink = gfx_shade(BACKDROP_INK);
   int mid = cv->h / 2, swing = cv->h * 40 / 100, thick = d->scale, prev = mid;
   for (int x = 0; x < cv->w; x++) {
     /* 1) the sample under this column, left and right averaged, kept to full scale */

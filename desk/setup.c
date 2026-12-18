@@ -2,7 +2,7 @@
    each pot.
 
    It is a full-window page like F1 help, on the desktop only. Its parts:
-     SCREEN         the ink: white, amber or green (see gfx_mono_pass); an old "colour" reads as white
+     SCREEN         the ink: white, amber or green (see gfx_shade); an old "colour" reads as white
      TEXT, LAYOUT   the text scale (auto or 1..4) and layout (1..5) the desktop starts with
      AUDIO OUTPUT   the output devices SDL found; Enter on one switches to it ("default" follows the system's choice)
      MIDI INPUT     the MIDI inputs found (see midi.c); Enter on one listens to it, "none" stops listening

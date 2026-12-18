@@ -244,7 +244,7 @@ static void register_reference(FILE *out) {
    its own table: the sixteen EGA colours it has always used, each with the job its name says (gold: selection and headings,
    cyan: register names, green: notes, red: warnings, magenta: group headings and stack pictures). */
 static void palette_css(FILE *out) {
-  /* The page's shades, one CSS name for each palette entry, worked out exactly as the screen does (gfx_mono_pass): a level
+  /* The page's shades, one CSS name for each palette entry, worked out exactly as the screen does (gfx_shade): a level
      of the ink, blended up from the glass grey, on black. The first ink (white) is the page's default; the others apply when
      the page's ink switch sets <html data-ink="amber"> (or green). */
   static const char *const NAME[COL_COUNT] = { [COL_BG] = "bg", [COL_FG] = "fg", [COL_MID] = "mid", [COL_DIM] = "dim",

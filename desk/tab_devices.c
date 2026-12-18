@@ -283,7 +283,8 @@ static void draw_attractor(Desk *d, UiPage *p, UiRect area) {
   for (int k = 0; k < d->dev.lz_n; k++) {
     int i = (d->dev.lz_head - d->dev.lz_n + k + LZ_HIST) % LZ_HIST;
     int x = x0 + (int)((d->dev.lz_x[i] + 32768) / 65536.0 * (w - 1)), y = y0 + h - 1 - (int)((d->dev.lz_z[i] + 32768) / 65536.0 * (h - 1));
-    if (k > 0) gfx_line(p->cv, px, py, x, y, gfx_mix(gfx_colour(COL_LINE), gfx_colour(COL_FG), (double)k / d->dev.lz_n));
+    double age = (double)k / d->dev.lz_n;                                       /* 0 the oldest point, 1 the newest */
+    if (k > 0) gfx_line(p->cv, px, py, x, y, gfx_shade(0.08 + 0.92 * age * age));   /* the old trace fades towards the glass */
     px = x; py = y;
   }
   if (d->dev.lz_n) {                                                           /* the present, kept inside the box when the trace touches its edge */

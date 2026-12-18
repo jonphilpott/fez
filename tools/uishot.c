@@ -34,7 +34,6 @@ int main(int argc, char **argv) {
     for (int t = 0; t < 3; t++) {
       gfx_mono = t;
       desk_draw(&desk);
-      gfx_mono_pass(&desk.cv);
       char path[256];
       snprintf(path, sizeof path, "%s_%s_%s.ppm", prefix, SCREENS[k].name, THEMES[t]);
       dump(path, &desk.cv);

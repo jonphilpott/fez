@@ -1,14 +1,12 @@
 /* The colours every FEZ screen uses (handheld and desktop), so the two look like one instrument.
-   Screens store a colour as an index into this table; the platform turns an index into pixels. */
+   Screens draw with these indexes; gfx_colour turns one into a pixel, a shade of the chosen ink. */
 #ifndef FEZ_PALETTE_H
 #define FEZ_PALETTE_H
 
 enum { COL_BG, COL_FG, COL_MID, COL_DIM, COL_PNL, COL_LINE, COL_COUNT };
 
-extern const unsigned char FEZ_PALETTE[COL_COUNT][3];   /* red, green, blue */
-
-/* The one-ink screen (gfx_mono_pass, and the manual's page, tools/manual.c): each palette entry becomes a level of one ink,
-   blended from FEZ_GLASS (level 0) up to the ink (level 1). The background stays black. */
+/* The screen is one ink (gfx_colour and gfx_shade in gfx.c, and the manual's page, tools/manual.c): each palette entry is a
+   level of the ink, blended from FEZ_GLASS (just above 0) up to the ink (1). The background stays black. */
 #define FEZ_INKS 3                                         /* white, amber, green */
 extern const char *const FEZ_INK_NAMES[FEZ_INKS];        /* "white", "amber", "green": setup.txt and the manual use them */
 extern const double FEZ_INK[FEZ_INKS][3];                 /* red, green, blue, 0..255 */

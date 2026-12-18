@@ -17,8 +17,6 @@ static void shot(const char *prefix, const char *name) {
   int w = touch.w, h = touch.h;
   desk_tick(&desk, 16); pad_tick(&pad); touch_tick(&touch);
   desk_draw(&desk); pad_draw(&pad); touch_draw(&touch);
-  Canvas all = { px, w, h, 0, 0, w, h };
-  gfx_mono_pass(&all);
   char path[256]; snprintf(path, sizeof path, "%s_%s.ppm", prefix, name);
   FILE *f = fopen(path, "wb");
   if (!f) { perror(path); exit(1); }

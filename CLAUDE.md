@@ -79,7 +79,7 @@ judged by ear: render catches silence, clipping, NaN and runaway feedback, nothi
   things were last drawn (`Desk.list`, `Desk.drag`). `touch_layout` is the one source of the deck's rectangles.
 - Pages are built from the toolkit in desk/ui.c. A control a page needs that it lacks is added to ui.c first, never drawn
   by the page itself. The toolkit only draws; taps still use `Desk.list` / `Desk.drag`.
-- The screen is one ink on black (white, amber or green; `gfx_mono_pass`). The palette is COL_BG, COL_FG (ink), COL_MID,
+- The screen is one ink on black (white, amber or green; `gfx_colour` draws each shade in the ink directly). The palette is COL_BG, COL_FG (ink), COL_MID,
   COL_DIM, COL_PNL (the panel shade) and COL_LINE; pages draw nothing else. COL_MID is for code only (numbers and notes in
   the editor). Selection and "on" are shown by inverting, errors by shape (a box), never by colour.
 - Frames are only uploaded when the picture changed (main.c; macOS uploads every frame), so anything that animates must change the picture.

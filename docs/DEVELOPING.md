@@ -316,9 +316,10 @@ into the page. A page also gives its selected row's help to the status line with
 text itself. `build/fez --uitest` shows every control in every state on one page, and `make uishot && build/uishot` draws
 that page at every scale and in every theme; look at those after any change to `ui.c`.
 
-The screen is one ink on black: white, amber or green (the setting `Setup.mono`). Screens draw with colour indexes
-into one table, `FEZ_PALETTE` (`desk/palette.c`), and `gfx_mono_pass` (which always runs) turns each index into a
-brightness of the ink (`FEZ_MONO_LEVEL`, beside the inks `FEZ_INK` and their names in `palette.c`). There are six:
+The screen is one ink on black: white, amber or green (the setting `Setup.mono`). Screens draw with colour indexes,
+and `gfx_colour` turns each straight into its shade of the ink: a level from one table, `FEZ_MONO_LEVEL` (`desk/palette.c`,
+beside the inks `FEZ_INK` and their names). Nothing recolours the picture afterwards. For a shade between the six (the
+scope's halo, the Lorenz trail) use `gfx_shade(level)`. There are six:
 
 | Index | Brightness | Job |
 |---|---|---|
@@ -645,10 +646,10 @@ everywhere (`desk_key`), and the `view_*` drawing helpers every tab uses. `desk.
 struct, the `KEY_` and `TAB_` enums, and every tab's function declarations. Every function must be called with the audio
 callback locked out.
 
-**`gfx.c`, `gfx.h`** The canvas and drawing primitives, the monochrome screen modes (`gfx_mono_pass`) and the phosphor
+**`gfx.c`, `gfx.h`** The canvas and drawing primitives, the ink and its shades (`gfx_colour`, `gfx_shade`, `gfx_mono`) and the phosphor
 glow (`gfx_phosphor`). Knows nothing about SDL.
 
-**`palette.c`, `palette.h`** The colour table, `FEZ_PALETTE`, and the `COL_` names; the three inks (`FEZ_INK`, `FEZ_INK_NAMES`),
+**`palette.c`, `palette.h`** The `COL_` names; the three inks (`FEZ_INK`, `FEZ_INK_NAMES`),
 the glass grey they are blended from and each entry's level of the ink (`FEZ_MONO_LEVEL`). The manual's page takes its
 shades and its WHITE / AMBER / GREEN switch from here too (`palette_css` in `tools/manual.c`).
 
@@ -729,6 +730,10 @@ chapters, and the tables in the core (words, registers, palette). Compiles every
 
 **`uishot.c`** Draws the UI toolkit's test page (`desk/uitest.c`) at text scales 1, 2 and 3 and on the handheld, in white,
 amber and green, to `.ppm` files (`build/uishot [PREFIX]`).
+
+**`drawbench.c`** Times the drawing of every handheld screen and every desktop layout, and the phosphor glow, in
+microseconds a frame (`make drawbench && build/drawbench [FRAMES]`). `brick/build.sh` builds it for the Brick too and puts
+it beside `fez`, to run over ssh. Run it before and after a change to drawing code.
 
 **`deskshot.c`**, **`padshot.c`**, **`tabshot.c`** Draw the desktop, handheld or tablet screens to `.ppm` files, pressing
 keys or buttons to reach each screen. `tools/shots.sh` runs them and converts the pictures the manual uses.
