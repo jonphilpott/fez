@@ -14,6 +14,7 @@
   --dim: #8b8e95;
   --pnl: #1e1e1d;
   --line: #6d6f74;
+  --(null): #1a1a19;
 }
 :root[data-ink="amber"] {
   --bg: #000000;
@@ -22,6 +23,7 @@
   --dim: #966819;
   --pnl: #1f1a10;
   --line: #755216;
+  --(null): #1b1710;
 }
 :root[data-ink="green"] {
   --bg: #000000;
@@ -30,6 +32,7 @@
   --dim: #299644;
   --pnl: #141f15;
   --line: #237537;
+  --(null): #131b13;
 }
 /* The manual's look: the instrument's own screen. One ink on black (white, amber or green: the switch at the top of the contents
    list), in the screen's shades. The shades (--bg, --fg, --mid, --dim, --line, --pnl) are NOT written here: tools/manual.c
@@ -2029,13 +2032,14 @@ while True:
 <h2 id="examples-h"><span class="num">15</span><svg class="px" style="--w:89" viewBox="0 0 89 8" aria-hidden="true" focusable="false"><path d="M0 1h4v1h-4zM0 2h1v1h-1zM0 3h3v1h-3zM0 4h1v1h-1zM0 5h1v1h-1zM0 6h4v1h-4zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM7 3h2v1h-2zM7 4h2v1h-2zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM12 4h4v1h-4zM12 5h1v1h-1zM15 5h1v1h-1zM12 6h1v1h-1zM15 6h1v1h-1zM18 1h1v1h-1zM21 1h1v1h-1zM18 2h4v1h-4zM18 3h4v1h-4zM18 4h1v1h-1zM21 4h1v1h-1zM18 5h1v1h-1zM21 5h1v1h-1zM18 6h1v1h-1zM21 6h1v1h-1zM24 1h3v1h-3zM24 2h1v1h-1zM27 2h1v1h-1zM24 3h1v1h-1zM27 3h1v1h-1zM24 4h3v1h-3zM24 5h1v1h-1zM24 6h1v1h-1zM30 1h1v1h-1zM30 2h1v1h-1zM30 3h1v1h-1zM30 4h1v1h-1zM30 5h1v1h-1zM30 6h4v1h-4zM36 1h4v1h-4zM36 2h1v1h-1zM36 3h3v1h-3zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4zM48 1h3v1h-3zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h3v1h-3zM48 5h1v1h-1zM48 6h1v1h-1zM55 1h2v1h-2zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h4v1h-4zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM61 1h3v1h-3zM62 2h1v1h-1zM62 3h1v1h-1zM62 4h1v1h-1zM62 5h1v1h-1zM62 6h1v1h-1zM67 1h2v1h-2zM66 2h1v1h-1zM69 2h1v1h-1zM66 3h1v1h-1zM66 4h1v1h-1zM66 5h1v1h-1zM69 5h1v1h-1zM67 6h2v1h-2zM72 1h1v1h-1zM75 1h1v1h-1zM72 2h1v1h-1zM75 2h1v1h-1zM72 3h4v1h-4zM72 4h1v1h-1zM75 4h1v1h-1zM72 5h1v1h-1zM75 5h1v1h-1zM72 6h1v1h-1zM75 6h1v1h-1zM78 1h4v1h-4zM78 2h1v1h-1zM78 3h3v1h-3zM78 4h1v1h-1zM78 5h1v1h-1zM78 6h4v1h-4zM85 1h2v1h-2zM84 2h1v1h-1zM87 2h1v1h-1zM85 3h1v1h-1zM86 4h1v1h-1zM84 5h1v1h-1zM87 5h1v1h-1zM85 6h2v1h-2z"/></svg><span class="sr">Example patches</span></h2>
 <p>Open PATCHES → EXAMPLES, load a patch and listen. Then switch to EDITOR to follow the blocks.</p>
 
-<h3 id="the-thirteen">Choose a patch by sound</h3>
+<h3 id="the-fourteen">Choose a patch by sound</h3>
 
 <table class="regs wide patches">
 <thead>
 <tr><th scope="col">Patch</th><th scope="col">Sound</th><th scope="col">Technique</th></tr>
 </thead>
 <tr><td>Tide Pools</td><td>Glassy pings settle into short pentatonic phrases.</td><td>Combine clocks, cellular and Lorenz triggers, note masks and <code>GTRIG</code> grains.</td></tr>
+<tr><td>Crosscurrent</td><td>Three high notes against two low swells, meeting on the downbeat every six seconds.</td><td>Spread pulses over one bar with <code>STEP</code> and <code>EUCLID</code>, and trade filter brightness with <code>LERP</code>.</td></tr>
 <tr><td>Acid Line</td><td>A squelchy bass accents steps 1, 4 and 7.</td><td>Store steps in scratch registers and shift a bit mask for accents.</td></tr>
 <tr><td>Rule 30 Rain</td><td>Irregular drops brighten as more cells light up.</td><td>Trigger notes from a cellular automaton.</td></tr>
 <tr><td>Dub Stab</td><td>Offbeat stabs trail into echoes.</td><td>Raise <code>DLYFB</code> to extend the echoes.</td></tr>
