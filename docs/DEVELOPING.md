@@ -80,26 +80,6 @@ that might truncate, and clang on the Mac does not. Size such buffers for the wo
 
 ---
 
-### Speed
-
-The speed test (F2 setup page on a computer, Menu on the handheld) renders four seconds of Grainkrell, the heaviest example, and reports how many times faster than real time it ran. A score of 1.0 means a patch that heavy only just plays, and 8 means it uses an eighth of the machine. Higher is better. Run it a few times and take the best.
-
-| Machine | Score |
-|---|---|
-| MacBook Air 2025, Apple M4 (macOS) | 110.8x |
-| Intel N150 mini-PC (Ubuntu 26.04) | 42.4x |
-| Raspberry Pi 5, no cooler (Raspberry Pi OS Trixie, 64-bit; 28x to 32x over several runs) | 32x |
-| Raspberry Pi 5 with cooler (Raspberry Pi OS Trixie, 64-bit) | 31.5x |
-| Panasonic Toughpad FZ-G1, Intel Core i5-7300U, 4 GB (Ubuntu 26.04 LTS) | 35x |
-| MacBook Air 2014 (Ubuntu 24.04 LTS) | 24.6x |
-| Surface Go, Intel Pentium 4425Y 1.7 GHz (Ubuntu 24.04.4 LTS) | 15x |
-| Odroid XU4 (DietPi Trixie, 32-bit, built on the device) | 10x |
-| TrimUI Brick (NextUI) | 8.2x |
-| Anbernic RG40XX (KNULLI) | 6.3x |
-| Anbernic RG40XXV (KNULLI; measured by RapVacation, with thanks) | 6.0x |
-| Raspberry Pi 3B (Raspberry Pi OS Trixie, 64-bit) | 4.8x |
-| Raspberry Pi Zero W 2 (Raspberry Pi OS Trixie, 64-bit) | 4x |
-
 ### Packaging
 
 **Handheld**
