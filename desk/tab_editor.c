@@ -375,7 +375,8 @@ static int chip_layout(const char *t, int width, int s) {
     for (int i = ls; i < le; ) {
       if (t[i] == ' ') { i++; continue; }
       int j = i;                                                      /* a comment runs to the end of the line, any other token to the next blank or backslash (as vm_compile) */
-      if (t[i] == '\\') j = le; else while (j < le && t[j] != ' ' && t[j] != '\\') j++;
+      if (t[i] == '\\') { j = le; while (j > i + 1 && t[j - 1] == ' ') j--; }   /* (a comment's trailing blanks are not part of its chip) */
+      else while (j < le && t[j] != ' ' && t[j] != '\\') j++;
       int w = chip_w(s, j - i);
       if (w > width - 2 * gap) w = width - 2 * gap;                    /* a long comment is cut short */
       if (x + w + gap > width && x > gap) { row++; x = gap; }          /* no room left on this row: wrap */
@@ -804,8 +805,8 @@ static void draw_chips(Desk *d, UiPage *p, UiRect a, int focused, int bad_s) {
     int state = sel ? UI_SEL : comment ? UI_OFF : UI_PLAIN;
     if (!sel && has_sel && c->start >= sa && c->pos <= sb) state |= UI_SHADE;
     UiRect box = { a.x + c->x0, a.y + r * pitch, c->x1 - c->x0, h };
-    char word[64];
-    int room = (box.w - 2 * CHIP_PAD * s - 2 + s) / p->cw, show = imin(c->len, 63);
+    char word[BLOCK_SRC_MAX + 3];
+    int room = (box.w - 2 * CHIP_PAD * s - 2 + s) / p->cw, show = imin(c->len, BLOCK_SRC_MAX);
     memcpy(word, t + c->start, (size_t)show); word[show] = '\0';
     if (show > room) {                                                    /* too long for the chip: cut, and say so with two dots */
       show = imax(room - 2, 0);

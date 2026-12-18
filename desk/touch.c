@@ -316,7 +316,7 @@ static int enabled(const Touch *t, const TouchCtl *c) {
       if (c->arg == BTN_L2 || c->arg == BTN_R2) {                /* pages: only where there are some */
         if (t->d->setup_open) return 1;                          /* the setup page's tabs */
         if (overlay) return 0;
-        return tab == TAB_EDITOR || tab == TAB_PATCHES || tab == TAB_DEVICES || tab == TAB_BUFFER;
+        return tab == TAB_EDITOR || tab == TAB_PATCHES || tab == TAB_DEVICES || tab == TAB_FX || tab == TAB_BUFFER;
       }
       return 1;
     default: return 1;
