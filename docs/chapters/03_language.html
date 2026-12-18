@@ -1,4 +1,4 @@
-<p>FEZ’s <a href="#words">52 words</a> follow the conventions of Forth, a simple, minimalist, stack-based language. Read each line from left to right.</p>
+<p>FEZ’s <a href="#words">55 words</a> follow the conventions of Forth, a simple, minimalist, stack-based language. Read each line from left to right.</p>
 
 <h3 id="stack">The stack</h3>
 
@@ -75,6 +75,8 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <p>To multiply and then divide by a whole number, use <code>*/</code>: <code>100 3 4 */</code> leaves 75. It keeps the full product between its two steps, so a big intermediate number does not stick.</p>
 
+<p id="lerp"><code>LERP</code> blends two numbers by a fraction. For example, <code>4000 24000 .5 LERP</code> leaves 14000, halfway between them. The blend works in either direction and rounds down. Zero or less selects the first number. Full scale (32767) selects the second.</p>
+
 <h3 id="language-registers">Registers</h3>
 
 <p>A register name puts its address on the stack. Use that address to read or change its value.</p>
@@ -102,6 +104,17 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 <pre class="fez">CTR @ 4 MOD 0 = 1 JZ      \ go on only every fourth run
 1 GATE !
 1 L</pre>
+
+<p><code>P0 8 STEP</code> leaves the current step on the stack and saves the next one in P0. Starting with P0 at zero, this block plays eight notes and repeats.</p>
+
+<pre class="fez">P0 8 STEP 13 COLOUR C3 + PITCH !
+1 GATE !</pre>
+
+<p>If you shorten the cycle, <code>STEP</code> wraps the current step into the new range before using it. A length of zero or less leaves 0 and holds the counter.</p>
+
+<p id="euclid"><code>EUCLID</code> spreads hits as evenly as possible through a cycle. Give it a step number, a hit count and a length. It leaves 1 for a hit and 0 for a rest. This plays on steps 0, 3 and 6.</p>
+
+<pre class="fez">P0 8 STEP 3 8 EUCLID GATE !</pre>
 
 <h3 id="blocks">Blocks and ticks</h3>
 

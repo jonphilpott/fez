@@ -254,6 +254,33 @@ void test_vm(void) {
   CHECK(run_and_read("0x1234 16 ROR S0 !", REG_S0) == 0x1234, "ROL and ROR use the low four bits of n: 16 is 0");
   CHECK(run_and_read("0x1234 5 ROL 5 ROR S0 !", REG_S0) == 0x1234, "ROR undoes ROL");
   CHECK(run_and_read("0x1234 3 ROL S1 ! 0x1234 13 ROR S0 !", REG_S0) == run_and_read("0x1234 3 ROL S0 !", REG_S0), "ROL n is ROR 16-n");
+  CHECK(!strcmp(why_of("STEP"), "STEP needs 2, stack had 0"), "STEP underflow");
+  CHECK(!strcmp(why_of("EUCLID"), "EUCLID needs 3, stack had 0"), "EUCLID underflow");
+  CHECK(!strcmp(why_of("LERP"), "LERP needs 3, stack had 0"), "LERP underflow");
+  CHECK(!strcmp(why_of("9999 8 STEP DROP"), "STEP: bad address"), "STEP reports a failed read and leaves a result");
+  CHECK(run_and_read("7 P0 ! P0 8 STEP P0 @ + S0 !", REG_S0) == 7, "STEP returns 7 and stores 0");
+  CHECK(run_and_read("11 P0 ! P0 5 STEP P0 @ + S0 !", REG_S0) == 3, "STEP wraps to a shorter length before advancing");
+  CHECK(run_and_read("1 NEG P0 ! P0 8 STEP S0 !", REG_S0) == 7, "STEP wraps a negative index");
+  CHECK(run_and_read("9 P0 ! P0 0 STEP P0 @ + S0 !", REG_S0) == 9, "STEP with zero length leaves 0 and holds the counter");
+  CHECK(run_and_read("32766 P0 ! P0 32767 STEP DROP P0 @ S0 !", REG_S0) == 0, "STEP wraps at maximum length");
+
+  { static FezSynth s; fez_init(&s, 1);
+    vm_set_block(&s.vm, 0, "P0 8 STEP 3 8 EUCLID S0 !");
+    for (int i = 0; i < 16; i++) {
+      vm_run_block(&s.vm, 0);
+      CHECK(fez_reg_read(&s, REG_S0) == (i % 8 == 0 || i % 8 == 3 || i % 8 == 6), "EUCLID plays 3 in 8 across two cycles");
+    } }
+  CHECK(run_and_read("2 NEG 3 8 EUCLID S0 !", REG_S0) == 1, "EUCLID wraps a negative index");
+  CHECK(run_and_read("7 9 8 EUCLID S0 !", REG_S0) == 1, "EUCLID caps hits at the length");
+  CHECK(run_and_read("0 0 8 EUCLID 1 3 0 EUCLID + S0 !", REG_S0) == 0, "EUCLID zero hits or length gives silence");
+  CHECK(run_and_read("32767 32766 32767 EUCLID S0 !", REG_S0) == 1, "EUCLID wraps a large product");
+
+  CHECK(run_and_read("4000 24000 .5 LERP S0 !", REG_S0) == 14000, "LERP halfway");
+  CHECK(run_and_read("32767 32767 NEG 1 - .5 LERP S0 !", REG_S0) == -1, "LERP descending across the full range rounds down");
+  CHECK(run_and_read("32767 NEG 1 - 32767 .75 LERP S0 !", REG_S0) == 16383, "LERP keeps the full distance");
+  CHECK(run_and_read("10 20 1 NEG LERP S0 !", REG_S0) == 10, "LERP clamps negative fractions");
+  CHECK(run_and_read("10 20 32767 LERP S0 !", REG_S0) == 20, "LERP at full scale reaches the end");
+
   /* DJNZ: ( addr n -- ) takes 1 from the register and jumps to label n while it is still above 0 */
   CHECK(run_and_read("5 S0 ! 0 S1 ! 1 L S1 INC S0 1 DJNZ S1 @ S0 !", REG_S0) == 5, "DJNZ: a loop from 5 runs its body 5 times");
   CHECK(run_and_read("0 S0 ! 0 S1 ! 1 L S1 INC S0 1 DJNZ S1 @ S0 !", REG_S0) == 1, "DJNZ: a counter at 0 runs the body once and stops (no 32000-pass trap)");

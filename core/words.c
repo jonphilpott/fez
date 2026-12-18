@@ -75,6 +75,9 @@ const WordDef WORD_TABLE[] = {
   { "BCLR",  "( n addr -- )",       "Clear bit n of a register to 0 and leave the other bits alone: 2 SQEN BCLR turns step 2 off." },
   { "BFLP",  "( n addr -- )",       "Flip bit n of a register, 0 to 1 or 1 to 0: 3 PBLK0 BFLP makes pulser 0 trigger block 3, or stops it." },
   { "DJNZ",  "( addr n -- )",       "Take 1 from a register, then jump to label n if it is still above 0, so a loop that counts down closes in one word: 5 S0 ! 1 L (body) S0 1 DJNZ runs the body 5 times. A register that starts at 0 or below does not jump, so the loop runs once and stops. (The name is the Z80 chip's: decrement, jump if not zero.)" },
+  { "STEP",  "( addr length -- index )", "P0 8 STEP leaves the current step from 0 to 7 and stores the next one in P0. Wraps the index to fit the length. A length of 0 or less leaves 0 and keeps the counter still." },
+  { "EUCLID", "( index hits length -- flag )", "Spread hits evenly around a cycle. 3 hits in 8 steps gives 1 at steps 0, 3 and 6. The index wraps. Zero or negative hits or length gives 0. Hits at or above the length fill the cycle." },
+  { "LERP",  "( a b fraction -- value )", "Blend from a to b, rounding down. 4000 24000 .5 LERP leaves 14000. A fraction of 0 or less gives a, and 32767 gives b." },
 };
 
 const int WORD_COUNT = (int)(sizeof WORD_TABLE / sizeof WORD_TABLE[0]);

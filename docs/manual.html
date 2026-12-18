@@ -450,7 +450,7 @@ h2 .px { max-width: 100%; }
 <p class="part">Guide</p>
 <section class="chapter" id="language">
 <h2 id="language-h"><span class="num">04</span><svg class="px" style="--w:71" viewBox="0 0 71 8" aria-hidden="true" focusable="false"><path d="M1 1h3v1h-3zM2 2h1v1h-1zM2 3h1v1h-1zM2 4h1v1h-1zM2 5h1v1h-1zM2 6h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM6 2h1v1h-1zM9 2h1v1h-1zM6 3h4v1h-4zM6 4h1v1h-1zM9 4h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM6 6h1v1h-1zM9 6h1v1h-1zM12 1h4v1h-4zM12 2h1v1h-1zM12 3h3v1h-3zM12 4h1v1h-1zM12 5h1v1h-1zM12 6h4v1h-4zM24 1h1v1h-1zM24 2h1v1h-1zM24 3h1v1h-1zM24 4h1v1h-1zM24 5h1v1h-1zM24 6h4v1h-4zM31 1h2v1h-2zM30 2h1v1h-1zM33 2h1v1h-1zM30 3h1v1h-1zM33 3h1v1h-1zM30 4h4v1h-4zM30 5h1v1h-1zM33 5h1v1h-1zM30 6h1v1h-1zM33 6h1v1h-1zM36 1h1v1h-1zM39 1h1v1h-1zM36 2h2v1h-2zM39 2h1v1h-1zM36 3h2v1h-2zM39 3h1v1h-1zM36 4h1v1h-1zM38 4h2v1h-2zM36 5h1v1h-1zM38 5h2v1h-2zM36 6h1v1h-1zM39 6h1v1h-1zM43 1h2v1h-2zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM42 4h1v1h-1zM44 4h2v1h-2zM42 5h1v1h-1zM45 5h1v1h-1zM43 6h2v1h-2zM48 1h1v1h-1zM51 1h1v1h-1zM48 2h1v1h-1zM51 2h1v1h-1zM48 3h1v1h-1zM51 3h1v1h-1zM48 4h1v1h-1zM51 4h1v1h-1zM48 5h1v1h-1zM51 5h1v1h-1zM49 6h2v1h-2zM55 1h2v1h-2zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h4v1h-4zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM61 1h2v1h-2zM60 2h1v1h-1zM63 2h1v1h-1zM60 3h1v1h-1zM60 4h1v1h-1zM62 4h2v1h-2zM60 5h1v1h-1zM63 5h1v1h-1zM61 6h2v1h-2zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h4v1h-4z"/></svg><span class="sr">The language</span></h2>
-<p>FEZ’s <a href="#words">52 words</a> follow the conventions of Forth, a simple, minimalist, stack-based language. Read each line from left to right.</p>
+<p>FEZ’s <a href="#words">55 words</a> follow the conventions of Forth, a simple, minimalist, stack-based language. Read each line from left to right.</p>
 
 <h3 id="stack">The stack</h3>
 
@@ -527,6 +527,8 @@ h2 .px { max-width: 100%; }
 
 <p>To multiply and then divide by a whole number, use <code>*/</code>: <code>100 3 4 */</code> leaves 75. It keeps the full product between its two steps, so a big intermediate number does not stick.</p>
 
+<p id="lerp"><code>LERP</code> blends two numbers by a fraction. For example, <code>4000 24000 .5 LERP</code> leaves 14000, halfway between them. The blend works in either direction and rounds down. Zero or less selects the first number. Full scale (32767) selects the second.</p>
+
 <h3 id="language-registers">Registers</h3>
 
 <p>A register name puts its address on the stack. Use that address to read or change its value.</p>
@@ -554,6 +556,17 @@ h2 .px { max-width: 100%; }
 <pre class="fez"><code><span class="reg">CTR</span> <span class="op">@</span> <span class="num">4</span> <span class="op">MOD</span> <span class="num">0</span> <span class="op">=</span> <span class="num">1</span> <span class="op">JZ</span>      <span class="cmt">\ go on only every fourth run</span>
 <span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span>
 <span class="num">1</span> <span class="op">L</span></code></pre>
+
+<p><code>P0 8 STEP</code> leaves the current step on the stack and saves the next one in P0. Starting with P0 at zero, this block plays eight notes and repeats.</p>
+
+<pre class="fez"><code><span class="reg">P0</span> <span class="num">8</span> <span class="op">STEP</span> <span class="num">13</span> <span class="op">COLOUR</span> <span class="note">C3</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>
+<span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span></code></pre>
+
+<p>If you shorten the cycle, <code>STEP</code> wraps the current step into the new range before using it. A length of zero or less leaves 0 and holds the counter.</p>
+
+<p id="euclid"><code>EUCLID</code> spreads hits as evenly as possible through a cycle. Give it a step number, a hit count and a length. It leaves 1 for a hit and 0 for a rest. This plays on steps 0, 3 and 6.</p>
+
+<pre class="fez"><code><span class="reg">P0</span> <span class="num">8</span> <span class="op">STEP</span> <span class="num">3</span> <span class="num">8</span> <span class="op">EUCLID</span> <span class="reg">GATE</span> <span class="op">!</span></code></pre>
 
 <h3 id="blocks">Blocks and ticks</h3>
 
@@ -2223,6 +2236,9 @@ while True:
   <dt id="term-envelope"><a href="#voice-path">Envelope</a></dt>
   <dd>How a sound changes over time, from attack through release.</dd>
 
+  <dt id="term-euclidean"><a href="#euclid">Euclidean rhythm</a></dt>
+  <dd>A repeating pattern with hits spaced as evenly as the number of steps allows.</dd>
+
   <dt id="term-fault"><a href="#faults">Fault</a></dt>
   <dd>A runtime error. Some faults halt the block while others allow it to continue.</dd>
 
@@ -2249,6 +2265,9 @@ while True:
 
   <dt id="term-lfo"><a href="#matrix">LFO</a></dt>
   <dd>Low-frequency oscillator. Its slow repeating wave moves settings such as pitch or cutoff.</dd>
+
+  <dt id="term-interpolation"><a href="#lerp">Linear interpolation</a></dt>
+  <dd>Finding a value a given fraction of the way between two numbers.</dd>
 
   <dt id="term-lowpass-gate"><a href="#voice-path">Lowpass gate</a></dt>
   <dd>A combined volume and tone control that darkens a sound as it fades.</dd>
@@ -2393,6 +2412,9 @@ while True:
 <div class="ref ref-row" id="w-BCLR"><span class="name">BCLR</span><span class="stack">( n addr -- )</span><p>Clear bit n of a register to 0 and leave the other bits alone: 2 SQEN BCLR turns step 2 off.</p></div>
 <div class="ref ref-row" id="w-BFLP"><span class="name">BFLP</span><span class="stack">( n addr -- )</span><p>Flip bit n of a register, 0 to 1 or 1 to 0: 3 PBLK0 BFLP makes pulser 0 trigger block 3, or stops it.</p></div>
 <div class="ref ref-row" id="w-DJNZ"><span class="name">DJNZ</span><span class="stack">( addr n -- )</span><p>Take 1 from a register, then jump to label n if it is still above 0, so a loop that counts down closes in one word: 5 S0 ! 1 L (body) S0 1 DJNZ runs the body 5 times. A register that starts at 0 or below does not jump, so the loop runs once and stops. (The name is the Z80 chip's: decrement, jump if not zero.)</p></div>
+<div class="ref ref-row" id="w-STEP"><span class="name">STEP</span><span class="stack">( addr length -- index )</span><p>P0 8 STEP leaves the current step from 0 to 7 and stores the next one in P0. Wraps the index to fit the length. A length of 0 or less leaves 0 and keeps the counter still.</p></div>
+<div class="ref ref-row" id="w-EUCLID"><span class="name">EUCLID</span><span class="stack">( index hits length -- flag )</span><p>Spread hits evenly around a cycle. 3 hits in 8 steps gives 1 at steps 0, 3 and 6. The index wraps. Zero or negative hits or length gives 0. Hits at or above the length fill the cycle.</p></div>
+<div class="ref ref-row" id="w-LERP"><span class="name">LERP</span><span class="stack">( a b fraction -- value )</span><p>Blend from a to b, rounding down. 4000 24000 .5 LERP leaves 14000. A fraction of 0 or less gives a, and 32767 gives b.</p></div>
 </section>
 <section class="chapter" id="registers">
 <h2 id="registers-h"><span class="num">19</span><svg class="px" style="--w:107" viewBox="0 0 107 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM6 1h4v1h-4zM6 2h1v1h-1zM6 3h3v1h-3zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM12 4h1v1h-1zM14 4h2v1h-2zM12 5h1v1h-1zM15 5h1v1h-1zM13 6h2v1h-2zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM19 6h3v1h-3zM25 1h2v1h-2zM24 2h1v1h-1zM27 2h1v1h-1zM25 3h1v1h-1zM26 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM25 6h2v1h-2zM31 1h3v1h-3zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1zM32 5h1v1h-1zM32 6h1v1h-1zM36 1h4v1h-4zM36 2h1v1h-1zM36 3h3v1h-3zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4zM42 1h3v1h-3zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM42 4h3v1h-3zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h1v1h-1zM45 6h1v1h-1zM54 1h3v1h-3zM54 2h1v1h-1zM57 2h1v1h-1zM54 3h1v1h-1zM57 3h1v1h-1zM54 4h3v1h-3zM54 5h1v1h-1zM57 5h1v1h-1zM54 6h1v1h-1zM57 6h1v1h-1zM60 1h4v1h-4zM60 2h1v1h-1zM60 3h3v1h-3zM60 4h1v1h-1zM60 5h1v1h-1zM60 6h4v1h-4zM66 1h4v1h-4zM66 2h1v1h-1zM66 3h3v1h-3zM66 4h1v1h-1zM66 5h1v1h-1zM66 6h1v1h-1zM72 1h4v1h-4zM72 2h1v1h-1zM72 3h3v1h-3zM72 4h1v1h-1zM72 5h1v1h-1zM72 6h4v1h-4zM78 1h3v1h-3zM78 2h1v1h-1zM81 2h1v1h-1zM78 3h1v1h-1zM81 3h1v1h-1zM78 4h3v1h-3zM78 5h1v1h-1zM81 5h1v1h-1zM78 6h1v1h-1zM81 6h1v1h-1zM84 1h4v1h-4zM84 2h1v1h-1zM84 3h3v1h-3zM84 4h1v1h-1zM84 5h1v1h-1zM84 6h4v1h-4zM90 1h1v1h-1zM93 1h1v1h-1zM90 2h2v1h-2zM93 2h1v1h-1zM90 3h2v1h-2zM93 3h1v1h-1zM90 4h1v1h-1zM92 4h2v1h-2zM90 5h1v1h-1zM92 5h2v1h-2zM90 6h1v1h-1zM93 6h1v1h-1zM97 1h2v1h-2zM96 2h1v1h-1zM99 2h1v1h-1zM96 3h1v1h-1zM96 4h1v1h-1zM96 5h1v1h-1zM99 5h1v1h-1zM97 6h2v1h-2zM102 1h4v1h-4zM102 2h1v1h-1zM102 3h3v1h-3zM102 4h1v1h-1zM102 5h1v1h-1zM102 6h4v1h-4z"/></svg><span class="sr">Register reference</span></h2>

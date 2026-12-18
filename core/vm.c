@@ -13,7 +13,7 @@ const char *const OP_NAMES[OP_COUNT] = {
   "DUP", "DROP", "SWAP", "OVER", "ROT", "+", "-", "*", "F*", "/", "*/", "NEG", "ABS", "MIN",
   "MAX", "MOD", "AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<", "@", "!",
   "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD", "TRIG", "ROUTE", "RND", "ST", "HZ",
-  "COLOUR", "?", "SCALE", "P", "INC", "DEC", "BSET", "BCLR", "BFLP", "DJNZ"
+  "COLOUR", "?", "SCALE", "P", "INC", "DEC", "BSET", "BCLR", "BFLP", "DJNZ", "STEP", "EUCLID", "LERP"
 };
 
 /* ---------------------------------------------------------------- small integer helpers */
@@ -236,6 +236,11 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
       case OP_SUB:  POP(a); POP(x); PUSH(sat(x - a)); break;
       case OP_MUL:  POP(a); POP(x); PUSH(sat(x * a)); break;                 /* whole numbers, sticking at the ends like + and - */
       case OP_FMUL: POP(a); POP(x); PUSH(sat(shr15(x * a))); break;          /* fractions: 32768 is 1.0 (what the sound wants) */
+      case OP_LERP:                                  /* ( start end fraction -- value ) */
+        POP(a); POP(x); POP(d);
+        /* Keep the full distance (up to 65535) until after scaling. Even 65535 * 32767 fits in an int. */
+        PUSH(a <= 0 ? d : a == 32767 ? x : d + shr15((x - d) * a));
+        break;
       case OP_DIV:  POP(a); POP(x); if (a == 0) { *vm->fault |= FAULT_DIV0; PUSH(0); } else PUSH(sat(x / a)); break;
       case OP_MULDIV: POP(d); POP(a); POP(x);
         if (d == 0) { *vm->fault |= FAULT_DIV0; PUSH(0); } else PUSH(sat((x * a) / d)); break;
@@ -293,6 +298,22 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
         if (*vm->fault == f0) vm->host.write(vm->host.ctx, a, sat(x + (op == OP_INC ? 1 : -1)), b, vm->fault);   /* no write if the read failed */
         break;
       }
+      case OP_STEP: {                                /* ( addr length -- index ) */
+        POP(x); POP(a);
+        if (x <= 0) { PUSH(0); break; }
+        int index = vm->host.read(vm->host.ctx, a, b, vm->fault);
+        if (*vm->fault != f0) { PUSH(0); break; }
+        index = floor_mod(index, x);                  /* the length may have changed since the last run */
+        vm->host.write(vm->host.ctx, a, index + 1 == x ? 0 : index + 1, b, vm->fault);
+        PUSH(index);
+        break;
+      }
+      case OP_EUCLID:                                /* ( index hits length -- flag ) */
+        POP(a); POP(x); POP(d);
+        /* Advance by hits each step around a ring of size length. A wrap lands in the first
+           hits positions. Counting step zero as a wrap puts the first hit on the downbeat. */
+        PUSH(a > 0 && x > 0 && (x >= a || floor_mod(d * x, a) < x));
+        break;
       case OP_DJNZ: {                                 /* ( addr n -- ): DEC the register, then jump to label n while it is above 0 */
         POP(a); POP(d);                               /* a = the label, d = the register's address */
         x = vm->host.read(vm->host.ctx, d, b, vm->fault);
