@@ -937,13 +937,21 @@ void tab_editor_draw(Desk *d, View *v) {
   Compiled tmp;
   vm_compile(&tmp, t, BLOCK_SLOTS);
   int dirty = strcmp(t, blk->src) != 0, bad_s = -1;
-  if (!tmp.ok) bad_s = tmp.err_pos;
+  /* The word being typed is not an error yet: "du" will become "dup". While the cursor is in or at the end of the
+     token that will not compile, show nothing; a space (or moving away) completes the word and the error appears. */
+  int typing = 0;
+  if (!tmp.ok && tmp.err_pos >= 0 && tmp.err_pos <= e->cursor) {
+    int end = tmp.err_pos;
+    while (t[end] && t[end] != ' ' && t[end] != '\n' && t[end] != '\t') end++;
+    typing = e->cursor <= end;
+  }
+  if (!tmp.ok && !typing) bad_s = tmp.err_pos;
   else if (blk->halted && !dirty && blk->fault_slot >= 0 && blk->fault_slot < blk->c.count) bad_s = blk->c.pos[blk->fault_slot];
   char why[80], alert[160];
   vm_fault_text(blk, why, sizeof why);                       /* e.g. "! needs 2, stack had 1" */
   alert[0] = '\0';
   if (blk->halted) snprintf(alert, sizeof alert, "HALTED: %s%s", why[0] ? why : vm_fault_name(blk->fault), dirty ? "" : " (apply to restart)");
-  else if (!tmp.ok) snprintf(alert, sizeof alert, "%s", tmp.err);
+  else if (!tmp.ok && !typing) snprintf(alert, sizeof alert, "%s", tmp.err);
 
   /* 2. the BLOCKS group: the code size and state, and the sixteen cells */
   UiPage p;
@@ -952,7 +960,8 @@ void tab_editor_draw(Desk *d, View *v) {
   if (!d->handheld) {
     char note[40];
     int slots = tmp.ok ? tmp.count : blk->c.count;
-    if (!tmp.ok) snprintf(note, sizeof note, "will not compile");
+    if (!tmp.ok && !typing) snprintf(note, sizeof note, "will not compile");
+    else if (!tmp.ok) snprintf(note, sizeof note, "typing...");
     else snprintf(note, sizeof note, dirty ? "%d/%d - changed" : "%d/%d", slots, BLOCK_SLOTS);
     ui_group(&p, "BLOCKS", note);
   }

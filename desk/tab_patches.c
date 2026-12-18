@@ -196,10 +196,11 @@ static void question_text(const Desk *d, char *out, size_t n) {
     case PAT_NAMING:            snprintf(out, n, "Name: %s_", d->pat.name); break;
     case PAT_CONFIRM_OVERWRITE: snprintf(out, n, "Overwrite \"%s\"?", d->pat.name); break;
     case PAT_CONFIRM_NEW:       snprintf(out, n, "Discard this patch and start blank?"); break;
-    case PAT_CONFIRM_LOAD: { char un[64]; desk_unapplied((Desk *)d, un, sizeof un); snprintf(out, n, "Not applied: %s. Load and lose them?", un); break; }
+    case PAT_CONFIRM_LOAD:      snprintf(out, n, "Unsaved changes! Load anyway?"); break;
     case PAT_CONFIRM_DELETE:    snprintf(out, n, "Delete \"%s\"?", d->pat.name); break;
     default: break;
   }
+  if (out[0] && d->pat.mode != PAT_NAMING) strncat(out, "  Enter: yes. Esc: no.", n - strlen(out) - 1);   /* say how to answer */
 }
 
 void tab_patches_draw(Desk *d, View *v) {

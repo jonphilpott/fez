@@ -22,5 +22,6 @@ const double FEZ_MONO_LEVEL[COL_COUNT] = {
   [COL_MID]  = 0.72,   /* code only: number literals and note names, between the ink and dim (see UI_T_MID in ui.h) */
   [COL_DIM]  = 0.56,   /* quiet text */
   [COL_PNL]  = 0.06,   /* panels: a shade just above black, behind moving pictures */
-  [COL_LINE] = 0.42    /* thin lines and dotted rules */
+  [COL_LINE] = 0.42,   /* thin lines and dotted rules */
+  [COL_POP]  = 0.04     /* the ground of a pop-up box: darker than the dim sub-tab bar, lighter than a panel */
 };

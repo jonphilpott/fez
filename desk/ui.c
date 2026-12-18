@@ -622,7 +622,7 @@ int ui_popup_h(const UiPage *p, int n) { return n * item_h(p) + 4 * p->s; }
 void ui_popup_frame(UiPage *p, UiRect r) {
   int s = p->s;
   gfx_fill(p->cv, r.x + s, r.y + s, r.w, r.h, ink(COL_FG));               /* the shadow, under the box */
-  gfx_round_fill(p->cv, r.x, r.y, r.w, r.h, 2, ink(COL_BG));
+  gfx_round_fill(p->cv, r.x, r.y, r.w, r.h, 2, ink(COL_POP));   /* a shade, so the box reads as raised off the black page */
   outline(p, r.x, r.y, r.w, r.h, 2, COL_FG);
 }
 

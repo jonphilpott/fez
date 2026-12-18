@@ -732,8 +732,7 @@ static void draw_confirm(Pad *p) {
   switch (d->pat.mode) {
     case PAT_CONFIRM_NEW:       title = "START A BLANK PATCH?"; line1 = "This patch will be discarded."; line2 = ""; break;
     case PAT_CONFIRM_DELETE:    title = "DELETE PATCH?"; snprintf(buf, sizeof buf, "\"%.30s\"", d->pat.name); line1 = buf; line2 = ""; break;
-    case PAT_CONFIRM_LOAD:      title = "LOAD PATCH?"; { char un[40]; desk_unapplied(d, un, sizeof un); snprintf(buf, sizeof buf, "Unapplied: %.17s", un);   /* fits the 192-pixel box */ }
-                                line1 = buf; line2 = ""; break;
+    case PAT_CONFIRM_LOAD:      title = "LOAD PATCH?"; line1 = "Unsaved changes!"; line2 = ""; break;
     case PAT_CONFIRM_OVERWRITE: title = "REPLACE PATCH?"; snprintf(buf, sizeof buf, "\"%.30s\"", d->pat.name); line1 = buf; line2 = ""; break;
     default: return;
   }
