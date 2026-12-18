@@ -70,7 +70,7 @@ static const char *PIECE =
   "lz 4000 15300 4\n";
 
 /* ---- the timeline ---- */
-enum { S_BLOCK, S_TYPE, S_APPLY, S_RUN, S_TAB, S_DEVPAGE, S_PULSER, S_REG, S_CAPTION };
+enum { S_BLOCK, S_TYPE, S_APPLY, S_RUN, S_TAB, S_DEVPAGE, S_PULSER, S_REG, S_CAPTION, S_PULSERON };
 typedef struct { double t; int kind; int a, b; const char *s; double cps; } Step;
 static Step steps[200]; static int nsteps; static int done[200];
 
@@ -92,6 +92,12 @@ static const char *typing; static double type_t0, type_cps; static int typed_n;
 static const char *caption1;
 static uint32_t ink = 0xffd21a;                      /* the caption colour: amber, or white in the randomtone reel */
 
+/* the index of the Random Tone example, or -1 */
+static int rtone_index(void) {
+  for (int i = 0; i < PATCH_COUNT; i++) if (!strcmp(PATCH_TABLE[i].name, "Random Tone")) return i;
+  return -1;
+}
+
 static void goto_block(int blk) {
   while (desk.ed.blk < blk) desk_key(&desk, '.', MOD_CTRL);
   while (desk.ed.blk > blk) desk_key(&desk, ',', MOD_CTRL);
@@ -106,6 +112,7 @@ static void do_step(const Step *s, double t) {
     case S_TAB:    desk.layouts[0].tab[1] = s->a; break;
     case S_DEVPAGE: desk.dev.sub = s->a; break;
     case S_PULSER: synth.pulsers[s->a].on = 1; fez_reg_write(&synth, REG_PRATE0 + s->a, s->b); break;
+    case S_PULSERON: synth.pulsers[s->a].on = 1; break;
     case S_REG:    fez_reg_write(&synth, s->a, s->b); break;
     case S_CAPTION: caption1 = s->s; break;
   }
@@ -135,12 +142,13 @@ static void draw_caption(double t) {
 
 int main(int argc, char **argv) {
   if (argc < 2) { fprintf(stderr, "usage: demo OUT_DIR [audio]\n"); return 1; }
-  const char *dir = argv[1]; int audio_only = 0, grain = 0, rtone = 0;
+  const char *dir = argv[1]; int audio_only = 0, grain = 0, rtone = 0, rtype = 0;
   const char *file = NULL;                                   /* a saved patch to play as it is: ./demo OUT_DIR some.fez */
   for (int i = 2; i < argc; i++) {
     size_t n = strlen(argv[i]);
     if (!strcmp(argv[i], "audio")) audio_only = 1;
     if (!strcmp(argv[i], "grainkrell")) grain = 1;
+    if (!strcmp(argv[i], "randomtype")) rtone = rtype = 1;   /* the same patch, but its two blocks are typed out first */
     if (!strcmp(argv[i], "randomtone")) rtone = 1;      /* the Random Tone example, white ink, scope backdrop on */
     if (n > 4 && !strcmp(argv[i] + n - 4, ".fez")) file = argv[i];
   }
@@ -169,6 +177,32 @@ int main(int argc, char **argv) {
       if (TOUR[i][0] == TAB_DEVICES) add(t, S_DEVPAGE, TOUR[i][1], 0, NULL, 0);
       add(i ? t : 0.0, S_BLOCK, i, 0, NULL, 0);
     }
+  } else if (rtype) {
+    /* Random Tone typed out: the patch's own two blocks are blanked in the editor, the voice registers are silenced, and the
+       code is typed fast (the typing speed is CPS), each block applied and run when it is complete. A caption changes
+       as each part of the code appears, found by where a marker line starts in the text. */
+    static char blk0[BLOCK_SRC_MAX], blk1[BLOCK_SRC_MAX];
+    snprintf(blk0, sizeof blk0, "%s", PATCH_TABLE[rtone_index()].blocks[0]);
+    snprintf(blk1, sizeof blk1, "%s", PATCH_TABLE[rtone_index()].blocks[1]);
+    const double CPS = 28;
+    add(0.0, S_TAB, TAB_CTRL, 0, NULL, 0);
+    double t = 3.0;
+    add(t, S_CAPTION, 0, 0, "a loop rolls dice for eight settings", 0);
+    double end = add_typed(t, 0, blk0, CPS);
+    add(t + (double)(strstr(blk0, "\\ tweak") - blk0) / CPS, S_CAPTION, 0, 0, "and one more for drive", 0);
+    add(end + 0.05, S_RUN, 0, 0, NULL, 0);                         /* the registers on the CTRL tab jump */
+    add(end + 0.05, S_CAPTION, 0, 0, "every run is a new voice", 0);
+    t = end + 1.2;
+    add(t, S_CAPTION, 0, 0, "block 1 picks a note", 0);
+    add(t, S_TAB, TAB_FX, 0, NULL, 0);
+    end = add_typed(t, 1, blk1, CPS);
+    add(t + (double)(strstr(blk1, "\\ setup") - blk1) / CPS, S_CAPTION, 0, 0, "then sets up the echo", 0);
+    add(t + (double)(strstr(blk1, "\\ drone") - blk1) / CPS, S_CAPTION, 0, 0, "and a low drone", 0);
+    add(end + 0.05, S_RUN, 0, 0, NULL, 0);
+    add(end + 0.1, S_PULSERON, 1, 0, NULL, 0);                      /* pulser 1 (new voice) first, pulser 0 (the note) a beat later */
+    add(end + 1.0, S_PULSERON, 0, 0, NULL, 0);
+    add(end + 0.1, S_CAPTION, 0, 0, "now it plays itself", 0);
+    add(end + 0.1, S_TAB, TAB_PULSERS, 0, NULL, 0);
   } else if (rtone) {
     /* Random Tone: loaded as it ships; the middle tile tours the screens while the editor shows its two blocks, so the viewer
        sees the registers jump on each new voice, with the scope backdrop moving behind everything */
@@ -225,8 +259,7 @@ int main(int argc, char **argv) {
     if (patchfile_read(&synth, text, &finfo, err, sizeof err) != 0) { fprintf(stderr, "%s: %s\n", file, err); return 1; }
     add(3.0, S_CAPTION, 0, 0, finfo.name, 0);
   } else if (rtone) {
-    int idx = -1;
-    for (int i = 0; i < PATCH_COUNT; i++) if (!strcmp(PATCH_TABLE[i].name, "Random Tone")) idx = i;
+    int idx = rtone_index();
     if (idx < 0) { fprintf(stderr, "no Random Tone patch\n"); return 1; }
     fez_load_patch(&synth, idx);
   } else if (grain) fez_load_patch(&synth, 11);       /* 11 = Grainkrell, the last example */
@@ -235,6 +268,13 @@ int main(int argc, char **argv) {
   gfx_mono = desk.setup.mono;                  /* the ink the screens draw in (main.c does this from the saved setup) */
   desk.scope = ring; desk.scope_head = &head;
   desk_reload_editor(&desk);
+  if (rtype) {
+    /* start from nothing: empty editor blocks, no echo, no drone, and no pulsers until the code has been typed and run */
+    desk.ed.text[0][0] = desk.ed.text[1][0] = 0;
+    fez_reg_write(&synth, REG_MDLVL, 0); fez_reg_write(&synth, REG_DLYMIX, 0); fez_reg_write(&synth, REG_DLYFB, 0);
+    fez_reg_write(&synth, REG_SPRMIX, 0);
+    for (int i = 0; i < NUM_PULSERS; i++) synth.pulsers[i].on = 0;
+  }
   desk_set_canvas(&desk, px, W, H);
   desk_set_scale(&desk, 5);                 /* big text: it is read on a phone */
   /* one portrait layout: the editor on top, a changing tile in the middle, the scope underneath */
