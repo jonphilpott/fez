@@ -1,27 +1,27 @@
-<p>FEZ comes with thirteen patches, built in and listed under EXAMPLES on the PATCHES tab. Each one is meant to show something. Load one, listen, then open the editor and read its blocks. This chapter lists them and takes three apart.</p>
+<p>Open PATCHES → EXAMPLES, load a patch and listen. Then switch to EDITOR to follow the blocks.</p>
 
-<h3 id="the-thirteen">The thirteen</h3>
+<h3 id="the-thirteen">Choose a patch by sound</h3>
 
-<p>In order:</p>
-
-<table class="regs">
-<tr><th>Patch</th><th>What you hear</th><th>What it teaches</th></tr>
-<tr><td>Tide Pools</td><td>fast glassy pings that settle into short pentatonic phrases, the pattern turning over every few seconds</td><td>four pulsers, each fired by something different (a clock, the cellular automaton, the Lorenz attractor, a clock again); grains fired by <code>GTRIG</code>; a mask that picks which scale degrees can sound</td></tr>
-<tr><td>Acid Line</td><td>a squelchy bass, accents on steps 1, 4 and 7</td><td>a step pattern kept in scratch registers; accents made by shifting a bit mask, with no branch</td></tr>
-<tr><td>Rule 30 Rain</td><td>irregular drops, brighter when the automaton is crowded</td><td>the cellular automaton firing a pulser</td></tr>
-<tr><td>Dub Stab</td><td>offbeat stabs smeared into echoes</td><td>the tape delay; turn DLYFB up</td></tr>
-<tr><td>Lorenz Walk</td><td>a melody that never repeats but stays in one scale</td><td>Lorenz as a note source, and as modulation</td></tr>
-<tr><td>Four Pulsers</td><td>a slowly shifting polyrhythm</td><td>four pulsers, each on its own rate</td></tr>
-<tr><td>Step Melody</td><td>an eight-step line that loses and regains notes</td><td>the sequencer mask SQEN</td></tr>
-<tr><td>Tape Echo</td><td>plucks followed by two echoes that drift in pitch like tape</td><td>the buffer as a delay line (two read voices at 375 and 562 ms); the LFO moves one through the matrix</td></tr>
-<tr><td>Grain Cloud</td><td>slow notes smeared into a shimmering cloud</td><td>grains from the buffer</td></tr>
-<tr><td>Ambient Loops</td><td>soft notes returning at odd intervals</td><td>the buffer as a tape loop</td></tr>
-<tr><td>Deep Loop</td><td>phrases that return minutes later, dimmer</td><td>long delay, low DLYIN and four read voices</td></tr>
-<tr><td>Grainkrell</td><td>a dark drone chewed by grains; notes at chaotic times</td><td>the raw mixer as buffer source; looping grains started by a setup block; the Lorenz attractor triggering two blocks; KEYS in swell and colour mode</td></tr>
-<tr><td>Random Tone</td><td>a new timbre on every note, over a low drone and an echo</td><td>a loop in a block that writes random values into many registers; a counter in a scratch register</td></tr>
+<table class="regs wide patches">
+<thead>
+<tr><th scope="col">Patch</th><th scope="col">Sound</th><th scope="col">Technique</th></tr>
+</thead>
+<tr><td>Tide Pools</td><td>Glassy pings settle into short pentatonic phrases.</td><td>Combine clocks, cellular and Lorenz triggers, note masks and <code>GTRIG</code> grains.</td></tr>
+<tr><td>Acid Line</td><td>A squelchy bass accents steps 1, 4 and 7.</td><td>Store steps in scratch registers and shift a bit mask for accents.</td></tr>
+<tr><td>Rule 30 Rain</td><td>Irregular drops brighten as more cells light up.</td><td>Trigger notes from a cellular automaton.</td></tr>
+<tr><td>Dub Stab</td><td>Offbeat stabs trail into echoes.</td><td>Raise <code>DLYFB</code> to extend the echoes.</td></tr>
+<tr><td>Lorenz Walk</td><td>An unpredictable melody stays in key.</td><td>Use Lorenz for both pitch and modulation.</td></tr>
+<tr><td>Four Pulsers</td><td>Rhythms drift in and out of sync.</td><td>Run four pulsers at different rates.</td></tr>
+<tr><td>Step Melody</td><td>Notes drop out of an eight-step loop and return.</td><td>Toggle steps with the <code>SQEN</code> mask.</td></tr>
+<tr><td>Tape Echo</td><td>Two echoes drift in pitch after each pluck.</td><td>Set buffer taps at 375 and 562 ms. Route an LFO to move one.</td></tr>
+<tr><td>Grain Cloud</td><td>Slow notes blur into a shimmer.</td><td>Play overlapping grains from the buffer.</td></tr>
+<tr><td>Ambient Loops</td><td>Soft notes return at uneven intervals.</td><td>Use the buffer as a tape loop.</td></tr>
+<tr><td>Deep Loop</td><td>Phrases return minutes later, a little darker.</td><td>Combine long delay, low <code>DLYIN</code> and four read voices.</td></tr>
+<tr><td>Grainkrell</td><td>Grains break up a dark drone. Notes arrive at irregular times.</td><td>Loop grains from the raw mix, trigger two blocks with Lorenz and play KEYS in swell and colour modes.</td></tr>
+<tr><td>Random Tone</td><td>Each note changes tone over a low drone and echo.</td><td>Use a loop to randomise registers and a scratch register to count.</td></tr>
 </table>
 
-<h3 id="annotated">Three of them, line by line</h3>
+<h3 id="annotated">Three patches line by line</h3>
 
 <h4>Tide Pools</h4>
 
@@ -69,16 +69,16 @@ BWLEN @ RND GPOS3 !</pre>
 
 <h4>Rule 30 Rain</h4>
 
-<p>The patch has three blocks. Block 0 keeps the cellular automaton going:</p>
+<p>Block 0 keeps the automaton going. The built-in patch writes the starting row in hexadecimal. Here it’s 256 so you can enter it on the handheld.</p>
 
 <pre class="fez">\ block 0 (pulser 0): reseed if dead, then step
-CACOUNT @ 1 JNZ  0x0100 CAROW !  1 L
+CACOUNT @ 1 JNZ  256 CAROW !  1 L
 1 CASTEP !</pre>
 
 <ol>
   <li><code>CACOUNT @</code> reads the number of living cells.</li>
   <li><code>1 JNZ</code> jumps to label 1 if that number is not zero, skipping the reseed.</li>
-  <li>If the automaton has died out, the jump does not happen, and <code>0x0100 CAROW !</code> puts a single live cell in the row to start again.</li>
+  <li>If the automaton has died out, the jump does not happen, and <code>256 CAROW !</code> puts a single live cell in the row to start again.</li>
   <li><code>1 L</code> is label 1, where the jump lands, and <code>1 CASTEP !</code> runs one generation.</li>
 </ol>
 

@@ -13,12 +13,13 @@
 <body>
 <header class="top">
   <h1>{{TITLE}}</h1>
-  <p><b>Personal Sound Computer</b><br>a forth programmable virtual analog synth engine<br><a href="quickstart.html">Quick start</a> (three printable pages)</p>
+  <p><b>Personal Sound Computer</b><br><a href="quickstart.html">Quick start</a> · <a href="cheatsheet.html">Cheat sheet</a></p>
 </header>
 <div class="page">
   <nav id="toc" aria-label="Contents">
-    <div class="inks" role="group" aria-label="Ink"><button data-ink="white">WHITE</button><button data-ink="amber">AMBER</button><button data-ink="green">GREEN</button></div>
-    <input id="q" type="search" placeholder="Filter the lists" aria-label="Filter the word and register lists">
+    <div class="inks" role="group" aria-label="Ink"><button data-ink="white">WHITE</button><button data-ink="amber">AMBER</button><button data-ink="green">GREEN</button><button data-ink="paper">PAPER</button></div>
+    <input id="q" type="search" placeholder="Search manual" aria-label="Search manual">
+    <div id="results" aria-live="polite"></div>
 {{NAV}}
   </nav>
   <main>
@@ -26,41 +27,119 @@
   </main>
 </div>
 <script>
-/* Three small jobs, no libraries: the ink switch, the filter box hides reference rows that do not match, and the contents list
-   lights the chapter in view. */
 (function () {
-  /* the ink: WHITE, AMBER or GREEN, as on the instrument. The choice is kept in the browser for the next visit. */
+  // Remember the reading theme for the next visit.
   function ink(name) {
     document.documentElement.setAttribute("data-ink", name);
-    document.querySelectorAll(".inks button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-ink") === name); });
+    document.querySelectorAll(".inks button").forEach(function (b) {
+      const selected = b.dataset.ink === name;
+      b.classList.toggle("on", selected);
+      b.setAttribute("aria-pressed", selected);
+    });
     try { localStorage.setItem("fez-ink", name); } catch (e) {}
   }
   var saved = null;
   try { saved = localStorage.getItem("fez-ink"); } catch (e) {}
-  ink(saved === "amber" || saved === "green" ? saved : "white");
+  ink(saved === "amber" || saved === "green" || saved === "paper" ? saved : "white");
   document.querySelectorAll(".inks button").forEach(function (b) { b.addEventListener("click", function () { ink(b.getAttribute("data-ink")); }); });
 
-  var box = document.getElementById("q");
-  box.addEventListener("input", function () {
-    var needle = box.value.trim().toLowerCase();
-    document.querySelectorAll(".ref-row").forEach(function (row) {
-      row.classList.toggle("hide", needle !== "" && row.textContent.toLowerCase().indexOf(needle) < 0);
-    });
-    document.querySelectorAll("tr.grp").forEach(function (g) { g.classList.toggle("hide", needle !== ""); });   /* group headings are noise while filtering */
-  });
-  var links = {};
-  document.querySelectorAll("nav#toc a").forEach(function (a) { links[a.getAttribute("href").slice(1)] = a; });
-  if ("IntersectionObserver" in window) {
-    document.querySelectorAll("section.chapter").forEach(function (sec) {
-      /* one observer per chapter, so each reports on its own: it counts as "in view" when it reaches the upper part of the window */
-      new IntersectionObserver(function (entries) {
-        entries.forEach(function (e) {
-          if (!e.isIntersecting) return;
-          Object.keys(links).forEach(function (k) { links[k].classList.toggle("on", k === sec.id); });
-        });
-      }, { rootMargin: "0px 0px -70% 0px" }).observe(sec);
+  // Reuse column headings as labels when a wide table stacks on a phone.
+  for (const table of document.querySelectorAll("table.wide")) {
+    const headings = table.tHead.rows[0].cells;
+    for (const cell of table.querySelectorAll("tbody td:not(:first-child)")) {
+      if (cell.colSpan === 1) cell.dataset.label = headings[cell.cellIndex].textContent;
+    }
+    table.classList.add("stacked");
+  }
+
+  // Keep the document intact while searching, including folded examples.
+  const chapters = Array.from(document.querySelectorAll("section.chapter"));
+  const index = [];
+  const links = new Map();
+  for (const chapter of chapters) {
+    const link = document.querySelector('#toc a[href="#' + chapter.id + '"]');
+    links.set(chapter, link);
+    const title = chapter.querySelector("h2 .sr").textContent;
+    const subs = document.createElement("div");
+    subs.className = "sections";
+    link.after(subs);
+    let entry = {id: chapter.id, label: title, text: title};
+    index.push(entry);
+    for (const child of chapter.children) {
+      if (child.matches("h3[id]")) {
+        const a = document.createElement("a");
+        a.href = "#" + child.id;
+        a.textContent = child.textContent;
+        subs.append(a);
+        entry = {id: child.id, label: title + " · " + a.textContent, text: ""};
+        index.push(entry);
+      }
+      if (child.matches("details")) {
+        child.id = chapter.id + "-detail-" + index.length;
+        index.push({id: child.id, label: title + " · " + child.querySelector("summary").textContent,
+                    text: child.textContent, detail: child});
+      } else if (child.matches("dl.gloss")) {
+        for (const term of child.querySelectorAll("dt")) {
+          index.push({id: term.id, label: title + " · " + term.textContent,
+                      text: term.textContent + " " + term.nextElementSibling.textContent, name: term.textContent});
+        }
+      } else if (!child.matches(".ref-row") && !child.querySelector(".ref-row")) {
+        entry.text += " " + child.textContent;
+      }
+    }
+    chapter.querySelectorAll(".ref-row").forEach(function (row, i) {
+      const name = row.querySelector(".name").textContent;
+      const target = row.querySelector("[id]") || row;
+      if (!target.id) target.id = "word-" + i;
+      index.push({id: target.id, label: name + " · " + title, text: row.textContent, name});
     });
   }
+
+  const box = document.getElementById("q");
+  const results = document.getElementById("results");
+  box.oninput = function () {
+    results.replaceChildren();
+    const term = box.value.trim().toLowerCase();
+    if (!term) return;
+    for (const entry of index) {
+      if (!entry.text.toLowerCase().includes(term)) continue;
+      const a = document.createElement("a");
+      a.href = "#" + entry.id;
+      a.textContent = entry.label;
+      if (entry.detail) a.onclick = () => entry.detail.open = true;
+      if (entry.name && entry.name.toLowerCase() === term) results.prepend(a);
+      else results.append(a);
+    }
+    if (!results.childElementCount) results.textContent = "No matches";
+  };
+  box.onkeydown = function (event) {
+    if (event.key === "Enter" && results.firstElementChild) results.firstElementChild.click();
+  };
+
+  let active;
+  function indicateChapter() {
+    const current = chapters.filter(c => c.getBoundingClientRect().top <= innerHeight * .25).pop() || chapters[0];
+    if (current === active) return;
+    if (active) {
+      links.get(active).classList.remove("on");
+      links.get(active).removeAttribute("aria-current");
+    }
+    links.get(current).setAttribute("aria-current", "location");
+    links.get(current).classList.add("on");
+    active = current;
+  }
+  window.addEventListener("scroll", indicateChapter, {passive: true});
+  window.addEventListener("resize", indicateChapter);
+  indicateChapter();
+
+  let folded;
+  window.addEventListener("beforeprint", function () {
+    folded = document.querySelectorAll("details:not([open])");
+    folded.forEach(d => d.open = true);
+  });
+  window.addEventListener("afterprint", function () {
+    folded.forEach(d => d.open = false);
+  });
 })();
 </script>
 </body>

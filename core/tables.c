@@ -404,7 +404,7 @@ const HelpDef HELP_TABLE[] = {
   { "GSTOP", "Voice mask: stop looping grains" },
   { "GWIN", "Grain window: rectangular to Hann" },
   { "QON", "Quantiser: snap the voice pitch to a scale" },
-  { "QSCALE", "Quantiser scale: 0x00-0x06 modes, 0x10-0x1F more" },
+  { "QSCALE", "Quantiser scale: 0-6 modes, 16-31 other scales" },
   { "QROOT", "Quantiser root note, like PITCH (C4 is 15360)" },
   { "TMPUL", "Pulsers that step the Turing machine (mask)" },
   { "TMCHANCE", "Turing: bit flip odds; 16384 random, ends lock" },

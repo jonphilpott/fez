@@ -43,7 +43,7 @@ nav#toc a .n { display: inline-block; width: 2.2em; color: var(--line); }
 nav#toc p.part { margin: .6rem 0 .1rem; padding: 0 .6rem; color: var(--dim); font-size: .85em; letter-spacing: .08em; text-transform: uppercase; }
 nav#toc p.part:first-of-type { margin-top: 0; }
 nav#toc a.on .n { color: var(--bg); }
-nav#toc input { width: 100%; margin: 0 0 .5rem; padding: .2rem .5rem; background: var(--pnl); color: var(--fg);
+nav#toc input[type=search] { width: 100%; margin: 0 0 .5rem; padding: .2rem .5rem; background: var(--pnl); color: var(--fg);
                 border: 1px solid var(--line); font: inherit; }
 nav#toc input:focus { outline: 1px solid var(--fg); }
 /* the ink switch: a selector like the app's (WHITE / AMBER / GREEN), the chosen one inverted */
@@ -55,7 +55,7 @@ nav#toc input:focus { outline: 1px solid var(--fg); }
 
 main { flex: 1 1 auto; min-width: 0; max-width: 78ch; padding-top: 1.5rem; }
 section.chapter { margin: 0 0 4rem; }
-/* the name of one of the manual's three parts, above its first chapter */
+/* the name of one of the manual’s parts, above its first chapter */
 main > p.part { margin: 0 0 1rem; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; }
 section.chapter > h2 { margin: 0 0 1.5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--fg); color: var(--fg); --px: 3px; line-height: 1; }
 section.chapter > h2 .num { color: var(--dim); font-size: 1rem; margin-right: .75rem; vertical-align: middle; }
@@ -95,7 +95,6 @@ pre code { background: none; border: 0; padding: 0; }
 .handheld::before { content: "ON THE HANDHELD  "; color: var(--fg); font-weight: bold; }
 /* the register families at the top of a chapter, and the glossary */
 table.fam { margin: 1rem 0 1.5rem; }
-table.fam td:first-child { white-space: nowrap; }
 dl.gloss dt { margin-top: .9rem; color: var(--fg); font-weight: bold; }
 dl.gloss dd { margin: .2rem 0 0 1.5rem; }
 .draft { color: var(--dim); border: 1px dashed var(--line); padding: .6rem 1rem; }
@@ -137,24 +136,28 @@ svg.flow { display: block; width: 100%; min-width: 660px; height: auto; margin-t
 .ref .name { color: var(--fg); font-weight: bold; }          /* a word: ink, as in the editor */
 .ref .stack { margin-left: .75rem; }
 .ref p { margin: .25rem 0 0; }
-table.regs { width: 100%; border-collapse: collapse; }
-table.regs th, table.regs td { text-align: left; vertical-align: top; padding: .25rem .6rem .25rem 0; border-top: 1px dotted var(--line); }
-table.regs td.name { color: var(--fg); font-weight: bold; white-space: nowrap; text-decoration: underline; text-underline-offset: .2em; }   /* a register: underlined, as in the editor */
-table.regs td.addr, table.regs td.def { color: var(--dim); white-space: nowrap; }
-table.regs td.addr { padding-right: 1.5rem; }
-table.regs tr.grp th { color: var(--fg); padding-top: 1.5rem; border-top: 1px solid var(--line); letter-spacing: .08em; }
-.hide { display: none; }
+/* Shared table rules. Keep headings together and allow long values to wrap. */
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; vertical-align: top; padding: .35rem .55rem; border-top: 1px dotted var(--line); overflow-wrap: normal; }
+tr > * + * { border-left: 1px solid var(--line); }
+th { background: var(--pnl); }
+thead th, th[colspan] { white-space: nowrap; border-bottom: 1px solid var(--line); }
+table.regs td.name { color: var(--fg); font-weight: bold; white-space: nowrap; text-decoration: underline; text-underline-offset: .2em; }
+table.regs td.addr, table.regs td.def { color: var(--dim); }
+table.regs tr.grp th { border-top: 1px solid var(--line); letter-spacing: .08em; }
+table.colours td:nth-child(2), table.values td { white-space: nowrap; }
+table.patches td:first-child { font-weight: bold; }
+table.patches th:first-child { width: 21%; }
+table.patches th:nth-child(2) { width: 35%; }
+table.keys { margin: .5rem 0 1rem; }
+table.keys th { white-space: nowrap; }
+table.keys.words th { font-weight: normal; }
 
-/* ---- the quick start (docs/quickstart.html): one column, no contents list, two-pair key tables; short enough to print ---- */
+/* ---- printable guides ---- */
 body.quick main { max-width: 52rem; margin: 0 auto; padding: 0 1.5rem 3rem; }
 body.quick header.top { max-width: 52rem; margin: 0 auto; }
 body.quick .lede { color: var(--fg); }
 body.quick .next { margin-top: 2rem; color: var(--dim); }
-table.keys { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
-table.keys th, table.keys td { text-align: left; vertical-align: top; padding: .2rem .6rem .2rem 0; border-top: 1px dotted var(--line); }
-table.keys th { color: var(--fg); white-space: nowrap; font-weight: bold; }
-table.keys.words th { color: var(--fg); font-weight: normal; }
-
 /* ---- a wide screen: everything half as big again (see html at the top) ---- */
 @media screen and (min-width: 75rem) {   /* in a media query rem is always 16 px, whatever html says */
   html { font-size: 24px; }
@@ -170,8 +173,8 @@ table.keys.words th { color: var(--fg); font-weight: normal; }
   nav#toc { position: static; flex-basis: auto; max-height: none; width: 100%; }
   header.top { padding: 1.5rem 1rem 1rem; }
   header.top h1 { --px: 6px; }
-  table.regs td.addr { display: none; }
-  table.keys th, table.keys td { display: block; border-top: 0; padding: 0; }   /* the key tables stack, a pair under a pair */
+  th, td { padding: .3rem; }
+  table.keys th, table.keys td { display: block; border: 0; padding: .2rem .35rem; }   /* the key tables stack, a pair under a pair */
   table.keys th { padding-top: .4rem; border-top: 1px dotted var(--line); }
 }
 
@@ -186,9 +189,55 @@ table.keys.words th { color: var(--fg); font-weight: normal; }
   main > p.part { break-before: page; }
   main > p.part + section.chapter { break-before: avoid; }
   pre, .warn, .handheld, .ref, table.regs tr { break-inside: avoid; }
-  body.quick { font-size: 9.5pt; line-height: 1.45; }
   body.quick main, body.quick header.top { max-width: none; padding: 0; }
-  body.quick h3 { margin: 1.1rem 0 .3rem; break-after: avoid; }
+  body.quick h3 { break-after: avoid; }
   body.quick table.keys, body.quick ol, body.quick ul { break-inside: avoid; }
   @page { margin: 14mm; }
+}
+
+/* A narrow column cannot fit a reference table. Show each record with its own labels.
+   Without JavaScript the full table remains available by scrolling sideways. */
+@media screen {
+  main { container-type: inline-size; }
+  @container (max-width: 36rem) {
+    table.wide:not(.stacked) { display: block; overflow-x: auto; }
+    table.stacked, table.stacked tbody, table.stacked tr { display: block; }
+    table.stacked thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    table.stacked tbody tr { margin: 0 0 .8rem; border: 1px solid var(--line); }
+    table.stacked tbody tr > * { display: block; width: auto; padding: .35rem .5rem; border: 0; white-space: normal; }
+    table.stacked tbody tr > :first-child { font-weight: bold; background: var(--pnl); }
+    table.stacked tbody tr > :first-child:not(:only-child) { border-bottom: 1px solid var(--line); }
+    table.stacked td[data-label]::before { content: attr(data-label); margin-right: .7em; font-weight: bold; color: var(--dim); }
+    table.stacked tbody td:empty { display: none; }
+  }
+}
+
+/* Reading options and section links */
+@media screen {
+  :root[data-ink="paper"] { --bg: #fffdf6; --fg: #232820; --mid: #394535; --dim: #51594d; --line: #858d80; --pnl: #f2f1e9; }
+  nav#toc .sections { display: none; margin: .3rem 0 .6rem 1.25rem; font-size: .85em; }
+  nav#toc .on + .sections { display: block; }
+  nav#toc a[aria-current] { color: var(--bg); }
+  #results:not(:empty) { max-height: 40vh; overflow: auto; border-bottom: 1px solid var(--line); padding-bottom: .5rem; }
+  #results a { font-size: .9em; }
+  #results a:focus, nav#toc a:hover { background: var(--fg); color: var(--bg); }
+}
+summary { cursor: pointer; font-weight: bold; }
+details { margin: 1rem 0; padding: .6rem .8rem; border: 1px solid var(--line); }
+main { overflow-wrap: anywhere; }
+h2 .px { max-width: 100%; }
+@media screen and (max-width: 52rem) {
+  .stack { white-space: normal; }
+
+  table.colours td:nth-child(2) { white-space: normal; }
+}
+@media print {
+  body.quick { font-size: 9.5pt; line-height: 1.25; }
+  body.quick header.top { display: flex; align-items: center; gap: 1rem; }
+  body.quick header.top h1 { --px: 4px; }
+  body.quick h3 { font-size: 11pt; margin: .65rem 0 .2rem; }
+  body.quick :is(p, ol, ul, pre, table.keys) { margin: .35rem 0; }
+  body.quick pre { padding: .3rem .6rem; }
+  body.quick table.keys { font-size: 9pt; }
+  body.quick table.keys :is(th, td) { padding: .1rem .25rem; }
 }

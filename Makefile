@@ -150,15 +150,20 @@ dist/probe: brick/probe.c
 	$(CC) -std=c99 -O2 -Wall $(shell pkg-config --cflags sdl2) brick/probe.c -o $@ $(shell pkg-config --libs sdl2) -lm
 
 # The manual: one HTML page built from docs/ and the tables in core/ and the colours in desk/palette.c (see tools/manual.c). Output: docs/manual.html.
-manual: docs/manual.html docs/quickstart.html
+manual: docs/manual.html docs/quickstart.html docs/cheatsheet.html
 
-docs/manual.html: $(CORE) desk/palette.c tools/manual.c core/*.h desk/palette.h docs/template.html docs/style.css $(wildcard docs/chapters/*.html) $(wildcard docs/shots/*.png)
+$(B)/manual_gen: $(CORE) desk/palette.c tools/manual.c core/*.h desk/palette.h
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) desk/palette.c tools/manual.c -o $(B)/manual_gen -lm
+
+docs/manual.html: $(B)/manual_gen docs/template.html docs/style.css $(wildcard docs/chapters/*.html) $(wildcard docs/shots/*.png)
 	$(B)/manual_gen docs/manual.html
 
-docs/quickstart.html: docs/manual.html docs/quickstart_template.html docs/quickstart_body.html
-	$(B)/manual_gen docs/quickstart.html docs/quickstart_template.html
+docs/cheatsheet.html: $(B)/manual_gen docs/style.css docs/quickstart_template.html docs/cheatsheet_body.html
+	$(B)/manual_gen $@ docs/quickstart_template.html "Cheat sheet" docs/cheatsheet_body.html
+
+docs/quickstart.html: $(B)/manual_gen docs/style.css docs/quickstart_template.html docs/quickstart_body.html
+	$(B)/manual_gen $@ docs/quickstart_template.html "Quick start" docs/quickstart_body.html
 
 # The zips of the Brick build for a GitHub release, one per launcher: run brick/build.sh first (it needs Docker), then   make brick-zip
 # The NextUI one (also MinUI) holds one folder, FEZ.pak, which the user copies to Tools/tg5040/ on the card. (It was called

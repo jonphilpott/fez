@@ -1,5 +1,5 @@
-/* Builds the manual: docs/manual.html, one page (and the short, printable docs/quickstart.html from
-   docs/quickstart_template.html and docs/quickstart_body.html, with the same style and the same code checks), from
+/* Builds the manual: docs/manual.html, one page (and two printable guides from
+   docs/quickstart_template.html and the corresponding guide body, with the same style and the same code checks), from
      docs/template.html     the page skeleton, with {{STYLE}} {{TITLE}} {{NAV}} {{CONTENT}} marking where things go
      docs/style.css         the look (its colours are NOT in it: manual.c writes them in front of it)
      docs/chapters/ (html)    the prose, one file per chapter, written by hand
@@ -28,22 +28,26 @@
 /* ---------------------------------------------------------------- the chapters, in order */
 
 /* file: the hand-written prose. A chapter with no file is generated from the tables, and its id says which.
-   part: set on the first chapter of each of the manual's three parts (Learn, Guide and Reference);
+   part: set on the first chapter of each part;
    the contents list and the page both show it above that chapter. */
 typedef struct { const char *id, *title, *file, *part; } Chapter;
 static const Chapter CHAPTERS[] = {
   { "first-sound", "First sound",                  "docs/chapters/01_first_sound.html", "Learn" },
   { "tutorial",    "A first patch",                "docs/chapters/01b_first_patch.html", NULL },
-  { "overview",    "How it fits together",         "docs/chapters/02_overview.html", "Guide" },
-  { "language",    "The language",                 "docs/chapters/03_language.html", NULL },
+  { "overview",    "How FEZ works",                "docs/chapters/02_overview.html", NULL },
+  { "language",    "The language",                 "docs/chapters/03_language.html", "Guide" },
   { "voice",       "The voice",                    "docs/chapters/04_voice.html", NULL },
   { "control",     "Control",                      "docs/chapters/05_control.html", NULL },
   { "devices",     "Devices",                      "docs/chapters/06_devices.html", NULL },
-  { "space",       "Space and time",               "docs/chapters/07_space.html", NULL },
-  { "playing",     "Playing it",                   "docs/chapters/08_playing.html", NULL },
-  { "handheld",    "The handheld",                 "docs/chapters/09_handheld.html", NULL },
-  { "patches",     "Patches",                      "docs/chapters/10_patches.html", NULL },
-  { "examples",    "The example patches",          "docs/chapters/11_examples.html", "Reference" },
+  { "space",       "Effects and loops",            "docs/chapters/07_space.html", NULL },
+  { "playing",     "Playing and recording",        "docs/chapters/08_playing.html", NULL },
+  { "patches",     "Saving patches",               "docs/chapters/10_patches.html", NULL },
+  { "desktop",     "Desktop",                      "docs/chapters/08a_desktop.html", "Using FEZ" },
+  { "handheld",    "Handheld",                     "docs/chapters/09_handheld.html", NULL },
+  { "tablet",      "Tablet",                       "docs/chapters/09a_tablet.html", NULL },
+  { "controllers", "MIDI, gamepads and OSC",       "docs/chapters/09b_controllers.html", NULL },
+  { "examples",    "Example patches",              "docs/chapters/11_examples.html", "Reference" },
+  { "shortcuts",   "Keyboard shortcuts",           "docs/chapters/11a_shortcuts.html", NULL },
   { "glossary",    "Glossary",                     "docs/chapters/12_glossary.html", NULL },
   { "words",       "Word reference",               NULL, NULL },
   { "registers",   "Register reference",           NULL, NULL },
@@ -212,7 +216,8 @@ static void register_reference(FILE *out) {
   fputs("<p>Every register, in address order under the same headings as the CTRL tab. A register's name is its address, so "
         "<code>CUTOFF @</code> reads it and <code>12000 CUTOFF !</code> writes it. Most hold 0 to 32767. "
         "(The per-block registers P0 to P15 and CTR are private to each block and are not listed.)</p>\n", out);
-  fputs("<table class=\"regs\"><tbody>\n", out);
+  fputs("<table class=\"regs wide\">\n<thead><tr><th scope=\"col\">Register</th><th scope=\"col\">Address</th>"
+        "<th scope=\"col\">Default</th><th scope=\"col\">Access</th><th scope=\"col\">Purpose</th></tr></thead>\n<tbody>\n", out);
   int g = 0;
   for (int i = 0; i < n; i++) {
     while (g < REG_GROUP_COUNT && regs[i].addr >= REG_GROUPS[g].first) {     /* a heading before the first register of each group */
@@ -335,7 +340,7 @@ static void all_chapters(FILE *out) {
 }
 
 /* Copy the template to the output, filling each {{NAME}} marker. */
-static void fill_template(FILE *out, const char *tpl) {
+static void fill_template(FILE *out, const char *tpl, const char *guide, const char *source) {
   const char *p = tpl;
   for (;;) {
     const char *open = strstr(p, "{{");
@@ -350,19 +355,25 @@ static void fill_template(FILE *out, const char *tpl) {
     else if (strcmp(name, "TITLE") == 0)   { pixel_text(out, "FEZ"); fputs("<span class=\"sr\">FEZ</span>", out); }
     else if (strcmp(name, "NAV") == 0)     contents(out);
     else if (strcmp(name, "CONTENT") == 0) all_chapters(out);
-    else if (strcmp(name, "QUICK") == 0)   { char *q = read_file("docs/quickstart_body.html"); chapter_prose(out, q); free(q); }   /* the quick start: prose, coloured and checked like a chapter */
+    else if (strcmp(name, "GUIDE") == 0)   esc_str(out, guide);
+    else if (strcmp(name, "BODY") == 0) {
+      char *body = read_file(source);
+      chapter_prose(out, body);
+      free(body);
+    }
     else { fprintf(stderr, "manual: unknown marker {{%s}}\n", name); exit(1); }
     p = close + 2;
   }
 }
 
-/* ./manual_gen [OUT [TEMPLATE]]: the manual by default; with docs/quickstart_template.html, the printable quick start. */
+/* ./manual_gen [OUT [TEMPLATE [GUIDE BODY]]]: the manual by default, or a printable guide. */
 int main(int argc, char **argv) {
   const char *path = argc > 1 ? argv[1] : "docs/manual.html";
   char *tpl = read_file(argc > 2 ? argv[2] : "docs/template.html");
   FILE *out = fopen(path, "wb");
   if (!out) { fprintf(stderr, "manual: cannot write %s\n", path); return 1; }
-  fill_template(out, tpl);
+  fill_template(out, tpl, argc > 3 ? argv[3] : "Quick start",
+                argc > 4 ? argv[4] : "docs/quickstart_body.html");
   fclose(out);
   free(tpl);
   printf("wrote %s\n", path);

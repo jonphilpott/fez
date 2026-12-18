@@ -1,0 +1,77 @@
+<p>Click a tab or row to select it. Drag a bar to set a value. For keyboard control, start with <b>F1</b> or the <a href="#all-keys">shortcut list</a>.</p>
+
+<h3 id="window">The window</h3>
+
+<p>Each <b>tile</b> shows one <b>tab</b>. The thick frame marks the tile receiving your keystrokes. Selected items and active switches appear inverted. Dim controls are unavailable.</p>
+
+<table class="keys">
+<tr><th>Ctrl+arrows</th><td>Move between tiles</td></tr>
+<tr><th>Ctrl+[ / Ctrl+]</th><td>Change tab</td></tr>
+<tr><th>[ / ]</th><td>Change page, device or editor block</td></tr>
+<tr><th>Ctrl+Tab</th><td>Cycle through five layouts</td></tr>
+<tr><th>F5–F9</th><td>Jump to EDITOR, CTRL, DEVICES, MATRIX or KEYS</td></tr>
+</table>
+<p>Alt also works in place of Ctrl. Press Ctrl+Q to quit, then Enter or Ctrl+Q to confirm. Esc cancels.</p>
+<details><summary>Compare the five layouts</summary>
+<p>Layout 3 locks the upper tile to SCOPE. Focus starts below on the left. Layout 5 fills a small screen with one tile, initially EDITOR.</p>
+
+<figure class="shot"><img src="shots/desk-layout1.png" alt="Layout 1"><figcaption>Layout 1: for writing.</figcaption></figure>
+<figure class="shot"><img src="shots/desk-layout2.png" alt="Layout 2"><figcaption>Layout 2: an even split, here the editor and the CTRL list.</figcaption></figure>
+<figure class="shot"><img src="shots/desk-layout3.png" alt="Layout 3"><figcaption>Layout 3: for listening to a patch that plays itself. Here the DEVICES tab shows the Lorenz attractor.</figcaption></figure>
+<figure class="shot"><img src="shots/desk-layout4.png" alt="Layout 4"><figcaption>Layout 4: three columns, for a wide screen.</figcaption></figure>
+
+</details>
+
+<p>The status bar shows the patch, messages or row help, and MUTED, REC or PULSERS OFF. The CPU meter shows the share of available audio time used. Its marker tracks the worst load over three seconds. CLIP lights for one second at full scale.</p>
+
+<h3 id="tabs">The tabs</h3>
+
+<ul>
+  <li><b>EDITOR</b>: sixteen blocks of code. See below.</li>
+  <li><b>PATCHES</b>: load, save and delete. See <a href="#patches">Patches</a>.</li>
+  <li><b>CTRL</b> lists registers starting with LEVEL. Up/Down selects, Left/Right adjusts. Hold for 4× speed or add Shift for big steps. Type a value and press Enter. Use the displayed units or specify them (<code>1.5s</code>, <code>200ms</code>, <code>2k</code>, <code>440Hz</code>, <code>c#3</code>). Tab switches display and entry to raw numbers.
+<p>Bars show modulation as base&gt;now with a tick at the current value. Meters are read-only. Buttons select options, FIRE writes a trigger and Enter edits a 16-cell block set.</p></li>
+  <li><b>DEVICES</b>: pages for Lorenz, the cellular automaton, the Turing machine and the quantiser. <b>Space</b> does the page's main action (a step, a restart). See <a href="#devices">Devices</a>.</li>
+  <li><b>FX</b> has three pages. Space freezes or releases the live tape on DELAY and changes reverb on SPRING. LEVEL shows master volume, OUT peak, AMP and COMP gain reduction.</li>
+  <li><b>BUFFER</b>: the tape, and its voices, on two pages. See <a href="#buffer">the buffer</a>.</li>
+  <li><b>PULSERS</b> sets run state, rates, clocks for SEQ/TM/GRN and <a href="#pulsers">trigger blocks</a>. Space toggles a cell. F fires once.</li>
+  <li><b>SEQ</b> edits <a href="#sequencer">eight steps</a>. Type a note or press Enter to advance.</li>
+  <li><b>MATRIX</b>: the routes, one per row. <b>Enter</b> opens a pick list for a source or destination, <b>Backspace</b> deletes a route, and the <b>+ ADD</b> button makes one. Weights are in the destination's units, semitones for pitch (see <a href="#matrix">the matrix</a>).</li>
+  <li><b>KEYS</b>: <a href="#keys-page">play the computer keyboard like a piano</a>.</li>
+  <li><b>PLAY</b>: eight sliders for the modulation pots, sixteen block buttons and three state buttons, all played from the keyboard (see <a href="#play-page">the PLAY tab</a>).</li>
+  <li><b>STICKS</b> appears with a <a href="#gamepad">gamepad</a>.</li>
+  <li><b>SCOPE</b> shows each channel from a rising edge. WRITE LOG highlights new register changes at the top and dims older ones. It omits continuous signals like LFO, ENV and Lorenz but includes pots and LEVEL.</li>
+</ul>
+
+<h3 id="editor">The editor</h3>
+
+<p>Use <b>[</b> and <b>]</b> to select one of 16 blocks. BLOCKS highlights the current block and shows slots used (128 maximum). “Changed” means edits are pending.</p>
+
+<p>Words appear brightest, numbers and notes dimmer, comments faintest. Register names are underlined. Click a FIRED BY cell or press <b>Ctrl+B</b> to choose <a href="#triggers">triggers</a>.</p>
+
+<ul>
+  <li><b>Ctrl+Enter</b> applies edits and clears a halt. On error, FEZ boxes the word, shows its line above TRIGGER and keeps the old version running.</li>
+  <li><b>Ctrl+R</b> applies the block and runs it once, now. If it does not compile, nothing runs and the mistake is marked.</li>
+  <li><b>Ctrl+B</b> opens the trigger pop-up for this block: tick the pulsers, devices and pads that trigger it (see <a href="#triggers">Triggers</a>).</li>
+  <li><b>Tab</b> completes and cycles matches. After Tab or Up/Down, Enter inserts the highlighted word. Otherwise Enter starts a line.</li>
+  <li>Point the cursor at a word for its stack effect or at a register for its live value.</li>
+  <li><b>F3</b> opens the palette. Type a prefix to search all ten lists. Backspace removes a letter. Use Tab or brackets for lists, arrows to browse, Enter to insert and Esc or F3 to close. Help scrolls automatically. Ctrl shortcuts stay active.</li>
+  <li><b>Ctrl+Z</b> and <b>Ctrl+Y</b> undo and redo. <b>Ctrl+C</b>, <b>Ctrl+X</b> and <b>Ctrl+V</b> copy, cut and paste.</li>
+  <li>Use arrows to navigate. Home, End and Page keys are unused.</li>
+</ul>
+
+<h3 id="setup">Display and audio setup</h3>
+
+<p>Press <b>F2</b> to open setup. Brackets or Tab cycle GENERAL, MIDI, OSC and MIDI MAP. Up/Down selects rows. F2 or Esc closes. Changes persist immediately in <code>~/FEZ/setup.txt</code> across patches. See <a href="#midi">controller setup</a>.</p>
+
+<figure class="shot"><img src="shots/desk-setup.png" alt="The F2 setup page on its GENERAL sub-tab"><figcaption>The F2 setup page on its GENERAL sub-tab.</figcaption></figure>
+
+<ul>
+  <li><b>THEME</b>: a selector, WHITE, AMBER or GREEN: the screen's ink on black. <b>Ctrl+M</b> cycles it from anywhere.</li>
+  <li><b>GLOW</b> adds trails and halos. <b>BACKDROP</b> draws a mono scope behind the controls. Both cost CPU and start off. Use Left, Right or Enter.</li>
+
+  <li><b>TEXT</b> (auto by width or 1–4) and <b>LAYOUT</b> (1–5) set startup defaults and apply immediately. Ctrl+=, Ctrl+- and Ctrl+Tab affect this session only.</li>
+
+  <li><b>AUDIO OUTPUT</b> selects a device with Enter. Missing devices fall back to the system default.</li>
+  <li><b>BUFFER</b> sets 64–8192 frames in powers of two (default 512). Left/Right restarts audio immediately. Decrease for faster response. Increase if the audio crackles. On handheld edit <code>buffer 512</code> in setup.txt.</li>
+</ul>

@@ -58,7 +58,7 @@ You need a C compiler, `make` and SDL2 (`brew install sdl2` on a Mac, `libsdl2-d
 | `make deskshot` / `padshot` / `tabshot` | Draws the desktop, handheld or tablet screens to `.ppm` pictures, with no window. |
 | `make uishot` | Draws the UI toolkit's test page at every scale and in every theme, to `.ppm` pictures. |
 | `tools/shots.sh` | Remakes the manual's screenshots in `docs/shots/` (converts with `sips`, ImageMagick, `pnmtopng` or Python's Pillow, whichever it finds). |
-| `make manual` | Rebuilds `docs/manual.html` and `docs/quickstart.html`. |
+| `make manual` | Rebuilds `docs/manual.html`, `docs/quickstart.html` and `docs/cheatsheet.html`. |
 | `make lib` | Builds `build/libfez.a`: the core and the screens, without SDL, for another program to embed. |
 | `brick/build.sh` | Cross-builds for the TrimUI Brick inside Docker. |
 | `tools/release.sh VERSION` | Makes a release (section 6.12). |
@@ -79,6 +79,48 @@ Before you commit on a Linux target, it is worth building once with gcc 14 in Do
 that might truncate, and clang on the Mac does not. Size such buffers for the worst case.
 
 ---
+
+### Speed
+
+The speed test (F2 setup page on a computer, Menu on the handheld) renders four seconds of Grainkrell, the heaviest example, and reports how many times faster than real time it ran. A score of 1.0 means a patch that heavy only just plays, and 8 means it uses an eighth of the machine. Higher is better. Run it a few times and take the best.
+
+| Machine | Score |
+|---|---|
+| MacBook Air 2025, Apple M4 (macOS) | 110.8x |
+| Intel N150 mini-PC (Ubuntu 26.04) | 42.4x |
+| Raspberry Pi 5, no cooler (Raspberry Pi OS Trixie, 64-bit; 28x to 32x over several runs) | 32x |
+| Raspberry Pi 5 with cooler (Raspberry Pi OS Trixie, 64-bit) | 31.5x |
+| Panasonic Toughpad FZ-G1, Intel Core i5-7300U, 4 GB (Ubuntu 26.04 LTS) | 35x |
+| MacBook Air 2014 (Ubuntu 24.04 LTS) | 24.6x |
+| Surface Go, Intel Pentium 4425Y 1.7 GHz (Ubuntu 24.04.4 LTS) | 15x |
+| Odroid XU4 (DietPi Trixie, 32-bit, built on the device) | 10x |
+| TrimUI Brick (NextUI) | 8.2x |
+| Anbernic RG40XX (KNULLI) | 6.3x |
+| Anbernic RG40XXV (KNULLI; measured by RapVacation, with thanks) | 6.0x |
+| Raspberry Pi 3B (Raspberry Pi OS Trixie, 64-bit) | 4.8x |
+| Raspberry Pi Zero W 2 (Raspberry Pi OS Trixie, 64-bit) | 4x |
+
+### Packaging
+
+**Handheld**
+
+Run `brick/build.sh` with Docker or Colima. It writes `dist/FEZ.pak`, `dist/knulli/ports/` and `dist/trimui/Apps/FEZ`.
+
+**macOS**
+
+    make mac-dmg VERSION=0.1.0     # dist/FEZ-mac-v0.1.0.dmg (or mac-zip for a zip)
+
+**Windows**
+
+    brew install mingw-w64         # once, on the Mac
+    make win-sdl                   # once: SDL2's MinGW package, into ~/sdk
+    make win-zip VERSION=0.1.0     # dist/FEZ-win-v0.1.0.zip, holding one FEZ.exe
+
+**Library**
+
+`make lib` builds `libfez.a`, the core and the screens without FEZ's own window, sound or MIDI, for a
+program that brings its own. `make install-lib` (with `PREFIX=` like `make install`) puts it, the headers and `fez.pc`
+in place, so that program builds with `pkg-config --cflags --libs fez`.
 
 ## 3. The big picture
 
@@ -498,15 +540,19 @@ This is rare and touches many files; read how SEQ (`tab_seq.c`) is wired first.
 
 ### 6.11 Edit the manual
 
+The printable guides share `docs/quickstart_template.html`. Edit `quickstart_body.html` or `cheatsheet_body.html` and check the print preview on Letter and A4. Keep section IDs stable for bookmarks and search. Use decimal constants in examples so readers can enter them on the handheld dial.
+
 1. Edit the hand-written chapter in `docs/chapters/`. Follow the explaining style: whole sentences, jargon defined on
    first use, code in `<code>`, stack contents in `<span class="stack">`, and a line of code taken apart as an `<ol>`
    with "Stack: ..." after each step. The walkthroughs in `11_examples.html` are the model.
 2. Code in `<pre class="fez">` is compiled when the manual builds; a block that does not compile stops the build. Keep
    each chapter's "Try it" result true.
-3. Handheld-only notes go in `<div class="handheld">` or chapter 9. Element ids must be unique across the whole page.
-4. `make manual`. Never edit `docs/manual.html` or `docs/quickstart.html` by hand: they are generated.
+3. Handheld-only notes go in `<div class="handheld">` or `09_handheld.html`. Tablet controls live in `09a_tablet.html`. Element ids must be unique across the whole page.
+4. `make manual`. Never edit `docs/manual.html` or either printable page by hand: they are generated.
 
 ### 6.12 Make a release
+
+Use `--skip mac`, `--skip win` or `--skip brick` to omit a build. See `tools/release.sh` for options.
 
 1. Write release notes that cover **every commit since the last tag** (`git log $(git describe --tags --abbrev=0)..`),
    not only the work you remember.
@@ -729,7 +775,7 @@ thread, never the audio thread.
 
 **`dump.c`** Runs a patch silently and writes what the synth did as a Lua table, for plotting.
 
-**`manual.c`** Builds `docs/manual.html` and `docs/quickstart.html` from `docs/template.html`, `docs/style.css`, the
+**`manual.c`** Builds `docs/manual.html`, `docs/quickstart.html` and `docs/cheatsheet.html` from `docs/template.html`, `docs/style.css`, the
 chapters, and the tables in the core (words, registers, palette). Compiles every `<pre class="fez">`.
 
 **`uishot.c`** Draws the UI toolkit's test page (`desk/uitest.c`) at text scales 1, 2 and 3 and on the handheld, in white,
@@ -767,7 +813,7 @@ NextUI, KNULLI or the stock firmware; `probe.c` is a small program that reports 
 
 **`flake.nix`** A Nix shell with the compiler, make and SDL2. The Makefile stays the build.
 
-**`docs/`** The manual's sources (`chapters/`, `template.html`, `style.css`, `quickstart_*.html`), its screenshots
+**`docs/`** The manual's sources (`chapters/`, `template.html`, `style.css`, `quickstart_*.html`, `cheatsheet_body.html`), its screenshots
 (`shots/`), the generated pages, and this guide.
 
 **`VERSION`** One line: the version. Bump it for a release (the release script does).

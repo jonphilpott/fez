@@ -1,41 +1,35 @@
-<p>FEZ runs on the TrimUI Brick, a pocket game console with a 1024 by 768 screen, a d-pad, four face buttons, four shoulder buttons and no keyboard. It is the same program: the buttons stand in for the desktop's keys, so everything in the other chapters is there. This chapter covers how the buttons map, and how to put FEZ on the device.</p>
+<p>Use L1/R1 to change screens. The bottom row explains A (right), B (bottom) and X (top). Y sits on the left. Above them, look for patch name, row help, CPU, MUTED, REC and PULS OFF. Selected controls appear inverted.</p>
 
-<p>The handheld has one family of registers of its own, for the STICKS screen.</p>
-<table class="regs fam">
-<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
-<tr><td>STK</td><td><code>STKTYPE</code>, <code>STKSCALE</code>, <code>STKROOT</code>, <code>STKMODE</code>, <code>STKSWELL</code></td><td>which notes the left stick plays, and how they sound</td></tr>
-</table>
+<h3 id="install">Install on a handheld</h3>
 
-<p>The bottom of the screen is a two-row status line. The first row has the patch name, then a short message or, when there is none, the help for the row you have picked, and the CPU meter at the right; the marks MUTED, REC and PULS OFF show there while they are on. The second row says what A, B and X do on this screen. The screen is one ink on black (white, amber or green: see Setup in the desktop chapter, or <b>Ctrl+M</b> on a computer), and what is picked or switched on is shown inverted.</p>
+<p>Download and unzip the <a href="https://github.com/jonphilpott/fez/releases">release for your firmware</a>. KNULLI also works on Anbernic RG40XX and RG40XXV.</p>
 
-<p>The picture is drawn at 256 by 192 and scaled up four times, and shows one screen at a time instead of tiles. On another handheld, FEZ scales by the largest whole number that leaves at least 256 by 192 and uses the rest for more room: 720 by 480 becomes 360 by 240 at twice the size. The face buttons are laid out as on a Nintendo pad: <b>A</b> is the right one, <b>B</b> the bottom, <b>X</b> the top and <b>Y</b> the left.</p>
-
-<h3 id="install">Putting FEZ on the Brick</h3>
-
-<p>Each of the Brick's firmwares starts programs in its own way, so each has its own download on the <a href="https://github.com/jonphilpott/fez/releases">releases page</a>. Unzip the one for your firmware on a computer and copy its contents to the card as the table shows. The KNULLI download also works on Anbernic handhelds that run KNULLI; it has been tested on the RG40XX and RG40XXV.</p>
-
-<table class="regs">
-  <tr><th>Firmware</th><th>Download</th><th>Copy onto the card</th><th>FEZ appears under</th></tr>
+<table class="regs wide">
+<thead>
+<tr><th scope="col">Firmware</th><th scope="col">Download</th><th scope="col">Copy to card</th><th scope="col">Menu</th></tr>
+</thead>
   <tr><td>NextUI or MinUI</td><td><code>FEZ-nextui-v*.zip</code></td><td>the folder <code>FEZ.pak</code> into <code>Tools/tg5040/</code></td><td>Tools</td></tr>
   <tr><td>KNULLI</td><td><code>FEZ-knulli-v*.zip</code></td><td>everything inside its <code>ports/</code> folder into <code>roms/ports/</code> on the SHARE partition</td><td>Ports</td></tr>
   <tr><td>TrimUI's own (stock)</td><td><code>FEZ-trimui-v*.zip</code></td><td>the folder <code>FEZ</code> from its <code>Apps/</code> into <code>Apps/</code></td><td>Apps</td></tr>
 </table>
 
-<p>The KNULLI download takes a few more steps. It holds three launch scripts, <code>FEZ.sh</code>, <code>FEZ Probe.sh</code> and <code>Update FEZ.sh</code>, and a hidden folder, <code>.data/FEZ/</code>, with the programs in it. The steps below install them all.</p>
+<h4>On KNULLI</h4>
 
 <ol>
   <li>Show hidden files on the computer, so you can see <code>.data</code>. In the macOS Finder, press Cmd+Shift+. (full stop).</li>
-  <li>Copy the three scripts and <code>.data</code> straight into <code>roms/ports/</code>, not into a subfolder: <code>FEZ.sh</code> looks for <code>.data/FEZ/</code> beside itself. If <code>roms/ports/.data/</code> already exists, merge the two folders. Replacing it could delete other ports' files.</li>
+  <li>Copy <code>FEZ.sh</code>, <code>FEZ Probe.sh</code>, <code>Update FEZ.sh</code> and <code>.data</code> directly into <code>roms/ports/</code>. Keep <code>.data/FEZ/</code> beside the scripts. If <code>roms/ports/.data/</code> already exists, merge the two folders. Replacing it could delete other ports' files.</li>
   <li>On the handheld, update the game lists (or restart), then open Ports and start <b>FEZ</b>.</li>
 </ol>
 
-<p>The second entry under Ports, <b>FEZ Probe</b>, is a button tester. It shows the number each button sends, which helps if A and B seem the wrong way round. FEZ does not need it, so you may delete <code>FEZ Probe.sh</code> and <code>.data/FEZ/probe</code>.</p>
+<details><summary>KNULLI updates and button testing</summary>
+<p>FEZ Probe shows button numbers. It is safe to remove <code>FEZ Probe.sh</code> and <code>.data/FEZ/probe</code>.</p>
 
-<p>On KNULLI you need the computer only once. After that, <b>Update FEZ</b>, the third entry under Ports, installs new versions from the handheld itself. Turn Wi-Fi on and start it like a game. The screen stays black for a few seconds while it fetches, checks and copies in the newest release from GitHub; then you are back in the Ports list. The next time you start FEZ, its MENU tab shows the new version. If you are already up to date it changes nothing. The version you had is kept as <code>.data/FEZ.old</code> (rename it to <code>.data/FEZ</code> to go back). If you have changed <code>FEZ.sh</code> by hand, your copy is kept and the new one is saved beside it as <code>FEZ.sh.new</code>. Update FEZ updates itself too, as its last step. When it installs something or fails, it writes what happened to <code>roms/ports/update.txt</code>; a run that finds you up to date writes nothing to the card.</p>
+<p>Enable Wi-Fi and launch <b>Update FEZ</b> from Ports. A brief black screen is normal. Reopen FEZ to check the version in MENU. The updater replaces itself last. It logs installs and failures to <code>roms/ports/update.txt</code> and writes nothing if current.</p>
 
-<p>To build FEZ yourself, run <code>brick/build.sh</code> on a computer with Docker (or Colima on a Mac). It compiles FEZ for the Brick's ARM processor and produces the same three layouts: <code>dist/FEZ.pak</code>, <code>dist/knulli/ports/</code> and <code>dist/trimui/Apps/FEZ</code>.</p>
+<p>To roll back, restore <code>.data/FEZ.old</code> as <code>.data/FEZ</code>. Custom launch scripts stay intact with the update alongside as <code>FEZ.sh.new</code>.</p>
+</details>
 
-<p>FEZ keeps its files in a folder called <code>FEZ</code>: patches in <code>FEZ/patches/</code> and recordings in <code>FEZ/recordings/</code>. On NextUI, MinUI and the stock firmware that folder is at the top of the card; on KNULLI it is at the top of the SHARE partition (<code>/userdata/FEZ/</code>). They are plain files you can copy to and from a computer.</p>
+<p>Find <code>FEZ/patches/</code> and <code>FEZ/recordings/</code> at the card root or on KNULLI’s SHARE partition (<code>/userdata/FEZ/</code>).</p>
 
 <p>If FEZ does not start, read <code>fez.log</code>, which holds whatever the program printed. On NextUI and MinUI it is in the pak folder, on the stock firmware in <code>Apps/FEZ/</code>, and on KNULLI in <code>roms/ports/.data/FEZ/</code>.</p>
 
@@ -45,33 +39,33 @@
 
 <ul>
   <li><b>L1</b> and <b>R1</b>: the previous and next screen.</li>
-  <li><b>L2</b> and <b>R2</b> (the lower shoulder buttons): the previous and next page on a screen, as <b>[</b> and <b>]</b> do on the desktop.</li>
-  <li><b>D-pad</b>: move, and change values. A press takes a small step, so you can land on an exact value, holding moves faster, and holding <b>Y</b> as well takes big steps.</li>
+  <li><b>L2/R2</b> change pages.</li>
+  <li><b>D-pad</b> moves or adjusts. Hold to accelerate or add Y for large steps.</li>
   <li><b>Start</b>: fire the gate, to play one note.</li>
   <li><b>Select</b>: mute and unmute.</li>
   <li><b>Volume + and -</b>: the master volume.</li>
   <li><b>Menu</b>: open the menu (see below).</li>
-  <li><b>A, B and X</b>: the three buttons whose job depends on the screen. The bottom row of the screen always says what they do.</li>
+  <li><a href="#screens">A/B/X actions</a> vary by screen.</li>
 </ul>
 
 <h3 id="sticks">The analogue sticks</h3>
 
-<p>The two sticks are knobs: each axis is one of the first four <b>modulation pots</b> (see <a href="#matrix">the matrix</a>). The exception is the STICKS screen, where the left stick plays notes (see below).</p>
+<p>Route a stick axis through the <a href="#matrix">matrix</a> to move a setting. On STICKS the left stick plays notes instead.</p>
 
 <ul>
   <li><b>Left stick</b>: left and right is <code>MP0</code>, up and down is <code>MP1</code>.</li>
   <li><b>Right stick</b>: left and right is <code>MP2</code>, up and down is <code>MP3</code>.</li>
 </ul>
 
-<p>At rest a stick holds its pot at 0. Push right or up and the pot rises towards 32767; push left or down and it falls towards -32767. A small dead zone round the centre stops a stick that does not quite return to zero from nudging the sound. The pots do nothing until you route them. Routed, a stick swings a register either side of where the patch set it, and when you let go it springs back to exactly that value. To make the left stick move the filter around its setting, send <code>MP0</code> to <code>CUTOFF</code> in the matrix:</p>
+<p>Centre gives zero with a small dead zone. Right/up reaches 32767 and left/down −32767. Release to return to the patch setting. Try moving the filter horizontally.</p>
 
 <pre class="fez">MP0 CUTOFF 8000 ROUTE      \ left-right moves the cutoff around its own setting</pre>
 
-<p>Loading a patch leaves the pots where they are, because they belong to your hands and not to the patch. The CTRL screen shows all sixteen under the POTS heading. <code>MP4</code> holds the <a href="#switch">slide switch</a>'s position if you turn that on; <code>MP5</code> to <code>MP15</code> are not connected to anything yet.</p>
+<p>Loading a patch preserves pot positions. Find all 16 under CTRL → POTS. Only MP0–MP3 and optionally MP4 have physical controls here.</p>
 
 <h3 id="switch">The slide switch</h3>
 
-<p>The Brick has a slide switch on its right side. FEZ can use it only under KNULLI: NextUI and TrimUI's own firmware use it to mute the speaker whatever FEZ does, so their Menu has no switch row. Under KNULLI a flip does nothing in FEZ until you tick <b>Switch presses pad 3</b> on the Menu's MENU tab. The setting is kept and applies to every patch. With it ticked, FEZ does two things:</p>
+<p>On the Brick with KNULLI, enable <b>Switch presses pad 3</b> in MENU. This affects every patch. Other firmware reserves the switch for system functions.</p>
 
 <ul>
   <li>It puts the switch's position into the pot <code>MP4</code>: 32767 when the switch is down and 0 when it is up.</li>
@@ -87,44 +81,46 @@
   <li><code>DLYFRZ !</code> writes it to the freeze register. <span class="stack">Stack: empty.</span></li>
 </ol>
 
-<p>The block runs only when the switch flips (or something else triggers it). If you load a patch with the switch already down, <code>MP4</code> is right at once, but the delay does not freeze until the next flip. A matrix route from <code>MP4</code> needs no flip, since the matrix reads its sources all the time.</p>
+<p>Loading reads MP4 immediately. A route responds at once, but the block needs a flip or another trigger.</p>
 
-<p>Pad 3 is the same pad as <b>Y</b> on the STICKS screen, so Y runs the same blocks; choose other blocks for it with the STICKS menu's <b>Pad Y blocks...</b>. Likewise <code>MP4</code> is still a pot, so a MIDI knob or OSC message aimed at it overwrites the position until the next flip.</p>
+<p>Pad 3 also responds to Y on STICKS. Reassign it under Pad Y blocks. MIDI or OSC may overwrite MP4 until the next flip.</p>
 
-<p>KNULLI normally uses the switch to mute the speaker. FEZ takes the switch over while it runs, ticked or not, and gives it back when you quit. On KNULLI releases up to 20260511, a flip also turns the Brick's lights off or on. If the Brick loses power while FEZ is running, start and quit FEZ once to restore your switch setting. The launch script records what it did in <code>launch.log</code>, beside <code>fez.log</code>. NextUI lets you change what the switch does in its own settings.</p>
+<details><summary>Switch behaviour and recovery</summary><p>KNULLI hands FEZ the mute switch until quit, even with the option off. Releases through 20260511 also toggle lights. After power loss, start and quit FEZ to restore the setting. Check launch.log beside fez.log. NextUI configures the switch in system settings.</p></details>
 
 <h3 id="stick-page">Playing tunes: the STICKS screen</h3>
 
-<p>The <b>STICKS</b> screen turns the handheld into an instrument: the left stick or the <b>D-pad</b> plays notes, and <b>A</b>, <b>B</b>, <b>X</b> and <b>Y</b> are four <b>pads</b> that trigger blocks, so the right hand can set things off while the left plays. At first A triggers block 0, B block 1, X block 2 and Y block 3; the screen's own tab in the Menu has <b>Pad A blocks...</b> to <b>Pad Y blocks...</b>, which open the trigger pop-up to choose others (see <a href="#triggers">Triggers</a>). Each pad on the screen names its first block, and lights up when its blocks run. A pad's block can start the sequencer or grains too: <code>0 TRIG</code> in it fires pulser 0. The right stick stays a pair of pots.</p>
+<p>Play with the left stick or D-pad. A/B/X/Y trigger pads 0–3, initially blocks 0–3. Reassign them under Menu → Pad A blocks through Pad Y blocks. Each pad displays its first block and lights when fired. Use <code>0 TRIG</code> in a block to advance devices clocked by P0. The right stick still controls pots.</p>
 
 <figure class="shot pad"><img src="shots/pad-sticks.png" alt="The STICKS screen"><figcaption>The STICKS screen: the settings as rows and the round panel of eight directions.</figcaption></figure>
 
-<p>The left stick's direction picks a note: straight up is the root, and each eighth of a turn clockwise is the next note of the scale, so the eight directions are the first eight notes. In a seven-note scale, up-left is the octave; in a five-note colour, the octave is down-left. The screen draws the eight notes in a round panel (for colours, their degree numbers, 0 to 7), with the root boxed and the one you are holding inverted. On this screen the left stick does not modulate: <code>MP0</code> and <code>MP1</code> keep their values, so anything routed from them holds steady while you play. On another screen the stick sets them again the next time it moves.</p>
+<p>Point up for the boxed root. Each eighth-turn clockwise climbs one note. The octave falls up-left in a seven-note scale or down-left in a five-note colour. The current note appears inverted. MP0 and MP1 hold steady until you move the stick elsewhere.</p>
 
-<p>The <b>D-pad</b> plays the same eight notes, for a handheld without sticks: its four directions and the four diagonals between them (press two at once) are the stick's eight directions. Pressing up and right together plays the second note, and sliding round from one direction to the next plays legato, without a new attack.</p>
+<p>Use two D-pad buttons for diagonals. Slide between directions for connected notes.</p>
 
-<p>Because the D-pad plays here, it reaches the settings only while <b>R2</b> is held. Five settings choose the notes and how they sound. Holding R2, <b>Up</b> and <b>Down</b> pick one, and <b>Left</b> and <b>Right</b> change it:</p>
+<p>Hold <b>R2</b> while editing. Up/Down selects and Left/Right changes the setting.</p>
 
 <ul>
-  <li><b>TYPE</b> (<code>STKTYPE</code>): <b>scales</b> (0), the quantiser's, as the word <code>SCALE</code> gives them; or <b>colours</b> (1), the sixteen five-note scales in just intonation that the word <code>COLOUR</code> gives.</li>
+  <li><b>STKTYPE</b> selects <a href="#scale-table">scales</a> (0) or <a href="#colours">colours</a> (1).</li>
   <li><b>SCALE</b> (<code>STKSCALE</code>): which scale (numbered as for <code>QSCALE</code>; ionian, the major scale, by default) or which colour (0 to 15).</li>
   <li><b>ROOT</b> (<code>STKROOT</code>): the note straight up plays, C4 by default. Left and right step a semitone.</li>
   <li><b>MODE</b> (<code>STKMODE</code>): how a note sounds, play or swell. The Menu's first tab can switch it too.</li>
   <li><b>SWELL</b> (<code>STKSWELL</code>): for the D-pad in swell mode, how long the gate takes to open fully, and to close again, in milliseconds: 50 to 4000, one second by default.</li>
 </ul>
 
-<p>In <b>play</b> mode (0) the stick works like a key. Pushing it out plays the note with a fresh attack, moving round to another direction plays the next note, and letting the stick spring back lets go, so the release runs. Because it goes through the keyboard device, <code>KBNOTE</code>, <code>KBGATE</code> and the blocks in <code>KBBLK</code> follow the stick as they follow keys. A colour's just notes fall between the keys: <code>KBNOTE</code> holds the nearest key, and <code>PITCH</code> the exact note.</p>
+<p><b>Play (0)</b> attacks as you push and releases at centre. KBNOTE, KBGATE and KBBLK follow the <a href="#keyboard">keyboard</a>. For colours, KBNOTE rounds to the nearest key while PITCH stays exact.</p>
 
-<p>In <b>swell</b> mode (1) the direction only moves <code>PITCH</code>, with no attack, and how far you push sets <code>LPG</code>, which holds the gate open by hand. Push gently for a quiet note, push to the edge for full volume, and let the stick return to fade it out. Turning the stick round while it is pushed out glides through the scale without a break. Swell mode owns <code>LPG</code>: leaving the screen or switching mode sets it back to 0.</p>
+<p><b>Swell (1)</b> changes pitch without attacking. Distance controls LPG from silent to full volume. Returning to centre, leaving STICKS or changing modes resets LPG.</p>
 
-<p>The D-pad cannot tell how hard it is pressed, so in swell mode the time you hold it stands in for how far you push. While any direction is held the gate opens steadily, taking <code>STKSWELL</code> to open fully; let go and it closes over the same time. A tap barely opens it, a long hold blooms to full, and moving to another direction while holding changes the note without restarting the swell.</p>
+<p>On the D-pad hold longer to swell. Opening and closing each take STKSWELL milliseconds. Changing direction preserves the swell.</p>
 
-<p>Near the border between two directions the stick keeps its note until you are clearly past, so the note does not flicker.</p>
+<p>The stick holds a note near a boundary to prevent flicker.</p>
 
-<h3 id="screens">The screens, and what A, B and X do on each</h3>
+<h3 id="screens">Button actions by screen</h3>
 
-<table class="regs">
-<tr><th>Screen</th><th>A</th><th>B</th><th>X</th></tr>
+<table class="regs wide">
+<thead>
+<tr><th scope="col">Screen</th><th scope="col">A</th><th scope="col">B</th><th scope="col">X</th></tr>
+</thead>
 <tr><td>Editor</td><td>open the word palette (on a number chip: the number dial)</td><td>delete the chip</td><td>apply the block</td></tr>
 <tr><td>Patches</td><td>load the picked patch</td><td>delete it (asks first)</td><td>save (asks for a name)</td></tr>
 <tr><td>Control</td><td>step the value up (fires a write-only register)</td><td>step it down</td><td>units or raw numbers</td></tr>
@@ -135,15 +131,15 @@
 </table>
 
 <figure class="shot pad"><img src="shots/pad-patches.png" alt="The Patches screen"><figcaption>The Patches screen: the FILES and EXAMPLES pages (<b>L2</b> and <b>R2</b> switch), the list, and the description of the picked patch beside or below it, divided by a dotted rule.</figcaption></figure>
-<p>To set an exact value, choose <b>Set value (dial)</b> in the Control screen's own menu tab. The number dial from the editor opens, holding the selected register's raw value (0 to 32767), whatever units the screen shows; the dial always works in raw numbers. Turn the digits, or pick one of the common numbers on the left, and press A to set the register; B closes the dial and leaves it as it was. A read-only register, a signed one, or a heading cannot be set this way.</p>
+<p>For exact values choose Control → Menu → Set value (dial). Enter a raw number (0–32767). A sets it and B cancels. Signed and read-only rows have no dial.</p>
 
 <figure class="shot pad"><img src="shots/pad-ctrl.png" alt="The Control screen"><figcaption>The Control screen: every register as a bar, a meter, buttons or cells, in real units.</figcaption></figure>
 
-<p>The bottom line of each screen says what X does there, and on the Devices screen it changes with the page (X steps the automaton, restarts Lorenz, and so on). On the FX screen X freezes the tape on the DELAY page and switches the spring and Fezverb on the SPRING page; L2 and R2 turn its three pages. The help for the setting you have picked is on the status line's first row, where the patch name is.</p>
+<p>On DEVICES, X steps the automaton or restarts Lorenz. On FX it freezes DELAY or swaps SPRING and Fezverb.</p>
 
 <h3 id="palette">Writing code without a keyboard</h3>
 
-<p>With no keyboard, you build code by picking words from a <b>palette</b>: press <b>A</b> in the editor and a grid of words opens. <b>L2</b> and <b>R2</b> switch the page of the palette:</p>
+<p>Press A in EDITOR for the palette. L2/R2 switch lists.</p>
 
 <ul>
   <li><b>STACK</b>, <b>MATHS</b>, <b>CHANCE</b> (RND and P), <b>LOGIC</b>, <b>MEMORY</b> and <b>FLOW</b>: the words of the language, grouped by what they do.</li>
@@ -153,15 +149,25 @@
   <li><b>SCRATCH</b>: the scratch registers S0 to S15, which every block shares, and P0 to P15, which are private to each block.</li>
 </ul>
 
-<p>Move round the grid with the d-pad. <b>A</b> puts the word in your program (in a gap, as a new word; on a selected chip, in its place), <b>B</b> closes the palette, <b>X</b> applies the block and <b>Y</b> deletes the word before the cursor. Spaces and line breaks are put in for you.</p>
+<p>In the palette, move with the D-pad. A inserts or replaces, B closes, X applies and Y deletes the previous word. Spacing is automatic.</p>
 
-<p>In the editor each word of the block is drawn as a <b>chip</b>, a small outlined box. Numbers and notes are in a dimmer shade of the ink, and a comment is dimmer still and cut short with <code>..</code>. The cursor is either on a chip, which then fills in, or in a <b>gap</b> between two chips, where it is a thin bar. The start of a line is a gap too. <b>Left</b> and <b>Right</b> step chip, gap, chip, gap, so the cursor never falls inside a word; <b>Up</b> and <b>Down</b> go to the nearest chip or gap on the row above or below. The status line explains the word under the cursor, as <code>DUP ( a -- a a ): description</code>, or as <code>DUP: description</code> when the line is too long for the stack picture. In a gap, <b>A</b> opens the palette and the word you pick is added there. On a chip, <b>A</b> opens the palette at that word, and the word you pick replaces it; the palette closes and the cursor waits in the gap after it, ready for the next word. <b>B</b> deletes the chip (all of it, never half a number), or in a gap the chip on its left; at the start of a line it joins the line to the one above. A chip that will not compile has a box round it, and the reason is in an alert box above the TRIGGER row (three lines, so a long message is not cut off).</p>
+<ul>
+  <li>In EDITOR, Left/Right alternates between words (chips) and gaps. Up/Down finds the nearest position on another line. Read the status line for help.</li>
+  <li>Press A in a gap to insert or on a chip to replace. After replacement the palette closes with the cursor after the word.</li>
+  <li>B deletes the selected chip or the previous word in a gap. At line start it joins lines. Compilation errors box the chip and appear above TRIGGER.</li>
+</ul>
 
 <figure class="shot pad"><img src="shots/pad-editor-word.png" alt="The editor on the handheld, with the cursor on GTRIG and its help on the status line"><figcaption>The editor on the handheld: chips, the BLOCKS row at the top, the FIRED BY row at the bottom, and the help for the chip under the cursor on the status line.</figcaption></figure>
 
-<p>On the <b>NUMS</b> page, <b>Left</b> and <b>Right</b> pick a digit and <b>Up</b> and <b>Down</b> turn it, as the arrows over and under each digit show (hold them to repeat). Each digit turns on its own, like a wheel of a combination lock: 9 goes round to 0 without changing the digit to its left. <b>A</b> puts the number in. On the left are common numbers (0, 1, 2, 100, 1000, 4096, 16384 and 32767) and, furthest left, common fractions (<code>.125</code>, <code>.25</code>, <code>.5</code> and <code>.75</code>). <b>Left</b> past the first digit moves into them, <b>Up</b> and <b>Down</b> pick one, and <b>Right</b> goes back. <b>A</b> puts the chosen one in and its value onto the dial, to turn from there. A fraction goes into the code as written, so it reads <code>.5</code>, not 16384. Any other fraction, and any hexadecimal number, must be entered in decimal: 3277 for <code>.1</code>, and 32597 for <code>0x7F55</code>. A patch written on a computer keeps its hexadecimal and fractions on the handheld. When the selected chip is a number, <b>A</b> in the editor opens the palette straight on this page with that number on the dial; turn it and <b>A</b> puts the new number in place of the old (the status bar says "A replace"). In a gap, <b>A</b> adds a new number instead. To put some other word in place of a number, switch page with <b>L2</b> or <b>R2</b> as usual.</p>
+<h4>Enter a number</h4>
+<ol>
+  <li>Choose NUMS or press A on a number. Left/Right chooses a digit. Up/Down turns it independently, wrapping 9 to 0. Hold to repeat.</li>
+  <li>Move left past the digits for presets (0, 1, 2, 100, 1000, 4096, 16384, 32767), then fractions (.125, .25, .5, .75). Pick with Up/Down. Right returns.</li>
+  <li>Press A to enter or replace. L2/R2 lets you replace a number with a word.</li>
+</ol>
+<p>Preset fractions keep their spelling. For other fractions enter the equivalent whole number, such as 3277 for .1. Desktop patches may show hexadecimal numbers with a <code>0x</code> prefix. The handheld preserves them. To replace one, enter its decimal equivalent on the dial.</p>
 
-<p>To look a word up, choose <b>Reference</b> in the editor's Menu. It opens the same palette, taller, with the highlighted word's help underneath: its stack picture and what it does, or what a register is for. A long description scrolls by itself. <b>A</b> still puts the word in, and <b>B</b> closes it.</p>
+<p>Menu → Reference opens a taller palette with scrolling help and stack effects. A inserts and B closes.</p>
 
 <figure class="shot pad"><img src="shots/pad-palette-reference.png" alt="The palette opened as Reference, with DROP highlighted and its help below"><figcaption>Reference: the palette with each word's help.</figcaption></figure>
 
@@ -170,19 +176,19 @@
 
 <h3 id="menu">The menu</h3>
 
-<p>Press <b>Menu</b> for a pop-up with two tabs along a dim strip at its top. The first tab is named after the screen you are on (EDITOR, say) and lists that screen's extra actions. <b>MENU</b> holds the actions for the whole machine. <b>Left</b> and <b>Right</b> (or <b>L1</b> and <b>R1</b>) switch tabs, <b>Up</b> and <b>Down</b> pick, <b>A</b> chooses, and <b>B</b> closes the box (or, inside Go to screen, goes back one step). A screen with no extra actions, such as Scope, opens on the MENU tab. The version of FEZ is shown at the right of the MENU tab.</p>
+<p>Press Menu for screen actions and the global MENU tab (also shows version). Use Left/Right or L1/R1 to switch tabs, Up/Down to select, A to choose and B to close or go back.</p>
 
 <ul>
-  <li><b>Selecting and copying</b>: in the editor, hold <b>Y</b> and use the D-pad to select text, as Shift does on the desktop. Then open the menu and choose Copy or Cut; move the cursor, even to another block, and choose Paste. Pasted text is kept apart from the words around it and leaves the cursor after its last word. B deletes the selection if there is one, and otherwise the chip.</li>
-  <li><b>Starting a new line</b>: the palette breaks lines for you after words that end a statement (<code>!</code>, <code>JMP</code> and the like). To break one yourself, tap <b>Y</b> (press and let go without touching the D-pad): the line breaks after the chip or at the gap, and the rest moves down. <b>New line</b> in the menu does the same. Pressing <b>Down</b> on the last line opens an empty line below it, ready for more.</li>
-  <li>screen's own tab: extra things the current screen can do that do not fit on A, B and X. On the editor these are run the block once, undo, redo, copy, cut, paste, clear the block, and <b>Triggered by...</b>, which opens the trigger pop-up for this block: a box for each source (the pulsers, the automaton, Lorenz, the keys and the pads), ticked if it triggers the block. The D-pad moves, <b>A</b> ticks and unticks, and <b>B</b> closes it. Other screens have theirs: on Buffer, trigger, stop, record, freeze and clear; on Devices, next and previous page, the reseed actions, and on LORENZ and CELLULAR <b>blocks...</b>, which opens the trigger pop-up for the blocks that page's device triggers.</li>
+  <li><b>Select</b> with Y + D-pad. Copy or Cut, move anywhere including another block, then Paste. B deletes a selection.</li>
+  <li><b>New line</b> or a tap of Y breaks after a word or at the cursor. Down on the final line adds one. The palette breaks automatically after words like ! and JMP.</li>
+  <li><b>Editor</b> offers run once, undo, redo, clear and Triggered by. Use D-pad to move, A to toggle and B to finish. Devices offers page changes, reseeding and block sets for Lorenz and Cellular. Buffer offers trigger, stop, record, freeze and clear.</li>
   <li><b>MENU</b> tab, <b>Go to screen</b>: jump straight to any screen.</li>
-  <li><b>New blank patch</b>: throw the current patch away and start empty. It takes you to the Patches screen and opens a question box: <b>A</b> yes, <b>B</b> no. Deleting or replacing a saved patch asks the same way.</li>
+  <li><b>New blank patch</b>, delete and replace ask for confirmation. A accepts and B cancels.</li>
   <li><b>Record to WAV</b>: start or stop a recording.</li>
   <li><b>Pulsers</b>: switch them all off or on.</li>
-  <li><b>Swap A/B and X/Y</b>: a tick box, on by default because the Brick reports A and B the wrong way round. Untick it for another handheld or a gamepad whose buttons come out swapped. FEZ remembers the choice (in <code>FEZ/setup.txt</code>).</li>
-  <li><b>Glow (phosphor)</b>: a tick box that gives the screen the look of an old phosphor display: movement leaves a short trail and bright text has a soft halo. It is off by default and uses a little more of the processor. FEZ remembers the choice.</li>
-  <li><b>Scope backdrop</b>: a tick box that draws the sound's waveform dimly behind every screen, in the empty space between things. It is off by default and uses a little more of the processor. FEZ remembers the choice.</li>
+  <li><b>Swap A/B and X/Y</b> defaults on for the Brick. Disable if labels are reversed. Settings persist in FEZ/setup.txt.</li>
+  <li><b>Glow</b> adds trails and halos. <b>Scope backdrop</b> draws the waveform behind controls. Both start off and cost CPU.</li>
+
   <li><b>Button help</b>: a list of these buttons, on the device.</li>
   <li><b>Quit</b>: leave FEZ and return to the launcher.</li>
 </ul>
@@ -208,46 +214,18 @@
 
 <h3 id="on-a-computer">The handheld on a computer</h3>
 
-<p>The handheld screens also run on a computer: start FEZ with <code>fez --brick</code>. This is handy for trying them out, or for showing them to a room on a projector. A gamepad, plugged in before or after starting, works as the Brick's buttons: the shoulder buttons and triggers are L1, R1, L2 and R2, Start and Back are Start and Select, and the sticks are the pots. Menu is the Guide button (the one with the logo), a click of the right stick, or the Share or Capture button. Without a pad the keyboard stands in: the arrows are the D-pad, <b>X</b> <b>Z</b> are A and B, <b>S</b> <b>A</b> are X and Y, <b>Q</b> <b>W</b> <b>E</b> <b>R</b> the shoulders, <b>Return</b> Start, <b>Shift</b> Select, <b>Esc</b> Menu, and <b>-</b> and <b>=</b> the volume.</p>
+<p>Run <code>fez --brick</code>. Gamepad shoulders and triggers map to L1/R1 and L2/R2. Start/Back are Start/Select. Guide, right-stick click or Share/Capture opens Menu.</p>
+<p>Keyboard equivalents are arrows for D-pad, X/Z/S/A for A/B/X/Y, Q/W/E/R for shoulders, Return for Start, Shift for Select, Esc for Menu and −/= for volume.</p>
 
 <ul>
-  <li><b>Ctrl+F</b> switches full screen on and off, and <code>fez --brick --fullscreen</code> starts that way. The picture grows by whole numbers, so it stays sharp; on a 1920 by 1080 projector it is five times 384 by 216.</li>
-  <li>The Brick's A and B arrive swapped, so FEZ swaps them back, and X and Y with them. On an ordinary pad that puts them the wrong way round: untick <b>Swap A/B and X/Y</b> in the menu's MENU tab. (Until you do, press the opposite button: on an Xbox-style pad, B where the screen says A.) For a script, <code>FEZ_PAD_SWAP=0 fez --brick</code> starts with the swap off.</li>
+  <li>Use Ctrl+F or <code>fez --brick --fullscreen</code>. Scaling uses whole multiples, e.g. 256×192 at 4× on Brick, 360×240 at 2× on a 720×480 screen.</li>
+  <li>For standard gamepads untick Swap A/B and X/Y (use B for A until then) or run <code>FEZ_PAD_SWAP=0 fez --brick</code>.</li>
   <li>macOS keeps the Guide button for itself, so on a Mac use a click of the right stick, or <b>Esc</b>, for Menu.</li>
 </ul>
 
-<h3 id="tablet">Tablets (experimental)</h3>
-
-<p><b>This part of FEZ is experimental.</b> It is a first version for Linux tablets, and its controls, and what it leaves out, will change. The handheld and the desktop app are the finished ones.</p>
-
-<p>Start FEZ with <code>fez --tablet</code> on a tablet, such as a Surface Go 2 or a Panasonic FZ-G1 running Linux. The screens fill the top of the picture, under a strip that always shows the scope and the registers that changed lately (in landscape mode, it is shown on the right). A deck of touch controls fills the bottom, so you can play and program with fingers alone. Because the scope is always in view, the tablet has no SCOPE screen. The window opens at 800 by 1200 pixels, or 400 by 600 on a smaller screen, and the picture is enlarged by whole numbers so the letters stay even. If the text is too small, choose <b>Text: normal</b> in the menu to switch to <b>Text: large</b>, one size larger; the choice is kept. Turn the tablet and the picture is redrawn to fit. <b>Ctrl+F</b> takes the window full screen.</p>
-
-<p>The deck is drawn in the same one ink as the screens: a button that is on or pressed is inverted, one that does nothing right now is dim, and the trigger cells are small chips. The deck has two pages, chosen by the two wide buttons at its top, <b>PLAY</b> and <b>EDIT</b>. It opens on EDIT.</p>
-
-<ul>
-  <li><b>PLAY</b> is for performing. It has eight sliders for the modulation pots, MP0 to MP7, and a <b>BANK</b> button that swaps them for MP8 to MP15. Under them are four large pads that trigger blocks, each labelled with its first block (at first B0 to B3), and the buttons <b>GATE</b> (play one note), <b>MUTE</b> and <b>PULSERS</b> (all on or off).</li>
-  <li><b>EDIT</b> is for everything else. It has a D-pad and the four face buttons, A, B, X and Y, each labelled with what it does on the current screen, and along the bottom any extra actions that screen has, such as NEW ROW on CELLULAR or FREEZE HEAD on BUFFER. The pads are on PLAY. Buttons that do nothing on the current screen are left out, and so is the action row when there are none, leaving more room for the screen. <b>PAGE</b> opens the list of screens (DEVICES appears as its four pages, LORENZ to QUANTISER) and the menu. <b>GATE</b> plays a note from any screen.</li>
-</ul>
-
-<figure class="shot tab"><img src="shots/tablet-play.png" alt="The tablet's PLAY deck"><figcaption>The PLAY deck, under the scope: eight pot sliders, four pads, and the gate, mute and pulsers buttons.</figcaption></figure>
-
-<p>On the editor, the EDIT deck lets you write code by touch. A row of lists, STACK, MATHS, CHANCE, LOGIC, MEM, FLOW, NOTES, NUMS, REGS and SCRATCH, holds the words; tap one and it goes into the block at the cursor, or takes the place of the selected chip. Tap a chip on the screen to select it; tap the selected chip again to move to the gap after it, or tap empty space to go to the nearest gap. Tap a block cell at the top to pick that block. REGS is grouped as on the CTRL screen, and a piano and a number keypad are on the deck too. Along the bottom are the cursor arrows, <b>SELECT</b> (hold it, then move, to select text), <b>DELETE</b>, <b>NEW LINE</b>, <b>TRIGGERS</b> (opens a row just above it with a box for each trigger source, P0 to PAD3; tap a box to tick or untick that source for this block, and tap TRIGGERS again to close the row), <b>APPLY</b> and <b>RUN</b>. <b>&lt; BLOCK</b> and <b>BLOCK &gt;</b> move between blocks and <b>UNDO</b> takes back the last change.</p>
-
-<figure class="shot tab"><img src="shots/tablet-editor.png" alt="The tablet's EDIT deck on the editor"><figcaption>The EDIT deck on the editor: lists of words to tap, and the buttons for moving, deleting and running.</figcaption></figure>
-
-<p>The screen takes fingers too. There is no tab bar: <b>PAGE</b> changes screen. On the CTRL screen, tap a row to select it, then drag sideways to change its value: a bar's width covers the whole range; <b>SET VALUE</b> on the deck opens the number dial for an exact one. On the SEQUENCER screen, tap a step to select it, tap its ON cell to switch it on or off, and drag along its bar to move the note in semitones. On the MATRIX screen, tap a route to select it and the cell under your finger; tap the same SOURCE or DEST again to open its pop-up list, tap an entry to select it and tap it again to choose it. Drag along a route's bar to set its weight (the middle of the bar holds the small weights, so a gentle vibrato is easy to find), and tap <b>+ ADD</b> twice to add a route. On the BUFFER screen's VOICES page, tap a voice's cell to select it, tap a flag (REL, REV, TRK or LOOP) to switch it, and drag along its bar to move where the voice starts on the tape. On the PATCHES screen, tap FILES or EXAMPLES to show that list, tap a patch to select it, and tap it again to load it.</p>
-
-<p>Elsewhere the EDIT deck works as the handheld's buttons do, as described above. Two things differ. On the STICKS screen a finger dragged inside the circle plays the notes, as the left stick does, and the D-pad edits the screen's settings instead of playing. And the menu is a grid of buttons on the deck; Quit asks first. The trigger pop-up is on the deck too: the <b>BLOCKS</b> button at the bottom of the LORENZ and CELLULAR pages (or <b>A</b> on their BLOCKS setting) shows a row of sixteen boxes, B0 to BF, along the bottom in place of the screen's actions. Tap a box to tick or untick that block, and tap the screen when you are done.</p>
-
-<figure class="shot tab"><img src="shots/tablet-ctrl.png" alt="The tablet's EDIT deck on the Control screen"><figcaption>The EDIT deck on the Control screen: the D-pad, and A, B, X and Y labelled for this screen.</figcaption></figure>
-
-<p>On a tablet a gamepad's buttons work as labelled, so the tablet's menu has no <b>Swap A/B and X/Y</b> box. A keyboard works too: from the first key pressed until the next touch, the editor uses the desktop's keys and character cursor, and the hints name keys. The on-screen keyboard is never shown. <b>F1</b> opens the help page and <b>F2</b> the setup page. Without a keyboard, open the setup page from the menu and work its sub-tabs, rows and values from the deck. It leaves out the text size and starting layout, which the tablet sets itself. To name a patch, use the letter picker from the deck's buttons.</p>
-
-<p>Long-press help is not there yet, and other gaps will show as people use it.</p>
-
 <h3 id="handheld-try">Try it: swelling notes and a drone on a button</h3>
 
-<p>This patch sets up the STICKS screen and gives button <b>A</b> a job. Build block 0 with the palette, then run it once: open the palette with <b>A</b> and choose run the block once on the editor's own tab.</p>
+<p>Use the <a href="#palette">palette</a> to build block 0. Press X to apply, then choose run once from the editor menu.</p>
 
 <pre class="fez">1 STKTYPE !          \ colours
 10 STKSCALE !        \ colour 10, the minor pentatonic

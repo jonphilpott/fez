@@ -1,10 +1,8 @@
-<p>This chapter builds one small patch in three steps: a sound, a loop that plays it, and a filter sweep and echo that make it more dynamic. Each step is a block of a few lines, and each ends with what you should hear. It uses the desktop keys from <a href="#first-sound">First sound</a>. Start from a blank patch. FEZ opens with one, and <b>Ctrl+N</b> starts a new one (it asks first).</p>
-
-<p>The chapters after this one are the guide. They explain every part in full, and you do not need to read them in order. The <a href="#glossary">glossary</a> near the end explains each term in a line or two.</p>
+<p>Build a melody with a shifting tone and fading echoes. Start with a blank patch (<b>Ctrl+N</b>).</p>
 
 <h3 id="tutorial-sound">Step 1: a sound</h3>
 
-<p>Go to the EDITOR tab and pick block 0 with <b>[</b> and <b>]</b>. Type this block. The text after a backslash is a comment, which FEZ ignores, so you can leave it out:</p>
+<p>In EDITOR select block 0 with <b>[</b> or <b>]</b>. You can omit comments after a backslash. On handheld and tablet, enter only the code using the <a href="#palette">palette</a>.</p>
 
 <pre class="fez">C3 PITCH !          \ the note: the C an octave below middle C
 .75 CXBLEND !       \ three quarters triangle wave, one quarter sine
@@ -12,39 +10,37 @@
 26000 REL !         \ how long it takes to fade: about a second
 1 GATE !            \ play the note</pre>
 
-<p>Each line stores a number in a register. The number comes first, then the register's name, then <code>!</code>, which means store. The oscillator blends a sine with a second wave, which is a triangle unless you change <code>CXWAVE</code>, and <code>CXBLEND</code> sets how much of each you hear. Press <b>Ctrl+R</b> to apply the block and run it once.</p>
-
-<p>On the handheld and the tablet you build code from lists of words, and there is no way to type a comment, so leave the comments out there.</p>
+<p>Press <b>Ctrl+R</b>. Each line stores a value in a register. <code>CXBLEND</code> mixes the sine with a second wave, a triangle by default.</p>
 
 <p>You should hear one low note that starts at once and fades over about a second, getting duller as it fades. Press <b>Ctrl+R</b> again to hear it again. Try <code>8000 CUTOFF !</code> for a darker note, or <code>0 CXBLEND !</code> to hear the sine alone. <a href="#voice">The voice</a> explains every register here.</p>
 
 <h3 id="tutorial-loop">Step 2: a loop</h3>
 
-<p>A block runs only when something starts it. To make a tune, let a pulser start a block again and again. A pulser is a clock, and FEZ has four of them. Move to block 1 and type:</p>
+<p>Use a <b>pulser</b>, one of four clocks, to play a new note each beat. Enter this in block 1.</p>
 
-<pre class="fez">8 RND 0x11 SCALE C3 + PITCH !
+<pre class="fez">8 RND 17 SCALE C3 + PITCH !
 1 GATE !</pre>
 
-<p>The first line picks a note at random. To follow it, you need one idea from FEZ's language: the <b>stack</b>. The stack is a pile of numbers. A number you write goes on top of the pile, and a word takes the numbers it needs from the top and puts its answer back. That is how each word hands its result to the next one.</p>
-
-<p>Read the line from left to right. After each step is what the stack holds:</p>
+<p>Read from left to right. Numbers go on a <a href="#stack">stack</a>. Each word takes what it needs from the top and puts its answer back.</p>
 
 <ol>
   <li><code>8 RND</code> picks a whole number from 0 to 7. Say it picks 5. Stack: <span class="stack">5</span>.</li>
-  <li><code>0x11 SCALE</code> turns that number into a note of the major pentatonic, counted up from the bottom of the scale. 0 gives the first note, and 5 gives the same note an octave higher. Stack: <span class="stack">3072</span>, which is twelve semitones in FEZ's pitch units. <code>0x11</code> is a number written in hexadecimal (base 16), which is how scale numbers read best: the first digit picks a family of scales and the second a scale in it. <a href="#scale-table">The table of scales</a> lists them all.</li>
+  <li><code>17 SCALE</code> picks a major pentatonic note. Step 0 is the root and step 5 is an octave higher. Stack: <span class="stack">3072</span> (12 semitones). Choose another number from the <a href="#scale-table">scale table</a> to change the tune.</li>
   <li><code>C3 +</code> adds C3, so the scale starts on C3. Stack: <span class="stack">C4</span>.</li>
   <li><code>PITCH !</code> stores the note. The stack is now empty, and the second line plays the note.</li>
 </ol>
 
-<p><a href="#stack">The stack</a>, in the language chapter, explains it in full.</p>
+<ol>
+<li>Press <b>Ctrl+Enter</b> to apply block 1.</li>
+<li>Press <b>Ctrl+B</b> to choose triggers, <b>Space</b> to tick P0 and <b>Esc</b> to close.</li>
+<li>Use <b>Ctrl+]</b> to reach PULSERS. Select P0’s off box and press <b>Space</b> to switch it on.</li>
+</ol>
 
-<p>Now let pulser 0 trigger the block. First press <b>Ctrl+Enter</b> to apply block 1, so the pulser has something to run. With block 1 still showing, press <b>Ctrl+B</b>: a small window opens listing everything that can trigger a block, with <b>P0</b>, pulser 0, picked first. Press <b>Space</b> to tick it, and <b>Esc</b> to close the window. Then press <b>Ctrl+]</b> until you reach the PULSERS tab. Pulser 0's row starts with a box that says <b>off</b>. Move the cursor onto it with the arrow keys and press <b>Space</b>, and it changes to <b>ON</b>. The pulser's rate starts at 120 pulses a minute, which is two a second.</p>
-
-<p>You should hear two notes a second, each picked at random from the eight notes C3 to E4 of C major pentatonic. These notes all sound good together, so the tune wanders without a wrong note. To change the speed, type a new rate, such as 180, and press <b>Enter</b>. <a href="#control">Control</a> covers the pulsers.</p>
+<p>At 120 pulses per minute you’ll hear two notes a second, picked from C3 to E4. Try setting the <a href="#pulsers">rate</a> to 180.</p>
 
 <h3 id="tutorial-move">Step 3: a filter sweep and an echo</h3>
 
-<p>Every note has the same brightness. The modulation matrix can make a register move over time, so let it sweep the filter. The tape delay adds echoes. Move to block 2, type this, and press <b>Ctrl+R</b> to run it once:</p>
+<p>Enter this in block 2 and press <b>Ctrl+R</b> once.</p>
 
 <pre class="fez">LFO CUTOFF 8000 ROUTE   \ let the LFO move the filter
 16000 LFORATE !         \ how fast the LFO moves
@@ -52,12 +48,12 @@
 16000 DLYFB !           \ how many echoes: a few
 12000 DLYMIX !          \ how loud the echoes are</pre>
 
-<p>The first line is a matrix route. The LFO is a slow wave that rises and falls, and <code>ROUTE</code> adds part of it to <code>CUTOFF</code>. The 8000 says how much. <code>CUTOFF</code> still holds the 20000 you gave it, and the sound uses 20000 plus the LFO's share. The other four lines set up the tape delay.</p>
+<p>The LFO is a slow wave. <code>ROUTE</code> adds up to 8000 of its movement to the filter setting. CUTOFF still holds 20000. The next line sets the wave speed and the last three set the echo.</p>
 
 <p>You should hear the same tune, now getting brighter and duller about every two and a half seconds. Each note is repeated a few times, more quietly each time. <a href="#matrix">The matrix</a> and <a href="#delay">the tape delay</a> say more.</p>
 
-<h3 id="tutorial-keep">Keep it</h3>
+<h3 id="tutorial-keep">Save your patch</h3>
 
 <p>Press <b>Ctrl+S</b> and give the patch a name. It saves the three blocks, the registers, the route and the pulser. <a href="#patches">Patches</a> shows the file it saves.</p>
 
-<p>From here, a good next step is to load the example patches and read their blocks, with <a href="#examples">the example patches</a> beside you. For how all the parts fit together, read <a href="#overview">the overview</a>.</p>
+<p>Explore the <a href="#examples">example patches</a> or see <a href="#overview">how FEZ works</a>.</p>

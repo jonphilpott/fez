@@ -1,8 +1,11 @@
-<p>This chapter covers the parts that make things happen over time, so that a patch can play and change without you touching it: the pulsers (clocks), the sequencer (a row of notes), the slew generators (smoothing) and the modulation matrix (connections that let one changing value move a register, like patch cables on a modular synth).</p>
+<p>Use a clock to repeat a block, a sequencer for a tune and the matrix to change its tone. <a href="#control-try">Try them together</a>.</p>
 
-<p>The registers in this chapter come in these families.</p>
-<table class="regs fam">
-<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<details>
+<summary>Register families</summary>
+<table class="regs fam wide">
+<thead>
+<tr><th scope="col">Family</th><th scope="col">Registers</th><th scope="col">Purpose</th></tr>
+</thead>
 <tr><td>pulsers</td><td><code>PRATE0</code> to <code>PRATE3</code>, <code>PBLK0</code> to <code>PBLK3</code>, <code>RUN</code></td><td>each pulser's rate, the blocks each pulser triggers, and a way to trigger a block now</td></tr>
 <tr><td>pads</td><td><code>PADBLK0</code> to <code>PADBLK3</code></td><td>the blocks each of the four pads triggers</td></tr>
 <tr><td>SQ</td><td><code>SQ0</code> to <code>SQ7</code>, <code>SQLEN</code>, <code>SQEN</code>, <code>SQSTEP</code>, <code>SQCLK</code>, <code>SQDRV</code>, <code>SQPUL</code>, <code>SQOUT</code></td><td>the step sequencer: its eight pitches and how it moves through them</td></tr>
@@ -10,30 +13,36 @@
 <tr><td>sources</td><td><code>LFO</code>, <code>LFORATE</code>, <code>LFOWAVE</code>, <code>ENV</code>, <code>AMP</code>, <code>NOISE</code></td><td>things that change by themselves, for the matrix to use</td></tr>
 <tr><td>pots</td><td><code>MP0</code> to <code>MP15</code></td><td>knobs, sticks and MIDI controllers</td></tr>
 </table>
+</details>
 
-<p>Two name endings appear across FEZ. A name ending in <code>PUL</code> is a mask of pulsers: for the sequencer (<code>SQPUL</code>), the Turing machine (<code>TMPUL</code>) and the grains (<code>GRPUL</code>), it holds the pulsers that move it on, so each fire steps the sequencer or the Turing machine, or starts the next grain. A name ending in <code>BLK</code> is a <b>set of blocks</b>: the blocks that something triggers (see <a href="#triggers">Triggers</a> below). <code>GTRIG</code> and <code>BWTRIG</code> are different: writing to them starts something in the buffer.</p>
+<p><b>PUL</b> selects clocks and <b>BLK</b> selects blocks. Writing GTRIG or BWTRIG starts a <a href="#buffer">buffer</a> action.</p>
 
 <h3 id="pulsers">Pulsers</h3>
 
-<p>A <b>pulser</b> is a clock that ticks at a steady rate. There are four, numbered 0 to 3. Each has an on/off switch and a rate in <b>pulses per minute</b>, and both are set on the PULSERS tab, in the group called PULSERS: a box for RUN, then a bar for the rate with its value (such as 120 BPM) at the right. At 60 a pulser fires once a second; at 120, twice. The rate is also a register, <code>PRATE0</code> to <code>PRATE3</code> (10 to 600), so a block can change it as it plays: <code>90 180 50 P ? PRATE1 !</code> sets pulser 1 to 90 or 180, at random, each time the block runs. <b>Ctrl+P</b> switches all four off and on again without losing their settings.</p>
+<p>Set clocks P0–P3 on PULSERS. Each has a RUN switch and a rate (PRATE0–3, 10–600 pulses per minute). At 120 you hear two beats a second. Try <code>90 180 50 P ? PRATE1 !</code> to choose between speeds at random.</p>
 
-<p>A pulser does nothing by itself when it fires: it starts whatever is connected to it. Two kinds of thing can be connected:</p>
+<p>A pulse can do both jobs at once.</p>
 
 <ul>
-  <li><b>Blocks.</b> Each pulser has a set of blocks it triggers, <code>PBLK0</code> to <code>PBLK3</code>. Every time pulser 0 fires, each block in <code>PBLK0</code> runs. How a set is written is explained in <a href="#triggers">Triggers</a>, next.</li>
-  <li><b>The sequencer and devices.</b> <code>SQPUL</code> moves the sequencer one step on each fire (see below); <code>GRPUL</code> starts grains and <code>TMPUL</code> steps the Turing machine, described in <a href="#devices">Devices</a>.</li>
+  <li>Run the blocks selected in PBLK0–3.</li>
+  <li>Advance the sequencer (SQPUL) or Turing machine (TMPUL), or start grains (GRPUL).</li>
 </ul>
 
-<p>A pulser can do both at once: the same fire can run a block and step the sequencer. You can also fire a pulser from code with <code>TRIG</code>: <code>2 TRIG</code> fires pulser 2 at the next tick, which triggers its blocks and clocks whatever listens to it. <b>F</b> on the PULSERS tab does the same by hand.</p>
+<p>Press F to fire once, or use <code>2 TRIG</code> for P2 next tick. Ctrl+P pauses all four clocks (PULSERS OFF) and resumes with settings intact.</p>
 
-<p>The PULSERS tab has two more groups. <b>CLOCKS</b> has a row each for SEQ, TM and GRN, the things a pulser can clock, with a cell for each of P0 to P3; a filled cell means that pulser clocks it. <b>BLOCKS</b> has a row of sixteen cells for each pulser, one per block; a filled cell is a block the pulser triggers. A pulser's name and its cells flash as it fires. <b>Up</b> and <b>Down</b> move between rows and <b>Left</b> and <b>Right</b> along them; <b>Space</b> toggles the box or cell under the cursor, and <b>Tab</b> steps through every cell. On the rate bar, type digits and press <b>Enter</b> to set the rate in pulses a minute, or press <b>Enter</b> and use <b>Left</b> and <b>Right</b> to nudge it. If you stop the pulsers with <b>Ctrl+P</b>, a PULSERS OFF mark shows in the status line until you start them again.</p>
+<ul>
+  <li>Use arrows or Tab to select cells and Space to toggle. CLOCKS assigns P0–P3 to SEQ, TM and GRN. BLOCKS assigns 16 blocks per pulser. Active cells flash on each pulse.</li>
+  <li>Type a rate and press Enter, or press Enter and adjust with Left/Right.</li>
+</ul>
 
 <h3 id="triggers">Triggers</h3>
 
-<p>Every block has a <b>trigger</b>: if anything triggers the block during a tick, it runs once at the next tick. It runs only once even if several things trigger it together. The things that can trigger blocks are called <b>trigger sources</b>, and each holds the set of blocks it triggers:</p>
+<p>A source triggers its selected blocks for the next tick. Each runs once even if several sources fire together.</p>
 
 <table class="regs">
-<tr><th>Source</th><th>Register</th><th>Triggers its blocks when</th></tr>
+<thead>
+<tr><th scope="col">Source</th><th scope="col">Register</th><th scope="col">Fires when</th></tr>
+</thead>
 <tr><td>P0 to P3</td><td><code>PBLK0</code> to <code>PBLK3</code></td><td>the pulser fires</td></tr>
 <tr><td>CA</td><td><code>CABLK</code></td><td>a cell is born at the automaton's tap</td></tr>
 <tr><td>LZ</td><td><code>LZBLK</code></td><td>the Lorenz attractor's X crosses zero</td></tr>
@@ -41,15 +50,19 @@
 <tr><td>PAD0 to PAD3</td><td><code>PADBLK0</code> to <code>PADBLK3</code></td><td>a pad is pressed (see below)</td></tr>
 </table>
 
-<p>A set is one number whose binary digits say which blocks are in it: bit 0 is block 0, bit 1 is block 1, and so on up to bit 15, block 15. So <code>1</code> is block 0, <code>2</code> is block 1, <code>6</code> is blocks 1 and 2, and <code>0</code> is no block at all. <code>2 PBLK0 !</code> makes pulser 0 trigger block 1. Block 15 is the top bit, which makes the number negative, so you rarely type it; the pop-up below is easier. CTRL and the DEVICES pages show a set as a little picture of sixteen cells in two rows of eight: blocks 0 to 7 along the top, 8 to 15 along the bottom. A block in the set is a filled cell, one not in it an empty one. With CTRL set to raw a set is its plain number, and the editor's status line shows it as four hexadecimal digits, such as <code>0x0012</code>: each digit covers four blocks, the last digit blocks 0 to 3 and the first blocks 12 to 15, so <code>0x0012</code> is blocks 1 and 4.</p>
+<details><summary>Block masks in code</summary><p>Bits 0–15 select blocks. Zero selects none, 6 selects blocks 1 and 2, and <code>2 PBLK0 !</code> assigns block 1 to P0. Bit 15 makes the mask negative.</p><p>CTRL and DEVICES show two rows of eight cells, 0–7 above 8–15. Switch CTRL to raw for the decimal value. For example 18 selects blocks 1 and 4.</p></details>
 
-<p>You seldom need the numbers, because every set can be ticked in a <b>trigger pop-up</b>. There are two kinds. On a source (<b>Enter</b> on a BLOCKS line of the DEVICES tab, or <b>Enter</b> on a set's row on CTRL, where Left and Right leave a set alone) the pop-up shows sixteen boxes, B0 to BF, one for each block the source can trigger; blocks are named in hexadecimal, so BA to BF are blocks 10 to 15. In the editor, <b>Ctrl+B</b> turns it round: the pop-up shows every source, and you tick the ones that trigger the block you are editing. Either way, the arrow keys move, <b>Space</b> or <b>Enter</b> ticks and unticks, and <b>Esc</b> closes. A ticked box is lit, and it flashes when the block runs.</p>
+<ul>
+  <li>From CTRL or DEVICES press Enter on a block set to pick blocks B0–BF (BA–BF are 10–15).</li>
+  <li>From EDITOR press Ctrl+B to pick sources for the current block.</li>
+  <li>Use arrows to move, Space or Enter to toggle, Esc to finish. Selected boxes flash on runs.</li>
+</ul>
 
-<p>The <b>pads</b> are four buttons for triggering blocks by hand: <b>K</b>, <b>L</b>, <b>;</b> and <b>'</b> on the KEYS tab, <b>A</b>, <b>B</b>, <b>X</b> and <b>Y</b> on the STICKS screen, and four buttons on the tablet. At first pad 0 triggers block 0, pad 1 block 1, and so on. Shift with a pad's key (on the desktop) opens its pop-up to choose other blocks; the sets are saved with the patch. The desktop's PLAY tab goes further, with a key for every block (see <a href="#play-page">the PLAY tab</a>).</p>
+<p>Pads 0–3 start assigned to blocks 0–3. Change and save them with your patch. See <a href="#keys-page">KEYS</a>, <a href="#stick-page">STICKS</a> or <a href="#deck">tablet PLAY</a>. Desktop <a href="#play-page">PLAY</a> has a key per block.</p>
 
 <div class="handheld">On the handheld, the STICKS screen's Menu has "Pad A blocks..." and the like to choose each pad's blocks. See <a href="#stick-page">the STICKS screen</a>.</div>
 
-<p>To trigger one block from code, write its number to <code>RUN</code>: <code>4 RUN !</code> runs block 4 at the next tick. A block that writes its own number to <code>RUN</code> runs again every tick, until you remove that line. This one, in block 4, sends how loud FEZ is to another program 200 times a second. Run it once to start it.</p>
+<p><code>4 RUN !</code> schedules block 4 next tick. Place it in block 4 itself to repeat every tick until removed. Run this once to send loudness 200 times per second.</p>
 
 <pre class="fez">AMP @ OSC0 !   4 RUN !</pre>
 
@@ -59,7 +72,7 @@
 
 <h3 id="sequencer">The sequencer</h3>
 
-<p>The step sequencer holds eight pitches, <code>SQ0</code> to <code>SQ7</code>, and plays them in a loop. Each time it is <b>clocked</b> it moves to the next step. <code>SQDRV</code> says what it does there: 1 writes the step's pitch to <code>PITCH</code>, 2 fires the gate, and 3, the usual choice, does both.</p>
+<p>Each clock pulse advances through SQ0–SQ7. SQDRV sends pitch (1), gate (2) or both (3, default).</p>
 
 <ul>
   <li><code>SQLEN</code> (1 to 8) is how many steps are in the loop.</li>
@@ -75,36 +88,43 @@
 
 <p>With pulser 0 turned on and set to 120, that plays two notes a second, round and round. Pitches are in the units of <a href="#pitch">Pitch</a>, so you can add a semitone offset to a step with <code>ST</code>. Since steps are just registers, a block can rewrite them while the sequence plays.</p>
 
-<p>The SEQ tab has two groups. <b>STEPS</b> has a row per step: its number (a <b>&gt;</b> marks the step played last), a box that says whether the step plays, a bar for its note, and the note's name. <b>Space</b> switches the step, <b>Left</b> and <b>Right</b> move the note in small steps (with <b>Shift</b>, to the next whole note), and typing a note name such as <code>c#3</code> or <code>bb2</code> sets it exactly. <b>SEQUENCER</b> has a LENGTH bar (<b>+</b> and <b>-</b> change it); a SENDS selector, PITCH and GATE, which are the two halves of <code>SQDRV</code> (<b>P</b> and <b>T</b> toggle them; with neither on the sequencer only updates <code>SQOUT</code>); and a CLOCK row that names which pulser clocks it, read-only (set it on the PULSERS tab), and a RESTART button (<b>R</b>) that sends it back to step 1. <b>Enter</b> clocks it once by hand. F1 lists these keys.</p>
+<ul>
+  <li>In SEQ, &gt; marks the last step. Space toggles the selected step. Left/Right adjusts pitch, Shift steps whole notes. Type a name like c#3 or bb2 for exact pitch.</li>
+  <li>Use +/− for length. P and T toggle pitch and gate. With both off, only SQOUT changes.</li>
+  <li>Choose clocks in PULSERS. Press Enter to step once or R to restart at step 1.</li>
+</ul>
 
 <figure class="shot pad"><img src="shots/pad-seq.png" alt="The sequencer on the handheld"><figcaption>The sequencer on the handheld: eight steps, each with a pitch and an ON or off switch (step 4 is off, so it is a rest). The picked step is inverted, and a &gt; marks the step played last. The sequencer group below has the length, what it sends and a restart button.</figcaption></figure>
 
 <h3 id="slew">Slew</h3>
 
-<p>Four registers, <code>CV0</code> to <code>CV3</code>, are for blocks to write into. They hold -32768 to 32767, can be matrix sources, and do nothing until a route sends them somewhere. A jump in value can be heard as a click or a lurch, so each has a <b>slew</b>: a smoother that makes the change glide. <code>SLT0</code> to <code>SLT3</code> set the glide time (1 ms to 5 s; 0 turns the slew off), and the smoothed value appears in <code>SLO0</code> to <code>SLO3</code>, another matrix source.</p>
+<p>Write signed values to CV0–CV3. Route them directly for jumps or route SLO0–SLO3 for smooth changes. SLT0–SLT3 set glide time (1 ms–5 s, 0 disables).</p>
 
-<p>The glide is exponential: each step it covers a fixed share of the remaining distance, so it starts fast and finishes slowly, as a real analogue circuit does. Use it to make a filter swoop to a new value instead of jumping.</p>
+<p>Each tick covers a fixed fraction of the distance left. A filter sweep starts fast and slows as it approaches its target.</p>
 
 <pre class="fez">26000 SLT0 !          \ a glide time of nearly a second
 16000 RND CV0 !       \ a random target; SLO0 follows</pre>
 
 <h3 id="matrix">The modulation matrix</h3>
 
-<p>To <b>modulate</b> is to move a setting automatically. The matrix does this. A <b>route</b> joins a <b>source</b>, something that changes over time, to a <b>destination</b>, a register, with a <b>weight</b> that says how much. Each tick, FEZ computes for every register an <b>effective value</b>:</p>
+<p>Each of 16 routes moves a destination by a weighted share of a source. FEZ recalculates the result every tick.</p>
 
 <p class="note-box">effective value = the register's own value + (weight &divide; 32768) &times; the source, then limited to 0 to 32767.</p>
 
-<p>The sound reads the effective value. The register itself is not changed: the CTRL tab shows it, <code>CUTOFF @</code> reads it, and only the sound uses the effective value. A weight of 32767 passes the whole source, 16384 passes half, and a negative weight turns the source upside down. On the MATRIX tab a weight is shown in the units of its destination (below). You can have 16 routes. They are set in the MATRIX tab, or from code with <code>ROUTE</code>:</p>
+<p>The sound uses the result. <code>CUTOFF @</code> reads the stored setting. Use 32767 for full depth, 16384 for half or a negative weight to invert.</p>
 
 <pre class="fez">LFO CUTOFF 4000 ROUTE       \ the LFO moves the cutoff up and down
 ENV FMAMT 8000 ROUTE        \ each note starts bright
 ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
-<p>The word takes the source, the destination and the weight, in that order. Routing the same pair again just changes the weight. Any register that shapes the sound can be a destination, except <code>GATE</code>. That covers the voice, the mixer, the mod voice, the delay and spring, each buffer voice's position, speed and level, and three speeds: the LFO's (<code>LFORATE</code>), the Lorenz attractor's (<code>LZRATE</code>) and the pulsers' (<code>PRATE0</code> to <code>PRATE3</code>). The pulser rates are pulses per minute, 10 to 600, so for them the weight is a share of that range: a weight of 32767 on a source at full adds the whole 590. A full matrix, or an unknown source or destination, is a fault.</p>
+<p><code>ROUTE</code> takes source, destination and weight. Repeat a pair to change its weight. Unknown endpoints or a full matrix cause a fault.</p>
 
-<p>The MATRIX tab has a ROUTES group with one row per route: <code>SOURCE &gt; DESTINATION</code>, a bar that runs from -100% to +100% either side of its middle, and the weight as a number. A small tick on the bar shows how much the source adds right now, so you can watch a route work. Press <b>Enter</b> on a source or destination to open a pick list, grouped under headings with the highlighted entry explained on the status line; <b>Backspace</b> deletes the route, and the <b>+ ADD</b> button makes a new one.</p>
+<ol>
+  <li>Choose + ADD in MATRIX. Press Enter on source and destination to browse grouped lists with status help. Backspace removes a route.</li>
+  <li>Type a weight and press Enter. For PITCH or MDPITCH use semitones (0.25st for gentle vibrato, 12 for an octave). Elsewhere use percent (40 for 40%). The tick shows the live contribution.</li>
+</ol>
 
-<p>The weight is shown in the destination's own units, because a share of 32768 means little to the ear. For <code>PITCH</code> and <code>MDPITCH</code> it is the depth in semitones when the source is at full strength: <code>+0.25st</code> is a gentle vibrato from an LFO, <code>+12st</code> a whole octave. For everything else it is a percentage of the destination's range, with one decimal below 10 percent (<code>0.4%</code>). Type a weight and press <b>Enter</b>: <code>0.25</code> or <code>0.25st</code> for a pitch, <code>40</code> for 40 percent. <b>Left</b> and <b>Right</b> step the weight by an eighth of itself (at least a tiny amount), so small weights get small steps and large ones large steps, and they go on through zero to the other sign; <b>Shift</b> steps eight times as far. The bar is drawn on a cube curve, so its middle holds the small weights; a finger or a drag along the bar uses the same curve, which makes gentle vibrato easy to land on. The stored weight and the patch file do not change: for pitch, 100 percent is 128 semitones.</p>
+<details><summary>Weight precision and destinations</summary><p>Left/Right steps by an eighth of the weight with a minimum step through zero. Shift multiplies the step by eight. Drag near the middle of the cubic bar for fine adjustment. Percentages below 10 show one decimal. Stored pitch depth spans 128 semitones at 100%.</p><p>Route to voice controls except GATE, mixer, mod voice, delay, reverb, buffer voice positions, speeds and levels, LFORATE, LZRATE or PRATE0–3. Full pulser depth spans 590 pulses/min (10–600).</p></details>
 
 <figure class="shot pad"><img src="shots/pad-matrix.png" alt="The matrix on the handheld, one route to a row"><figcaption>The matrix on the handheld, one route to a row: a source, a destination and a weight. These are the routes of Tide Pools.</figcaption></figure>
 
@@ -113,10 +133,12 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
 <h4>The sources</h4>
 
-<p>Most sources are named by the register that holds them. Three have a different name in code, shown in the last column. A block can also read a source's register directly: <code>LFO @</code> gives where the LFO is now, and <code>ENV @</code> the envelope.</p>
+<p>Read sources directly with <code>LFO @</code> or <code>ENV @</code>. Use the name in the ROUTE column when writing a route in code.</p>
 
-<table class="regs">
-<tr><th>Source</th><th>What it is</th><th>Range</th><th>Name in <code>ROUTE</code></th></tr>
+<table class="regs wide">
+<thead>
+<tr><th scope="col">Source</th><th scope="col">Signal</th><th scope="col">Range</th><th scope="col">ROUTE</th></tr>
+</thead>
 <tr><td>LFO</td><td>a slow wave, 0.01 Hz to 20 Hz (<code>LFORATE</code>): a sine, or a triangle, square or saw (<code>LFOWAVE</code>, in four bands like <code>MDWAVE</code>)</td><td>-32767 to 32767</td><td><code>LFO</code></td></tr>
 <tr><td>ENV</td><td>the envelope: rises when the gate fires, falls over REL</td><td>0 to 32767</td><td><code>ENV</code></td></tr>
 <tr><td>NOISE</td><td>white noise, a new random value every tick</td><td>-32768 to 32767</td><td><code>NOISE</code></td></tr>
@@ -154,4 +176,4 @@ LFO FOLD 8000 ROUTE        \ the LFO adds and takes away grit</pre>
 
 <pre class="fez">20000 RND CV0 !      \ a new target for the filter</pre>
 
-<p>Switch pulsers 0 and 1 on, on the PULSERS tab. You should hear a five-note C minor arpeggio, four notes a second, round and round. Every four seconds it starts to grow brighter or darker, gliding to its new brightness over two or three seconds instead of jumping. Under that, the wavefolder slowly makes the sound rougher, then smoother again.</p>
+<p>Enable P0 and P1. Listen for five notes of C minor at four notes per second. Every four seconds the filter glides to a new brightness over two or three seconds. The wavefolder slowly roughens and softens the tone.</p>

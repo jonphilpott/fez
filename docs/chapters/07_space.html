@@ -1,10 +1,13 @@
-<p>This chapter is about the end of the signal path: the effects that add echoes and reverb, and the buffer that records the sound. FEZ is built for slow music in the manner of Fripp and Eno, where a few notes are played into a tape loop and come round again, quieter and darker, for minutes. The effects and the buffer are built for that.</p>
+<p>Let a few notes echo for minutes, or record them and replay fragments at different speeds. Start with <a href="#loop-patch">Deep Loop</a>.</p>
 
-<p>The order matters. The voice, the mod voice and whatever the buffer plays back all go into the <b>tape delay</b>. Its output goes into the <b>spring reverb</b>, then a <b>compressor</b>, then the master <code>LEVEL</code>. The figure in <a href="#overview">the overview</a> shows it.</p>
+<p>The <a href="#sound-path">signal path</a> runs from voices and buffer through delay, reverb and compression to LEVEL.</p>
 
-<p>The registers in this chapter come in these families.</p>
-<table class="regs fam">
-<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
+<details>
+<summary>Register families</summary>
+<table class="regs fam wide">
+<thead>
+<tr><th scope="col">Family</th><th scope="col">Registers</th><th scope="col">Purpose</th></tr>
+</thead>
 <tr><td>DLY</td><td><code>DLYTIME</code>, <code>DLYFB</code>, <code>DLYMIX</code>, <code>DLYIN</code>, <code>DLYLP</code>, <code>DLYWOB</code>, <code>DLYNZ</code>, <code>DLYFRZ</code></td><td>the tape delay</td></tr>
 <tr><td>SPR</td><td><code>SPRMIX</code>, <code>SPRDEC</code>, <code>SPRWID</code>, <code>SPRTONE</code>, <code>SPRTYPE</code></td><td>the spring reverb, and Fezverb</td></tr>
 <tr><td>BW and BUF</td><td><code>BUFMS</code>, <code>BIN</code>, <code>BWMODE</code>, <code>BWSRC</code>, <code>BWFB</code>, <code>BWKP</code>, <code>BWLEN</code>, <code>BWTRIG</code>, <code>BWPOS</code>, <code>BWSTAT</code></td><td>the buffer's length and its write head: what it records and how</td></tr>
@@ -12,25 +15,26 @@
 <tr><td>G, for all voices</td><td><code>GTRIG</code>, <code>GSTOP</code>, <code>GWIN</code>, <code>GRPUL</code></td><td>starting and stopping grains, and their fade</td></tr>
 <tr><td>MIXB</td><td><code>MIXBF</code>, <code>MIXBP</code></td><td>where the buffer's playback goes</td></tr>
 </table>
+</details>
 
-<p>The <b>FX</b> tab shows all of this on three pages, which <b>[</b> and <b>]</b> (or Tab) turn: <b>DELAY</b>, <b>SPRING</b> and <b>LEVEL</b>. Each setting is a bar you move with Left and Right (Shift for big steps) or type a number into. The selected setting's help shows on the status line at the bottom of the screen. The pages are described under the effect they control, below.</p>
+<p>Use brackets or Tab to switch FX pages. Adjust with Left/Right, add Shift for larger steps or type a value.</p>
 
 <h3 id="delay">The tape delay</h3>
 
-<p>A delay repeats a sound after a time. A <b>tape delay</b> does it with a loop of tape: each time round, the sound is copied back, a little duller and a little less steady. FEZ's delay copies these imperfections on purpose.</p>
+<p>Raise DLYMIX to hear echoes. Each pass around the tape can lose treble and drift in pitch.</p>
 
 <ul>
-  <li><code>DLYTIME</code>: the length of the loop, from 0 to 12 seconds. The scale is linear, 0.37 ms per step, so 19930 is 7.3 seconds. The default, 814, is 0.3 seconds.</li>
-  <li><code>DLYFB</code>: <b>feedback</b>, how much of the loop is fed back into itself. 0 gives one echo, and values near the top give echoes that go on for minutes. There is no cap: at the maximum a sound should neither die nor grow. Inside the loop, loud sounds are gently squashed so that it cannot run away.</li>
-  <li><code>DLYMIX</code>: the balance of dry and wet. At 0, where a blank patch starts, you hear only the dry sound. As you raise it the dry fades as the echoes rise, and at full you hear only the loop.</li>
-  <li><code>DLYIN</code>: how much of the new sound is written onto the loop. Full is the default. Lower values let new notes lie gently over the old ones instead of drowning them, and 0 closes the loop so that nothing new goes in. The scale is squared, so there is plenty of room at the quiet end.</li>
+  <li><code>DLYTIME</code> sets 0–12 seconds at about 0.37 ms per step. The default 814 gives 0.3 seconds. Try 19930 for 7.3 seconds.</li>
+  <li><code>DLYFB</code> ranges from one echo at zero to sustained repeats at maximum. Gentle compression limits peaks.</li>
+  <li><code>DLYMIX</code> blends from dry (default) to echoes alone.</li>
+  <li><code>DLYIN</code> controls new input. Start at full, lower for quiet layers or set zero to stop adding. A squared curve allows fine quiet adjustments.</li>
   <li><code>DLYLP</code>: a lowpass filter in the loop, 300 Hz to 12 kHz. Each trip round takes off more treble, so old sound fades to a murmur.</li>
   <li><code>DLYWOB</code>: wow and flutter, the slow and fast wavering of a tape's speed. It bends the pitch of the echoes a little.</li>
   <li><code>DLYNZ</code>: tape hiss, written into the loop. It adds a little more each trip.</li>
-  <li><code>DLYFRZ</code>: <b>freeze</b>. At or above 16384 the loop stops listening and holds an exact copy of itself: no new sound, no hiss, no filtering. A frozen loop does not fade. You can play over it, and let go to return to normal.</li>
+  <li><code>DLYFRZ</code> at 16384 or higher repeats an exact copy indefinitely without input, hiss or filtering. Play over it.</li>
 </ul>
 
-<p>On the FX tab's DELAY page the picture at the top is the tape loop itself, a ring of 12 seconds of sound drawn left to right. The thin line is the read head, the thick one the write head, and the shaded band between them is the echo on its way round. Below it are TIME, FEEDBACK, DAMPING, WOBBLE, NOISE, MIX and INPUT as bars, and FREEZE as a two-way switch.</p>
+<p>On FX → DELAY the thin line reads, the thick line writes and the shaded band shows the echo travelling around the 12-second tape.</p>
 
 <figure class="shot pad"><img src="shots/pad-fx.png" alt="The FX tab on the handheld, on its DELAY page with Deep Loop playing"><figcaption>The FX tab's DELAY page on the handheld: the tape loop above, the delay's settings below.</figcaption></figure>
 
@@ -44,70 +48,73 @@
 
 <h3 id="spring">The spring reverb</h3>
 
-<p>A reverb makes a sound seem to be playing in a room. A <b>spring</b> reverb was originally a coiled spring in a guitar amplifier, and has a bright, springy, slightly metallic ring. FEZ's is made of two short loops, one for each ear, tuned apart so that the left and right sounds differ.</p>
+<p>Raise SPRMIX for a metallic ring like a guitar amp’s spring. Two short loops tuned slightly apart create stereo width.</p>
 
 <ul>
   <li><code>SPRMIX</code>: how much of the reverb you hear. A blank patch starts at 0, dry.</li>
   <li><code>SPRDEC</code>: how long it takes to die away.</li>
-  <li><code>SPRWID</code>: the stereo width. At 0 both ears hear the same, and at full they differ as much as they can, which makes the room seem wide.</li>
-  <li><code>SPRTONE</code>: how metallic it is. At 0 each loop repeats one clean copy of the sound every few hundredths of a second, which rings like a tin can: the classic, boingy spring. Raising it smears each repeat into a spread of smaller ones, softens the pitches the spring rings at, and lets the loops drift a little so those pitches never settle. At full it is a soft wash. A blank patch starts halfway; patches saved before <code>SPRTONE</code> existed load at 0, so they keep their old sound.</li>
-  <li><code>SPRTYPE</code>: which reverb it is, the spring or <b>Fezverb</b> (below). It is a switch: below half is the spring, half and above is Fezverb. A blank patch, and any patch older than this register, uses the spring.</li>
+  <li><code>SPRWID</code> widens the image from mono to full stereo.</li>
+  <li><code>SPRTONE</code> softens metallic repeats into a drifting wash. New patches start halfway. Patches predating this control start at zero.</li>
+  <li><code>SPRTYPE</code> chooses spring below halfway (default and older patches) or Fezverb from halfway up.</li>
 </ul>
 
-<p><b>Fezverb</b> sounds like a room rather than a spring. It began as a reverb patch in Pure Data. The sound first waits 120 milliseconds (the <b>pre-delay</b>, the gap before a big room answers), then passes through four <b>combs</b> side by side. A comb is a delay that feeds its own output back in, so a sound repeats every few tens of milliseconds, a little quieter and duller each time; four of them at nearby lengths blur into one dense tail. Each comb's length drifts slowly, so the tail never rings on fixed pitches. A little of the tail also returns to the start, which thickens it. Each ear has its own four combs, a little longer on the right, so the two sides differ as the spring's two loops do. The same knobs work it, with two that mean something different:</p>
+<details><summary>How Fezverb creates a room</summary><p>Adapted from Pure Data, Fezverb waits 120 ms before feeding four parallel feedback delays (combs) per ear. Slight drift and longer delays on the right blur darkening repeats. Feeding some tail back to the start thickens it.</p></details>
+<p>Two controls change meaning in Fezverb.</p>
 
 <ul>
   <li><code>SPRDEC</code>: how much each comb feeds back, so again how long the tail lasts.</li>
   <li><code>SPRTONE</code>: the size of the room: the combs' length, from 30 to 110 milliseconds. Small is a boxy, close room; large is a hall.</li>
 </ul>
 
-<p>The FX tab's SPRING page has a TYPE switch (SPRING or FEZVERB) and the bars MIX, DECAY, TONE and WIDTH; its heading names the reverb that is running. Space flips the switch.</p>
+<p>Press Space on FX → SPRING to switch types. The heading shows the active reverb.</p>
 
-<p>Only one of the two runs at a time, and Fezverb takes a little less processing than the spring. Switching from one to the other cuts off the tail of the one you leave.</p>
+<p>Switching cuts off the previous tail. Only one runs at once. Fezverb uses slightly less CPU.</p>
 
 <h3 id="compressor">The compressor</h3>
 
-<p>Echoes on top of echoes can get very loud. A <b>compressor</b> turns down the loud parts, so the quiet parts can stay clear. FEZ's has no controls: it works above -10 dB, reduces the excess to an eighth, and reacts in 3 milliseconds. Its job is to keep a thick patch from overloading the output, not to change the sound. If the CLIP light still comes on, lower <code>LEVEL</code>.</p>
+<p>The compressor reacts in 3 ms and reduces the portion above −10 dB to one eighth. It has no controls. Lower LEVEL if CLIP lights.</p>
 
 <h3 id="buffer">The buffer</h3>
 
-<p>The delay is a loop of fixed length. The <b>buffer</b> is a store of recent sound that you can reach into at any point. It is a ring of up to 30 seconds: <code>BUFMS</code> sets the length, from 50 to 30000 ms, 2 seconds by default. A <b>write head</b> records into the ring, and when it reaches the end it wraps round and overwrites the oldest sound. Eight <b>read voices</b> play from the ring.</p>
+<p>Record a loop and play it from eight positions at once. BUFMS sets length (50–30000 ms, default 2 seconds). The write head wraps to the beginning and overwrites old sound.</p>
 
 <h4>Recording</h4>
 
 <ul>
   <li><code>BWMODE</code>: 0 means the head is frozen (it holds what it has), 1 means it records all the time, and 2 means a one-shot. The default is 1.</li>
-  <li><code>BWSRC</code>: what the head hears. 0, the default, is the voice after the gate, exactly as you hear it. 1 is the raw complex oscillator: after the wavefolder but before <code>MIXCX</code> and the gate, so a steady tone with no envelope. 2 is the mod voice after its ladder filter, before its level <code>MDLVL</code>. 3 is the mixer's sum (the complex oscillator, mod oscillator and noise at their <code>MIXCX</code>, <code>MIXMD</code> and <code>MIXNZ</code> levels), before the gate. Sources 1 and 2 are taken before the levels you hear, so <code>MIXCX</code> 0 or <code>MDLVL</code> 0 silences that sound in your ears but not on the tape; with <code>MIXBF</code> up you hear only the buffer's playback. To record a sound shaped by the gate, use 0.</li>
+  <li><b>BWSRC</b> selects the gated voice (0, default), folded oscillator before MIXCX (1), filtered mod voice before MDLVL (2) or mixer before the gate (3). With 1 or 2, mute the direct level and raise MIXBF to hear playback alone.</li>
   <li><code>BIN</code>: the record level.</li>
-  <li><code>BWFB</code>: feedback from the read voices back into the head, so that sounds keep going round. It is soft clipped, so 100 percent is safe.</li>
-  <li><code>BWKP</code>: keep, how much of the old tape under the head survives a write. It is added to the new sound, whose level <code>BIN</code> sets. 0, the default, overwrites the tape as always. At full, the old sound stays whole and the new one is laid over it (sound on sound); with <code>BIN</code> at 0 as well, the tape does not change (apart from the squeeze on loud parts, below). Halfway, the old sound halves on each pass and fades away, as a looper's does. Loud parts above about 80 percent are squeezed a little on each pass, so a full loop never grows past full scale. Unlike <code>BWFB</code>, which feeds back what the read voices play, wherever they are, keep looks only at the spot being written.</li>
-  <li>A <b>one-shot</b> records once from wherever the head is, for the length <code>BWLEN</code> (a proportion of the buffer, full by default), writing over what was there; anything past that length is kept, so takes can be layered. Write any non-zero number to <code>BWTRIG</code> to start one.</li>
+  <li><b>BWFB</b> feeds the read voices back into the recording with soft clipping.</li>
+  <li><b>BWKP</b> retains old sound at the write position. Zero overwrites, halfway halves it each pass, full layers new sound on top. Full with BIN at zero preserves the tape except for gentle compression above about 80%.</li>
+  <li>Write a non-zero BWTRIG for one take from the current position. BWLEN sets the fraction overwritten (default full). The rest stays intact.</li>
 </ul>
 
-<p>The BUFFER tab has two pages, TAPE and VOICES (<b>[</b> and <b>]</b> turn them). The TAPE page draws the tape, and under it the WRITE HEAD group: MODE (HOLD, RUN or ONCE) and SOURCE (GATE, OSC, MOD or MIX) are rows of buttons, and the other registers are bars. Typed numbers are in the units the bar shows, in digits and a point (letters are the keys below). On the BUFFER tab, <b>R</b> records a one-shot, <b>F</b> freezes the head, <b>S</b> stops the voices, <b>C</b> clears the buffer and <b>Space</b> triggers the voices. The buffer audio is not saved with a patch, and loading a patch empties it.</p>
+<p>Use brackets on BUFFER for TAPE or VOICES. On TAPE choose HOLD, RUN or ONCE and source GATE, OSC, MOD or MIX. Enter digits and a decimal point in the displayed units.</p>
+<p>R records once, F freezes the head, S stops playback, C clears and Space triggers voices. <b>Loading a patch clears recorded audio.</b></p>
 
 <figure class="shot pad"><img src="shots/pad-buffer.png" alt="The buffer on the handheld, with Deep Loop playing"><figcaption>The tape page of the buffer on the handheld, with Deep Loop playing. The write head is the line at the left, and any read voices show as lines behind it. The write head's settings are below.</figcaption></figure>
 <figure class="shot pad"><img src="shots/pad-buffer-voices.png" alt="The buffer's VOICES page on the handheld, with Deep Loop playing: four voices sounding, each with a full bar"><figcaption>The VOICES page of the same tab, a row for each of the eight voices. Each bar is the whole tape, and a tick on it is where the voice reads now. To the right of the bar are the voice's start offset, rate, length and level, and four check boxes for the flags REL, REV, TRK and LOOP; a ticked box is on. The picked voice's help is on the status line.</figcaption></figure>
 
 <h4>Read voices</h4>
 
-<p>Each of the eight voices has five registers, numbered 0 to 7: <code>GPOS</code> (position), <code>GRATE</code> (rate), <code>GLEN</code> (length), <code>GLVL</code> (level) and <code>GFLG</code> (flags). A voice with no level is silent. Its length decides which of two ways it works.</p>
+<p>Number voices 0–7. Raise GLVL for volume and set GPOS (0–32767) for position. GLEN chooses playback mode.</p>
 
-<p><b>A continuous voice</b> (<code>GLEN</code> of 0) plays all the time. Its position is a proportion of the buffer, 0 to 32767. If the flag <code>REL</code> is set, it is a <b>tap</b> that sits that far <em>behind</em> the write head, which makes it a delay: <code>9830 GPOS0 !</code> with <code>REL</code> reads sound from nine seconds ago in a 30-second buffer. Without it, the voice is a free-running loop that starts at that position and plays round the ring at the speed <code>GRATE</code> sets.</p>
+<p><b>Continuous (GLEN 0).</b> Loop from GPOS at speed GRATE. With REL, position measures distance behind the write head. In a 30-second buffer <code>9830 GPOS0 !</code> gives a nine-second delay.</p>
 
-<p><b>A grain</b> (<code>GLEN</code> above 0) plays a short snippet, that many milliseconds long, then stops. <code>GTRIG</code> is a mask of the voices to start, and the pulsers named in <code>GRPUL</code> start the next grain each time they fire, going round the voices in turn. A grain has a <b>window</b>, a fade in and out so there is no click: <code>GWIN</code> goes from a rectangle (with very short edges) to a smooth Hann curve. Many grains close together make a cloud of sound, which is how the Grain Cloud patch works.</p>
+<p><b>Grain (GLEN above 0).</b> Play a snippet for GLEN milliseconds. GTRIG selects voices by bit mask. GRPUL assigns pulsers to start grains in rotation. GWIN smooths edges from near-rectangular to a Hann window. Hear overlapping grains in Grain Cloud.</p>
 
-<p><code>GRATE</code> is written as a pitch: C4 (15360) plays at the original speed, and each octave (3072) up doubles the speed and raises the pitch of the sound, within four octaves either way. The flags are added together: 1 <code>REL</code> (position is behind the head), 2 <code>REV</code> (play backwards), 4 <code>TRK</code> (follow the pitch of the voice, so the buffer can be played like an instrument) and 8 <code>LOOP</code> (a grain repeats until stopped, and <code>GSTOP</code> stops it).</p>
+<p>Set GRATE to C4 (15360) for original speed. Each octave (3072) doubles speed and raises pitch, up to four octaves either way. Add GFLG values to combine flags.</p>
+<table class="keys"><tr><th>1 REL</th><td>Measure behind the head</td></tr><tr><th>2 REV</th><td>Play backwards</td></tr><tr><th>4 TRK</th><td>Follow the main pitch</td></tr><tr><th>8 LOOP</th><td>Repeat until GSTOP</td></tr></table>
 
-<p>The matrix can move every voice's position, speed and level (<code>GPOS0</code> to <code>GPOS7</code>, <code>GRATE0</code> to <code>GRATE7</code>, <code>GLVL0</code> to <code>GLVL7</code>), so each grain can drift on its own: an LFO on one, the Lorenz attractor on another. Length and flags cannot be modulated.</p>
+<p>Modulate GPOS, GRATE and GLVL independently for each voice. Length and flags stay fixed under modulation.</p>
 
 <h4>Getting the sound back</h4>
 
-<p>The voices' sum is the buffer's output. <code>MIXBF</code> sends it to the effects, never gated. <code>MIXBP</code> sends it into the lowpass gate instead, so it is shaped by the same envelope as the voice.</p>
+<p>Use MIXBF for direct playback through effects or MIXBP for the main envelope.</p>
 
 <h3 id="loop-patch">A tape-loop patch, step by step</h3>
 
-<p>Here is how Deep Loop works. The voice plays rarely, softly and slowly. The buffer records the voice, and four read voices play it back from 9, 14, 21 and 27 seconds ago, so old phrases come back into the delay at times that never line up.</p>
+<p>Deep Loop records sparse notes and sends them back to the delay after 9, 14, 21 and 27 seconds.</p>
 
 <pre class="fez">\ the buffer records the voice, 30 seconds of it
 30000 BUFMS !
@@ -123,7 +130,7 @@
 \ the tape loop itself
 19930 DLYTIME !  29000 DLYFB !  18000 DLYLP !  22000 DLYIN !</pre>
 
-<p>The voice has a long attack and release and a soft sine. Two pulsers a few seconds apart play it, each triggering a block that acts one time in three or four. Start from the example, and change one number at a time: <code>DLYIN</code> for how thickly the loop layers, <code>DLYFB</code> for how long it lasts, <code>DLYLP</code> for how dark it gets.</p>
+<p>Two slow pulsers sound a soft sine every third or fourth beat on average. Change one setting at a time. DLYIN sets layer density, DLYFB sets persistence and DLYLP sets darkness.</p>
 
 <h3 id="space-try">Try it: sparse notes in a long echo</h3>
 
@@ -144,8 +151,8 @@
 <p>Then type block 1 and apply it with <b>Ctrl+Enter</b>:</p>
 
 <pre class="fez">50 P 1 JZ                    \ half the time, play nothing
-8 RND 0x12 SCALE C4 + PITCH ! \ a note of C minor pentatonic
+8 RND 18 SCALE C4 + PITCH ! \ a note of C minor pentatonic
 1 GATE !
 1 L</pre>
 
-<p>Switch pulser 0 on. You should hear a note now and then, never more than one every second and a half, each echoed once a second for ten seconds or more. Every repeat is a little darker and wavers a little in pitch, and the room gives it a soft tail. Write <code>32767 DLYFRZ !</code> to freeze what is in the loop, and <code>0 DLYFRZ !</code> to let it go.</p>
+<p>Enable P0. Notes arrive at least 1.5 seconds apart. Listen for darker, wavering repeats every second for ten seconds or more. Freeze with <code>32767 DLYFRZ !</code> and release with <code>0 DLYFRZ !</code>.</p>

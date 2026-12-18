@@ -1,30 +1,22 @@
-<p>The language is small: 52 words, a stack and some registers. It is based on Forth, an old programming language that also works with a stack. You do not need to know Forth: everything is explained here, and the whole language fits on one page of the word reference at the end of the manual.</p>
-
-<p>This chapter uses three families of registers, all kept for blocks' own use.</p>
-<table class="regs fam">
-<tr><th>Family</th><th>Registers</th><th>What they are</th></tr>
-<tr><td>S</td><td><code>S0</code> to <code>S15</code></td><td>scratch registers that every block shares</td></tr>
-<tr><td>P</td><td><code>P0</code> to <code>P15</code></td><td>private scratch registers: each block has its own set</td></tr>
-<tr><td>CTR</td><td><code>CTR</code></td><td>how many times this block has run (read only)</td></tr>
-</table>
+<p>FEZ’s <a href="#words">52 words</a> follow the conventions of Forth, a simple, minimalist, stack-based language. Read each line from left to right.</p>
 
 <h3 id="stack">The stack</h3>
 
-<p>Think of a pile of cards. A number you write goes on top of the pile. A word that needs numbers takes them from the top, and puts its answer back on the pile. That pile is the <b>stack</b>, and it replaces the brackets and variables you may know from other languages.</p>
+<p>Think of the stack as a pile of cards. Put numbers on top. Each word takes what it needs from the top and puts its answer back.</p>
 
 <pre class="fez">2 3 +</pre>
 
-<p>Read left to right. <code>2</code> goes on the stack, then <code>3</code> goes on top of it, and <code>+</code> takes both and leaves 5. There are no brackets because the order does the work: to compute (2 + 3) minus 1, you write <code>2 3 + 1 -</code>.</p>
+<p>The word <code>+</code> takes 3 and 2 and leaves 5. For (2 + 3) − 1, write <code>2 3 + 1 -</code>.</p>
 
 <p>The stack holds 16 numbers. Taking from an empty stack, or putting a seventeenth on a full one, is a <b>fault</b> (see below).</p>
 
 <h4>Stack pictures</h4>
 
-<p>Every word in the reference has a <b>stack picture</b>: a drawing of what the word does to the stack, such as <span class="stack">( a b -- c )</span>. Everything left of the two dashes is what the word takes, and everything on the right is what it leaves. The top of the stack is on the right. So <code>-</code> is <span class="stack">( a b -- a-b )</span>: it takes b from the top, a from beneath it, and leaves a minus b. <code>10 3 -</code> leaves 7.</p>
+<p>A <b>stack picture</b> shows inputs before the dashes and outputs after. The rightmost value is on top. Subtraction takes <span class="stack">( a b -- a-b )</span>, so <code>10 3 -</code> leaves 7.</p>
 
-<p>This manual also shows what the stack holds at a given moment, drawn the same way but without brackets or dashes: after <code>10 3</code> the stack is <span class="stack">10 3</span>, with 3 on top. Code you type is shown in a box, like <code>10 3 -</code>; anything about the stack is shown in a dashed outline, like <span class="stack">10 3</span>.</p>
+<p>Dashed boxes show stack contents, like <span class="stack">10 3</span>. Solid boxes show code to type.</p>
 
-<p>Five words move numbers about without changing them. Each is shown with its stack picture and what it does to a stack that starts as <span class="stack">1 2 3</span>:</p>
+<p>Try these five operations starting with <span class="stack">1 2 3</span>.</p>
 
 <ul>
   <li><code>DUP</code> <span class="stack">( a -- a a )</span> copies the top. <code>1 2 3 DUP</code> leaves <span class="stack">1 2 3 3</span>.</li>
@@ -34,107 +26,94 @@
   <li><code>ROT</code> <span class="stack">( a b c -- b c a )</span> takes the third number out and puts it on top. <code>1 2 3 ROT</code> leaves <span class="stack">2 3 1</span>.</li>
 </ul>
 
-<p><code>OVER</code> is the one to practise: it reaches the number under the top without losing the top. <code>DUP</code> copies the number you just made, and <code>OVER</code> copies the one before it.</p>
-
-
 <h3 id="numbers">Numbers</h3>
 
-<p>A number can be written four ways, and each is one token:</p>
+<p>Whole numbers, fractions and note names each take one token.</p>
 
 <pre class="fez">12000       \ a whole number, 0 to 32767
-0x2A54      \ the same sort of number in hexadecimal (base 16)
 .5          \ a fraction of full scale: .5 is 16384, half of 32768
 A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
-<p>A fraction is a number between 0 and 1 written with a point. It is stored as that fraction of 32768, so <code>.25</code> is 8192 and <code>.99</code> is 32440. Fractions are the easiest way to set a register that runs from 0 to full, such as a filter cutoff. A note name is stored as a pitch; see <a href="#pitch">Pitch</a> for what that number means. A note name always includes its octave: <code>C4</code> is middle C.</p>
+<p>Multiply fractions by 32768 for their stored value. For example .25 gives 8192 and .99 gives 32440. Include the octave in a <a href="#pitch">note name</a>. C4 is middle C.</p>
 
-<div class="handheld">You enter numbers on the palette's number dial, which takes whole numbers and four common fractions. Note names have a list of their own. <a href="#palette">Writing code without a keyboard</a> explains both.</div>
-
+<div class="handheld">Use the <a href="#palette">palette</a> for numbers and notes.</div>
 
 <h3 id="tokens">Tokens and slots</h3>
 
-<p>A program is a row of <b>tokens</b> separated by spaces: a number, a note name, a register name or a word. Each token takes exactly one <b>slot</b>, which is one place in the block's memory. A block has 128 slots, and the editor shows how many you have used. Five tokens always take five slots.</p>
+<p>Separate tokens with spaces. Each number, note, register name or word takes one of the block’s 128 slots. The editor shows usage.</p>
 
-<p>Because of this, <b>a number you type cannot have a minus sign.</b> To write -5 you write <code>5 NEG</code>: the number, then the word that changes its sign. That is two tokens and two slots, and you can see both. If you type <code>-5</code> the editor says <code>no negative numbers: write 5 NEG</code> and refuses to run the block.</p>
+<p>For −5 use <code>5 NEG</code> (two slots). Typing <code>-5</code> causes a compile error.</p>
 
 <pre class="fez">5 NEG        \ -5
 .5 NEG       \ minus a half
 12 ST NEG    \ twelve semitones down: an octave below</pre>
 
-<p>The rule is strict so that <code>SKIP</code>, which jumps over the next slot, always jumps over exactly the next token you see.</p>
-
+<p><code>SKIP</code> skips exactly one token when its flag is zero.</p>
 
 <h3 id="saturation">Numbers stop at the ends</h3>
 
-<p>Every number in FEZ is a whole number from -32768 to 32767, the range that fits in 16 binary digits (the "16 bit" you will see in the source). Most programming languages let a number that runs past one end wrap round to the other: add 1 to 32767 and you get -32768. FEZ does not. A result that goes past either end <b>sticks</b> there. The usual word for this is <b>saturating</b>: the number is full and takes no more.</p>
+<p>Arithmetic <b>saturates</b> at the limits of a signed 16-bit number (−32768 to 32767). A filter pushed past maximum stays open.</p>
 
 <pre class="fez">30000 5000 +        \ 32767, not 35000
 30000 NEG 5000 -    \ -32768, not -35000
 32767 NEG 1 -       \ -32768
 32767 NEG 1 - NEG   \ 32767: -32768 has no positive twin</pre>
 
-<p>Sticking is the right behaviour for sound. A cutoff pushed past fully open should stay open. If it wrapped, it would jump to fully shut, and you would hear a crack.</p>
+<p>Order matters. <code>30000 5000 + 5000 -</code> leaves 27767 because the sum stops at 32767. Subtract first and you get 30000.</p>
 
-<div class="warn">The check happens at every step, not at the end, so the order of a sum matters. <code>30000 5000 + 5000 -</code> leaves 27767, because the first sum was cut to 32767 before 5000 was taken off. Take away first and add after, <code>30000 5000 - 5000 +</code>, and you get 30000. The word <code>*/</code>, which multiplies and then divides, keeps the full product between its two steps, so <code>20000 20000 20000 */</code> correctly leaves 20000.</div>
+<details><summary>Arithmetic limits and bit operations</summary>
+<p><code>+ - * / */ NEG ABS SHL</code> saturate. <code>AND OR XOR NOT SHR ROL ROR</code> work directly on bits. For example <code>1 NEG 4 SHR</code> fills with zeros and leaves 4095. Comparisons and MIN/MAX cannot overflow.</p>
 
-<p>The words that stop at the ends are <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>*/</code>, <code>NEG</code>, <code>ABS</code> and <code>SHL</code>. The bit words (<code>AND</code>, <code>OR</code>, <code>XOR</code>, <code>NOT</code>, <code>SHR</code>, <code>ROL</code> and <code>ROR</code>) work on the 16 binary digits as they are and never stick: <code>1 NEG 4 SHR</code> leaves 4095, because the digits move right and zeros come in at the top. Words that only compare or choose (<code>MIN</code>, <code>MAX</code>, <code>=</code>, <code>&lt;</code>, <code>&gt;</code>) cannot overflow.</p>
+<p>Registers enforce their own limits. Most accept 0–32767, so <code>5 NEG CUTOFF !</code> stores 0. CV and scratch registers accept signed values.</p>
 
-<p>Registers stop at their own ends too. Most hold 0 to 32767, so <code>5 NEG CUTOFF !</code> leaves the cutoff at 0 and <code>30000 5000 + CUTOFF !</code> leaves it at 32767. The registers meant for signed numbers (CV0 to CV3 and the scratch slots S0 to S15) hold -32768 to 32767.</p>
-
-<p>A number you type is limited as well. The largest is 32767, and a larger one is an error when you apply the block (<code>literal out of range</code>), not a silent cut. The most negative number, -32768, cannot be typed at all: write <code>32767 NEG 1 -</code>.</p>
-
+<p>Literals above 32767 cause a compile error. For −32768 use <code>32767 NEG 1 -</code>.</p>
+</details>
 
 <h3 id="multiply">Two kinds of multiply</h3>
 
-<p><code>*</code> multiplies whole numbers, as <code>+</code> and <code>-</code> add and subtract them: <code>6 7 *</code> leaves 42. Sound settings, though, are mostly proportions: half as loud, a quarter as bright. For that there is <code>F*</code>, the <b>fraction multiply</b>, in which 32768 stands for 1.0. So <code>.5 .5 F*</code> leaves .25 (8192), and <code>20000 .5 F*</code> leaves 10000: half of 20000. Use <code>F*</code> to scale a register by a proportion, and <code>*</code> for counting. Mixing them up is easy to spot: <code>6 7 F*</code> leaves 0, because six thirty-two-thousandths of seven thirty-two-thousandths is too small to count.</p>
+<ul><li>Count with <code>*</code>. For example <code>6 7 *</code> leaves 42.</li><li>Scale with <code>F*</code>, where 32768 represents one. <code>20000 .5 F*</code> halves 20000. <code>.5 .5 F*</code> gives .25 (8192). Small products like <code>6 7 F*</code> round down to zero.</li></ul>
 
 <p>To multiply and then divide by a whole number, use <code>*/</code>: <code>100 3 4 */</code> leaves 75. It keeps the full product between its two steps, so a big intermediate number does not stick.</p>
 
-
 <h3 id="language-registers">Registers</h3>
 
-<p>A <b>register</b> is a named number that something else reads. The voice reads CUTOFF and PITCH; the delay reads DLYTIME. Each has an address, a small whole number, and the name stands for it. Writing <code>CUTOFF</code> puts the address on the stack.</p>
+<p>A register name puts its address on the stack. Use that address to read or change its value.</p>
 
 <ul>
   <li><code>@</code> reads: <span class="stack">( address -- value )</span>. <code>CUTOFF @</code> leaves the cutoff on the stack.</li>
   <li><code>!</code> writes: <span class="stack">( value address -- )</span>. <code>12000 CUTOFF !</code> stores 12000 there.</li>
 </ul>
 
-<p>The value goes first because it must already be on the stack when the address arrives. Registers keep their own limits. Most hold 0 to 32767, and a few are read-only, such as KBGATE; writing to one is a fault.</p>
+<p>Write the value first so the address sits on top. Some registers, such as KBGATE, are read-only.</p>
 
 <p>To change a register by an amount, read it, add, and write it back:</p>
 
 <pre class="fez">CUTOFF @ 100 + CUTOFF !</pre>
 
-<p>Adding or taking away exactly 1 is common enough to have its own words. <code>INC</code> adds 1 to a register and <code>DEC</code> takes 1 away, so <code>CUTOFF INC</code> does the same as <code>CUTOFF @ 1 + CUTOFF !</code>. Both stop at the ends, as <code>+</code> does.</p>
-<p>Some registers are bit masks, where each bit is a switch of its own: a step in <code>SQEN</code>, or a block in <code>PBLK3</code>, the set of blocks pulser 3 triggers. <code>BSET</code> turns one bit on, <code>BCLR</code> turns it off and <code>BFLP</code> flips it. Each takes the bit number, counting from 0, and then the register, so <code>2 SQEN BFLP</code> mutes step 2 of the sequencer, or brings it back.</p>
+<p><code>CUTOFF INC</code> adds one and <code>CUTOFF DEC</code> subtracts one. Both respect the limits.</p>
+<p>In a bit mask each bit is a switch. Use <code>BSET</code>, <code>BCLR</code> or <code>BFLP</code> to set, clear or toggle it. Count from zero. For example <code>2 SQEN BFLP</code> toggles sequencer step 2.</p>
 
 <h4>Scratch registers and private ones</h4>
 
-<p>You will often want somewhere to keep a number from one run of a block to the next. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767. To see what one holds, put the editor's cursor on it: the status line at the bottom shows its value as it changes, such as <code>P0 = 5 in B2</code> (block 2's P0). This works for any register you can read, such as <code>CUTOFF = 342Hz</code>.</p>
+<p><b>S0–S15</b> share numbers across blocks. <b>P0–P15</b> are private to each block. Both keep signed values between runs. Place the cursor on any readable register to see its live value, e.g. <code>P0 = 5 in B2</code>.</p>
 
-<p>Each block also counts its own runs in <b>CTR</b>, which you can read but not write. It starts at 0, goes up by 1 each run and wraps to 0 after 32767. Applying the block sets it back to 0. That makes it a <b>clock divider</b>, a way to act on only every second, third or fourth run. This block plays a note on every fourth run:</p>
+<p>Each block’s read-only <code>CTR</code> counts runs from 0 through 32767 and wraps. Applying resets it to 0. Use it to divide a clock. This plays every fourth run.</p>
 
 <pre class="fez">CTR @ 4 MOD 0 = 1 JZ      \ go on only every fourth run
 1 GATE !
 1 L</pre>
 
-
 <h3 id="blocks">Blocks and ticks</h3>
 
-<p>Code lives in <b>blocks</b>. There are sixteen, each up to 128 slots long. A block does nothing until something <b>triggers</b> it: a pulser, a pad, a key press, a device, or another block (see <a href="#triggers">Triggers</a>). When it runs it goes once from top to bottom and stops. It does not loop on its own.</p>
+<p>Each of 16 blocks runs once from top to bottom when <a href="#triggers">triggered</a>.</p>
 
-<p>FEZ works in steps called <b>ticks</b>. One tick is five milliseconds, so there are 200 a second. In each tick the pulsers that are due fire, the blocks triggered since the last tick run, and the registers settle on their new values for the sound to read. A block can change anything as often as it likes; what you hear is the state at the end of each tick. Blocks run <em>between</em> stretches of sound, never during one, so a block cannot make the sound glitch by running late.</p>
-
-<p>A block also has a safety limit of 512 steps per run. A loop that never ends stops there and is reported as a fault, instead of freezing the instrument.</p>
-
+<p>Every tick (5 ms, 200 per second), due pulsers fire and triggered blocks run. The sound uses the final register values for that tick.</p>
 
 <h3 id="faults">When something goes wrong</h3>
 
-<p>A <b>fault</b> is a mistake caught while a block runs. Some stop the block: taking from an empty stack, a jump to a label that is not there, a loop that reaches the step limit. The block <b>halts</b>: the editor shows <code>HALTED</code>, a line on what went wrong, such as <code>! needs 2, stack had 1</code>, and a mark on the word that caused it. Others let the block run on, because there is a sensible answer: dividing by zero gives 0, and writing to a register that cannot be written does nothing. These show a line, such as <code>! to KBGATE: cannot be written</code>. The rest of FEZ carries on either way. Applying the block again (<b>Ctrl+Enter</b>) clears the fault and restarts it.</p>
+<ul><li><b>HALTED</b> means a stack error, missing label or loop reaching 512 steps. Check the marked word and message, e.g. <code>! needs 2, stack had 1</code>. Other blocks keep running.</li><li><b>Recoverable faults</b> leave the block running. Division by zero gives 0. Writes to read-only registers do nothing.</li></ul>
 
-<p>Division by zero is gentle: <code>1 0 /</code> leaves 0, notes the fault, and the block carries on.</p>
-
+<p>Fix the code and press <b>Ctrl+Enter</b> to clear the fault and restart.</p>
 
 <h3 id="flow">Making decisions and loops</h3>
 
@@ -147,7 +126,7 @@ S0 @ 4 < 1 JNZ         \ if S0 is below 4, go back to label 1</pre>
 
 <p>The comparison <code>4 &lt;</code> leaves 1 for true or 0 for false, which is the flag that <code>JNZ</code> tests. After this runs, S0 holds 4.</p>
 
-<p>Counting down is common enough to have a word of its own. <code>DJNZ</code> (the name is from an old chip: "decrement, jump if not zero") takes 1 from a register and jumps to a label while the register is still above 0. Its stack picture is <span class="stack">( addr n -- )</span>: the register, then the label.</p>
+<p><code>DJNZ</code> <span class="stack">( addr n -- )</span> decrements a register and jumps to label n if the result is positive.</p>
 
 <pre class="fez">3 S0 !                 \ the loop runs 3 times
 0 S1 !
@@ -155,49 +134,45 @@ S0 @ 4 < 1 JNZ         \ if S0 is below 4, go back to label 1</pre>
 S1 INC                 \ the body: count the passes
 S0 1 DJNZ              \ take 1 from S0; if it is still above 0, go back to label 1</pre>
 
-<p>After this runs, S1 holds 3. A counter that starts at 0 or below does not jump, so the body runs once and the loop stops, rather than counting down through the negative numbers.</p>
+<p>S1 ends at 3. A non-positive starting count runs the body once.</p>
 
-<p>To choose between two numbers, use <code>?</code>: <span class="stack">( a b flag -- a or b )</span> leaves b if the flag is not zero and a if it is. And <code>SKIP</code> takes a flag and, if it is 0, skips the very next token.</p>
+<p><code>?</code> takes <span class="stack">( a b flag -- a or b )</span>. Zero selects a, otherwise b. <code>SKIP</code> skips one token on zero.</p>
 
-<p>For chance there is <code>P</code>, <span class="stack">( percent -- flag )</span>: it leaves 1 that many times in a hundred and 0 otherwise, so <code>50 P</code> is a coin toss. With <code>?</code> it makes a melody that mostly stays put and sometimes leaps:</p>
+<p><code>P</code> takes a percentage and returns a flag. <code>50 P</code> is a coin toss. Try combining chance and choice.</p>
 
 <pre class="fez">C4 G4 30 P ? PITCH !   \ C4, but G4 three times in ten
 1 GATE !</pre>
 
-<p>Two words stop a block early or in pieces. <code>EXIT</code> stops it for now. <code>YIELD</code> stops it and, the next time the block runs, carries on from that point, not from the top. That makes a step-by-step block simple to write:</p>
+<p><code>EXIT</code> ends this run. <code>YIELD</code> pauses here until the next trigger.</p>
 
 <pre class="fez">S0 @ 1 + S0 !          \ first run: add one, then pause
 YIELD
 S0 @ 10 + S0 !         \ second run: add ten, then start again</pre>
 
-
 <h3 id="rotate">Rotating a pattern</h3>
 
-<p>A number is also a row of 16 on-or-off bits, and a row of bits is a pattern: which steps of a rhythm sound, which cells of the automaton are alive. <code>ROL</code> and <code>ROR</code> slide such a pattern round like a ring. The bits that fall off one end come back in at the other, so none are lost. <code>SHL</code> and <code>SHR</code> cannot do this: <code>SHL</code> is a multiplication that sticks at the top (see <a href="#saturation">Numbers stop at the ends</a>), and both fill with zeros.</p>
+<p>Store a pattern as 16 bits. <code>ROL</code> and <code>ROR</code> wrap bits around the ends. Shifts fill with zeros and SHL can saturate.</p>
 
-<p>Here is a complete rhythm. The pattern is 16 steps, one bit each: a 1 plays a note and a 0 is a rest. Run this once to set it:</p>
+<p>Run once to set a rhythm. Each bit is a note (1) or rest (0).</p>
 
-<pre class="fez">0x1249 S0 !          \ the pattern: a note every third step</pre>
+<pre class="fez">4681 S0 !          \ the pattern: a note every third step</pre>
 
-<p>Then let a pulser trigger the block (<b>Ctrl+B</b> in the editor). Each time it runs it looks at the bottom bit, plays if it is set, and turns the pattern one place so the next bit comes round:</p>
+<p>Trigger a second block with a pulser (<b>Ctrl+B</b>). Test the low bit, then rotate.</p>
 
 <pre class="fez">S0 @ 1 AND 1 JZ      \ bottom bit 0? stay silent
 1 GATE !             \ bottom bit 1: play a note
 1 L
 S0 @ 1 ROR S0 !      \ turn the pattern one place right</pre>
 
-<p>After 16 runs the pattern is back where it began. Change a bit of <code>S0</code> while it plays and the rhythm changes at once. <code>ROL</code> turns the pattern the other way. The same trick works on the automaton's row: <code>CAROW @ 3 ROR CAROW !</code> turns it three cells round.</p>
-
+<p>After 16 runs the pattern repeats. Edit S0 live or reverse with ROL. Try rotating the automaton three cells with <code>CAROW @ 3 ROR CAROW !</code>.</p>
 
 <h3 id="pitch">Pitch</h3>
 
-<p>In FEZ a pitch is an ordinary whole number. One semitone, the step between two neighbouring piano keys, is 256. An octave is twelve semitones, so it is 3072.</p>
+<p>Multiply a MIDI note number by 256 to get PITCH. Middle C is 60 × 256 = 15360. A4 is 69 × 256 = 17664.</p>
 
-<p>To turn a note into a number, multiply its MIDI note number by 256. Middle C is MIDI note 60, so it is 60 × 256 = 15360. The A above it, the note orchestras tune to, is note 69, so it is 17664. The register <code>PITCH</code> holds this number.</p>
+<p>A semitone is 256 units, an octave 3072. Add 128 for a quarter-tone.</p>
 
-<p>Numbers that fall between the whole semitones are the notes between the keys. 128 more than a note is a quarter-tone sharp of it. One unit is about four-tenths of a cent, and a cent is a hundredth of a semitone, finer than anyone can hear.</p>
-
-<div class="note-box">Programmers call this <b>8.8 fixed point</b>, and you will see the phrase in the source code. It means the 16-bit number is split in two: the top eight bits count whole semitones and the bottom eight count 256ths of one. You never need to think in bits. "Multiply by 256" is the whole rule. It is done this way because whole numbers give the same answer on every computer, including the small one inside the TrimUI Brick, with no rounding surprises. The same trick, with a different split, is behind the fractions such as <code>.5</code>.</div>
+<details><summary>Pitch precision</summary><p>8.8 fixed point uses eight bits for whole semitones and eight for fractions. One unit is about 0.39 cents (100 cents per semitone). Integer arithmetic keeps tuning consistent across machines.</p></details>
 
 <p>There are three ways to write a pitch. They give the same kind of number, so you can mix them:</p>
 
@@ -213,21 +188,24 @@ S0 @ 1 ROR S0 !      \ turn the pattern one place right</pre>
 
 <h3 id="colours">Colours: five-note scales</h3>
 
-<p>The word <code>COLOUR</code> plays a five-note scale. Its stack picture is <span class="stack">( index col -- pitch )</span>: <code>index</code> is how far up the scale to go, and <code>col</code> picks one of sixteen scales, called colours, numbered 0 to 15. Like <code>SCALE</code>, it gives the distance above a root note, and you add the root yourself. Index 0 is the root, 1 to 4 are the other four notes, and 5 is the root again an octave up, so <code>7 COLOUR</code> is the second note of the next octave. A negative index goes below the root.</p>
+<p><code>COLOUR</code> <span class="stack">( index col -- pitch )</span> returns an interval. Choose colour 0–15 and add the root. Index 0 gives the root, 5 the octave, 6 the next note. Negative indices descend.</p>
 
-<p>A piano divides the octave into twelve equal steps. The notes of a colour are instead <b>just intonation</b>: each is placed at a simple whole-number ratio to the root, such as 3 to 2 for a fifth. Notes tuned like this fit together without the faint beating that equal steps leave, so chords and drones from a colour sound especially clean. The price is that the notes fall between the keys of a piano. A just major third, for instance, is 3.86 semitones above the root, not 4.</p>
+<p>Colours use <b>just intonation</b>, simple ratios that blend well in drones. A major third is 3.86 semitones, slightly below the piano’s four.</p>
 
-<p>Every colour has the same shape: the root, a second note, a fourth, a fifth and a top note. The fourth (4 to 3) and the fifth (3 to 2) never change. The other two notes each have four choices, and the colour number says which:</p>
+<details><summary>How colour numbers select intervals</summary><p>Each colour has a root, a variable note, a fourth (4/3), a fifth (3/2) and a variable top note.</p>
 
 <ul>
   <li>The <b>second note</b> is chosen by dividing the colour by 4, ignoring the remainder: 0 gives a flat second (16 to 15), 1 a second (9 to 8), 2 a minor third (6 to 5) and 3 a major third (5 to 4).</li>
   <li>The <b>top note</b> is chosen by the remainder: 0 gives a flat sixth (8 to 5), 1 a sixth (5 to 3), 2 a flat seventh (9 to 5) and 3 a seventh (15 to 8).</li>
 </ul>
 
-<p>So colour 10 is 4 &times; 2 + 2: a minor third and a flat seventh, which makes the minor pentatonic scale. To work out any colour, split its number the same way. The table lists all sixteen. Flat (&flat;) means a semitone lower than the plain note, as in a major scale. The descriptions come from reading the notes, not from a listening test, so trust your ears over them.</p>
+</details>
+<p>Each colour includes the root. The table lists the other four scale degrees. A flat (♭) lowers a note by a semitone. For example, colour 10 gives minor pentatonic with a flat third and a flat seventh.</p>
 
-<table class="regs">
-<tr><th>colour</th><th>notes above the root</th><th>what it sounds like</th></tr>
+<table class="regs colours">
+<thead>
+<tr><th scope="col">Colour</th><th scope="col">Degrees</th><th scope="col">Sound</th></tr>
+</thead>
 <tr><td>0</td><td>&flat;2, 4, 5, &flat;6</td><td>the darkest: only the fourth and fifth are not flattened</td></tr>
 <tr><td>1</td><td>&flat;2, 4, 5, 6</td><td>dark and unsettled, with a brighter top note</td></tr>
 <tr><td>2</td><td>&flat;2, 4, 5, &flat;7</td><td>dark and open, close to the Japanese insen scale</td></tr>
@@ -246,13 +224,13 @@ S0 @ 1 ROR S0 !      \ turn the pattern one place right</pre>
 <tr><td>15</td><td>3, 4, 5, 7</td><td>the brightest: major with a major seventh, dreamy</td></tr>
 </table>
 
-<p>The keyboard device (<code>KBTYPE</code> 1) and the handheld's STICKS screen can play colours too, and the same table applies. Try the sixteen by ear: <code>5 RND 0 COLOUR C3 + PITCH !</code> on a pulser, changing the 0 and applying the block each time.</p>
+<p>Play colours with KBTYPE 1 or STICKS. On a pulser try <code>5 RND 0 COLOUR C3 + PITCH !</code> and change the colour number.</p>
 
 <h3 id="language-try">Try it: a rhythm that walks a scale</h3>
 
-<p>This patch uses most of the chapter: a shared scratch register as a rhythm, a private one as a counter, a jump, and a rotated pattern. It has two blocks. Type block 0 and run it once with <b>Ctrl+R</b>:</p>
+<p>Use S0 for rhythm and a private counter for pitch. Run block 0 once with <b>Ctrl+R</b>.</p>
 
-<pre class="fez">0x5B6D S0 !          \ the rhythm: 16 steps, a 1 plays and a 0 rests
+<pre class="fez">23405 S0 !          \ the rhythm: 16 steps, a 1 plays and a 0 rests
 240 PRATE0 !         \ pulser 0: four steps a second
 2 PBLK0 !            \ pulser 0 triggers block 1</pre>
 
@@ -260,9 +238,9 @@ S0 @ 1 ROR S0 !      \ turn the pattern one place right</pre>
 
 <pre class="fez">P0 @ 1 + 8 MOD P0 !          \ count 0 to 7 in this block's own P0
 S0 @ 1 AND 1 JZ              \ a rest? jump to label 1
-P0 @ 0x11 SCALE C3 + PITCH ! \ step P0 of the major pentatonic, up from C3
+P0 @ 17 SCALE C3 + PITCH ! \ step P0 of the major pentatonic, up from C3
 1 GATE !
 1 L
 S0 @ 1 ROR S0 !              \ turn the rhythm one step</pre>
 
-<p>Switch pulser 0 on, on the PULSERS tab. You should hear short notes climbing the major pentatonic from C3 and starting again every eight steps, with some steps left silent. The rhythm repeats every sixteen steps and the climb every eight, so the gaps fall in a different place each time round. Change a bit of <code>S0</code> while it plays, such as <code>0 S0 BFLP</code>, and the rhythm changes at once.</p>
+<p>Switch on P0. Listen for a climb through C major pentatonic from C3. The melody cycles every eight steps against a 16-step rhythm. Run <code>0 S0 BFLP</code> to toggle a beat.</p>
