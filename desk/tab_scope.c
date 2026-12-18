@@ -148,13 +148,19 @@ void scope_backdrop(Desk *d) {
 #define COL_W 18                /* characters per column: a name (up to 8), a space, a value (up to 7), and a gap */
 
 static int watched(const RegEntry *e) {
-  return !e->wo && (!e->ro || e->addr == REG_LEVEL || (e->addr >= REG_MP0 && e->addr <= REG_MP15));
+  return (!e->ro || e->addr == REG_LEVEL || (e->addr >= REG_MP0 && e->addr <= REG_MP15));
 }
 
 void changes_watch(Desk *d) {
   int changed[MAX_LIST], n = 0;
   for (int i = 0; i < d->nregs; i++) {
-    int v = regview_read(d->synth, d->regs[i].addr);
+    int a = d->regs[i].addr;
+    if (d->regs[i].wo) {                                /* write-only: it cannot be read, so go by the core's count of writes */
+      if (d->chg.seeded && d->synth->wr_count[a] != d->chg.wcount[i]) changed[n++] = i;
+      d->chg.wcount[i] = d->synth->wr_count[a]; d->chg.last[i] = d->synth->wr_last[a];
+      continue;
+    }
+    int v = regview_read(d->synth, a);
     if (d->chg.seeded && v != d->chg.last[i] && watched(&d->regs[i])) changed[n++] = i;
     d->chg.last[i] = v;
   }

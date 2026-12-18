@@ -51,6 +51,8 @@ typedef struct FezSynth {
   /* ---- registers ---- */
   int16_t mem[NUM_REGS];          /* every public register lives here, one cell per address */
   int16_t priv[NUM_BLOCKS][16];   /* P0..P15: private to each block */
+  uint16_t wr_count[NUM_REGS];    /* writes seen per address (wraps); lets the SCOPE log show write-only registers, which cannot be read back */
+  int16_t wr_last[NUM_REGS];      /* the value of the latest write to each address */
   int8_t param_index[NUM_REGS];   /* address -> row of PARAM_TABLE, or -1 if the register is not a parameter */
   int eff[NUM_REGS];              /* effective value of each parameter: register + modulation matrix. Voice reads these. */
   int master_level;               /* the master volume: LEVEL reads this, not the register, so blocks cannot set it (CTRL and Vol +/- do) */

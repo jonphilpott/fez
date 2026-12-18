@@ -220,7 +220,7 @@ typedef struct Desk {
   struct { int y, h, n, tab[TAB_COUNT + 2], x0[TAB_COUNT + 2], x1[TAB_COUNT + 2]; } bar;
   struct { int tab, x, y, rh, cw, top, rows, bar_w; } list;   /* y: the first row's top; cw: a text column's width; top: the first row's number; rows: how many show */
   struct { int tab, addr, route, from, w, span, lo, hi, snap, curve; } drag;   /* curve 3 (a matrix weight): the bar's position x in -1..1 is worth 32767 x x^3, so small weights get room */
-  struct { int last[MAX_LIST]; double at[MAX_LIST]; int seeded; } chg;   /* the SCOPE tab's changes: each CTRL register's value at the last look, and when it last changed (now_ms + 1; 0 never) */
+  struct { int last[MAX_LIST]; uint16_t wcount[MAX_LIST]; double at[MAX_LIST]; int seeded; } chg;   /* the SCOPE tab's changes: each CTRL register's value at the last look, and when it last changed (now_ms + 1; 0 never) */
 
   /* the audio thread's copy of the output, for the scope */
   const float *scope;                       /* 2 * SCOPE_RING floats, interleaved: frame n is scope[2 * (n & (SCOPE_RING - 1))] (left) and the next float (right) */

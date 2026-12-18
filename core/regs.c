@@ -115,6 +115,7 @@ static int buf_write(FezSynth *s, int a, int v, unsigned *fault) {
 void fez_write(FezSynth *s, int a, int v, int b, unsigned *fault) {
   v = fez_clamp(v, -32768, 32767);
   if (a < 0 || a >= NUM_REGS) { *fault |= FAULT_ADDR; return; }
+  s->wr_count[a]++; s->wr_last[a] = (int16_t)v;                    /* a note of every write, even to a register that cannot be read */
   if (fez_is_trigger_set(a)) { s->mem[a] = (int16_t)v; return; }   /* a set of blocks: all 16 bits (v is already -32768..32767) */
   if (in(a, REG_CARULE, REG_CABIT)) { fez_ca_write(s, a, v, fault); return; }
   if (in(a, REG_LZRATE, REG_LZSEED)) { fez_lz_write(s, a, v, fault); return; }
