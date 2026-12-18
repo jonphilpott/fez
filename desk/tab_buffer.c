@@ -18,7 +18,7 @@
             on a flag switches it. Values show in friendly units; the bottom line shows the raw register.
    A finger (the tablet, tab_buffer_tap): on a voice's cell picks it, and switches a flag; on the bar, a drag sideways
    sets the position.
-   The waveform is read straight from the audio side's buffer once a frame (without the audio lock: see main.c; a frame may catch the tape mid-write, which only shows as a moment-old picture). */
+   desk_wave reads short batches of samples under the audio lock. */
 #include "ui.h"
 #include <math.h>
 #include <stdio.h>
@@ -87,16 +87,7 @@ static void draw_wave(Desk *d, UiPage *p, UiRect pn) {
   int s = p->s, x0 = pn.x + 2 * s, y0 = pn.y + 2 * s, w = pn.w - 4 * s, h = pn.h - 4 * s;
   int len = b->len > 0 ? b->len : 1, mid = y0 + h / 2;
   gfx_fill(p->cv, x0, mid, w, s, gfx_colour(COL_LINE));
-  for (int col = 0; col < w; col++) {
-    int i0 = (int)((long long)col * len / w), i1 = (int)((long long)(col + 1) * len / w);
-    if (i1 <= i0) i1 = i0 + 1;
-    if (i1 > len) i1 = len;
-    float lo, hi;
-    desk_wave_column(b->buf, i0, i1, &lo, &hi);
-    /* full scale (plus or minus 1) reaches the edge of the picture */
-    int y_top = mid - (int)(fminf(hi, 1) * (h / 2 - 1)), y_bot = mid - (int)(fmaxf(lo, -1) * (h / 2 - 1));
-    gfx_fill(p->cv, x0 + col, y_top, 1, y_bot - y_top + 1, gfx_colour(COL_FG));
-  }
+  desk_wave(d, p->cv, b->buf, len, x0, mid, w, h);
 }
 
 /* Is voice i making sound right now? A grain while its envelope is up, a continuous voice while its level is up. */
@@ -360,7 +351,7 @@ void tab_buffer_key(Desk *d, int key, int mods) {
     case KEY_ENTER: {
       int addr, lo, hi, step, big;
       if (d->bf.mode == BFM_TYPE && current_target(d, &addr, &lo, &hi, &step, &big)) {
-        int raw = atoi(d->bf.in.buf);                              /* typed in the units the cell shows (ms, a note, %), as CTRL does */
+        int raw = entry_number(&d->bf.in, lo, hi);                              /* typed in the units the cell shows (ms, a note, %), as CTRL does */
         if (regview_has_units(s, addr) && !regview_parse_param(s, addr, d->bf.in.buf, &raw)) desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
         else fez_reg_write(s, addr, fez_clamp(raw, lo, hi));
         stop_entry(d);

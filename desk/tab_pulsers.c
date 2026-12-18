@@ -224,7 +224,7 @@ void tab_pulsers_key(Desk *d, int key, int mods) {
     }
     case KEY_TAB: move_field(d, mods & MOD_SHIFT ? -1 : 1); break;
     case KEY_ENTER:
-      if (d->pul.in.editing) { set_rate(d, cur_pulser(d), atoi(d->pul.in.buf)); stop_entry(d); }                 /* store a typed rate */
+      if (d->pul.in.editing) { set_rate(d, cur_pulser(d), entry_number(&d->pul.in, 0, 32767)); stop_entry(d); }                 /* store a typed rate */
       else if (kind_of(d->pul.row) == K_PULSER && d->pul.field == C_RATE) {                                    /* start or stop adjusting the rate */
         d->pul.adjusting = !d->pul.adjusting;
         desk_say(d, d->pul.adjusting ? (desk_buttons(d) ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right change, Enter when done") : "RATE SET");

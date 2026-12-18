@@ -238,14 +238,49 @@ void test_setup(void) {
   s.vm.pending = 0; desk_key(&d, '0', MOD_CTRL); CHECK(s.vm.pending == 8, "Ctrl+0 fires P3");
   s.vm.pending = 0; desk_key(&d, '8', MOD_CTRL); desk_key(&d, '9', MOD_CTRL); CHECK(s.vm.pending == 6, "Ctrl+8 and Ctrl+9 fire P1 and P2");
 
+  /* The display must keep the state at the start of the frame, including the audio meters. */
+  { static FezSynth view;
+    s.mem[REG_PITCH] = 15360;
+    s.audio.amp_env = 0.5;
+    desk_snapshot(&view, &s);
+    s.audio.amp_env = 0;
+    s.mem[REG_PITCH] = 0;
+    CHECK(fez_amp_read(&view) == 16384 && view.mem[REG_PITCH] == 15360, "the snapshot is independent of later ticks");
+    CHECK(view.audio.buf.buf == s.audio.buf.buf && view.audio.dly == s.audio.dly, "waveform sampling uses the live rings");
+  }
+  for (int row = 0; row < d.ncrow; row++) {
+    if (d.crow[row] < 0 || d.regs[d.crow[row]].addr != REG_PITCH) continue;
+    d.vl.sel = row;
+    d.ctl_raw = 0;
+    for (const char *ch = "C#-1-12"; *ch; ch++) tab_ctrl_text(&d, *ch);
+    tab_ctrl_key(&d, KEY_ENTER, 0);
+  }
+  CHECK(s.mem[REG_PITCH] == 225, "CTRL accepts a negative octave and negative cents together");
+
   /* 8) a recording stops at the WAV format's 4 GB rather than wrap its sizes round. The count starts just short of the limit,
         so the test writes a few bytes, not 4 GB. */
   { char path[600]; static float lr[2 * 100]; WavRec w;
-    snprintf(path, sizeof path, "%s/fez_test_limit.wav", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp");
-    CHECK(wavrec_start(&w, path, FEZ_SAMPLE_RATE) == 0, "a test recording opens");
+    int result = 1;
+    for (int i = 0; result == 1 && i < 100; i++) {
+      snprintf(path, sizeof path, "%s/fez_test_limit_%d.wav", getenv("TMPDIR") ? getenv("TMPDIR") : "/tmp", i);
+      result = wavrec_start(&w, path, FEZ_SAMPLE_RATE);
+    }
+    CHECK(result == 0, "a test recording opens");
+    if (result != 0) return;
+    WavRec second;
+    CHECK(wavrec_start(&second, path, FEZ_SAMPLE_RATE) == 1, "a second take cannot truncate an existing recording");
     w.frames = WAVREC_MAX_FRAMES - 10;
     CHECK(wavrec_write(&w, lr, 100) == 1 && w.frames == WAVREC_MAX_FRAMES, "the write that reaches 4 GB says the file is full and stops there");
     CHECK(wavrec_write(&w, lr, 100) == 1 && w.frames == WAVREC_MAX_FRAMES, "and writes nothing more");
     CHECK(36 + w.frames * 6 <= 0xFFFFFFFFul, "the sizes in the header still fit in 32 bits");
-    wavrec_stop(&w); remove(path); }
+    CHECK(wavrec_stop(&w) == 0, "a full recording closes successfully");
+    remove(path);
+    w.f = tmpfile();
+    CHECK(w.f != NULL, "a temporary stream opens");
+    if (w.f) {
+      w.frames = 0;
+      w.failed = 1;  /* Simulate a previous failed drain followed by a successful header rewrite. */
+      CHECK(wavrec_stop(&w) < 0, "finalization remembers the earlier write failure");
+    }
+  }
 }

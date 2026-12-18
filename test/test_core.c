@@ -107,6 +107,14 @@ static void test_regview(void) {
   CHECK(regview_parse_setting(&s, REG_TMCHANCE, "0", &raw) && raw == 0 && regview_parse_setting(&s, REG_TMCHANCE, "100", &raw) && raw == 16384, "0% random is a locked loop, 100% the coin toss");
   /* matrix weights */
   CHECK(regview_is_pitch(REG_PITCH) && regview_is_pitch(REG_MDPITCH) && !regview_is_pitch(REG_CUTOFF), "the pitch destinations");
+  for (int pitch = 0; pitch <= 32767; pitch++) {
+    char note[20];
+    regview_fmt_note(note, sizeof note, pitch);
+    CHECK(regview_parse_param(&s, REG_PITCH, note, &raw) && abs(raw - pitch) <= 1, "every pitch survives display to the nearest cent");
+  }
+  CHECK(regview_parse_weight(REG_PITCH, "10000000", &raw) && raw == 32767, "large positive weight saturates before conversion");
+  CHECK(regview_parse_param(&s, REG_PITCH, "-1e99", &raw) && raw == 0, "large negative pitch saturates");
+  CHECK(!regview_parse_weight(REG_PITCH, "nan", &raw) && !regview_parse_param(&s, REG_FOLD, "inf", &raw), "non-finite entries rejected");
   CHECK(regview_parse_weight(REG_PITCH, "0.25", &raw) && raw == 64, "0.25 semitones on a pitch route is raw 64");
   CHECK(regview_parse_weight(REG_PITCH, "0.25st", &raw) && raw == 64, "the st suffix is optional");
   CHECK(regview_parse_weight(REG_CUTOFF, "50", &raw) && raw == 16384, "50 on another route is 50%");

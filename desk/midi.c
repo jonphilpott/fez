@@ -145,32 +145,43 @@ int midi_read(unsigned char *buf, int max) { return ring_take(buf, max); }
 
 static int fd = -1;
 
-/* The n-th raw MIDI file that exists, in card and device order: its path and a name to show. Returns 0 when there is no n-th. */
-static int nth_port(int n, char *path, int pcap, char *name, int ncap) {
-  for (int card = 0; card < 32; card++)
-    for (int dev = 0; dev < 8; dev++) {
-      snprintf(path, (size_t)pcap, "/dev/snd/midiC%dD%d", card, dev);
-      if (access(path, F_OK) != 0 || n-- > 0) continue;
-      char idp[64], id[40] = "card"; FILE *f;
-      snprintf(idp, sizeof idp, "/proc/asound/card%d/id", card);
-      if ((f = fopen(idp, "r"))) { if (fgets(id, sizeof id, f)) id[strcspn(id, "\n")] = '\0'; fclose(f); }
-      snprintf(name, (size_t)ncap, "%s (hw:%d,%d)", id, card, dev);
-      return 1;
+/* Resume at the next device so listing N inputs scans the device tree only once. */
+static int next_port(int *cursor, char *path, int pcap, char *name, int ncap) {
+  while (*cursor < 32 * 8) {
+    int card = *cursor / 8, dev = *cursor % 8;
+    (*cursor)++;
+    snprintf(path, (size_t)pcap, "/dev/snd/midiC%dD%d", card, dev);
+    if (access(path, F_OK) != 0) continue;
+    char idp[64], id[40] = "card";
+    snprintf(idp, sizeof idp, "/proc/asound/card%d/id", card);
+    FILE *f = fopen(idp, "r");
+    if (f) {
+      if (fgets(id, sizeof id, f)) id[strcspn(id, "\n")] = '\0';
+      fclose(f);
     }
+    snprintf(name, (size_t)ncap, "%s (hw:%d,%d)", id, card, dev);
+    return 1;
+  }
   return 0;
 }
 
 int midi_list(char names[][SETUP_NAME], int max) {
-  char path[48]; int k = 0;
-  while (k < max && nth_port(k, path, sizeof path, names[k], SETUP_NAME)) k++;
+  char path[48];
+  int cursor = 0, k = 0;
+  while (k < max && next_port(&cursor, path, sizeof path, names[k], SETUP_NAME)) k++;
   return k;
 }
 
 int midi_open(const char *name) {
   midi_close();
   char path[48], got[SETUP_NAME];
-  for (int i = 0; nth_port(i, path, sizeof path, got, sizeof got); i++)
-    if (!strcmp(got, name)) { fd = open(path, O_RDONLY | O_NONBLOCK); return fd >= 0 ? 0 : -1; }   /* non-blocking: a read with nothing waiting returns at once */
+  int cursor = 0;
+  while (next_port(&cursor, path, sizeof path, got, sizeof got)) {
+    if (!strcmp(got, name)) {
+      fd = open(path, O_RDONLY | O_NONBLOCK);
+      return fd >= 0 ? 0 : -1;
+    }
+  }
   return -1;
 }
 

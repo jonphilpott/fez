@@ -6,6 +6,8 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
+#include <stddef.h>
 
 /* ---------------------------------------------------------------- the tabs */
 
@@ -680,17 +682,60 @@ void desk_text(Desk *d, int ch) {
   TABS[d->layouts[d->layout].tab[d->focus]].text(d, ch);
 }
 
-/* One column of a waveform picture: the smallest and largest of the samples x[i0] .. x[i1 - 1] (0 if there are none).
-   The pictures must be quick, for the frame rate on a small ARM board: a column of a 30 s buffer covers thousands of
-   samples, and looking at all of them every frame is millions of reads. So at most 64 evenly spaced
-   samples are looked at. ponytail: a short peak between them can be missed; keep a per-column peak if that shows. */
-void desk_wave_column(const float *x, int i0, int i1, float *lo, float *hi) {
-  int step = (i1 - i0) / 64 + 1;
-  *lo = 0; *hi = 0;
-  for (int i = i0; i < i1; i += step) { if (x[i] < *lo) *lo = x[i]; if (x[i] > *hi) *hi = x[i]; }
+/* Copy the control state and the audio fields used by register reads and meters. Skip the reverb
+   arrays and both large sample rings. The two ring pointers still refer to live samples (see desk_wave). */
+void desk_snapshot(FezSynth *view, const FezSynth *live) {
+  memcpy(view, live, offsetof(FezSynth, audio));
+  view->audio.nz_state = live->audio.nz_state;
+  view->audio.amp_env = live->audio.amp_env;
+  view->audio.comp_env = live->audio.comp_env;
+  view->audio.nan_count = live->audio.nan_count;
+  view->audio.buf = live->audio.buf;
+  view->audio.dly = live->audio.dly;
+  view->audio.dly_w = live->audio.dly_w;
+  view->audio.dly_rp = live->audio.dly_rp;
+}
+
+/* Read at most 64 samples per column, 64 columns at a time. Even a wide window on a 30 second
+   tape holds the lock for at most 4096 sample reads at once. Paint after releasing it. */
+void desk_wave(Desk *d, Canvas *cv, const float *samples, int length, int x, int mid, int width, int height) {
+  enum { BATCH = 64 };
+  float lo[BATCH], hi[BATCH];
+  for (int start = 0; start < width; start += BATCH) {
+    int count = width - start < BATCH ? width - start : BATCH;
+    if (d->audio_lock) d->audio_lock();
+    for (int j = 0; j < count; j++) {
+      int col = start + j;
+      int first = (int)((long long)col * length / width);
+      int end = (int)((long long)(col + 1) * length / width);
+      if (end <= first) end = first + 1;
+      int step = (end - first) / 64 + 1;
+      float low = 0, high = 0;
+      for (int i = first; i < end; i += step) {
+        float v = samples[i];
+        if (v < low) low = v;
+        if (v > high) high = v;
+      }
+      lo[j] = low;
+      hi[j] = high;
+    }
+    if (d->audio_unlock) d->audio_unlock();
+    for (int j = 0; j < count; j++) {
+      int top = mid - (int)(fminf(hi[j], 1) * (height / 2 - 1));
+      int bottom = mid - (int)(fmaxf(lo[j], -1) * (height / 2 - 1));
+      gfx_fill(cv, x + start + j, top, 1, bottom - top + 1, gfx_colour(COL_FG));
+    }
+  }
 }
 
 /* ---------------------------------------------------------------- typed entries (see Entry in desk.h) */
+
+int entry_number(const Entry *e, int low, int high) {
+  long value = strtol(e->buf, NULL, 10);
+  if (value < low) return low;
+  if (value > high) return high;
+  return (int)value;
+}
 
 void entry_clear(Entry *e) { e->len = 0; e->buf[0] = '\0'; e->editing = 0; }
 

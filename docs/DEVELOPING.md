@@ -88,10 +88,11 @@ that might truncate, and clang on the Mac does not. Size such buffers for the wo
   touch, MIDI, OSC  ──►   │  pad.c   handheld buttons → desk keys touch.c  tablet deck → pad.c                 │
         │                 │  wordpick.c  word palette, trigpick.c trigger pop-up; setup.c F2 page, MIDI, OSC   │
         │                 └─────────────┬───────────────────────────────────────────────▲────────────────────┘
-        │                     writes (under audio_lock)                         reads (no lock)
+        │                     writes (under audio_lock)                         reads snapshot
         ▼                               ▼                                               │
   ┌──────────── PLATFORM (only these touch SDL / the OS) ─┐      ┌──────────── core/ (portable C, no malloc) ─────────┐
   │ main.c        window, events, main loop               │      │  FezSynth (fez.h): one struct, all the state        │
+  │ host_devices.c setup, device changes, input polling   │      │                                                       │
   │ host_audio.c  audio device, callback, recording ring  │─────►│  control side: regs.c, vm.c, synth.c, devices.c    │
   │ midi.c        MIDI bytes in                           │ calls│     ticks every 5 ms                                │
   │ osc.c         UDP packets in and out                  │      │  audio side: audio.c, buf.c, filters.h              │
@@ -107,10 +108,11 @@ FEZ runs on two threads, and almost every rule about where code may go follows f
    `fez_render_stereo`, which makes the sound **and also runs the control side**: every 5 ms of audio it calls
    `fez_tick`, which fires pulsers and runs blocks. So the code in your blocks runs on the audio thread. This thread must
    never wait: no disk, no `malloc`, no locks of its own. A stall is heard as a click or a gap.
-2. **The main thread.** `main.c` reads events, updates the screens and draws a frame about 60 times a second. When it
+2. **The main thread.** `main.c` reads events, updates the screens and draws a frame about 30 times a second. When it
    needs to **change** the synth (a key press, a patch load, a MIDI CC), it holds `audio_lock()`, which pauses the audio
-   callback for that moment, so the callback never sees a change half made. Drawing only **reads** the synth and runs
-   without the lock, so the sound never waits for the screen.
+   callback for that moment, so the callback never sees a change half made. Before releasing the lock, it copies the
+   control state, meters and scope history for drawing. The delay and buffer views use `desk_wave` to read live samples
+   in short batches under the lock. Pixel drawing runs outside the lock.
 
 Recording to disk shows the pattern for anything slow: the audio thread copies samples into a ring buffer
 (`rec_ring` in `host_audio.c`), and the main loop empties the ring into the file (`rec_tick`, `wavrec.c`). The OSC output
@@ -142,9 +144,9 @@ the new event is dropped, which is a bug guard, not a normal path.
 |---|---|---|
 | Anything musical, any table | `core/` | libc, libm |
 | Anything drawn or any key handling | `desk/` (not the platform files) | the core, `gfx.c` |
-| Windows, sound devices, MIDI, sockets | `desk/main.c`, `host_audio.c`, `midi.c`, `osc.c` | SDL2, OS calls |
+| Windows, sound devices, MIDI, sockets | `desk/main.c`, `host_devices.c`, `host_audio.c`, `midi.c`, `osc.c` | SDL2, OS calls |
 | Patch files on disk | `desk/userpatch.c` only | stdio, `opendir` |
-| Recordings on disk | `desk/wavrec.c` only | stdio |
+| Recordings on disk | `desk/wavrec.c` only | exclusive creation, then stdio |
 
 The Makefile names the four platform files in `PLATFORM`. The tests and the picture tools build everything else, so a
 screen that accidentally calls SDL fails to link in `make test`.
@@ -627,13 +629,15 @@ caller holds the audio lock.
 ### desk/: the screens and the platform
 
 **`main.c`** *(platform)* The SDL front end: command-line flags, the window, the event loop, key and button mapping
-(`key_to_button` for the handheld), MIDI and OSC polling, and the frame upload that skips unchanged frames. Owns the
+(`key_to_button` for the handheld), and the frame upload that skips unchanged frames. Owns the
 global `synth` and `desk`. Its opening comment explains the threads.
+
+**`host_devices.c`** *(platform)* Loads and saves setup, scans devices, applies all pending device changes and polls
+MIDI and OSC with a per-pass limit. The setup page releases the audio lock for device discovery.
 
 **`host_audio.c`, `host.h`** *(platform)* The audio device (`open_audio`), the callback `audio_cb` that renders the
 synth, the mute fade, the scope ring and meters, the recording ring (`rec_tick`, `rec_stop`) and the speed test
-(`run_bench`). `audio_lock` and `audio_unlock` are here. `host.h` is what `main.c` and `host_audio.c` share; nothing else
-includes it.
+(`run_bench`). `audio_lock` and `audio_unlock` are here. `host.h` connects the main loop, audio and device setup.
 
 **`midi.c`, `midi.h`** *(platform)* MIDI input, one version per OS (CoreMIDI, Linux device files, winmm). Only lists
 inputs and passes on raw bytes; `desk_midi_bytes` in `setup.c` decides what they mean.

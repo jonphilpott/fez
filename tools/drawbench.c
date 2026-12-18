@@ -11,9 +11,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <time.h>
+#include <string.h>
 #include "pad.h"
 
-static FezSynth synth;
+static FezSynth synth, view;
+static float display_scope[2 * SCOPE_RING];
 static Desk desk;
 static Pad pad;
 static float ring[2 * SCOPE_RING];
@@ -33,8 +35,13 @@ static void bench(const char *name, int handheld, int frames) {
     desk.now_ms += 16; desk_tick(&desk, 16);              /* the clock moves on, so what animates changes */
     if (handheld) pad_tick(&pad);
     double t0 = now_us();
+    desk_snapshot(&view, &synth);
+    memcpy(display_scope, ring, sizeof display_scope);
+    desk.scope = display_scope;
+    desk.synth = &view;
     desk_draw(&desk);
     if (handheld) pad_draw(&pad);
+    desk.synth = &synth;
     double t1 = now_us();
     gfx_phosphor(&desk.cv);
     double t2 = now_us();

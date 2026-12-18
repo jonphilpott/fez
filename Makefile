@@ -24,7 +24,7 @@ all: $(B)/fez
 # The app: a tiled desktop window, or with --brick the handheld version (256x192, Brick-style buttons) of the same screens.
 # PLATFORM is the part that talks to the operating system (SDL, MIDI, the OSC socket); the tests and picture tools build the rest without it.
 DESK := $(wildcard desk/*.c)
-PLATFORM := desk/main.c desk/host_audio.c desk/midi.c desk/osc.c
+PLATFORM := desk/main.c desk/host_devices.c desk/host_audio.c desk/midi.c desk/osc.c
 UI := $(filter-out $(PLATFORM),$(DESK))
 # MIDI on macOS is CoreMIDI, a system framework (Linux reads device files; Windows' winmm is linked in the win build)
 OS_LIBS := $(if $(filter Darwin,$(shell uname -s)),-framework CoreMIDI -framework CoreFoundation,)
@@ -54,9 +54,9 @@ test: $(B)/test_core
 
 # The checks to run before a commit. 1) the tests; 2) every example patch rendered (silence, NaN and runaway feedback show
 # as SILENT, NAN or a peak at 1.000) and one at full feedback; 3) the tests and the renders again built with
-# -fsanitize=undefined, which stops at the first overflow, bad shift or out-of-range index. (UBSan, not ASan: ASan hangs on
+# -fsanitize=undefined,float-cast-overflow, which stops at the first overflow, bad shift or out-of-range index. (UBSan, not ASan: ASan hangs on
 # macOS here.) The checked builds are build/ubsan_*, kept apart so they never replace the normal ones.
-UBSAN := -fsanitize=undefined -fno-sanitize-recover=all
+UBSAN := -fsanitize=undefined,float-cast-overflow -fno-sanitize-recover=all
 
 $(B)/ubsan_test: $(CORE) $(DESK) $(TESTS) core/*.h desk/*.h test/test.h
 	@mkdir -p $(B)

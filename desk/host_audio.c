@@ -1,6 +1,5 @@
 /* The SDL audio side of the app: the output device, the callback that renders the synth, the mute fade, the meters the
-   status bar shows, recording to a WAV file, and the speed test. main.c (the window, the events and the main loop) and this
-   file are the only ones that call SDL; host.h is what they share.
+   status bar shows, recording to a WAV file, and the speed test. host.h connects the callback and the main loop.
 
    Threads: SDL calls audio_cb on its own thread. Anything that CHANGES the synth from the main thread holds the audio lock
    (audio_lock), which pauses the callback for the moment it takes. */
@@ -15,13 +14,12 @@
 
 static SDL_AudioDeviceID dev;
 float scope_ring[2 * SCOPE_RING];  /* the last SCOPE_RING output frames, interleaved left and right, for the scope tab */
-volatile unsigned scope_head;      /* total frames written; the newest is at (scope_head - 1) % SCOPE_RING */
-volatile float out_peak;           /* recent output level, for the scope's header */
+unsigned scope_head;      /* total frames written; the newest is at (scope_head - 1) % SCOPE_RING */
+float out_peak;           /* recent output level, for the scope's header */
 /* The load meter. The audio thread times itself: how long one callback takes, divided by how long the buffer it filled lasts.
-   At 1.0 the synth only just meets its deadline; above that the audio crackles. Published to the main thread as plain
-   volatile numbers (a torn read of a float only ever shows a slightly stale meter, so no lock is needed). */
-volatile float cpu_avg, cpu_peak;
-volatile int clip_left;            /* samples left to show the CLIP flag; reset to one second at every full-scale sample */
+   At 1.0 the synth only just meets its deadline; above that the audio crackles. The main thread reads both under the audio lock. */
+float cpu_avg, cpu_peak;
+int clip_left;            /* samples left to show the CLIP flag; reset to one second at every full-scale sample */
 #define CPU_SMOOTH 0.05                   /* weight of each new reading in the average: about a fifth of a second */
 /* Recording the output (stereo). The audio thread must never touch the disk, so it drops each finished sample into a ring buffer and the
    main thread (which runs every 16 ms or so) empties the ring into the WAV file. The ring holds about 1.4 s of stereo, far more than the
@@ -29,7 +27,7 @@ volatile int clip_left;            /* samples left to show the CLIP flag; reset 
 #define REC_RING (1 << 17)
 static float rec_ring[REC_RING];                            /* interleaved left, right: a frame is two entries, so head and tail always move by 2 */
 static SDL_atomic_t rec_head, rec_tail, rec_drops;
-static volatile int rec_on;
+static int rec_on;
 static WavRec wav;
 static float mute_gain = 1.0f;            /* 1 sounding, 0 muted; glides between so muting never clicks */
 #define MUTE_STEP (1.0f / 960.0f)         /* a full fade takes 960 samples: 20 ms at 48 kHz */
@@ -98,7 +96,7 @@ static int rec_drain(void) {
   return ok;
 }
 
-/* Start a take: ~/FEZ/recordings/2026-11-25_041230_<patch name>.wav (the seconds keep two quick takes apart). */
+/* Start a take: ~/FEZ/recordings/2026-11-25_041230_<patch name>.wav (add a number if the name is taken). */
 static char rec_file[128];                                 /* the take's file name, without the folder, for the "saved" message */
 static void rec_start(void) {
   char dir[560], path[700], name[64];
@@ -109,14 +107,19 @@ static void rec_start(void) {
   for (const char *c = desk.loaded_name; *c && k < sizeof name - 1; c++) if (userpatch_name_char_ok((unsigned char)*c)) name[k++] = *c;   /* only the characters a file name may hold */
   name[k] = '\0';
   char stamp[32]; strftime(stamp, sizeof stamp, "%Y-%m-%d_%H%M%S", tm);
-  snprintf(path, sizeof path, "%s%s_%s.wav", dir, stamp, name);
-  if (wavrec_start(&wav, path, FEZ_SAMPLE_RATE) != 0) { desk_say(&desk, "CANNOT CREATE THE RECORDING FILE"); return; }
+  for (unsigned take = 1; ; take++) {
+    if (take == 1) snprintf(rec_file, sizeof rec_file, "%s_%s.wav", stamp, name);
+    else snprintf(rec_file, sizeof rec_file, "%s_%s_%u.wav", stamp, name, take);
+    snprintf(path, sizeof path, "%s%s", dir, rec_file);
+    int result = wavrec_start(&wav, path, FEZ_SAMPLE_RATE);
+    if (result == 0) break;
+    if (result < 0 || take == 1000) { desk_say(&desk, "CANNOT CREATE THE RECORDING FILE"); return; }
+  }
   SDL_LockAudioDevice(dev);
   SDL_AtomicSet(&rec_head, 0); SDL_AtomicSet(&rec_tail, 0); SDL_AtomicSet(&rec_drops, 0);
   rec_on = 1;
   SDL_UnlockAudioDevice(dev);
   desk.recording = 1; desk.rec_secs = 0;
-  snprintf(rec_file, sizeof rec_file, "%s_%s.wav", stamp, name);
   char m[256];
   snprintf(m, sizeof m, "RECORDING to %s (%s stops)", rec_file, desk_buttons(&desk) ? "Menu" : "Ctrl+T");
   desk_say(&desk, m); desk.msg_until = desk.now_ms + 3000;
@@ -175,21 +178,21 @@ int open_audio(const char *name) {
 #define BENCH_SECONDS 4.0
 #define BENCH_WALL    6.0
 #define BENCH_CHUNK   (FEZ_SAMPLE_RATE / 4)         /* a quarter second per call */
-static FezSynth bench_synth;                        /* about 8 MB, but never touched (so never paged in) until the test runs */
+FezSynth display_synth;  /* The speed test runs between frames, so it can reuse the display copy. */
 void run_bench(void) {
   static float out[BENCH_CHUNK];
   int patch = 0;
   for (int i = 0; i < PATCH_COUNT; i++) if (!strcmp(PATCH_TABLE[i].name, BENCH_PATCH)) patch = i;
   desk.bench_req = 0;
   SDL_PauseAudioDevice(dev, 1);
-  fez_init(&bench_synth, 12345);
-  fez_load_patch(&bench_synth, patch);
-  fez_render(&bench_synth, out, BENCH_CHUNK);       /* 1) a first block that is not timed: a patch load clears rings and is slow once */
+  fez_init(&display_synth, 12345);
+  fez_load_patch(&display_synth, patch);
+  fez_render(&display_synth, out, BENCH_CHUNK);       /* 1) a first block that is not timed: a patch load clears rings and is slow once */
   double freq = (double)SDL_GetPerformanceFrequency();
   Uint64 t0 = SDL_GetPerformanceCounter();
   double audio = 0, wall = 0;
   while (audio < BENCH_SECONDS && wall < BENCH_WALL) {   /* 2) time the rest, a chunk at a time */
-    fez_render(&bench_synth, out, BENCH_CHUNK);
+    fez_render(&display_synth, out, BENCH_CHUNK);
     audio += (double)BENCH_CHUNK / FEZ_SAMPLE_RATE;
     wall = (double)(SDL_GetPerformanceCounter() - t0) / freq;
   }

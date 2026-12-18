@@ -42,8 +42,9 @@ void ctrl_value_text(Desk *d, char *buf, size_t n, int a, int v) {
 static void type_char(Desk *d, int ch) {
   ValueList *l = &d->vl;
   int a = d->regs[d->crow[l->sel]].addr, units = !d->ctl_raw && regview_has_units(d->synth, a);
-  if ((ch >= '0' && ch <= '9') || (ch == '-' && l->in.len == 0)) entry_add(&l->in, ch, 6);   /* 6 characters: -32768 */
-  else if (units && (ch == '.' || ch == '%' || ch == '#' || ch == '/' || ch == '+' || isalpha(ch))) entry_add(&l->in, ch, 9);   /* "A4+12", "1.5s" */
+  if (units && (isalnum((unsigned char)ch) || ch == '.' || ch == '%' || ch == '#' || ch == '/' || ch == '+' || ch == '-'))
+    entry_add(&l->in, ch, 9);   /* C#-1-12, A4+12, 1.5s */
+  else if ((ch >= '0' && ch <= '9') || (ch == '-' && l->in.len == 0)) entry_add(&l->in, ch, 6);
 }
 
 
@@ -283,7 +284,7 @@ void tab_ctrl_key(Desk *d, int key, int mods) {
           int raw;
           if (regview_parse_param(d->synth, a, l->in.buf, &raw)) regview_write(d->synth, a, raw);
           else desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
-        } else regview_write(d->synth, a, fez_clamp(atoi(l->in.buf), -32768, 32767));
+        } else regview_write(d->synth, a, entry_number(&l->in, -32768, 32767));
         entry_clear(&l->in);
       } else if (e->wo) regview_write(d->synth, a, 1);          /* a write-only register: Enter pokes a 1 (fires it) */
       else if (fez_is_trigger_set(a)) trigpick_open_source(d, a);   /* a set of blocks: the trigger pop-up */

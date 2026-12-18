@@ -11,7 +11,7 @@
      Ctrl+G            fire the envelope     Ctrl+P  pulsers on/off     Ctrl+F  full screen     Ctrl+Q  quit
    No Home, End, Insert or Page keys are needed anywhere: Shift+Up/Down moves ten rows instead.
 
-   Threading: call every function with the audio callback locked out. */
+   Threading: lock the audio callback for input and tick. Draw from a snapshot. */
 #ifndef FEZ_DESK_H
 #define FEZ_DESK_H
 
@@ -41,7 +41,7 @@ enum { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, TAB_DEVICES, TAB_FX, TAB_BUFFER, TAB_P
 #define DESK_LAYOUTS 5                 /* the layouts Ctrl+Tab cycles through on the desktop (numbered 1 to 5) */
 #define LAYOUT_HAND  DESK_LAYOUTS      /* the handheld's layout comes after them */
 #define MAX_LIST   256
-#define SCOPE_RING 16384         /* frames kept for the scope (each a left and a right sample); a power of two so indexes can wrap with a mask */
+#define SCOPE_RING 2048         /* frames kept for the scope (each a left and a right sample); a power of two so indexes can wrap with a mask */
 
 /* A rectangle in thousandths of the window, so a layout works at any window size. */
 typedef struct { int x0, y0, x1, y1; } Frac;
@@ -183,7 +183,7 @@ typedef struct Desk {
   int gamepads;                  /* gamepads plugged in (desktop; main.c counts them): any shows the STICKS tab */
   Entry setup_in;                /* a CC number being typed */
   Setup setup;
-  char audio_names[SETUP_DEVS][SETUP_NAME]; int n_audio;   /* the devices found when the page opened (main.c fills them) */
+  char audio_names[SETUP_DEVS][SETUP_NAME]; int n_audio;   /* the devices found when the page opened (host_devices.c fills them) */
   char midi_names[SETUP_DEVS][SETUP_NAME];  int n_midi;
   int midi_status, midi_n; unsigned char midi_data[2];     /* the MIDI byte reader: the message so far (see desk_midi_bytes) */
   int bench_req;                 /* the speed test: 0 idle, 1 asked (the status bar says so for one frame), 2 run it now (main.c does, then clears it) */
@@ -193,7 +193,7 @@ typedef struct Desk {
   int osc_out_state;             /* set by main.c: 1 sending, 0 off, -1 the address is not an IPv4 address (or no sockets here) */
   int rec_toggle;                /* Ctrl+T sets this; main.c starts or stops the recording (it owns the file) and clears it */
   int recording; double rec_secs;/* set by main.c while a take runs: the status bar shows REC and the time */
-  volatile int muted;            /* global mute (Shift+Esc): the app fades the output to silence; the synth keeps running. Read by the audio thread, hence volatile. */
+  int muted;            /* global mute (Shift+Esc): the app fades the output to silence; the synth keeps running. Changed under the audio lock. */
   unsigned char pul_was[NUM_PULSERS];   /* each pulser's own on/off, kept while "all off" is in force */
   char loaded_name[PATCH_NAME_MAX]; int loaded_user;   /* the patch last loaded or saved, and whether it is a user patch (not an example) */
   unsigned char pad_held;         /* KEYS and PLAY: bit n is set while the key for pad n is down (so a held key presses once, not at the key repeat rate) */
@@ -223,7 +223,7 @@ typedef struct Desk {
 
   /* the audio thread's copy of the output, for the scope */
   const float *scope;                       /* 2 * SCOPE_RING floats, interleaved: frame n is scope[2 * (n & (SCOPE_RING - 1))] (left) and the next float (right) */
-  const volatile unsigned *scope_head;      /* total frames written so far */
+  const unsigned *scope_head;      /* total frames written so far */
 
   /* tab state */
   struct {                                   /* PATCHES */
@@ -323,9 +323,11 @@ void desk_set_handheld(Desk *d);                                   /* one full-s
 void desk_set_scale(Desk *d, int scale);                          /* 0 = automatic */
 void desk_set_layout(Desk *d, int layout);                        /* one of the desktop layouts, 0..DESK_LAYOUTS-1 */
 void entry_clear(Entry *e);                                       /* stop typing and forget what was typed */
+int entry_number(const Entry *e, int low, int high);             /* a decimal integer, limited before conversion to int */
 void entry_add(Entry *e, int ch, int max);                        /* add a character if fewer than max are there; typing starts */
 void entry_backspace(Entry *e);                                   /* drop the last character; with none left, typing stops */
-void desk_wave_column(const float *x, int i0, int i1, float *lo, float *hi);   /* smallest and largest sample of one column of a waveform picture */
+void desk_snapshot(FezSynth *view, const FezSynth *live);  /* call under the audio lock, for drawing only */
+void desk_wave(Desk *d, Canvas *cv, const float *samples, int length, int x, int mid, int width, int height);
 void desk_key(Desk *d, int key, int mods);
 void desk_text(Desk *d, int ch);                                  /* a typed printable character */
 void desk_tick(Desk *d, double dt_ms);

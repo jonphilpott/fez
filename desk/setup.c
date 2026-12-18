@@ -358,19 +358,19 @@ void desk_setup_key(Desk *d, int key, int mods) {
       else if (kind == R_AUDIO) { snprintf(d->setup.audio, SETUP_NAME, "%s", idx < 0 ? "" : d->audio_names[idx]); saved(d, SETUP_AUDIO); }
       else if (kind == R_MIDI) { snprintf(d->setup.midi, SETUP_NAME, "%s", idx < 0 ? "" : d->midi_names[idx]); saved(d, SETUP_MIDI); }
       else if (kind == R_BLOCK && d->setup_in.editing) {
-        d->setup.block_cc[idx] = fez_clamp(atoi(d->setup_in.buf), 0, 127);
+        d->setup.block_cc[idx] = entry_number(&d->setup_in, 0, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
       } else if (kind == R_POT && d->setup_in.editing) {
-        d->setup.pot[idx].cc = fez_clamp(atoi(d->setup_in.buf), 0, 127);
+        d->setup.pot[idx].cc = entry_number(&d->setup_in, 0, 127);
         entry_clear(&d->setup_in); saved(d, SETUP_SAVE);
       } else if (kind == R_POT && !was_learning) d->setup_learn = idx + 1;    /* MIDI learn: the next CC heard (see handle); a second Enter cancels */ else if (kind == R_OUTHOST && d->setup_in.editing) {
         snprintf(d->setup.osc_out_host, sizeof d->setup.osc_out_host, "%s", d->setup_in.buf);
         entry_clear(&d->setup_in); saved(d, SETUP_OSC);
       } else if (kind == R_OUTPORT && d->setup_in.editing) {
-        d->setup.osc_out_port = fez_clamp(atoi(d->setup_in.buf), 0, 65535);
+        d->setup.osc_out_port = entry_number(&d->setup_in, 0, 65535);
         entry_clear(&d->setup_in); saved(d, SETUP_OSC);
       } else if (kind == R_OSC && d->setup_in.editing) {
-        d->setup.osc_port = fez_clamp(atoi(d->setup_in.buf), 0, 65535);
+        d->setup.osc_port = entry_number(&d->setup_in, 0, 65535);
         entry_clear(&d->setup_in); saved(d, SETUP_OSC);
       }
       break;

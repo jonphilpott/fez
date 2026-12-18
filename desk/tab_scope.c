@@ -1,5 +1,5 @@
 /* The SCOPE tab, information only: the output waveform on the left, and on the right the registers that changed lately.
-   The waveform: the audio thread copies every sample it renders into a ring buffer (d->scope); here we find a rising zero
+   The waveform: the audio thread copies every sample it renders into a ring buffer (copied to d->scope each frame); here we find a rising zero
    crossing so a steady tone holds still, and draw the next stretch.
    The changes: see changes_watch below.
    Also here: the backdrop (scope_backdrop), the same waveform drawn dimly behind every screen when Setup.backdrop is on. */
@@ -9,7 +9,7 @@
 #include <string.h>
 
 #define SHOWN   1024            /* samples across the screen: 21 ms at 48 kHz */
-#define SEARCH  2048            /* how far back we look for a trigger point */
+#define SEARCH  SCOPE_RING            /* how far back we look for a trigger point */
 
 /* One ear's trace in its own lane (a box px,py,pw,ph): a zero line, lines at plus and minus one half, and the beam. The trace looks like
    a phosphor beam: a bright core a few pixels thick (3 rows at the default scale), with a dimmer glow either side. A line is thickened

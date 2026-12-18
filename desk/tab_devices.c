@@ -526,7 +526,7 @@ static void page_key(Desk *d, int sub, int key, int mods) {
     }
     case KEY_ENTER:
       if (d->dev.in.editing) {
-        int raw = atoi(d->dev.in.buf);
+        int raw = entry_number(&d->dev.in, st[*sel].lo, setting_hi(d, &st[*sel]));
         if (regview_has_setting_units(d->synth, st[*sel].addr) && !regview_parse_setting(d->synth, st[*sel].addr, d->dev.in.buf, &raw)) desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
         else fez_reg_write(d->synth, st[*sel].addr, fez_clamp(raw, st[*sel].lo, setting_hi(d, &st[*sel])));
         stop_entry(d);

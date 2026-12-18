@@ -79,8 +79,7 @@ static const FxItem *items_of(int sub, int *n) {
 /* ---------------------------------------------------------------- reading */
 
 /* The compressor's gain reduction, 0 (none) to 1: the same formula as the compressor in core/audio.c (above 0.3162 the
-   gain is over^(1/8) / over, where over is the envelope in units of the threshold). Read without the audio lock, as the
-   tape picture does: one stale number does no harm. */
+   gain is over^(1/8) / over, where over is the envelope in units of the threshold). The envelope comes from the frame snapshot. */
 static double comp_reduction(const Desk *d) {
   double over = d->synth->audio.comp_env / 0.3162;
   double gain = over > 1.0 ? pow(over, 0.125) / over : 1.0;
@@ -122,7 +121,7 @@ static const char *item_help(const FxItem *it) {
    drawn left to right, so what you see is what the loop holds right now. The shaded band runs from the read head forward
    to the write head: the echo on its way round. The read head is a thin line, the write head a thicker one (dim when the
    loop is frozen and the write head has stopped). Wobble makes the read head waver, turning TIME slides it, and hiss shows
-   as fuzz on the flat line. Like the buffer page, it reads the audio side's memory directly (without the audio lock). */
+   as fuzz on the flat line. */
 static void draw_tape(Desk *d, UiPage *p, UiRect pn, int frozen) {
   const Audio *a = &d->synth->audio;
   int sc = p->s, x0 = pn.x + 2 * sc, y0 = pn.y + 2 * sc, w = pn.w - 4 * sc, h = pn.h - 4 * sc, mid = y0 + h / 2;
@@ -132,13 +131,7 @@ static void draw_tape(Desk *d, UiPage *p, UiRect pn, int frozen) {
   else { gfx_fill(p->cv, x0 + rx, y0, w - rx, h, gfx_colour(COL_LINE)); gfx_fill(p->cv, x0, y0, wx + 1, h, gfx_colour(COL_LINE)); }
   /* 2) the audio: each column shows the smallest and largest sample among the ring samples that fall in it */
   gfx_fill(p->cv, x0, mid, w, 1, gfx_colour(COL_DIM));
-  for (int col = 0; col < w; col++) {
-    int i0 = (int)((long long)col * DLY_SAMPLES / w), i1 = (int)((long long)(col + 1) * DLY_SAMPLES / w);
-    float lo, hi;
-    desk_wave_column(a->dly, i0, i1 < DLY_SAMPLES ? i1 : DLY_SAMPLES, &lo, &hi);
-    int y_top = mid - (int)(fminf(hi, 1) * (h / 2 - 1)), y_bot = mid - (int)(fmaxf(lo, -1) * (h / 2 - 1));
-    gfx_fill(p->cv, x0 + col, y_top, 1, y_bot - y_top + 1, gfx_colour(COL_FG));
-  }
+  desk_wave(d, p->cv, a->dly, DLY_SAMPLES, x0, mid, w, h);
   /* 3) the heads (a head at the very end must not be drawn past the picture) */
   int rxc = rx > w - sc ? w - sc : rx, wxc = wx > w - 2 * sc ? w - 2 * sc : wx;
   gfx_fill(p->cv, x0 + rxc, y0, sc, h, gfx_colour(COL_FG));
@@ -273,7 +266,7 @@ void tab_fx_key(Desk *d, int key, int mods) {
           int raw;
           if (regview_has_units(d->synth, it->addr) && regview_parse_param(d->synth, it->addr, d->fx.in.buf, &raw)) regview_write(d->synth, it->addr, raw);
           else if (regview_has_units(d->synth, it->addr)) desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
-          else regview_write(d->synth, it->addr, fez_clamp(atoi(d->fx.in.buf), 0, 32767));
+          else regview_write(d->synth, it->addr, entry_number(&d->fx.in, 0, 32767));
         }
         entry_clear(&d->fx.in);
       }

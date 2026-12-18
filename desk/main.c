@@ -4,8 +4,7 @@
 
    Threads: SDL calls audio_cb (host_audio.c) on its own thread, which renders the synth. Anything that CHANGES the synth
    from the main thread (keys, buttons, sticks, the per-frame tick) holds audio_lock(), which pauses the callback for the
-   moment it takes. Drawing only READS the synth and runs without the lock, so the sound never waits for the screen (see the
-   main loop).
+   moment it takes. Drawing uses a snapshot. Only the tape traces need brief reads of the live sample rings.
 
    The window is drawn pixel by pixel into `pixels` and uploaded as one texture per frame. On a high-density
    display the window is measured in points, so SDL stretches the picture by a whole number and it stays sharp.
@@ -23,7 +22,6 @@
 #include "pad.h"
 #include "touch.h"
 #include "userpatch.h"
-#include "midi.h"
 #include "osc.h"
 #include <sys/stat.h>
 #ifdef _WIN32
@@ -44,78 +42,6 @@ static WordPick *pick;                    /* the palette the keyboard reaches: d
 static int brick_mode;                    /* --brick: the handheld UI (256x192 or a little more), driven by buttons */
 static int tablet_mode;                   /* --tablet: the handheld UI with a touch deck under it (brick_mode is set too) */
 static Touch touch;
-
-
-
-
-static char setup_path[440];                  /* ~/FEZ/setup.txt ("" if there is no home folder) */
-
-static void setup_save(void) {
-  if (!setup_path[0]) return;
-  char text[2048];
-  int n = setup_write(&desk.setup, text, sizeof text);
-  FILE *f = fopen(setup_path, "wb");
-  if (!f || fwrite(text, 1, (size_t)n, f) != (size_t)n) desk_say(&desk, "CANNOT SAVE SETUP.TXT");
-  if (f) fclose(f);
-}
-
-static void setup_load(void) {
-  char text[2048] = "";
-  FILE *f = setup_path[0] ? fopen(setup_path, "rb") : NULL;
-  if (!f) return;                                                              /* first run: the defaults stand */
-  size_t n = fread(text, 1, sizeof text - 1, f);
-  text[n] = '\0';
-  fclose(f);
-  setup_read(&desk.setup, text);
-}
-
-/* Listen for OSC on the saved port and send to the saved host and port (port 0 stops either), and tell the F2 page how it
-   went. */
-static void osc_start(void) {
-  osc_out_close();
-  desk.osc_out_state = 0;
-  if (desk.setup.osc_out_port) {
-    desk.osc_out_state = osc_out_open(desk.setup.osc_out_host, desk.setup.osc_out_port) == 0 ? 1 : -1;
-    if (desk.osc_out_state < 0) fprintf(stderr, "osc: cannot send to %s:%d\n", desk.setup.osc_out_host, desk.setup.osc_out_port);
-  }
-  osc_close();
-  desk.osc_state = 0;
-  if (!desk.setup.osc_port) return;
-  desk.osc_state = osc_open(desk.setup.osc_port) == 0 ? 1 : -1;
-  if (desk.osc_state < 0) fprintf(stderr, "osc: cannot listen on 127.0.0.1:%d\n", desk.setup.osc_port);
-}
-
-/* The F2 page asks for the device lists when it opens ... */
-static void setup_scan(Desk *d) {
-  int n = SDL_GetNumAudioDevices(0);                                           /* 0: outputs (1 would be inputs) */
-  d->n_audio = 0;
-  for (int i = 0; i < n && d->n_audio < SETUP_DEVS; i++) {
-    const char *name = SDL_GetAudioDeviceName(i, 0);
-    if (name) snprintf(d->audio_names[d->n_audio++], SETUP_NAME, "%s", name);
-  }
-  d->n_midi = midi_list(d->midi_names, SETUP_DEVS);
-}
-
-/* ... and tells us when something changed. The page is drawn and driven with the audio locked (desk_key), but the device
-   must be closed and opened without the lock held, because closing waits for the audio thread to finish. */
-static int setup_pending = -1;                /* what to apply after the key has been handled, or -1 */
-static void setup_apply(Desk *d, int what) { (void)d; if (setup_pending < what) setup_pending = what; }
-
-static void setup_do(void) {
-  int what = setup_pending;
-  setup_pending = -1;
-  if (what == SETUP_AUDIO) {
-    int r = open_audio(desk.setup.audio);
-    if (r < 0) { fprintf(stderr, "audio: %s\n", SDL_GetError()); desk_say(&desk, "CANNOT OPEN THAT OUTPUT"); setup_save(); return; }
-    desk_say(&desk, r ? "THAT OUTPUT IS NOT THERE: USING THE DEFAULT" : "OUTPUT CHANGED");
-  } else if (what == SETUP_MIDI) {
-    if (!desk.setup.midi[0]) { midi_close(); desk_say(&desk, "MIDI OFF"); }
-    else desk_say(&desk, midi_open(desk.setup.midi) == 0 ? "LISTENING TO MIDI" : "CANNOT OPEN THAT MIDI INPUT");
-  } else if (what == SETUP_OSC) osc_start();             /* (no message: the page shows "listening" or "in use" beside the port) */
-  setup_save();
-}
-
-
 
 /* The system clipboard, for the editor's copy, cut and paste. */
 static void clip_set(const char *text) { SDL_SetClipboardText(text); }
@@ -503,7 +429,9 @@ int main(int argc, char **argv) {
   if (brick_mode) { desk_set_handheld(&desk); pad_init(&pad, &desk); pick = &pad.pick; }
   else { wordpick_init(&desk_pick, &desk); pick = &desk_pick; }
   if (tablet_mode) touch_init(&touch, &desk, &pad);
-  desk.scope = scope_ring; desk.scope_head = &scope_head;
+  static float display_scope[2 * SCOPE_RING];
+  static unsigned display_head;
+  desk.scope = display_scope; desk.scope_head = &display_head;
   desk.clip_set = clip_set; desk.clip_get = clip_get;
   desk.audio_unlock = audio_unlock; desk.audio_lock = audio_lock;
   {                                                           /* one visible folder: ~/FEZ/patches/ and ~/FEZ/recordings/ (easy to find, back up and share) */
@@ -525,16 +453,13 @@ int main(int argc, char **argv) {
         if (old) { userpatch_import(old, sub); SDL_free(old); }
       }
       desk_patches_refresh(&desk);
-      snprintf(setup_path, sizeof setup_path, "%ssetup.txt", home_fez);
     }
   }
 
-  /* The saved setup: the F2 page's choices (the page is desktop only) and the handheld's pad swap, then the devices they name.
+  /* The saved setup: the F2 page's choices and the handheld's pad swap, then the devices they name.
      The handheld saves through setup_apply too (SETUP_SAVE, from its Menu). FEZ_PAD_SWAP, if set, overrides the saved swap. */
-  desk.setup_apply = setup_apply; setup_load();
-  if (tablet_mode) desk.setup_scan = setup_scan;             /* the tablet has the setup page too */
+  host_setup_init();
   if (!brick_mode) {
-    desk.setup_scan = setup_scan;
     desk_set_scale(&desk, desk.setup.scale);                 /* the saved text size and layout to start with (the F2 page) */
     desk_set_layout(&desk, desk.setup.layout);
   }
@@ -546,10 +471,7 @@ int main(int argc, char **argv) {
     fprintf(stderr, "audio: %s\n", SDL_GetError());
     desk_say(&desk, brick_mode ? "NO AUDIO OUTPUT" : "NO AUDIO OUTPUT (F2 TO CHOOSE ONE)"); desk.msg_until = desk.now_ms + 8000;
   }
-  if (desk.setup.midi[0] && midi_open(desk.setup.midi) != 0)               /* (no F2 page in brick mode: the desktop app chooses) */
-    desk_say(&desk, brick_mode ? "THE SAVED MIDI INPUT IS NOT THERE" : "THE SAVED MIDI INPUT IS NOT THERE (F2 TO CHOOSE)");
-
-  osc_start();                                               /* OSC from programs on this machine, on the saved port */
+  host_inputs_start(brick_mode);
   double lock_peak = 0, lock_left = 0;                       /* the longest the per-frame tick held the audio lock lately, and how long to keep it */
   uint32_t *pixels = NULL; SDL_Texture *tex = NULL; int pw = 0, ph = 0;
   if (!brick_mode) SDL_StartTextInput();                     /* printable characters arrive as SDL_TEXTINPUT (the handheld has no typing) */
@@ -594,17 +516,7 @@ int main(int argc, char **argv) {
       got = SDL_PollEvent(&ev);
     }
     if (desk.bench_req == 2) run_bench();                      /* the speed test, a frame after it was asked for */
-    if (setup_pending >= 0) setup_do();                        /* a change on the F2 page: reopen a device, save (without the lock) */
-    {                                                          /* MIDI that arrived since the last pass. ponytail: up to 16 ms late (the loop's pace); a MIDI thread if notes feel late */
-      unsigned char mb[512]; int n;
-      while ((n = midi_read(mb, sizeof mb)) > 0) { audio_lock(); desk_midi_bytes(&desk, mb, n); audio_unlock(); }
-    }
-    {                                                          /* OSC packets, the same way: one at a time, each under the lock */
-      static unsigned char ob[1536]; int n, k = 0;             /* (bigger than any packet a local sender makes for two numbers; recv cuts a longer one short) */
-      while (k++ < 256 && (n = osc_read(ob, sizeof ob)) > 0) {   /* at most 256 a frame, so a program flooding the port cannot freeze the screen */
-        audio_lock(); desk_osc_packet(&desk, ob, n); audio_unlock();
-      }
-    }
+    host_inputs_poll();
 
     {                                                          /* the slide switch (only with the Menu's option on) */
       static Uint32 next = 0;
@@ -656,7 +568,7 @@ int main(int argc, char **argv) {
       if (tablet_mode) touch_set_canvas(&touch, pixels, pw, ph);   /* the screen on top, the deck below */
       else desk_set_canvas(&desk, pixels, pw, ph);
     }
-    /* 1) Under the lock: only what changes the synth (the UI's per-frame tick: key repeats, the handheld's sticks). While the
+    /* 1) Under the lock: update the synth and take a snapshot (the UI's per-frame tick: key repeats, the handheld's sticks). While the
        lock is held the audio callback has to wait, so the meter's worst-case marker adds the longest recent lock to the
        callback's own worst time, both as a share of how long one buffer lasts. */
     audio_lock();
@@ -670,22 +582,23 @@ int main(int argc, char **argv) {
     static struct { int n, value; } osc_msg[OSC_QUEUE];
     int osc_count = 0;
     while (osc_count < OSC_QUEUE && fez_osc_pop(desk.synth, &osc_msg[osc_count].n, &osc_msg[osc_count].value)) osc_count++;
+    desk_snapshot(&display_synth, &synth);
+    memcpy(display_scope, scope_ring, sizeof display_scope);
+    display_head = scope_head;
+    float callback_peak = cpu_peak;
     Uint64 lock_t1 = SDL_GetPerformanceCounter();            /* the lock's time ends here: the sending below is not part of it */
     audio_unlock();
     /* ... and send it without the lock. ponytail: up to 16 ms late, as MIDI in; a sending thread if timing matters */
     for (int i = 0; i < osc_count; i++) { unsigned char b[OSC_MSG]; osc_out_send(b, desk_osc_encode(b, osc_msg[i].n, osc_msg[i].value)); }
-    /* 2) Without the lock: the drawing. It takes a millisecond or two here and much longer on a small ARM board, and with the
-       lock held the sound had to wait for it. The screens only READ the synth (nothing in desk_draw or pad_draw writes to
-       it), so the worst a race can do is show a value the audio thread is halfway through changing: one frame of the
-       picture a moment out of date. It cannot read out of bounds: every array is a fixed size, and the indices the screens
-       use are clamped where they are used. (Strictly, C calls an unlocked read during a write undefined; in practice, for
-       ints, floats and doubles on the machines FEZ runs on, it is a stale or fresh value. The scope has always worked so.) */
+    /* 2) Draw from the snapshot. Restore the live synth before handling any more input. */
+    desk.synth = &display_synth;
     Uint64 draw_t0 = SDL_GetPerformanceCounter();
     gfx_mono = desk.setup.mono;                              /* the saved screen choice drives the drawing */
     desk_draw(&desk);
     if (brick_mode) pad_draw(&pad);
     else wordpick_desk_draw(pick);
     if (tablet_mode) touch_draw(&touch);
+    desk.synth = &synth;
     size_t bytes = (size_t)pw * (size_t)ph * sizeof *pixels;
     if (!repaint && !memcmp(pixels, shown, bytes)) same_frames++;
     else { memcpy(shown, pixels, bytes); same_frames = 0; }
@@ -701,8 +614,8 @@ int main(int argc, char **argv) {
       static Uint32 last_log;                                 /* FEZ_LOAD_LOG=1: once a second, the two parts of the white marker */
       if (getenv("FEZ_LOAD_LOG") && now - last_log >= 1000) {
         last_log = now;
-        fprintf(stderr, "load: audio avg %.1f%% worst %.1f%% | lock %.2f ms (worst %.2f ms) = %.1f%% of a %.1f ms buffer | drawing %.2f ms (unlocked)\n",
-                cpu_avg * 100, cpu_peak * 100, held * 1000, lock_peak * 1000, lock_peak / buffer_secs * 100, buffer_secs * 1000, draw_secs * 1000);
+        fprintf(stderr, "load: audio avg %.1f%% worst %.1f%% | lock %.2f ms (worst %.2f ms) = %.1f%% of a %.1f ms buffer | drawing %.2f ms\n",
+                desk.cpu * 100, callback_peak * 100, held * 1000, lock_peak * 1000, lock_peak / buffer_secs * 100, buffer_secs * 1000, draw_secs * 1000);
         fprintf(stderr, "      frames: %s\n", changed ? "drawn" : "unchanged, not shown again");
       }
     }
@@ -718,8 +631,7 @@ int main(int argc, char **argv) {
   }
 
   if (desk.recording) rec_stop();                             /* close the file properly so its header is right */
-  midi_close();
-  osc_close();
+  host_inputs_close();
   close_audio();
   free(pixels); free(shown); if (tex) SDL_DestroyTexture(tex);
   SDL_DestroyRenderer(ren); SDL_DestroyWindow(win);

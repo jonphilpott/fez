@@ -60,7 +60,9 @@ void regview_fmt_pct(char *o, size_t n, int v) { snprintf(o, n, "%.0f%%", floor(
 void regview_fmt_note(char *o, size_t n, int p) {
   static const char *NN[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
   double m = p / 256.0;
-  int note = (int)floor(m + 0.5), cents = (int)floor((m - note) * 100 + 0.5);
+  int note = (int)floor(m + 0.5);
+  if (note == 128) note = 127;  /* Even above G9, keep the base note valid for the MIDI parser. */
+  int cents = (int)floor((m - note) * 100 + 0.5);
   int idx = ((note % 12) + 12) % 12, oct = (int)floor(note / 12.0) - 1;
   if (cents == 0) snprintf(o, n, "%s%d", NN[idx], oct); else snprintf(o, n, "%s%d%s%d", NN[idx], oct, cents > 0 ? "+" : "", cents);
 }
@@ -315,7 +317,7 @@ static int split_number(const char *text, double *num, char *suffix, size_t n) {
   while (*text == ' ') text++;
   char *end;
   double v = strtod(text, &end);
-  if (end == text) return 0;
+  if (end == text || !isfinite(v)) return 0;
   size_t k = 0;
   for (; *end && k + 1 < n; end++) if (*end != ' ') suffix[k++] = (char)tolower((unsigned char)*end);
   suffix[k] = '\0';
@@ -323,23 +325,35 @@ static int split_number(const char *text, double *num, char *suffix, size_t n) {
   return 1;
 }
 
+/* Clamp while still in floating point. Even eight typed digits can overflow an int after scaling. */
+static int rounded(double value, int low, int high) {
+  if (value <= low) return low;
+  if (value >= high) return high;
+  return (int)floor(value + 0.5);
+}
+
 /* A note: a name with an optional octave and cents as the display writes them ("c#3", "A4+12"), or a number, a MIDI note
    (60 is C4). Pitch in 8.8 semitones. */
 static int parse_note(const char *text, int *pitch) {
   while (*text == ' ') text++;
   if (isalpha((unsigned char)text[0]) && tolower((unsigned char)text[0]) >= 'a' && tolower((unsigned char)text[0]) <= 'g') {
-    char name[16]; int i = 0, cents = 0;
+    char name[16]; int i = 0; long cents = 0;
     while (text[i] && !(i >= 2 && (text[i] == '+' || (text[i] == '-' && isdigit((unsigned char)text[i - 1])))) && i < 15) { name[i] = text[i]; i++; }
     name[i] = '\0';
-    if (text[i]) cents = atoi(text + i);
+    if (text[i]) {
+      char *end;
+      if (text[i] != '+' && text[i] != '-') return 0;
+      cents = strtol(text + i, &end, 10);
+      if (*end || end == text + i) return 0;
+    }
     int p;
     if (vm_parse_note(name, 4, &p) != 1) return 0;
-    *pitch = p + (int)floor(cents * 256 / 100.0 + 0.5);
+    *pitch = rounded(p + cents * 2.56, 0, 32767);
     return 1;
   }
   double n; char suf[8];
   if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "st"))) return 0;
-  *pitch = (int)floor(n * 256 + 0.5);
+  *pitch = rounded(n * 256, 0, 32767);
   return 1;
 }
 
@@ -351,20 +365,20 @@ static int parse_unit(const FezSynth *s, int a, int unit, const char *text, int 
       int p;
       if (a == REG_MDPITCH && s && s->mem[REG_MDTRACK] >= 16384) {            /* an interval: semitones above the voice, "+7" or "7st" */
         if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "st"))) return 0;
-        p = 15360 + (int)floor(n * 256 + 0.5);
+        p = rounded(15360 + n * 256, 0, 32767);
       } else if (!parse_note(text, &p)) return 0;
       *raw = fez_clamp(p, 0, 32767);
       return 1;
     }
     case UN_PCT: {
       if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "%"))) return 0;
-      if (a == REG_TMCHANCE) { *raw = fez_clamp((int)floor(16384 * fez_clamp((int)n, 0, 100) / 100.0 + 0.5), 0, 16384); return 1; }   /* "% random": 0 is locked (the bottom), 100 the coin toss in the middle */
-      *raw = fez_clamp((int)floor(n / 100.0 * 32767 + 0.5), 0, 32767);
+      if (a == REG_TMCHANCE) { *raw = fez_clamp((int)floor(16384 * (int)fmin(100, fmax(0, n)) / 100.0 + 0.5), 0, 16384); return 1; }   /* "% random": 0 is locked (the bottom), 100 the coin toss in the middle */
+      *raw = rounded(n / 100.0 * 32767, 0, 32767);
       return 1;
     }
     case UN_RATE:
       if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "/min"))) return 0;   /* "290" or "290/min" */
-      *raw = fez_clamp((int)floor(n + 0.5), 0, 32767);
+      *raw = rounded(n, 0, 32767);
       return 1;
     case UN_LZ:                                                                /* units per second, or rho: a plain number, "/s" allowed */
       if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "/s"))) return 0;
@@ -383,13 +397,14 @@ static int parse_unit(const FezSynth *s, int a, int unit, const char *text, int 
     case UN_SEC: {
       if (a >= REG_GPOS0 && a <= REG_GPOS7) {                                 /* ms of the tape: a fraction of BUFMS */
         if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "ms"))) return 0;
-        *raw = fez_clamp((int)floor(n / s->mem[REG_BUFMS] * 32767 + 0.5), 0, 32767);
+        if (!s || s->mem[REG_BUFMS] <= 0) return 0;
+        *raw = rounded(n / s->mem[REG_BUFMS] * 32767, 0, 32767);
         return 1;
       }
       if (a >= REG_GLEN0 && a <= REG_GLEN7) {                                 /* a length in ms, or "cont" (0) */
         if (starts_ci(text, "cont")) { *raw = 0; return 1; }
         if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "ms"))) return 0;
-        *raw = fez_clamp((int)floor(n + 0.5), 0, 32767);
+        *raw = rounded(n, 0, 32767);
         return 1;
       }
       if (a >= REG_SLT0 && a <= REG_SLT3 && starts_ci(text, "off")) { *raw = 0; return 1; }
@@ -442,7 +457,7 @@ int regview_parse_weight(int addr, const char *text, int *w) {
   double n; char suf[8];
   int pitch = regview_is_pitch(addr);
   if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, pitch ? "st" : "%"))) return 0;
-  *w = fez_clamp((int)floor((pitch ? n * 256 : n * 32768 / 100) + 0.5), -32768, 32767);
+  *w = rounded(pitch ? n * 256 : n * 32768 / 100, -32768, 32767);
   return 1;
 }
 
