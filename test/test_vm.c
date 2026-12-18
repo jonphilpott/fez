@@ -114,6 +114,22 @@ void test_vm(void) {
     s.mem[REG_LPG] = 32767; fez_tick(&s, 5);
     CHECK(f == 0 && fez_source_index("SWELL") > 0 && s.eff[REG_CUTOFF] - shut > 16000, "SWELL is a source: an open swell lifts what it is routed to");
 
+    /* Interleave destinations. The positive route alone would clip, but the pair cancels. */
+    s.nroutes = 0; f = 0;
+    s.master_level = 30000;
+    fez_set_pot(&s, 0, 32767);
+    fez_set_pot(&s, 1, 32767);
+    fez_set_route(&s, REG_MP0, REG_LEVEL, 16384, &f);
+    fez_set_route(&s, REG_MP1, REG_PRATE0, -4096, &f);
+    fez_set_route(&s, REG_MP1, REG_LEVEL, -16384, &f);
+    fez_compute_eff(&s);
+    CHECK(!f && s.eff[REG_LEVEL] == 30000, "opposite routes cancel before LEVEL clips");
+    CHECK(s.eff[REG_PRATE0] == fez_modulated_now(&s, REG_PRATE0), "instant and tick modulation agree");
+    CHECK(!fez_matrix_source(&s, -1) && !fez_matrix_source(&s, NUM_SOURCES), "unknown matrix sources read as zero");
+    fez_remove_route(&s, 2);
+    fez_compute_eff(&s);
+    CHECK(s.eff[REG_LEVEL] == 32767, "the next tick forgets the removed route");
+
     /* NOISE: the white noise generator, sampled once a tick, so a route to CUTOFF lands somewhere new each tick */
     s.nroutes = 0; f = 0;
     fez_set_route(&s, REG_NOISE, REG_CUTOFF, 16384, &f);         /* half weight: 16384 +- 16384, never clamped */

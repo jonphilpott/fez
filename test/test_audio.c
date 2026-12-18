@@ -90,6 +90,45 @@ void test_audio(void) {
   { static BufEngine e; static float store[BUF_SAMPLES];
     buf_init(&e, store);
     BufCfg c = e.c;
+    /* Sleeping readers must leave the write head and the one-shot countdown running. */
+    buf_process(&e, 0);
+    buf_record(&e);
+    int left = e.rec_left;
+    buf_process(&e, 0.25);
+    CHECK(e.wp == 2 && store[1] == 0.25f && e.rec_left == left - 1, "recording advances with every reader asleep");
+
+    /* Wake a tap, shorten the tape, then move the tap to the opposite end. The target
+       follows each change but the read head still glides one sample at a time. */
+    c.v[0].lvl = 32767; c.v[0].flags = 1; c.v[0].pos = 32767;
+    buf_set_cfg(&e, &c);
+    buf_process(&e, 0);
+    CHECK(e.vo[0].off_s == e.len - 2, "a level wakes a tap at the far limit");
+    double old = e.vo[0].off_s;
+    c.ms = 100;
+    buf_set_cfg(&e, &c);
+    buf_process(&e, 0);
+    CHECK(e.vo[0].off_s == old + (e.len - 2 - old) * e.k_off, "a tape resize updates the tap target");
+    old = e.vo[0].off_s;
+    c.v[0].pos = 0;
+    buf_set_cfg(&e, &c);
+    buf_process(&e, 0);
+    CHECK(e.vo[0].off_s == old + (2 - old) * e.k_off, "a tap glides toward the near limit");
+
+    /* Measure the same point in a grain with each window and their halfway mix. */
+    double level[3];
+    c.v[0].len = 20;
+    for (int i = 0; i < 3; i++) {
+      c.win = i * 0.5;
+      buf_set_cfg(&e, &c);
+      buf_trig(&e, 1);
+      for (int j = 0; j <= FEZ_SAMPLE_RATE / 1000; j++) buf_process(&e, 0);
+      level[i] = e.vo[0].env;
+    }
+    CHECK(level[0] == 0.5 && level[2] > 0 && level[2] < 0.1, "rectangular fade and Hann window at 1 ms");
+    CHECK(level[1] == (level[0] + level[2]) * 0.5, "the halfway grain window blends both endpoints");
+
+    buf_init(&e, store);
+    c = e.c;
     c.ms = 100; c.fb = 1; c.v[0].flags = 1; c.v[0].pos = 16384; c.v[0].lvl = 32767; c.v[0].len = 0;
     buf_set_cfg(&e, &c);
     double worst = 0;

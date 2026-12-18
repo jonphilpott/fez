@@ -38,6 +38,7 @@ typedef struct {
   BufCfg c;
   BufVoice vo[BUF_VOICES];
   double ratio[BUF_VOICES];      /* playback speed of each voice, from RATE (and PITCH if tracking); negative plays backwards */
+  double tap_target[BUF_VOICES]; /* REL delay in samples, before the per-sample glide */
   double k_off, k_lvl, declick;  /* smoothing coefficients; grain edge length in samples */
   double inv_declick;            /* 1 / declick */
   OnePole dc;                    /* the DC blocker on what the head writes (see buf_process) */

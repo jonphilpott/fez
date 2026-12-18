@@ -211,6 +211,27 @@ void test_setup(void) {
     CHECK(changed > 1000 && wrong == 0, "the backdrop draws the wave, and only on the bare background");
     d.setup.backdrop = 0; d.scope = NULL; d.scope_head = NULL; }
 
+  /* An odd edge should look exactly like a repeated last pixel, including the fading trail.
+     Changing the size clears the history before each run. */
+  { int ink = gfx_mono;
+    for (gfx_mono = 0; gfx_mono < GFX_MONO_MODES; gfx_mono++) {
+      uint32_t odd[9], even[16];
+      for (int size = 3; size <= 4; size++) {
+        uint32_t *picture = size == 3 ? odd : even;
+        Canvas cv = { picture, size, size, 0, 0, size, size };
+        for (int y = 0; y < size; y++) for (int x = 0; x < size; x++)
+          picture[y * size + x] = x >= 2 && y >= 2 ? 0xffffffffu : 0;
+        gfx_phosphor(&cv);
+        memset(picture, 0, size * size * sizeof *picture);
+        gfx_phosphor(&cv);
+      }
+      CHECK(odd[8] != odd[0], "a bright corner leaves a trail");
+      for (int y = 0; y < 3; y++)
+        CHECK(!memcmp(odd + 3 * y, even + 4 * y, 3 * sizeof *odd), "odd glow edges repeat the last row and column");
+    }
+    gfx_mono = ink;
+  }
+
   /* OSC output: writes to OSC0..OSC15 queue in order, and become "/fez/out/N value" */
   { int n = -1, v = 0; unsigned f = 0;
     fez_load_blank(&s);

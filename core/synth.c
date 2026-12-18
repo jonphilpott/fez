@@ -221,26 +221,19 @@ static int source_value(const FezSynth *s, int addr) {
   return s->mem[addr];                                                                        /* CV0..CV3, MP0..MP15, SLO0..SLO3 */
 }
 
-/* Every matrix source's value, in SRC_TABLE order. */
-static void matrix_sources(const FezSynth *s, int sv[NUM_SOURCES]) {
-  for (int i = 0; i < NUM_SOURCES; i++) sv[i] = source_value(s, SRC_TABLE[i].addr);
-}
-
-/* One matrix source's value right now (src is a row of SRC_TABLE). For screens that show what a route is doing. */
+/* A screen or a route needs just one entry in the source table. */
 int fez_matrix_source(const FezSynth *s, int src) {
-  int sv[NUM_SOURCES];
-  matrix_sources(s, sv);
-  return src >= 0 && src < NUM_SOURCES ? sv[src] : 0;
+  return src >= 0 && src < NUM_SOURCES ? source_value(s, SRC_TABLE[src].addr) : 0;
 }
 
-/* One register as the synth uses it: its value plus every route aimed at it (weight/32768 times the source), clamped to
-   the register's range. sv holds the sources' values (matrix_sources). The pulser rates are pulses per minute, not
-   0..32767, so their modulation is scaled to their own range: a full weight on a full source sweeps the whole of it, as
-   it does for every other register. */
-static int modulated(const FezSynth *s, const int *sv, int a) {
-  double base = a == REG_LEVEL ? s->master_level : s->mem[a], sum = 0;
-  for (int r = 0; r < s->nroutes; r++)
-    if (s->routes[r].dst == a) sum += ((double)s->routes[r].w * sv[s->routes[r].src]) / 32768.0;
+static double contribution(const FezSynth *s, const RouteDef *route) {
+  return (double)route->w * fez_matrix_source(s, route->src) / 32768.0;
+}
+
+/* Apply the full sum once, so opposite routes can cancel before rounding or clipping.
+   A full weight on a pulser sweeps its range in pulses per minute. */
+static int modulated(const FezSynth *s, int a, double sum) {
+  double base = a == REG_LEVEL ? s->master_level : s->mem[a];
   if (a >= REG_PRATE0 && a <= REG_PRATE3)
     return fez_clamp(fez_round(base + sum * (PRATE_MAX - PRATE_MIN) / 32767.0), PRATE_MIN, PRATE_MAX);
   return fez_clamp(fez_round(base + sum), 0, 32767);
@@ -249,19 +242,25 @@ static int modulated(const FezSynth *s, const int *sv, int a) {
 /* One register's modulated value right now, worked out on the spot rather than read from eff (which is updated at the
    end of each tick). For a gate: a block that writes ATK and then fires GATE must get the new attack at once. */
 int fez_modulated_now(const FezSynth *s, int a) {
-  int sv[NUM_SOURCES];
-  matrix_sources(s, sv);
-  return modulated(s, sv, a);
+  double sum = 0;
+  for (int r = 0; r < s->nroutes; r++)
+    if (s->routes[r].dst == a) sum += contribution(s, &s->routes[r]);
+  return modulated(s, a, sum);
 }
 
 /* eff[a] for every parameter. The voice, the effects and the devices read eff, not the raw registers. */
 void fez_compute_eff(FezSynth *s) {
-  int sv[NUM_SOURCES];
-  matrix_sources(s, sv);
+  /* Group by parameter in a single pass, preserving addition order for each destination. */
+  double sums[PARAM_MAX] = { 0 };
+  for (int r = 0; r < s->nroutes; r++) {
+    const RouteDef *route = &s->routes[r];
+    int i = s->param_index[route->dst];
+    if (i >= 0) sums[i] += contribution(s, route);
+  }
   for (int i = 0; i < PARAM_COUNT; i++) {
     int a = PARAM_TABLE[i].addr;
     if (a == REG_GATE) continue;                                     /* GATE has no continuous value */
-    s->eff[a] = modulated(s, sv, a);
+    s->eff[a] = modulated(s, a, sums[i]);
   }
   if (s->mem[REG_QON]) s->eff[REG_PITCH] = fez_quantise(s->eff[REG_PITCH], s->mem[REG_QSCALE], s->mem[REG_QROOT]);   /* the quantiser snaps what the voice hears */
 }

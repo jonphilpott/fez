@@ -150,7 +150,7 @@ void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb) {
    Every pixel on the screen is black or a shade of the one ink (gfx_shade), and each ink has one channel at full 255
    (blue for white, red for amber, green for green). So that channel alone says how bright a pixel is, and the glow works
    on one brightness byte a pixel instead of three colour channels, and turns brightness back into the ink's colour
-   through a table of 256 colours only at the end. A pixel the glow leaves alone comes back exactly as it was drawn.
+   through a table indexed by brightness and halo at the end. A pixel the glow leaves alone comes back exactly as it was drawn.
    Three steps:
    1) Persistence: a real phosphor keeps glowing after the beam has passed. We keep the last picture's brightness in
       `prev`, fade it (PERSIST/256 a frame, about 60 percent: a tail of under a tenth of a second at 60 frames a second),
@@ -218,49 +218,71 @@ static void ink_table(unsigned char table[3][256], int m) {
     }
 }
 
+/* Fade each previous pixel exactly once, even where an odd edge is repeated in the halo. */
+static unsigned char persist(uint32_t pixel, unsigned char previous, int shift) {
+  unsigned now = (pixel >> shift) & 255, old = (previous * PERSIST) >> 8;
+  return (unsigned char)(now > old ? now : old);
+}
+
+/* Update two rows and shrink them into one while their pixels are still hot in the cache. */
+static void halo_pair(const uint32_t *pixels, unsigned char *prev, unsigned char *out, int w, int shift) {
+  int x = 0;
+  for (; x + 1 < w; x += 2) {
+    prev[x] = persist(pixels[x], prev[x], shift);
+    prev[x + 1] = persist(pixels[x + 1], prev[x + 1], shift);
+    prev[w + x] = persist(pixels[w + x], prev[w + x], shift);
+    prev[w + x + 1] = persist(pixels[w + x + 1], prev[w + x + 1], shift);
+    out[x / 2] = (unsigned char)((prev[x] + prev[x + 1] + prev[w + x] + prev[w + x + 1]) / 4);
+  }
+  if (x < w) {  /* last column counts twice */
+    prev[x] = persist(pixels[x], prev[x], shift);
+    prev[w + x] = persist(pixels[w + x], prev[w + x], shift);
+    out[x / 2] = (unsigned char)((prev[x] + prev[w + x]) / 2);
+  }
+}
+
 void gfx_phosphor(Canvas *c) {
-  static unsigned char *prev, *lo, *tmp, *row; static int *col0, *col1, *colf, pw, ph;
-  static unsigned char table[3][256]; static int table_ink = -1;   /* red, green, blue of each brightness */
-  /* The blend's answer for every pixel brightness and halo, worked out once for each ink: blend[ch][self][halo]. 192 KB,
-     but a screen uses only a few shades, so the rows in use stay in the processor's cache and a lookup is quicker than
-     working it out. */
-  static unsigned char blend[3][256][256];
+  static unsigned char *prev, *lo, *tmp, *row;
+  static int pw, ph, table_ink = -1;
+  /* Store the finished ARGB pixel for each brightness and halo. One lookup per pixel, 256 KB. */
+  static uint32_t blend[256][256];
   int w = c->w, h = c->h, lw = (w + HALO_SHRINK - 1) / HALO_SHRINK, lh = (h + HALO_SHRINK - 1) / HALO_SHRINK;
+  if (w <= 0 || h <= 0) return;
   if (w != pw || h != ph) {
-    free(prev); free(lo); free(tmp); free(row); free(col0); free(col1); free(colf);
+    free(prev); free(lo); free(tmp); free(row);
     prev = calloc((size_t)w * (size_t)h, 1);
     lo = calloc((size_t)lw * (size_t)lh, 1); tmp = calloc((size_t)lw * (size_t)lh, 1); row = calloc((size_t)lw, 1);
-    col0 = calloc((size_t)w, sizeof *col0); col1 = calloc((size_t)w, sizeof *col1); colf = calloc((size_t)w, sizeof *colf);
     pw = w; ph = h;
-    if (col0 && col1 && colf) for (int x = 0; x < w; x++) halo_at(x, lw, &col0[x], &col1[x], &colf[x]);   /* the same for every row */
   }
-  if (!prev || !lo || !tmp || !row || !col0 || !col1 || !colf) return;
+  if (!prev || !lo || !tmp || !row) return;
   int m = gfx_mono >= 0 && gfx_mono < GFX_MONO_MODES ? gfx_mono : 0;
   if (table_ink != m) {
-    ink_table(table, m); table_ink = m;
-    for (int ch = 0; ch < 3; ch++) for (int a = 0; a < 256; a++) for (int b = 0; b < 256; b++) {
-      unsigned self = table[ch][a];
-      blend[ch][a][b] = (unsigned char)(self + table[ch][b] * (255 - self) / 255);   /* the "screen" blend: never above 255 */
+    unsigned char table[3][256];
+    ink_table(table, m);
+    table_ink = m;
+    for (int a = 0; a < 256; a++) for (int b = 0; b < 256; b++) {
+      uint32_t pixel = 0xff000000u;
+      for (int ch = 0; ch < 3; ch++) {
+        unsigned self = table[ch][a];
+        unsigned value = self + table[ch][b] * (255 - self) / 255;
+        pixel |= (uint32_t)value << (16 - 8 * ch);
+      }
+      blend[a][b] = pixel;
     }
   }
   int full = 0;
   for (int ch = 1; ch < 3; ch++) if (FEZ_INK[m][ch] > FEZ_INK[m][full]) full = ch;
   int shift = 16 - 8 * full;                               /* where the full channel sits in a pixel */
-  /* 1) persistence: the brighter of the new pixel and the faded old one */
-  for (int i = 0; i < w * h; i++) {
-    unsigned now = (c->px[i] >> shift) & 255, old = (prev[i] * PERSIST) >> 8;
-    prev[i] = (unsigned char)(now > old ? now : old);
+  /* 1) Persistence and the half-size halo input. The last row counts twice on an odd height. */
+  for (int y = 0; y + 1 < h; y += 2)
+    halo_pair(c->px + y * w, prev + y * w, lo + (y / 2) * lw, w, shift);
+  if (h % 2) {
+    unsigned char *last = prev + (h - 1) * w, *out = lo + (lh - 1) * lw;
+    for (int x = 0; x < w; x++) last[x] = persist(c->px[(h - 1) * w + x], last[x], shift);
+    for (int x = 0; x < w; x += 2)
+      out[x / 2] = (unsigned char)((last[x] + last[x + 1 < w ? x + 1 : x]) / 2);
   }
-  /* 2) halo: average each 2 x 2 block into the small picture (an odd last row or column repeats itself)... */
-  for (int ly = 0; ly < lh; ly++) {
-    const unsigned char *a = prev + 2 * ly * w, *b = 2 * ly + 1 < h ? a + w : a;
-    unsigned char *o = lo + ly * lw;
-    for (int lx = 0; lx < lw; lx++) {
-      int x0 = 2 * lx, x1 = x0 + 1 < w ? x0 + 1 : x0;
-      o[lx] = (unsigned char)((a[x0] + a[x1] + b[x0] + b[x1]) / 4);
-    }
-  }
-  /* ... blur it three times each way (a bigger spread than one pass, still smooth) ... */
+  /* 2) Blur three times each way for a wider halo. */
   for (int pass = 0; pass < 3; pass++) { halo_blur_rows(lo, tmp, lw, lh); halo_blur_cols(tmp, lo, lw, lh); }
   /* 3) ... and blend the stretched-up result over every pixel, then turn brightness back into the ink */
   for (int y = 0; y < h; y++) {
@@ -269,12 +291,13 @@ void gfx_phosphor(Canvas *c) {
     const unsigned char *r0 = lo + y0 * lw, *r1 = lo + y1 * lw, *self = prev + y * w;
     for (int lx = 0; lx < lw; lx++) row[lx] = (unsigned char)((r0[lx] * (unsigned)(HALO_SHRINK - fy) + r1[lx] * (unsigned)fy) / HALO_SHRINK);
     uint32_t *out = c->px + y * w;
-    for (int x = 0; x < w; x++) {
-      /* ... then each pixel mixes the two small pixels left and right of it in that row (weights in HALO_SHRINKths) */
-      int fx = colf[x];
-      unsigned halo = (row[col0[x]] * (unsigned)(HALO_SHRINK - fx) + row[col1[x]] * (unsigned)fx) / HALO_SHRINK;
-      unsigned s = self[x];
-      out[x] = 0xff000000u | (uint32_t)blend[0][s][halo] << 16 | (uint32_t)blend[1][s][halo] << 8 | blend[2][s][halo];
+    /* At 2x, odd columns land on a small pixel and even columns halfway between two.
+       Column zero repeats the left edge. */
+    out[0] = blend[self[0]][row[0]];
+    for (int x = 1; x < w; x++) {
+      int j = x / 2;
+      int halo = x % 2 ? row[j] : (row[j - 1] + row[j]) / 2;
+      out[x] = blend[self[x]][halo];
     }
   }
 }

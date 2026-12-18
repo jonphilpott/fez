@@ -51,6 +51,10 @@ void buf_set_cfg(BufEngine *e, const BufCfg *c) {
     double r = exp2(g);                                       /* 2 to the power g: octaves to a speed */
     if (*flags & 2) r = -r;                                   /* REV: play backwards */
     e->ratio[i] = r;
+    /* A relative tap depends on both position and tape length. Leave two samples at each end
+       for interpolation. A triggered grain still starts at its exact, unclamped position. */
+    double target = c->v[i].pos * (1.0 / 32767.0) * e->len;
+    e->tap_target[i] = target < 2 ? 2 : target > e->len - 2 ? e->len - 2 : target;
   }
 }
 
@@ -116,7 +120,23 @@ static double read_at(const BufEngine *e, double p) {
   return ((c3 * f + c2) * f + c1) * f + y1;
 }
 
-double buf_process(BufEngine *e, double x) {
+/* Skip the unused window at either end of GWIN. A playing grain always has 0 < rem <= tot,
+   so the distance to the nearer end is already nonnegative. */
+static double grain_window(const BufEngine *e, const BufVoice *o) {
+  double mix = e->c.win, hann = 0;
+  if (mix != 0) {
+    double ph = 1 - o->rem * o->inv_tot;
+    hann = 0.5 - 0.5 * fez_cos2pi(ph);
+    if (mix == 1) return hann;
+  }
+  double elapsed = o->tot - o->rem;
+  double edge = (elapsed < o->rem ? elapsed : o->rem) * e->inv_declick;
+  if (edge > 1) edge = 1;
+  return mix * hann + (1 - mix) * edge;
+}
+
+static double read_voices(BufEngine *e) {
+  if (e->asleep == (1u << BUF_VOICES) - 1) return 0;
   const BufCfg *c = &e->c;
   double sum = 0;
   for (int k = 0; k < BUF_VOICES; k++) {
@@ -138,8 +158,7 @@ double buf_process(BufEngine *e, double x) {
       if (lt == 0 && o->lvl_s < 1e-4) { o->started = 0; o->env = 0; continue; }
       double p;
       if (c->v[k].flags & 1) {                                 /* REL: a delay tap that sits POS behind the head */
-        double tgt = c->v[k].pos * (1.0 / 32767.0) * e->len;
-        tgt = tgt < 2 ? 2 : tgt > e->len - 2 ? e->len - 2 : tgt;
+        double tgt = e->tap_target[k];
         if (!o->started) { o->off_s = tgt; o->started = 1; }
         o->off_s += (tgt - o->off_s) * e->k_off;               /* glide to the new delay time */
         o->pos = wrap(e, e->wp - o->off_s);
@@ -151,11 +170,7 @@ double buf_process(BufEngine *e, double x) {
       o->env = 1;
       sum += read_at(e, p) * o->lvl_s;
     } else if (o->on) {                                        /* grain: windowed one-shot, optionally looping */
-      double ph = 1 - o->rem * o->inv_tot;                     /* 0..1 through the grain */
-      double hann = 0.5 - 0.5 * fez_cos2pi(ph);
-      /* the short fade at each end: samples since the start (tot - rem) or still to go (rem), over the fade's length */
-      double edge = fmin(1, fmin(o->tot - o->rem, o->rem) * e->inv_declick);
-      double w = c->win * hann + (1 - c->win) * fmax(0, edge);  /* blend rectangular (with short edges) and Hann */
+      double w = grain_window(e, o);
       o->env = w;
       sum += read_at(e, o->pos) * w * o->lvl_s;
       o->pos = wrap(e, o->pos + e->ratio[k]);
@@ -165,6 +180,12 @@ double buf_process(BufEngine *e, double x) {
       }
     } else o->env = 0;
   }
+  return sum;
+}
+
+double buf_process(BufEngine *e, double x) {
+  const BufCfg *c = &e->c;
+  double sum = read_voices(e);  /* even with all voices asleep, recording and the head keep going */
   if (e->state != 0) {                                         /* the head writes unless frozen */
     /* The DC blocker sits on the feedback alone: round the loop an offset could otherwise grow until the soft clip below
        pins it, the tape full of -1s. The input is written untouched, so a recording is exact. */
