@@ -158,14 +158,15 @@ void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb) {
    2) Halo (bloom): shrink `prev` by HALO_SHRINK in width and height (each small pixel is the average of a HALO_SHRINK
       square block), blur that small picture, and stretch it back up smoothly. Blurring the small picture is cheap and,
       because each small pixel covers HALO_SHRINK real ones, the blur spreads light several real pixels.
-   3) Each pixel gets the halo by a "screen" blend (self + halo * (1 - self)), done on each colour channel: a lit pixel,
+   3) Each pixel gets the halo (at HALO_STRENGTH/256 of its level) by a "screen" blend (self + halo * (1 - self)), done on each colour channel: a lit pixel,
       such as text, hardly changes, and the glow shows in the dark around it, so the text keeps its contrast. Done per
       channel, the channels the ink lacks rise too where the glow is strong, so a bright amber glow runs hot towards
       yellow, as the brightest phosphor on a tube does. The halo is read from `prev`, never from
       the picture being changed, so it does not feed back into the next frame's trail.
    The buffers are static and remade when the picture's size changes. drawbench (tools/drawbench.c) times it. */
 #define PERSIST 154
-#define HALO_SHRINK 2                                    /* the halo is worked out at 1/HALO_SHRINK size in each direction */
+#define HALO_STRENGTH 128    /* how much of the blurred halo is let through, of 256 (a dialled-back bloom) */
+#define HALO_SHRINK 2        /* the halo is worked out at 1/HALO_SHRINK size in each direction */
 
 #if HALO_SHRINK != 2
 #error "the halo's shrink step below averages 2 x 2 blocks"
@@ -264,7 +265,7 @@ void gfx_phosphor(Canvas *c) {
       uint32_t pixel = 0xff000000u;
       for (int ch = 0; ch < 3; ch++) {
         unsigned self = table[ch][a];
-        unsigned value = self + table[ch][b] * (255 - self) / 255;
+        unsigned value = self + (table[ch][b] * HALO_STRENGTH / 256) * (255 - self) / 255;
         pixel |= (uint32_t)value << (16 - 8 * ch);
       }
       blend[a][b] = pixel;
