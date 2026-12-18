@@ -127,10 +127,11 @@ static void bar_text(Desk *d, const RegEntry *e, int fits, char *out, size_t n) 
   int a = e->addr, base = regview_read(s, a);
   ctrl_value_text(d, out, n, a, base);
   if (is_param(s, a) && a != REG_LEVEL && s->eff[a] != s->mem[a]) {
-    char now[24], both[48];
+    char now[24];
+    size_t used = strlen(out);
     ctrl_value_text(d, now, sizeof now, a, s->eff[a]);
-    snprintf(both, sizeof both, "%s>%s", out, now);
-    if ((int)strlen(both) <= fits) snprintf(out, n, "%s", both); /* else the base alone: the tick shows where "now" is */
+    /* Append ">now" only when the whole thing fits the column (and so fits out); else the base alone: the tick shows where "now" is. */
+    if ((int)(used + 1 + strlen(now)) <= fits && used + 1 + strlen(now) < n) snprintf(out + used, n - used, ">%s", now);
   }
 }
 
