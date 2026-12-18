@@ -146,6 +146,15 @@ static void draw_tape_picture(Desk *d, UiPage *p, UiRect area) {
   int hx = x0 + (int)((double)b->wp / len * (w - 1));            /* the write head */
   if (b->state != 0) { gfx_fill(p->cv, hx, y0, 2 * sc, h, gfx_colour(COL_FG)); gfx_fill(p->cv, hx - sc, y0, 4 * sc, 3 * sc, gfx_colour(COL_FG)); }
   else gfx_fill(p->cv, hx, y0, sc, h, gfx_colour(COL_DIM));
+  /* A tag in the panel's top right corner says what the head is doing, so it can be seen at a glance: REC (inverted) while it
+     writes, ONE-SHOT for a recording that stops by itself, and a dim FROZEN when it is stopped. */
+  const char *tag = b->state == 2 ? "REC ONE-SHOT" : b->state == 1 ? "REC" : "FROZEN";
+  int tw = (int)strlen(tag) * p->cw + 4 * sc, th = p->ch + 2 * sc;
+  int tx = pn.x + pn.w - tw - 3 * sc, ty = pn.y + 3 * sc;
+  if (tw + 6 * sc < pn.w && th + 6 * sc < pn.h) {
+    if (b->state != 0) gfx_round_fill(p->cv, tx, ty, tw, th, 2, gfx_colour(COL_FG));
+    gfx_text(p->cv, tx + 2 * sc, ty + sc, tag, sc, gfx_colour(b->state != 0 ? COL_BG : COL_DIM));
+  }
 }
 
 /* Setting i of the TAPE page as a row: a switch (MODE, SOURCE) as buttons, the rest as bars, with the value in friendly units. */

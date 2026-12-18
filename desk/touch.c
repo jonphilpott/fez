@@ -82,7 +82,7 @@ void touch_tick(Touch *t) {
    stretches it to the real deck. To move or resize a control, edit its row: drawing and touching follow. */
 
 #define SLIDER(n, x) { CTL_SLIDER, n, x, 22, 27, 79 }
-#define TABS { CTL_PAGE, DECK_PLAY, 3, 4, 121, 15 }, { CTL_PAGE, DECK_EDIT, 126, 4, 121, 15 }
+#define TABS { CTL_PAGE, DECK_PLAY, 3, 4, 90, 15 }, { CTL_PAGE, DECK_EDIT, 95, 4, 90, 15 }, { CTL_SAVE, 0, 187, 4, 60, 15 }   /* SAVE: no trip through PAGE and MENU */
 
 static const TouchCtl PLAY_PAGE[] = {
   TABS,
@@ -97,7 +97,7 @@ static const TouchCtl PLAY_PAGE[] = {
 #define BUTTON(b, x, y, w) { CTL_BUTTON, b, x, y, w, 28 }
 
 static const TouchCtl EDIT_PAGE[] = {
-  { CTL_PAGE, DECK_PLAY, 3, 4, 108, 15 }, { CTL_PAGE, DECK_EDIT, 113, 4, 107, 15 }, { CTL_DROP, 0, 222, 4, 25, 15 },
+  { CTL_PAGE, DECK_PLAY, 3, 4, 78, 15 }, { CTL_PAGE, DECK_EDIT, 83, 4, 78, 15 }, { CTL_SAVE, 0, 165, 4, 53, 15 }, { CTL_DROP, 0, 222, 4, 25, 15 },
   BUTTON(BTN_UP, 28, 27, 24), BUTTON(BTN_LEFT, 3, 57, 24), BUTTON(BTN_RIGHT, 53, 57, 24), BUTTON(BTN_DOWN, 28, 87, 24),
   BUTTON(BTN_R2, 84, 27, 38), BUTTON(BTN_START, 84, 57, 38), BUTTON(BTN_L2, 84, 87, 38),
   BUTTON(BTN_X, 168, 27, 39), BUTTON(BTN_Y, 127, 57, 40), BUTTON(BTN_A, 208, 57, 39), BUTTON(BTN_B, 168, 87, 39),
@@ -235,9 +235,10 @@ static void grid(TouchCtl *out, int *n, CtlKind kind, int first, int count, int 
 static int code_layout(const Touch *t, TouchCtl *out) {
   int n = 0;
   /* 1) the top row */
-  add(out, &n, CTL_PAGE, DECK_PLAY, 3, 4, 38, 15);      add(out, &n, CTL_PAGE, DECK_EDIT, 43, 4, 38, 15);
-  add(out, &n, CTL_BUTTON, BTN_L2, 83, 4, 36, 15);      add(out, &n, CTL_BUTTON, BTN_R2, 121, 4, 36, 15);
-  add(out, &n, CTL_UNDO, 0, 159, 4, 30, 15);            add(out, &n, CTL_BUTTON, BTN_START, 191, 4, 29, 15);
+  add(out, &n, CTL_PAGE, DECK_PLAY, 3, 4, 28, 15);      add(out, &n, CTL_PAGE, DECK_EDIT, 33, 4, 28, 15);
+  add(out, &n, CTL_BUTTON, BTN_L2, 63, 4, 28, 15);      add(out, &n, CTL_BUTTON, BTN_R2, 93, 4, 28, 15);
+  add(out, &n, CTL_UNDO, 0, 123, 4, 30, 15);            add(out, &n, CTL_SAVE, 0, 155, 4, 30, 15);
+  add(out, &n, CTL_BUTTON, BTN_START, 187, 4, 31, 15);
   add(out, &n, CTL_DROP, 0, 222, 4, 25, 15);
   /* the PAGE list or the menu takes the place of everything below */
   if (t->drop == DROP_PAGES) { add_screens(t, out, &n, CODE_H); return n; }
@@ -307,6 +308,7 @@ static int enabled(const Touch *t, const TouchCtl *c) {
     case CTL_SCREEN: return !overlay;
     case CTL_MENU:   return !overlay;
     case CTL_QUIT:   return c->arg != 2 && !overlay;
+    case CTL_SAVE:   return !overlay;
     case CTL_DROP:   return !overlay;                            /* B closes the menu, the help page and questions */
     case CTL_ACTION: return c->arg >= 0 && !overlay;
     case CTL_KEY:    return c->arg != KEY_PUT || t->keyed > 0;
@@ -350,6 +352,7 @@ const char *touch_label(const Touch *t, const TouchCtl *c) {
       return cur_screen(t) == TAB_EDITOR ? "the editor's actions are under MENU" : "no extra actions on this screen";
     }
     case CTL_UNDO:    return "UNDO";
+    case CTL_SAVE:    return "SAVE";
     case CTL_GO:      return "RUN";
     case CTL_DROP:    return "PAGE";
     case CTL_MENU:    return pad_caps(pad_menu_label(t->pad, c->arg));
@@ -504,6 +507,7 @@ static void press(Touch *t, const TouchCtl *c, int y) {
     case CTL_BUTTON:  pad_button(t->pad, (Button)c->arg, 1); break;   /* held until the finger lifts; pad_tick repeats it */
     case CTL_SHIFT:   pad_shift(t->pad, 1); break;                    /* held: the arrows select */
     case CTL_UNDO:    desk_key(d, 'z', MOD_CTRL); break;
+    case CTL_SAVE:    desk_key(d, 's', MOD_CTRL); break;   /* as the menu's Save: the Patches screen asks for the name */
     case CTL_GO:      desk_key(d, 'r', MOD_CTRL); break;          /* apply the block and run it once */
     case CTL_RUNS:                                               /* the row of sources over it, or away again */
       if (d->tp.mode == TP_CLOSED) trigpick_open_block(d, d->ed.blk); else trigpick_close(d);

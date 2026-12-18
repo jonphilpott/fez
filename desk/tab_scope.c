@@ -198,7 +198,11 @@ static void draw_changes(Desk *d, View *v) {
    draw as if they had the tile, with a rule between. The split is on a cell boundary, so the second half's text lines up. */
 void tab_scope_draw(Desk *d, View *v) {
   View a = *v, b = *v;
-  if (v->h > v->w) {
+  /* The tablet's tile is either a thin strip over the screen (upright) or a block on the right (on its side). The block can come
+     out nearly square, so there "wide" means clearly wide: twice as wide as high. The strip puts the two lanes side by side; the
+     block stacks them, left above right. */
+  int strip = d->tablet ? v->w > 2 * v->h : v->w > v->h;
+  if (!strip) {
     int half = (v->rows / 2) * v->rh;
     a.h = half - v->rh / 2; a.rows = a.h / v->rh;
     b.y = v->y + half; b.h = v->h - half; b.rows = b.h / v->rh;
@@ -209,7 +213,7 @@ void tab_scope_draw(Desk *d, View *v) {
     b.x = v->x + half; b.w = v->w - half; b.cols = b.w / v->cw;
     gfx_fill(&d->cv, v->x + half - v->cw / 2 - 1, v->y, 1, v->h, gfx_colour(COL_LINE));
   }
-  draw_scope(d, &a, d->tablet && v->w > v->h);
+  draw_scope(d, &a, d->tablet && strip);
   draw_changes(d, &b);
 }
 

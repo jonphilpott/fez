@@ -20,7 +20,7 @@ typedef enum { CTL_PAGE, CTL_SLIDER, CTL_PAD, CTL_GATE, CTL_MUTE, CTL_BANK, CTL_
   CTL_UNDO, CTL_LIST, CTL_WORD, CTL_GROUP, CTL_REG, CTL_OCTAVE, CTL_NOTE, CTL_PRESET, CTL_KEY, CTL_NUMBER, CTL_SHIFT,
   CTL_NEWLINE, CTL_TOKEN, CTL_DROP, CTL_MENU,
   CTL_QUIT, CTL_CIRCLE,
-  CTL_RUNS, CTL_TRIG, CTL_GO, CTL_DRAG } CtlKind;   /* DROP: the PAGE button; MENU: the menu's n-th row; QUIT: 0 no, 1 yes, 2 the question;
+  CTL_RUNS, CTL_TRIG, CTL_GO, CTL_DRAG, CTL_SAVE } CtlKind;   /* DROP: the PAGE button; MENU: the menu's n-th row; QUIT: 0 no, 1 yes, 2 the question;
                               RUNS: the editor's TRIGGERS button (it opens the trigger pop-up, a row of TRIG over itself);
                               TRIG: one cell of the trigger pop-up, shown on the deck (arg: the cell, see trigpick.c);
                               CIRCLE is not on the deck: the STICKS screen's circle (x, y its centre in the picture, w its radius);
