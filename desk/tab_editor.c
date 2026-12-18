@@ -765,9 +765,9 @@ static int word_help(Desk *d, const char *t, int c, char *out, int cap) {
   if (!word_under_cursor(t, c, w, sizeof w)) return 0;
   for (int i = 0; i < WORD_COUNT; i++)
     if (!strcasecmp(w, WORD_TABLE[i].name)) {
-      /* "DUP ( a -- a a ): copy the top". The handheld's status row is short (about 38 characters before the CPU meter): if the
+      /* "DUP ( a -- a a ): copy the top". The handheld's status row (not the tablet's) is short (about 38 characters before the CPU meter): if the
          stack picture and the sentence do not both fit, the sentence wins, as "DUP: copy the top". */
-      int room = d->handheld ? 38 : cap;
+      int room = d->handheld && !d->tablet ? 38 : cap;
       snprintf(out, (size_t)cap, "%s %s: %s", WORD_TABLE[i].name, WORD_TABLE[i].stack, WORD_TABLE[i].text);
       if ((int)strlen(out) > room) snprintf(out, (size_t)cap, "%s: %s", WORD_TABLE[i].name, WORD_TABLE[i].text);
       return 1;
