@@ -165,6 +165,7 @@ typedef struct Desk {
   struct { int x, y, w, h; } rect[MAX_TILES];   /* the tiles in pixels, from the layout and the window size */
 
   char msg[160]; double msg_until, msg_since;   /* msg_since: when it showed, so a long one can slide (draw_status) */
+  char help_shown[256]; double help_since;     /* the page help last drawn in the status bar and when it first showed, so a long one can slide */
   char hint_shown[160]; double hint_since;      /* the key hint last drawn in the status bar and when it first showed, so a long one can slide */
   double now_ms;
   const char *page_help;         /* the help of the setting a page has selected, for the status line (desk_page_help); cleared each frame */

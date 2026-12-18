@@ -390,10 +390,10 @@ static void draw_tile(Desk *d, int i) {
    Hints too wide for their space slide along, and so does a long message, so nothing is cut off for good. */
 
 /* How far (in pixels) text `extra` pixels too wide has slid, `t` ms after it first showed: still for `hold` ms, then a
-   character's width every 80 ms, then still at the end. Returns 0 if it fits. */
-static int slide(int extra, int cw, double t, double hold) {
+   character's width every `step` ms, then still at the end. Returns 0 if it fits. */
+static int slide(int extra, int cw, double t, double hold, double step) {
   if (extra <= 0 || t < hold) return 0;
-  int steps = (int)((t - hold) / 80), most = (extra + cw - 1) / cw;
+  int steps = (int)((t - hold) / step), most = (extra + cw - 1) / cw;
   return (steps > most ? most : steps) * cw;
 }
 
@@ -458,10 +458,23 @@ static void draw_status(Desk *d) {
      slides if it is too long (1 s still, then along), and stays up until it has been seen to its end; help is cut to fit. */
   int mroom = right - cw - hx;
   int gap = d->handheld ? 0 : 2 * cw;                                        /* set the help apart from the head on the desktop */
-  if (!msg_on && d->page_help && mroom - gap > 0) ui_help_line(&p, hx + gap, y1, mroom - gap, d->page_help);
+  if (!msg_on && d->page_help && mroom - gap > 0) {
+    /* The page's help, too long for its room (a word's stack picture and sentence): it slides over and over like the hints, 2 s
+       still at each end. The glow (phosphor) smears moving text, so with it on the slide steps are slower, to stay readable. */
+    if (strncmp(d->page_help, d->help_shown, sizeof d->help_shown - 1) != 0) { snprintf(d->help_shown, sizeof d->help_shown, "%s", d->page_help); d->help_since = d->now_ms; }
+    double step = d->setup.glow ? 160.0 : 80.0;
+    int extra = (int)strlen(d->page_help) * cw - cw + s - (mroom - gap), shift = 0;
+    if (extra > 0) {
+      double period = 2000 + ((extra + cw - 1) / cw) * step + 2000;
+      shift = slide(extra, cw, fmod(d->now_ms - d->help_since, period), 2000, step);
+    }
+    gfx_clip(cv, hx + gap, y1, mroom - gap, row);
+    gfx_text(cv, hx + gap - shift, y1 + 2 * s, d->page_help, s, gfx_colour(COL_DIM));
+    gfx_unclip(cv);
+  }
   if (msg_on && mroom > 0) {
     int extra = (int)strlen(d->msg) * cw - mroom;
-    int shift = slide(extra, cw, d->now_ms - d->msg_since, 1000);
+    int shift = slide(extra, cw, d->now_ms - d->msg_since, 1000, 80);
     if (extra > 0) { double need = d->msg_since + 1000 + ((extra + cw - 1) / cw) * 80.0 + 1500; if (d->msg_until < need) d->msg_until = need; }
     gfx_clip(cv, hx, y1, mroom, row);
     gfx_text(cv, hx - shift, y1 + 2 * s, d->msg, s, gfx_colour(COL_FG));
@@ -477,7 +490,7 @@ static void draw_status(Desk *d) {
   int shift = 0;
   if (extra > 0) {
     double period = 3000 + ((extra + cw - 1) / cw) * 80.0 + 3000;
-    shift = slide(extra, cw, fmod(d->now_ms - d->hint_since, period), 3000);
+    shift = slide(extra, cw, fmod(d->now_ms - d->hint_since, period), 3000, 80);
   }
   gfx_clip(cv, hx0, hy, room, row);
   ui_hints(&p, hx0 - shift, hy, hints, n, buttons);                         /* from the left, on every screen */
