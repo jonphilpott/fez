@@ -1,6 +1,7 @@
 /* The desktop UI's frame: layouts and tiles, focus, tabs, the status bar and the keys that work everywhere.
    What goes inside a tile is in tab_*.c. */
 #include "desk.h"
+#include "ui.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -10,26 +11,28 @@
 
 typedef struct {
   const char *name;
+  const char *short_name;       /* on the handheld's tab bar, where 256 pixels must hold several */
   void (*draw)(Desk *, View *);
   void (*key)(Desk *, int, int);
   void (*text)(Desk *, int);
-  const char *hint;             /* shown in the status bar while the tab is focused */
+  const char *hint;             /* shown in the status bar while the tab is focused: items two spaces apart, each a key and
+                                   what it does (ui_parse_hints); the details are on the F1 help page */
 } TabDef;
 
 static const TabDef TABS[TAB_COUNT] = {
-  { "EDITOR",  tab_editor_draw,  tab_editor_key,  tab_editor_text,  "Ctrl+Enter apply  Ctrl+R apply+run  [ ] block  Tab complete  F3 words" },
-  { "PATCHES", tab_patches_draw, tab_patches_key, tab_patches_text, "Up/Down pick  [ ] mine/examples  Enter load  Ctrl+S save  Ctrl+D delete  type to filter" },
-  { "CTRL",    tab_ctrl_draw,    tab_ctrl_key,    tab_ctrl_text,    "Up/Down pick  Left/Right change (tap: fine, hold: faster, Shift: coarse)  type a number, Enter  Tab units/raw" },
-  { "DEVICES", tab_devices_draw, tab_devices_key, tab_devices_text, "[ ] device  Up/Down setting  Left/Right change  Space step/reseed/freeze" },
-  { "DELAY",   tab_delay_draw,   tab_delay_key,   tab_delay_text,   "Up/Down setting  Left/Right change (Shift: coarse)  Space freeze" },
-  { "BUFFER",  tab_buffer_draw,  tab_buffer_key,  tab_buffer_text,  "[ ] tape/voices  Space trigger  S stop  R record  F freeze  C clear" },
-  { "PULSERS", tab_pulsers_draw, tab_pulsers_key, tab_pulsers_text, "Left/Right cell  Space toggle  Enter on BPM: adjust  type BPM, Enter  F fire" },
-  { "SEQ",     tab_seq_draw,     tab_seq_key,     tab_seq_text,     "Up/Down step  Left/Right value (Shift: snap to note)  Space on/off  type a note" },
-  { "MATRIX",  tab_matrix_draw,  tab_matrix_key,  tab_matrix_text,  "Left/Right cell  Enter pick/adjust  type a weight  Backspace delete route" },
-  { "KEYS",    tab_keys_draw,    tab_keys_key,    tab_keys_text,    "Z S X D C V... and Q 2 W 3 E... play  K L ; ' pads (Shift: their blocks)  Space all off  Up/Down Left/Right settings" },
-  { "PLAY",    tab_play_draw,    tab_play_key,    tab_play_text,    "1-8 raise  Q-I lower (hold: faster, Shift: coarse, twice: all the way)  A-K Z-, trigger blocks  Space bank" },
-  { "STICKS",  tab_sticks_draw,  tab_sticks_key,  tab_sticks_text,  "left stick plays  A B X Y press the pads" },
-  { "SCOPE",   tab_scope_draw,   tab_scope_key,   tab_scope_text,   "the output waveform, and the registers that changed lately" },
+  { "EDITOR",  "EDIT",  tab_editor_draw,  tab_editor_key,  tab_editor_text,  "Ctrl+Enter apply  Ctrl+R apply+run  Tab complete  F3 words" },
+  { "PATCHES", "PATCH", tab_patches_draw, tab_patches_key, tab_patches_text, "Ctrl+S save  Ctrl+D delete  type to filter" },
+  { "CTRL",    "CTRL",  tab_ctrl_draw,    tab_ctrl_key,    tab_ctrl_text,    "Tab units/raw" },
+  { "DEVICES", "DEV",   tab_devices_draw, tab_devices_key, tab_devices_text, "Space step/reseed/freeze" },
+  { "FX",      "FX",    tab_fx_draw,      tab_fx_key,      tab_fx_text,      "Space freeze/type" },
+  { "BUFFER",  "BUF",   tab_buffer_draw,  tab_buffer_key,  tab_buffer_text,  "Space trigger  S stop  R record  F freeze  C clear" },
+  { "PULSERS", "PULS",  tab_pulsers_draw, tab_pulsers_key, tab_pulsers_text, "Enter adjust BPM  F fire" },
+  { "SEQ",     "SEQ",   tab_seq_draw,     tab_seq_key,     tab_seq_text,     "Enter clock  R restart  P T pitch/gate  + - length" },
+  { "MATRIX",  "MTRX",  tab_matrix_draw,  tab_matrix_key,  tab_matrix_text,  "Backspace delete route" },
+  { "KEYS",    "KEYS",  tab_keys_draw,    tab_keys_key,    tab_keys_text,    "Z-M low keys  Q-U high keys  K L ; ' pads  Shift+pad assign  Space all off" },
+  { "PLAY",    "PLAY",  tab_play_draw,    tab_play_key,    tab_play_text,    "1-8 raise  Q-I lower  A-K blocks 0-7  Z-, blocks 8-F  Space bank" },
+  { "STICKS",  "STCK",  tab_sticks_draw,  tab_sticks_key,  tab_sticks_text,  "left stick plays  A/B/X/Y press the pads" },
+  { "SCOPE",   "SCOPE", tab_scope_draw,   tab_scope_key,   tab_scope_text,   "the output waveform, and the registers that changed lately" },
 };
 
 /* ---------------------------------------------------------------- layouts */
@@ -37,24 +40,31 @@ static const TabDef TABS[TAB_COUNT] = {
 /* Five ways to cut the window up, named 1 to 5 like workspaces in a tiling window manager. Rectangles are in thousandths of
    the window (see Frac). Ctrl+Tab cycles through them. Each tile starts on a sensible tab and can be changed with Ctrl+[ ]. */
 static void init_layouts(Desk *d) {
-  Layout one   = { "LAYOUT 1", 3, { { 0, 0, 580, 1000 }, { 580, 0, 1000, 400 }, { 580, 400, 1000, 1000 } }, { TAB_EDITOR, TAB_SCOPE, TAB_CTRL } };     /* a tall tile and two small ones */
-  Layout two   = { "LAYOUT 2", 2, { { 0, 0, 500, 1000 }, { 500, 0, 1000, 1000 } }, { TAB_EDITOR, TAB_CTRL } };                                             /* a 50/50 split */
-  Layout three = { "LAYOUT 3", 3, { { 0, 0, 1000, 340 }, { 0, 340, 500, 1000 }, { 500, 340, 1000, 1000 } }, { TAB_SCOPE, TAB_CTRL, TAB_DEVICES } };      /* a wide strip over two halves */
+  Layout one   = { "LAYOUT 1", 3, { { 0, 0, 580, 1000 }, { 580, 0, 1000, 400 }, { 580, 400, 1000, 1000 } }, { TAB_EDITOR, TAB_SCOPE, TAB_CTRL }, 0 };     /* a tall tile and two small ones */
+  Layout two   = { "LAYOUT 2", 2, { { 0, 0, 500, 1000 }, { 500, 0, 1000, 1000 } }, { TAB_EDITOR, TAB_CTRL }, 0 };                                             /* a 50/50 split */
+  /* (the last number is the layout's fixed tiles: the strip along the top of layout 3 is the scope and stays the scope; not every page is meant for a tile so short) */
+  Layout three = { "LAYOUT 3", 3, { { 0, 0, 1000, 340 }, { 0, 340, 500, 1000 }, { 500, 340, 1000, 1000 } }, { TAB_SCOPE, TAB_CTRL, TAB_DEVICES }, 1 };      /* a wide strip over two halves */
   /* Three equal columns for a big or very wide screen: the editor, the CTRL list, and the scope over the devices. */
-  Layout four  = { "LAYOUT 4", 4, { { 0, 0, 340, 1000 }, { 340, 0, 670, 1000 }, { 670, 0, 1000, 400 }, { 670, 400, 1000, 1000 } }, { TAB_EDITOR, TAB_CTRL, TAB_SCOPE, TAB_DEVICES } };
+  Layout four  = { "LAYOUT 4", 4, { { 0, 0, 340, 1000 }, { 340, 0, 670, 1000 }, { 670, 0, 1000, 400 }, { 670, 400, 1000, 1000 } }, { TAB_EDITOR, TAB_CTRL, TAB_SCOPE, TAB_DEVICES }, 0 };
   /* One tile, the whole window: any one tab at its biggest, for a small screen or a projector. */
-  Layout five  = { "LAYOUT 5", 1, { { 0, 0, 1000, 1000 } }, { TAB_EDITOR } };
+  Layout five  = { "LAYOUT 5", 1, { { 0, 0, 1000, 1000 } }, { TAB_EDITOR }, 0 };
   d->layouts[0] = one; d->layouts[1] = two; d->layouts[2] = three; d->layouts[3] = four; d->layouts[4] = five;
-  Layout hand = { "HAND", 1, { { 0, 0, 1000, 1000 } }, { TAB_PATCHES } };   /* the handheld: one tile, the whole screen */
+  Layout hand = { "HAND", 1, { { 0, 0, 1000, 1000 } }, { TAB_PATCHES }, 0 };   /* the handheld: one tile, the whole screen */
   d->layouts[LAYOUT_HAND] = hand;
 }
 
-static int status_height(const Desk *d) { return GFX_CELL_H * d->scale + 4; }
+
+/* The status line's height (draw_status): two rows on both: the markers and help, then the key hints. */
+static int status_row_h(const Desk *d) { return 12 * d->scale; }   /* ui_status_row_h, without a UiPage to ask */
+int desk_status_height(const Desk *d) {
+  int s = d->scale, row = status_row_h(d);
+  return d->handheld ? s + 2 * row : 3 * s + 2 * row;        /* the rule, then two rows; the desktop has a pixel of air above and below them */
+}
 
 /* Turn the layout's fractions into pixel rectangles. Neighbouring tiles share an edge value, so there are no gaps. */
 static void compute_rects(Desk *d) {
   const Layout *l = &d->layouts[d->layout];
-  int area_h = d->cv.h - status_height(d);
+  int area_h = d->cv.h - desk_status_height(d);
   for (int i = 0; i < l->ntiles; i++) {
     d->rect[i].x = d->cv.w * l->rect[i].x0 / 1000;
     d->rect[i].y = area_h * l->rect[i].y0 / 1000;
@@ -97,7 +107,11 @@ void desk_set_scale(Desk *d, int scale) {
 /* Ctrl+Tab and the F2 page's LAYOUT row. The focused tile stays if the new layout has that many tiles, else the first. */
 void desk_set_layout(Desk *d, int layout) {
   d->layout = fez_clamp(layout, 0, DESK_LAYOUTS - 1);
-  d->focus = d->focus < d->layouts[d->layout].ntiles ? d->focus : 0;
+  const Layout *l = &d->layouts[d->layout];
+  d->focus = d->focus < l->ntiles ? d->focus : 0;
+  /* a fixed tile (layout 3's scope strip) is never where focus starts: the first tile that is not fixed is. The arrows still reach it. */
+  if ((l->fixed >> d->focus) & 1)
+    for (int i = l->ntiles - 1; i >= 0; i--) if (!((l->fixed >> i) & 1)) d->focus = i;   /* down to the first free one */
   compute_rects(d);
 }
 
@@ -158,15 +172,6 @@ void view_text(View *v, int col, int row, const char *s, int colour) {
   gfx_text(&v->d->cv, v->x + col * v->cw, v->y + row * v->rh, s, v->d->scale, gfx_colour(colour));
 }
 
-/* A setting's help as a caption on the tile's very last pixel row (leftover pixels, when the tile is not a whole number of text
-   rows tall, go above it, not below), under a rule so it reads apart from the page. One place, so every page does it alike. */
-void view_help_foot(View *v, const char *help) {
-  Desk *d = v->d;
-  int y = v->y + v->h - v->rh;
-  gfx_fill(&d->cv, v->x, y - 2 * d->scale, v->w, 1, gfx_colour(COL_LINE));
-  gfx_text(&d->cv, v->x, y, help, d->scale, gfx_colour(COL_HELP));
-}
-
 void view_text_right(View *v, int col, int width, int row, const char *s, int colour) {
   int len = (int)strlen(s);
   if (len > width) { s += len - width; len = width; }
@@ -179,50 +184,9 @@ void view_text_right(View *v, int col, int width, int row, const char *s, int co
    picture is 23 x 5 pixels at scale 1, so it fits the 6-character value column the hex "0x0012" used to fill (30 x 9);
    a row of sixteen would need 31 pixels across even with 1-pixel dots. */
 void view_blocks(View *v, int col, int width, int row, int set, int colour) {
-  int s = v->d->scale, dot = 2 * s, step = 3 * s;                            /* a dot and the space it takes with its gap */
-  int right = v->x + (col + width) * v->cw - s;                              /* where right-aligned text ends (letters leave their last column blank) */
-  int x0 = right - (8 * step - s), y0 = v->y + row * v->rh + (v->rh - (2 * step - s)) / 2;   /* centred in the row's height */
-  for (int b = 0; b < 16; b++) {
-    int on = (set >> b) & 1;
-    gfx_fill(&v->d->cv, x0 + (b % 8) * step, y0 + (b / 8) * step, dot, dot, gfx_colour(on ? colour : COL_LINE));
-  }
-}
-
-/* Where text of `len` letters starts so it sits centred in a cell drawn `w` pixels wide at pixel x. Most letters leave
-   their last column blank, so count it out (+ s) or the text sits a pixel left of centre. The cells and their column
-   heads both use this, so a head is centred over its cell whatever its length. */
-static int cell_text_x(int x, int w, int len, int s) { return x + (w - len * GFX_CELL_W * s + s) / 2; }
-
-/* A cell as the trigger pop-up draws one: `w` pixels wide (less a gap of a pixel or so to the next) from pixel `x`, in a
-   row `h` pixels tall at pixel `y`. It is the text plus VIEW_CELL_PAD above and below, a little taller in a tall row, and
-   on the tablet as tall as the row allows, for a finger. Green with dark text when on; an amber frame under the cursor
-   (and a dark amber fill when off); `glow` (0..1) mixes in magenta, for something that has just acted. */
-void view_cell(View *v, int x, int y, int h, int w, const char *label, int on, int cursor, double glow) {
-  Desk *d = v->d;
-  int s = d->scale, least = VIEW_CELL_H(s);
-  int ch = h - 4 * s;
-  if (ch > (d->tablet ? h : least + 2 * s)) ch = d->tablet ? h : least + 2 * s;
-  if (ch < least) ch = least;
-  w -= 2 * s;
-  int cy = y + (h - ch) / 2;                                  /* centred in the row */
-  uint32_t fill = gfx_mix(gfx_colour(on ? COL_GRN : cursor ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), glow);
-  gfx_box(&d->cv, x, cy, w, ch, fill, gfx_colour(cursor ? COL_AMB : COL_LINE));
-  gfx_text(&d->cv, cell_text_x(x, w, (int)strlen(label), s), cy + (ch - 8 * s) / 2, label, s, gfx_colour(on ? COL_BG : COL_DIM));
-}
-
-/* Text at text column `col`, centred in a row `h` pixels tall at pixel `y`: a row taller than a line of text, as PULSERS
-   and BUFFER's VOICES draw theirs. Right-aligned in `width` columns if `right` (and cut from the left to fit). */
-void view_row_text(View *v, int col, int width, int y, int h, const char *str, uint32_t rgb, int right) {
-  int len = (int)strlen(str), sc = v->d->scale;
-  if (right && len > width) { str += len - width; len = width; }
-  int x = v->x + (right ? col + width - len : col) * v->cw;
-  gfx_text(&v->d->cv, x, y + (h - 8 * sc) / 2, str, sc, rgb);
-}
-
-void view_cell_head(View *v, int col, int cols, int row, const char *label) {
   int s = v->d->scale;
-  int x = cell_text_x(v->x + col * v->cw, cols * v->cw - 2 * s, (int)strlen(label), s);   /* view_cell's width, less its gap */
-  gfx_text(&v->d->cv, x, v->y + row * v->rh, label, s, gfx_colour(COL_DIM));
+  int right = v->x + (col + width) * v->cw - s;                              /* where right-aligned text ends (letters leave their last column blank) */
+  ui_block_dots(&v->d->cv, s, right - 23 * s, v->y + row * v->rh, v->rh, (unsigned)set, colour);   /* the picture is ui.c's (23 pixels wide at scale 1) */
 }
 
 void view_fill(View *v, int col, int row, int cols, int rows, int colour) {
@@ -235,16 +199,6 @@ void view_bar(View *v, int col, int row, int cols, double value, int fg, int bg)
   value = value < 0 ? 0 : value > 1 ? 1 : value;
   gfx_fill(&v->d->cv, x, y, w, h, gfx_colour(bg));
   gfx_fill(&v->d->cv, x, y, (int)(value * w + 0.5), h, gfx_colour(fg));
-}
-
-/* A thin scrollbar on the right edge of the view, next to `rows` rows that show `visible` of `total` items. */
-void view_scrollbar(View *v, int top, int visible, int total, int row, int rows) {
-  int x = v->x + v->w - 4, y = v->y + row * v->rh, h = rows * v->rh;
-  gfx_fill(&v->d->cv, x, y, 4, h, gfx_colour(COL_SEL));
-  if (total <= visible) return;
-  int th = h * visible / total; if (th < 8) th = 8;
-  int ty = y + (h - th) * top / (total - visible);
-  gfx_fill(&v->d->cv, x, ty, 4, th, gfx_colour(COL_AMB));
 }
 
 /* Text too long for its space scrolls by itself, so nothing has to be cut off: 3 s still at the top (time to start
@@ -323,6 +277,8 @@ int desk_tap(Desk *d, int x, int y) {
     case TAB_MATRIX:  tab_matrix_tap(d, x, y); break;
     case TAB_PULSERS: tab_pulsers_tap(d, x, y); break;
     case TAB_BUFFER:  tab_buffer_tap(d, x, y); break;
+    case TAB_FX:      tab_fx_tap(d, x, y); break;
+    case TAB_DEVICES: tab_devices_tap(d, x, y); break;
     default: break;
   }
   return -1;
@@ -334,6 +290,14 @@ int desk_tap(Desk *d, int x, int y) {
 void desk_drag(Desk *d, int dx) {
   if (!d->drag.w || d->layouts[d->layout].tab[d->focus] != d->drag.tab) return;
   if (dx > -4 && dx < 4) dx = 0;
+  /* 0) a weight bar (curve 3) is drawn at the cube root of the weight, so the finger moves in that space: x is the bar's position, -1 to 1
+        (the whole width is 2), and the weight is 32767 x x^3. A small weight then takes a good stretch of the bar's middle. */
+  if (d->drag.route >= 0 && d->drag.curve == 3) {
+    double x0 = cbrt(d->drag.from / 32768.0), x = x0 + 2.0 * dx / d->drag.w;
+    x = x < -1 ? -1 : x > 1 ? 1 : x;
+    if (d->drag.route < d->synth->nroutes) d->synth->routes[d->drag.route].w = fez_clamp((int)floor(32767.0 * x * x * x + 0.5), d->drag.lo, d->drag.hi);
+    return;
+  }
   /* 1) the value under the finger: long long, since dx x span can pass an int's range on a wide screen */
   long long v = d->drag.from + (long long)dx * d->drag.span / d->drag.w;
   /* 2) rounded to the step (the SEQ's whole notes), half up (fez_floor_div keeps negative values right) */
@@ -344,46 +308,55 @@ void desk_drag(Desk *d, int dx) {
   else regview_write(d->synth, d->drag.addr, val);
 }
 
+/* A tab calls this while it draws with the help of the setting under its cursor; the status line shows it. Only the
+   focused tile counts: the others are only looking. The text must stay valid until the frame ends (a table's string). */
+void desk_page_help(View *v, const char *help) {
+  if (v->focused) v->d->page_help = help;
+}
+
 static void draw_tile(Desk *d, int i) {
   Canvas *cv = &d->cv;
-  int tab = d->layouts[d->layout].tab[i], focused = i == d->focus;
+  int tab = d->layouts[d->layout].tab[i], focused = i == d->focus, tile_fixed = (int)((d->layouts[d->layout].fixed >> i) & 1);
   int x = d->rect[i].x, y = d->rect[i].y, w = d->rect[i].w, h = d->rect[i].h;
   /* No tab bar on the tablet: its deck's PAGE button changes screen, and a bar of small names was too small a target for a
      finger. (The tablet's scope strip, a tile that is never focused, never had one either.) The handheld keeps its bar. */
   int bare = d->handheld && (!focused || d->tablet);
-  int s = d->scale, th = bare ? 0 : GFX_CELL_H * s + 3;            /* title bar height */
+  int s = d->scale;
 
   gfx_clip(cv, x, y, w, h);
   gfx_fill(cv, x, y, w, h, gfx_colour(COL_BG));
+  UiPage bar;                                                       /* the tab bar, drawn with the UI toolkit */
+  ui_begin(&bar, d, x, y, w, h);
+  bar.ink = focused ? COL_FG : COL_DIM;                             /* the focused tile's bar in full ink, the others' dimmer */
+  int th = bare ? 0 : ui_tab_h(&bar, 0);
   if (focused) { d->bar.n = 0; d->bar.y = y; d->bar.h = th; }     /* where each tab name lands, for a finger (desk_tap) */
   if (!bare) {
 
-  /* 1. the title bar: the tabs that fit, always including the showing one. When some are hidden, "<" and ">" mark which side.
-     Each tab is its name plus one cell of padding. We start with the showing tab and add its neighbours (right first, then
-     left) for as long as the bar has room. */
-  gfx_fill(cv, x, y, w, th, gfx_colour(COL_PNL));
+  /* 1. the tab bar: the tabs that fit, always including the showing one. When some are hidden, "<" and ">" mark which side.
+     Each tab takes its name plus two cells (ui_tab pads it a cell each side). We start with the showing tab and add its
+     neighbours (right first, then left) for as long as the bar has room. The handheld uses the short names. */
+  ui_tab_bar(&bar, x, y, w, 0);
+#define TAB_NAME(t) (d->handheld ? TABS[t].short_name : TABS[t].name)
   int list[TAB_COUNT], n = 0, at = 0;                              /* the tabs this machine has, and where the showing one is among them */
   for (int t = 0; t < TAB_COUNT; t++) if (desk_tab_shown(d, t) || t == tab) { if (t == tab) at = n; list[n++] = t; }   /* the showing tab always (a gamepad unplugged while STICKS shows) */
-  int cw = GFX_CELL_W * s, room = (w - 8) / cw;                    /* the bar's width in cells */
-  int first = at, last = at, used = (int)strlen(TABS[tab].name) + 1;
+  int cw = GFX_CELL_W * s, room = (w - 2 * s) / cw;                /* the bar's width in cells */
+  int first = at, last = at, used = (int)strlen(TAB_NAME(tab)) + 2;
   for (int grew = 1; grew;) {
     grew = 0;
-    if (last + 1 < n && used + (int)strlen(TABS[list[last + 1]].name) + 1 <= room - (first > 0 ? 1 : 0)) { last++; used += (int)strlen(TABS[list[last]].name) + 1; grew = 1; }
-    if (first > 0 && used + (int)strlen(TABS[list[first - 1]].name) + 1 <= room - (last + 1 < n ? 1 : 0)) { first--; used += (int)strlen(TABS[list[first]].name) + 1; grew = 1; }
+    if (last + 1 < n && used + (int)strlen(TAB_NAME(list[last + 1])) + 2 <= room - (first > 0 ? 1 : 0)) { last++; used += (int)strlen(TAB_NAME(list[last])) + 2; grew = 1; }
+    if (first > 0 && used + (int)strlen(TAB_NAME(list[first - 1])) + 2 <= room - (last + 1 < n ? 1 : 0)) { first--; used += (int)strlen(TAB_NAME(list[first])) + 2; grew = 1; }
   }
-  int px = x + 4;
-#define BAR_SPAN(t, from, to) do { if (focused) { int k = d->bar.n++; d->bar.tab[k] = (t); d->bar.x0[k] = (from); d->bar.x1[k] = (to); } } while (0)
-  if (first > 0) { gfx_text(cv, px, y + 2, "<", s, gfx_colour(COL_DIM)); BAR_SPAN(list[first - 1], px, px + cw); px += cw; }
+  int px = x + s, ty = y + (th - 6 * s) / 2 - s;                   /* ty: where "<" and ">" go, centred as ui_tab centres its names */
+#define BAR_SPAN(t, from, to) do { if (focused && !tile_fixed) { int k = d->bar.n++; d->bar.tab[k] = (t); d->bar.x0[k] = (from); d->bar.x1[k] = (to); } } while (0)
+  if (first > 0) { gfx_text(cv, px, ty, "<", s, gfx_colour(COL_BG)); BAR_SPAN(list[first - 1], px, px + cw); px += cw; }
   for (int i = first; i <= last; i++) {
-    int t = list[i], len = (int)strlen(TABS[t].name), tw = (len + 1) * cw;
-    if (t == tab) gfx_fill(cv, px, y + 1, tw, th - 1, gfx_colour(focused ? COL_AMBD : COL_SEL));
-    gfx_text(cv, px + cw / 2, y + 2, TABS[t].name, s, gfx_colour(t == tab ? (focused ? COL_AMB : COL_FG) : COL_DIM));
+    int t = list[i], tw = ui_tab(&bar, px, y, TAB_NAME(t), t == tab, 0);
     BAR_SPAN(t, px, px + tw);
     px += tw;
   }
-  if (last + 1 < n) { gfx_text(cv, px, y + 2, ">", s, gfx_colour(COL_DIM)); BAR_SPAN(list[last + 1], px, px + cw); }
+  if (last + 1 < n) { gfx_text(cv, px, ty, ">", s, gfx_colour(COL_BG)); BAR_SPAN(list[last + 1], px, px + cw); }
 #undef BAR_SPAN
-  gfx_fill(cv, x, y + th - 1, w, 1, gfx_colour(focused ? COL_AMB : COL_LINE));   /* the line under the tabs: amber on the focused tile */
+#undef TAB_NAME
   }
 
   /* 2. the tab's own content, in a view inside the tile */
@@ -395,128 +368,141 @@ static void draw_tile(Desk *d, int i) {
   gfx_clip(cv, v.x - 1, v.y - 1, v.w + 2, v.h + 2);
   TABS[tab].draw(d, &v);
 
-  /* 3. the border. The focused tile gets a thick amber frame (2 pixels, more at larger text scales); the others a thin dark
-     one, so the focused tile is plain at a glance. The content starts 5 pixels in, so a frame up to 4 thick never covers it. */
+  /* 3. the border. The focused tile gets a thick frame in the ink (2 pixels, more at larger text scales); the others a thin
+     dim one, so the focused tile is plain at a glance. The content starts 5 pixels in, so a frame up to 4 thick never covers it. */
   gfx_clip(cv, x, y, w, h);
   if (focused) {
     int t = s < 2 ? 2 : s > 4 ? 4 : s, round = gfx_round(w, h);
     /* each ring one level less round than the one outside it, so the rings fit inside each other with no gaps at the corners */
-    for (int k = 0; k < t; k++) gfx_round_frame(cv, x + k, y + k, w - 2 * k, h - 2 * k, round - k < 0 ? 0 : round - k, gfx_colour(COL_AMB));
-  } else gfx_frame(cv, x, y, w, h, gfx_colour(COL_SEL));
+    for (int k = 0; k < t; k++) gfx_round_frame(cv, x + k, y + k, w - 2 * k, h - 2 * k, round - k < 0 ? 0 : round - k, gfx_colour(COL_FG));
+  } else gfx_frame(cv, x, y, w, h, gfx_colour(COL_LINE));
+}
+
+/* The status line, along the bottom, drawn with the UI toolkit (ui.c). A rule over it, then:
+     desktop   row 1: the layout, patch and pulsers, the MUTED and REC markers, and the latest message; at the right the
+                      CLIP and NAN flags and the CPU meter.
+               row 2: the focused tab's key hints, from the left.
+     handheld  row 1: the markers, then the message or the selected setting's help, then the CPU meter.
+               row 2: the button hints, from the left.
+   Row 1 shows the message while one is up, otherwise the help the focused page gave to desk_page_help.
+   Hints too wide for their space slide along, and so does a long message, so nothing is cut off for good. */
+
+/* How far (in pixels) text `extra` pixels too wide has slid, `t` ms after it first showed: still for `hold` ms, then a
+   character's width every 80 ms, then still at the end. Returns 0 if it fits. */
+static int slide(int extra, int cw, double t, double hold) {
+  if (extra <= 0 || t < hold) return 0;
+  int steps = (int)((t - hold) / 80), most = (extra + cw - 1) / cw;
+  return (steps > most ? most : steps) * cw;
+}
+
+/* An inverted chip (ink, with the text in the ground): MUTED, REC 0:12, CLIP, NAN. Returns its width. */
+static int status_chip(UiPage *p, int x, int y, const char *text) {
+  int w = ((int)strlen(text) + 1) * p->cw + p->s;
+  gfx_round_fill(p->cv, x, y, w, status_row_h(p->d), 3, gfx_colour(COL_FG));
+  gfx_text(p->cv, x + p->cw / 2 + p->s, y + 2 * p->s, text, p->s, gfx_colour(COL_BG));
+  return w;
 }
 
 static void draw_status(Desk *d) {
   Canvas *cv = &d->cv;
-  int s = d->scale, sh = status_height(d), y = cv->h - sh;
+  int s = d->scale, sh = desk_status_height(d), y = cv->h - sh, row = status_row_h(d), cw = GFX_CELL_W * s;
+  UiPage p;
   gfx_unclip(cv);
-  gfx_fill(cv, 0, y, cv->w, sh, gfx_colour(COL_PNL));
-  gfx_fill(cv, 0, y, cv->w, 1, gfx_colour(COL_LINE));
+  ui_begin(&p, d, 0, y, cv->w, sh);
+  gfx_fill(cv, 0, y, cv->w, sh, gfx_colour(COL_BG));
+  if (!d->handheld) gfx_fill(cv, 0, y, cv->w, s, gfx_colour(COL_FG));      /* the rule (the handheld's one tile has its own frame just above) */
+  int y1 = y + (d->handheld ? s : 2 * s), y2 = y1 + row;                     /* the rows' tops (the handheld's rule is one pixel thinner above) */
 
-  int meter_w = (d->handheld ? 9 : 14) * GFX_CELL_W * s;                     /* the load meter sits at the right edge, the CLIP flag just left of it */
-  int clip_w = 6 * GFX_CELL_W * s;
+  /* 1. the right end of row 1: the CPU meter, and the CLIP and NAN flags left of it.
+     The meter is how much of real time the audio callback uses: full is 100 percent, the point where the sound crackles.
+     The fill is the recent average; the tick is the worst of the last few seconds plus the time the UI held the audio
+     lock (main.c; drawing does not hold it), which is what predicts a dropout. */
+  int meter_w = (d->handheld ? 6 : 10) * cw, label_w = 4 * cw;
+  int mx = cv->w - meter_w - 2 * s;
+  UiRect mr = { mx, y1, meter_w, row };
+  ui_meter(&p, mr, d->cpu > 1 ? 1 : d->cpu, d->cpu_peak > 1 ? 1 : d->cpu_peak, 0);
+  gfx_text(cv, mx - label_w + cw / 2, y1 + 2 * s, "CPU", s, gfx_colour(COL_DIM));
+  int right = mx - label_w;                                                   /* where the flags end */
   /* NAN: the sound went bad (a number that is not a number) and the core silenced it. That is a bug in the synth or a
-     runaway patch, never normal, so it is flagged in red for 3 s after each new one. The core counts them; we watch the count. */
+     runaway patch, never normal, so it is flagged for 3 s after each new one. The core counts them; we watch the count. */
   if (d->synth->audio.nan_count != d->nan_seen) { d->nan_seen = d->synth->audio.nan_count; d->nan_until = d->now_ms + 3000; }
-  int nan = d->nan_until > d->now_ms;
-  int flags_w = (nan && d->clip ? 2 : 1) * (clip_w + 4);                    /* room for CLIP; for NAN too only while both show (the handheld is narrow) */
-  const char *text = d->msg_until > d->now_ms ? d->msg : d->tp.mode != TP_CLOSED ? trigpick_hint(d) : d->setup_open ? (desk_buttons(d) ? "A use  X mode  NEXT/PREV tab  B close" : "Up/Down pick  Enter use device  Left/Right or type CC  Space mode  F2 close")
-                   : d->hint_override ? d->hint_override : TABS[d->layouts[d->layout].tab[d->focus]].hint;
+  if (d->clip) right -= status_chip(&p, right - 5 * cw - s, y1, "CLIP") + cw;   /* CLIP: the output reached full scale in the last second */
+  if (d->nan_until > d->now_ms) right -= status_chip(&p, right - 4 * cw - s, y1, "NAN") + cw;
 
-  /* The head: layout, patch name, pulsers. The tab's key hints matter more (they are the only reminder of a tab's letter
-     keys), so when both do not fit, the head goes and the hint gets the whole bar. */
-  char head[96];
-  if (d->handheld) snprintf(head, sizeof head, " ");                           /* 256 pixels leave no room for the name: the button hints get the space (the Patches and Play screens show the rest) */
-  else snprintf(head, sizeof head, " %s  %s  pulsers %s ", d->layouts[d->layout].name, d->loaded_name, desk_pulsers_running(d) ? "on" : "off");
-  int markers = (d->muted ? 8 : 0) + (d->recording ? 11 : 0);                 /* cells the MUTED and REC markers take */
-  if ((int)(strlen(head) + strlen(text) + markers) * GFX_CELL_W * s > cv->w - meter_w - flags_w - 4) snprintf(head, sizeof head, " ");
-  int hx = (int)strlen(head) * GFX_CELL_W * s;
-  gfx_text(cv, 0, y + 3, head, s, gfx_colour(COL_FG));
-  if (d->muted) {                                        /* a solid red MUTED marker right after the name, so it cannot be missed */
-    int mw = 7 * GFX_CELL_W * s;
-    gfx_fill(cv, hx, y + 1, mw, sh - 2, gfx_colour(COL_RED));
-    gfx_text(cv, hx + GFX_CELL_W * s / 2, y + 3, "MUTED", s, gfx_colour(COL_BG));
-    hx += mw + GFX_CELL_W * s;
-  }
-
-  if (d->recording) {                                    /* a red REC marker with the elapsed time */
+  /* 2. the left end of row 1: the head (desktop only: 256 pixels leave no room), then the markers */
+  int hx = 0;
+  if (!d->handheld) {
+    char head[96];
+    snprintf(head, sizeof head, " %s ", d->loaded_name);           /* just the patch: the layout shows in the tiles, the pulsers on PULSERS and PLAY */
+    gfx_text(cv, 0, y1 + 2 * s, head, s, gfx_colour(COL_FG));   /* the ink, so the dim help beside it reads as another thing */
+    hx = (int)strlen(head) * cw;
+  } else hx = s;
+  if (d->muted) hx += status_chip(&p, hx, y1, "MUTED") + cw;                 /* the global mute (Shift+Esc), so it cannot be missed */
+  if (!d->pulsers_on && !desk_pulsers_running(d))                             /* Ctrl+P stopped them all: said only while it is so */
+    hx += status_chip(&p, hx, y1, d->handheld ? "PULS OFF" : "PULSERS OFF") + cw;
+  if (d->recording) {                                                         /* a take is being recorded: how long so far */
     char rec[32]; int secs = (int)d->rec_secs;
     snprintf(rec, sizeof rec, "REC %d:%02d", secs / 60, secs % 60);
-    int rw = ((int)strlen(rec) + 1) * GFX_CELL_W * s;
-    gfx_fill(cv, hx, y + 1, rw, sh - 2, gfx_colour(COL_RED));
-    gfx_text(cv, hx + GFX_CELL_W * s / 2, y + 3, rec, s, gfx_colour(COL_BG));
-    hx += rw + GFX_CELL_W * s;
+    hx += status_chip(&p, hx, y1, rec) + cw;
   }
 
-  /* A message wider than its space slides left, so none of it is cut off (a recording's file name on the handheld): 1 s
-     still, then a cell every 80 ms, then 1.5 s still at the end. The message is kept up until it has been seen in full. */
-  int room = cv->w - hx - meter_w - flags_w - 4, cell = GFX_CELL_W * s, shift = 0;
-  if (d->msg_until > d->now_ms) {
-    int extra = (int)strlen(text) + 1 - room / cell;             /* cells that do not fit (one spare so the end is not on the edge) */
-    if (extra > 0) {
-      double t = d->now_ms - d->msg_since - 1000;
-      shift = t < 0 ? 0 : (int)(t / 80) > extra ? extra : (int)(t / 80);
-      double need = d->msg_since + 1000 + extra * 80.0 + 1500;
-      if (d->msg_until < need) d->msg_until = need;
-    }
-  } else {
-    /* A key hint wider than its space slides the same way, over and over while it shows: 3 s still at the start, a cell
-       every 80 ms, 3 s still at the end, then back to the start (the pauses the other scrolling text uses). The clock
-       starts again whenever the hint changes, so a new tab's hint begins at its start. */
-    if (strcmp(text, d->hint_shown) != 0) { snprintf(d->hint_shown, sizeof d->hint_shown, "%s", text); d->hint_since = d->now_ms; }
-    int extra = (int)strlen(text) + 1 - room / cell;
-    if (extra > 0) {
-      double period = 3000 + extra * 80.0 + 3000, t = fmod(d->now_ms - d->hint_since, period) - 3000;
-      shift = t < 0 ? 0 : (int)(t / 80) > extra ? extra : (int)(t / 80);
-    }
+  /* 3. the hints: what the focused tab's keys do (or the setup page's, the trigger pop-up's, the handheld buttons') */
+  const char *text = d->tp.mode != TP_CLOSED ? trigpick_hint(d) : d->setup_open ? (desk_buttons(d) ? "A use  X mode  NEXT/PREV tab  B close" : "Enter use device  Space mode")
+                   : d->hint_override ? d->hint_override : TABS[d->layouts[d->layout].tab[d->focus]].hint;
+  if (strcmp(text, d->hint_shown) != 0) { snprintf(d->hint_shown, sizeof d->hint_shown, "%s", text); d->hint_since = d->now_ms; }
+  int msg_on = d->msg_until > d->now_ms;
+
+  /* 4. row 1 after the markers: the message while one shows, else the page's help for the selected setting. A message
+     slides if it is too long (1 s still, then along), and stays up until it has been seen to its end; help is cut to fit. */
+  int mroom = right - cw - hx;
+  int gap = d->handheld ? 0 : 2 * cw;                                        /* set the help apart from the head on the desktop */
+  if (!msg_on && d->page_help && mroom - gap > 0) ui_help_line(&p, hx + gap, y1, mroom - gap, d->page_help);
+  if (msg_on && mroom > 0) {
+    int extra = (int)strlen(d->msg) * cw - mroom;
+    int shift = slide(extra, cw, d->now_ms - d->msg_since, 1000);
+    if (extra > 0) { double need = d->msg_since + 1000 + ((extra + cw - 1) / cw) * 80.0 + 1500; if (d->msg_until < need) d->msg_until = need; }
+    gfx_clip(cv, hx, y1, mroom, row);
+    gfx_text(cv, hx - shift, y1 + 2 * s, d->msg, s, gfx_colour(COL_FG));
+    gfx_unclip(cv);
   }
-  gfx_clip(cv, hx, y, room, sh);
-  gfx_text(cv, hx - shift * cell, y + 3, text, s, gfx_colour(d->msg_until > d->now_ms ? COL_AMB : COL_DIM));
+
+  /* 5. the hints, in row 2, from the left. Too wide, they slide over and
+     over: 3 s still at the start, along, 3 s still at the end. */
+  UiHint hints[16]; char buf[200];
+  int n = ui_parse_hints(text, hints, 16, buf, sizeof buf), buttons = desk_buttons(d);
+  int hy = y2, hx0 = d->handheld ? s : cw, room = cv->w - hx0 - s;          /* the desktop lines up with row 1, a character in */
+  int hw = ui_hints_width(&p, hints, n, buttons), extra = hw - room;
+  int shift = 0;
+  if (extra > 0) {
+    double period = 3000 + ((extra + cw - 1) / cw) * 80.0 + 3000;
+    shift = slide(extra, cw, fmod(d->now_ms - d->hint_since, period), 3000);
+  }
+  gfx_clip(cv, hx0, hy, room, row);
+  ui_hints(&p, hx0 - shift, hy, hints, n, buttons);                         /* from the left, on every screen */
   gfx_unclip(cv);
-  /* The load bar: how much of real time the audio callback uses. Full bar = 100 percent = the point where the audio crackles.
-     The bar is the recent average; a thin marker shows the worst reading of the last few seconds plus the time the UI
-     held the audio lock (main.c; drawing does not hold it), which is what predicts a dropout. Colour: green below 70 percent, amber to 90, red above. */
-  int mx = cv->w - meter_w - 4;
-  double avg = d->cpu > 1 ? 1 : d->cpu, pk = d->cpu_peak > 1 ? 1 : d->cpu_peak;
-  gfx_fill(cv, mx, y + 5, meter_w, sh - 10, gfx_colour(COL_SEL));
-  gfx_fill(cv, mx, y + 5, (int)(avg * meter_w), sh - 10, gfx_colour(d->cpu > 0.9 ? COL_RED : d->cpu > 0.7 ? COL_AMB : COL_GRN));
-  const char *label = "CPU";                               /* inside the bar, at its right end (the peak marker is rarely there): dark over the fill, light over the empty track */
-  for (int i = 0; i < 3; i++) {
-    int lx = mx + meter_w - GFX_CELL_W * s * (4 - i), covered = (int)(avg * meter_w) > lx - mx + GFX_CELL_W * s / 2;
-    char ch[2] = { label[i], 0 };
-    gfx_text(cv, lx, y + 3, ch, s, gfx_colour(covered ? COL_BG : COL_FG));
-  }
-  int px = mx + (int)(pk * (meter_w - 2 * s));
-  gfx_fill(cv, px, y + 3, 2 * s, sh - 6, gfx_colour(d->cpu_peak > 0.9 ? COL_RED : COL_FG));
-  if (d->clip) {                                           /* CLIP: the output reached full scale in the last second */
-    int cx = mx - clip_w - 4;
-    gfx_fill(cv, cx, y + 1, clip_w, sh - 2, gfx_colour(COL_RED));
-    gfx_text(cv, cx + GFX_CELL_W * s / 2 + s, y + 3, "CLIP", s, gfx_colour(COL_BG));
-  }
-  if (nan) {                                               /* NAN takes CLIP's place, or sits left of it when both show */
-    int nx = mx - (d->clip ? 2 : 1) * (clip_w + 4);
-    gfx_fill(cv, nx, y + 1, clip_w, sh - 2, gfx_colour(COL_RED));
-    gfx_text(cv, nx + GFX_CELL_W * s, y + 3, "NAN", s, gfx_colour(COL_BG));
-  }
 }
 
 /* The "quit?" dialog: a centred box over whatever is showing, at the text size of the rest of the screen. */
 static void draw_quit_dialog(Desk *d) {
   Canvas *cv = &d->cv;
-  int s = d->scale, cw = GFX_CELL_W * s, ch = GFX_CELL_H * s;
-  const char *title = "QUIT FEZ?";
+  UiPage p;
+  ui_begin(&p, d, 0, 0, cv->w, cv->h);
+  int s = d->scale, cw = p.cw, ch = p.ch;
   const char *hint = "Enter or Ctrl+Q  quit        Esc  stay";
   int w = ((int)strlen(hint) + 4) * cw, h = ch * 4;
   if (w > cv->w) w = cv->w;                                   /* a very small window: the text is cut, not the box */
-  int x = (cv->w - w) / 2, y = (cv->h - h) / 2;
-  gfx_panel(cv, x, y, w, h);
-  gfx_text(cv, x + 2 * cw, y + ch, title, s, gfx_colour(COL_RED));
-  gfx_text(cv, x + 2 * cw, y + ch * 5 / 2, hint, s, gfx_colour(COL_AMB));
+  UiRect r = { (cv->w - w) / 2, (cv->h - h) / 2, w, h };
+  ui_popup_frame(&p, r);
+  gfx_text(cv, r.x + 2 * cw, r.y + ch - s, "QUIT FEZ?", s, gfx_colour(COL_FG));
+  gfx_text(cv, r.x + 2 * cw, r.y + ch * 5 / 2 - s, hint, s, gfx_colour(COL_DIM));
 }
 
 void desk_draw(Desk *d) {
   gfx_unclip(&d->cv);
   d->circle_r = 0;                                        /* set again below if the STICKS circle is drawn */
+  d->page_help = NULL;                                    /* the tabs set it as they draw (desk_page_help); the status line shows it */
   gfx_fill(&d->cv, 0, 0, d->cv.w, d->cv.h, gfx_colour(COL_BG));
+  if (d->uitest) { desk_uitest_draw(d); return; }        /* fez --uitest: the toolkit's test page, and nothing else */
   const Layout *l = &d->layouts[d->layout];
   if (d->focus >= l->ntiles) d->focus = 0;
   for (int i = 0; i < l->ntiles; i++) draw_tile(d, i);
@@ -628,6 +614,7 @@ void desk_all_notes_off(Desk *d) { play_keys_off(&d->keys, d->synth); d->pad_hel
 void desk_key(Desk *d, int key, int mods) {
   Layout *l = &d->layouts[d->layout];
   int *tab = &l->tab[d->focus];
+  int fixed = (int)((l->fixed >> d->focus) & 1);                                 /* this tile's tab cannot change */
   /* PANIC: Shift+Esc toggles the global mute from any tab, even in the middle of typing a number. Plain Esc is left alone,
      because most tabs use it to cancel an entry. */
   if (key == KEY_ESC && (mods & MOD_SHIFT)) { d->muted = !d->muted; return; }
@@ -642,11 +629,11 @@ void desk_key(Desk *d, int key, int mods) {
   if (key == KEY_F1 && !d->help && (!d->handheld || d->tablet)) { d->help = 1; d->help_top = 0; return; }       /* F1 opens the help page ... */
   if (d->help) { desk_help_key(d, key); return; }                               /* ... which takes every key until F1 or Esc closes it */
   switch (key) {                                                                 /* F5 to F9 jump the focused tile straight to a tab */
-    case KEY_F5: *tab = TAB_EDITOR;  return;
-    case KEY_F6: *tab = TAB_CTRL;    return;
-    case KEY_F7: *tab = TAB_DEVICES; return;
-    case KEY_F8: *tab = TAB_MATRIX;  return;
-    case KEY_F9: if (!d->handheld) *tab = TAB_KEYS; return;   /* KEYS is desktop only */
+    case KEY_F5: if (!fixed) *tab = TAB_EDITOR;  return;
+    case KEY_F6: if (!fixed) *tab = TAB_CTRL;    return;
+    case KEY_F7: if (!fixed) *tab = TAB_DEVICES; return;
+    case KEY_F8: if (!fixed) *tab = TAB_MATRIX;  return;
+    case KEY_F9: if (!fixed && !d->handheld) *tab = TAB_KEYS; return;   /* KEYS is desktop only */
     default: break;
   }
   if (mods & (MOD_CTRL | MOD_ALT)) {
@@ -655,12 +642,11 @@ void desk_key(Desk *d, int key, int mods) {
       case KEY_RIGHT: move_focus(d, 1, 0); return;
       case KEY_UP:    move_focus(d, 0, -1); return;
       case KEY_DOWN:  move_focus(d, 0, 1); return;
-      case '[': do *tab = (*tab + TAB_COUNT - 1) % TAB_COUNT; while (!desk_tab_shown(d, *tab)); return;
-      case ']': do *tab = (*tab + 1) % TAB_COUNT; while (!desk_tab_shown(d, *tab)); return;
+      case '[': if (fixed) return; do *tab = (*tab + TAB_COUNT - 1) % TAB_COUNT; while (!desk_tab_shown(d, *tab)); return;
+      case ']': if (fixed) return; do *tab = (*tab + 1) % TAB_COUNT; while (!desk_tab_shown(d, *tab)); return;
       case KEY_TAB:
         if (d->handheld) return;                                  /* one screen: no other layouts (a tablet has a keyboard) */
-        desk_set_layout(d, (d->layout + 1) % DESK_LAYOUTS);
-        desk_say(d, d->layouts[d->layout].name);
+        desk_set_layout(d, (d->layout + 1) % DESK_LAYOUTS);       /* no message: the new tiles say which layout it is */
         return;
       case '=': case '+': if (!d->handheld) desk_set_scale(d, d->scale + 1); return;   /* the small screens are laid out for 1 */
       case '-': if (!d->handheld) desk_set_scale(d, d->scale > 1 ? d->scale - 1 : 1); return;     /* never 0: desk_set_scale reads 0 as "automatic" */
@@ -670,8 +656,16 @@ void desk_key(Desk *d, int key, int mods) {
       case '7': case '8': case '9': case '0':                    /* fire pulser P0..P3 from any tab, on the next tick (as TRIG does) */
         fez_pulse(d->synth, key == '0' ? 3 : key - '7');
         return;
-      case 'n': *tab = TAB_PATCHES; desk_patches_begin_new(d); return;       /* new blank patch: asks first, in the Patches tab */
-      case 's': *tab = TAB_PATCHES; desk_patches_begin_save(d); return;     /* save: shows the name prompt in the Patches tab */
+      case 'n': case 's':
+        if (fixed) {                                              /* the Patches tab goes in another tile */
+          int t = 0;
+          while (t < l->ntiles && ((l->fixed >> t) & 1)) t++;
+          if (t >= l->ntiles) return;
+          d->focus = t; tab = &l->tab[t];
+        }
+        *tab = TAB_PATCHES;
+        if (key == 'n') desk_patches_begin_new(d); else desk_patches_begin_save(d);
+        return;       /* new blank patch: asks first, in the Patches tab */
       case 'q': d->quit_ask = 1; return;                         /* ask first: a stray Ctrl+Q must not end a performance (on the USB image it powers off) */
       default: break;                                            /* other chords go to the tab (the editor has several) */
     }
@@ -711,17 +705,6 @@ void entry_add(Entry *e, int ch, int max) {
 void entry_backspace(Entry *e) {
   if (e->len > 0) e->buf[--e->len] = '\0';
   if (e->len == 0) e->editing = 0;
-}
-
-/* The names of a tab's pages along its top row, the one showing lit in amber. */
-void view_pages(View *v, const char *const names[], int n, int showing) {
-  int col = 0;
-  for (int i = 0; i < n; i++) {
-    int len = (int)strlen(names[i]);
-    if (i == showing) view_fill(v, col, 0, len + 1, 1, COL_AMBD);
-    view_text(v, col, 0, names[i], i == showing ? COL_AMB : COL_DIM);
-    col += len + 2;
-  }
 }
 
 /* A Left/Right press's step size: Shift jumps, a held key's repeats move at the normal pace, a fresh press is a fine tap. */

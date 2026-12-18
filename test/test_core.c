@@ -1,11 +1,14 @@
 /* Test runner: builds to ./test_core (make test). Each test_* function lives in its own file. */
+#include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "tables.h"
 #include "reg_names.h"
 #include "fez.h"
 #include "vm.h"
 #include "words.h"
+#include "scales.h"
 #include "regview.h"
 #include "test.h"
 
@@ -57,8 +60,77 @@ void test_tables(void) {
   }
 }
 
+
+/* Typing a value in the units shown (regview_parse_param): format then parse gives back a raw value that reads the same, a few typed
+   strings per unit, and the matrix weight helpers (pitch routes in semitones, steps that scale with the weight). */
+static void test_regview(void) {
+  static FezSynth s;
+  fez_init(&s, 1);
+  char a[48], b[48];
+  int raw, checked = 0;
+  for (int i = 0; i < PARAM_COUNT + 40; i++) {
+    int addr = i < PARAM_COUNT ? PARAM_TABLE[i].addr : i < PARAM_COUNT + 8 ? REG_GPOS0 + (i - PARAM_COUNT) : i < PARAM_COUNT + 16 ? REG_GRATE0 + (i - PARAM_COUNT - 8)
+             : i < PARAM_COUNT + 24 ? REG_GLEN0 + (i - PARAM_COUNT - 16) : i < PARAM_COUNT + 32 ? REG_GLVL0 + (i - PARAM_COUNT - 24) : REG_SLT0 + (i - PARAM_COUNT - 32) % 4;
+    if (addr == REG_GATE || !regview_has_units(&s, addr)) continue;
+    for (int v = 1; v < 32767; v += 613) {
+      if (regview_fmt_device(a, sizeof a, &s, addr, v)) { } else regview_fmt_param(a, sizeof a, addr, v);
+      /* a bare number is in the unit the row shows now, so put the register where it is shown, as typing would find it */
+      s.mem[addr] = (int16_t)v;
+      int ok = regview_parse_param(&s, addr, a, &raw);
+      if (ok) { if (regview_fmt_device(b, sizeof b, &s, addr, raw)) { } else regview_fmt_param(b, sizeof b, addr, raw); }
+      /* the same reading, or (where the display keeps few digits, "0.1Hz" then "0.10Hz", or "1.0k" then "1000Hz") one that settles:
+         reading the result back gives the result */
+      int again = 0;
+      if (ok && strcmp(a, b)) regview_parse_param(&s, addr, b, &again);
+      if (!ok || (strcmp(a, b) && again != raw)) { printf("  %d: '%s' parsed %d, shows '%s'\n", addr, a, ok, ok ? b : ""); CHECK(0, "format then parse reads back the same"); }
+      checked++;
+    }
+  }
+  CHECK(checked > 400, "the round trip covered every register with units");
+  s.mem[REG_REL] = 9000;
+  CHECK(regview_parse_param(&s, REG_FOLD, "50", &raw) && raw == 16384, "50 on a percent row is half the range");
+  CHECK(regview_parse_param(&s, REG_FOLD, "12.5%", &raw) && raw == 4096, "decimals and a % suffix");
+  CHECK(regview_parse_param(&s, REG_REL, "1.5s", &raw) && fabs(rel_sec(raw) - 1.5) < 0.01, "1.5s on a time");
+  CHECK(regview_parse_param(&s, REG_REL, "200ms", &raw) && fabs(rel_sec(raw) - 0.2) < 0.005, "200ms on a time");
+  s.mem[REG_REL] = 3000;
+  CHECK(regview_parse_param(&s, REG_REL, "200", &raw) && fabs(rel_sec(raw) - 0.2) < 0.005, "a bare number is ms while the row reads in ms");
+  s.mem[REG_REL] = 30000;
+  CHECK(regview_parse_param(&s, REG_REL, "2", &raw) && fabs(rel_sec(raw) - 2) < 0.02, "a bare number is seconds while the row reads in seconds");
+  CHECK(regview_parse_param(&s, REG_CUTOFF, "2k", &raw) && fabs(cut_hz(raw) - 2000) < 20, "2k on a frequency");
+  CHECK(regview_parse_param(&s, REG_CUTOFF, "440Hz", &raw) && fabs(cut_hz(raw) - 440) < 5, "440Hz on a frequency");
+  CHECK(regview_parse_param(&s, REG_PITCH, "c#3", &raw) && raw == 49 * 256, "a note name on PITCH");
+  CHECK(regview_parse_param(&s, REG_PITCH, "A4+12", &raw) && raw == 69 * 256 + 31, "a note with cents");
+  CHECK(!regview_parse_param(&s, REG_PITCH, "banana", &raw), "nonsense is refused");
+  CHECK(!regview_has_units(&s, REG_CV0) && !regview_has_units(&s, REG_LFOWAVE), "a plain register or a switch is typed raw");
+  CHECK(regview_parse_setting(&s, REG_LZRATE, "1", &raw) && fabs(lz_units_per_sec(raw) - 1.0) < 0.05, "a Lorenz speed in units per second");
+  CHECK(regview_parse_setting(&s, REG_QROOT, "d3", &raw) && raw == 50 * 256, "a root note on a device page");
+  CHECK(regview_parse_setting(&s, REG_TMCHANCE, "0", &raw) && raw == 0 && regview_parse_setting(&s, REG_TMCHANCE, "100", &raw) && raw == 16384, "0% random is a locked loop, 100% the coin toss");
+  /* matrix weights */
+  CHECK(regview_is_pitch(REG_PITCH) && regview_is_pitch(REG_MDPITCH) && !regview_is_pitch(REG_CUTOFF), "the pitch destinations");
+  CHECK(regview_parse_weight(REG_PITCH, "0.25", &raw) && raw == 64, "0.25 semitones on a pitch route is raw 64");
+  CHECK(regview_parse_weight(REG_PITCH, "0.25st", &raw) && raw == 64, "the st suffix is optional");
+  CHECK(regview_parse_weight(REG_CUTOFF, "50", &raw) && raw == 16384, "50 on another route is 50%");
+  CHECK(regview_parse_weight(REG_CUTOFF, "-12.5", &raw) && raw == -4096, "negative weights with decimals");
+  regview_fmt_weight(a, sizeof a, REG_PITCH, 64); CHECK(!strcmp(a, "+0.25st"), "a pitch weight reads in semitones");
+  regview_fmt_weight(a, sizeof a, REG_PITCH, -3072); CHECK(!strcmp(a, "-12st"), "a negative whole-semitone weight");
+  regview_fmt_weight(a, sizeof a, REG_CUTOFF, 131); CHECK(!strcmp(a, "0.4%"), "a small percent has a decimal");
+  regview_fmt_weight(a, sizeof a, REG_CUTOFF, 16384); CHECK(!strcmp(a, "50%"), "a large percent has none");
+  int w = 0, presses = 0;                                    /* stepping up from zero reaches a gentle vibrato in a few presses */
+  while (w < 50 && presses < 100) { w = regview_step_weight(w, 1, STEP_TAP); presses++; }
+  CHECK(presses <= 16, "the step sequence from 0 reaches raw 50 in a few presses");
+  w = 0; presses = 0;
+  while (w < 50 && presses < 100) { w = regview_step_weight(w, 1, STEP_COARSE); presses++; }
+  CHECK(presses <= 4, "coarse steps reach raw 50 faster");
+  w = 12;                                                    /* down through zero to the other side, and a big weight steps big */
+  for (int k = 0; k < 6; k++) w = regview_step_weight(w, -1, STEP_TAP);
+  CHECK(w < 0, "stepping through zero reaches the other sign");
+  CHECK(regview_step_weight(0, 1, STEP_TAP) > 0 && regview_step_weight(0, -1, STEP_TAP) < 0, "zero steps either way");
+  CHECK(regview_step_weight(32000, -1, STEP_TAP) == 32000 - 2048, "a big weight steps by at most 2048");
+}
+
 int main(void) {
   test_tables();
+  test_regview();
   test_vm();
   test_patchfile();
   test_audio();

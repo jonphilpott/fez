@@ -1,6 +1,7 @@
 /* The handheld's controls: see pad.h. Everything the buttons can do ends up as a call into the desktop UI
    (desk_key, desk_text), so a fix to a desktop tab is a fix to the handheld too. */
 #include "pad.h"
+#include "ui.h"
 #include <stdio.h>
 #include <string.h>
 #include <ctype.h>
@@ -29,13 +30,13 @@ enum { MENU_CLOSED = -1, MENU_MAIN = 0, MENU_GOTO = 1, MENU_ACTIONS = 2 };
 /* What a tab can do that a plain button does not reach: each is a key the desktop tab already understands. */
 /* text: send the key as typed text, not a key press. deck: the short label of its button on the tablet's deck, or NULL when the
    deck needs none (a face or page button already does it; the editor's deck has its own buttons). page: on DEVICES, the
-   one page it belongs to, as ON(DEV_x); 0 is every page. */
+   one page it belongs to, as ON(DEV_x) or ON(FX_x); 0 is every page. */
 typedef struct { const char *label; int key, mods, text; const char *deck; int page; } Action;
 #define ON(dev_page) ((dev_page) + 1)
 static const Action A_EDITOR[]  = { { "Apply and run", 'r', MOD_CTRL, 0, NULL, 0 }, { "Undo", 'z', MOD_CTRL, 0, NULL, 0 }, { "Redo", 'y', MOD_CTRL, 0, NULL, 0 },
   { "Copy", 'c', MOD_CTRL, 0, NULL, 0 }, { "Cut", 'x', MOD_CTRL, 0, NULL, 0 }, { "Paste", 'v', MOD_CTRL, 0, NULL, 0 }, { "New line", KEY_ENTER, 0, 0, NULL, 0 }, { "Clear block", 0, 0, 0, NULL, 0 }, { "Reference", KEY_F3, 0, 0, NULL, 0 },
   { "Triggered by...", 'b', MOD_CTRL, 0, NULL, 0 } };
-static const Action A_PATCHES[] = { { "Save patch", 's', MOD_CTRL, 0, NULL, 0 }, { "Delete patch", 'd', MOD_CTRL, 0, NULL, 0 }, { "New blank patch", 'n', MOD_CTRL, 0, "NEW BLANK", 0 }, { "My patches / examples", '[', 0, 1, "MY PATCHES / EXAMPLES", 0 } };
+static const Action A_PATCHES[] = { { "Save patch", 's', MOD_CTRL, 0, NULL, 0 }, { "Delete patch", 'd', MOD_CTRL, 0, NULL, 0 }, { "New blank patch", 'n', MOD_CTRL, 0, "NEW BLANK", 0 }, { "Files / examples", '[', 0, 1, "FILES / EXAMPLES", 0 } };
 /* "Set value": not a desktop key (the desktop types digits); run_action opens the number dial on the selected register */
 #define KEY_DIAL KEY_F4
 /* "Lorenz: blocks", "Pad A blocks" and the like: not desktop keys either (the desktop uses Enter on a BLOCKS setting, and
@@ -47,7 +48,7 @@ static const Action A_DEVICES[] = { { "Next page", ']', 0, 1, NULL, 0 }, { "Prev
   { "Cellular: new row", 'n', 0, 1, "NEW ROW", ON(DEV_CELLULAR) }, { "Cellular: single cell", 'c', 0, 1, "SINGLE CELL", ON(DEV_CELLULAR) },
   { "Cellular: blocks...", KEY_SET + REG_CABLK, 0, 0, "BLOCKS", ON(DEV_CELLULAR) },
   { "Turing: new bits", 'n', 0, 1, "NEW BITS", ON(DEV_TURING) } };
-static const Action A_DELAY[]   = { { "Freeze / unfreeze", ' ', 0, 1, NULL, 0 } };
+static const Action A_FX[]      = { { "Freeze / unfreeze", ' ', 0, 1, NULL, ON(FX_DELAY) }, { "Spring / Fezverb", ' ', 0, 1, NULL, ON(FX_SPRING) } };
 static const Action A_BUFFER[]  = { { "Trigger voice", ' ', 0, 1, NULL, 0 }, { "Stop voice", 's', 0, 1, "STOP VOICE", 0 }, { "Record one-shot", 'r', 0, 1, "ONE-SHOT", 0 }, { "Freeze / run head", 'f', 0, 1, "FREEZE HEAD", 0 }, { "Clear tape", 'c', 0, 1, "CLEAR TAPE", 0 } };
 static const Action A_PULSERS[] = { { "Fire pulser", 'f', 0, 1, "FIRE", 0 }, { "Rate up", '+', 0, 1, "RATE +", 0 }, { "Rate down", '-', 0, 1, "RATE -", 0 } };
 static const Action A_SEQ[]     = { { "Clock one step", KEY_ENTER, 0, 0, NULL, 0 }, { "Length up", '+', 0, 1, "LENGTH +", 0 }, { "Length down", '-', 0, 1, "LENGTH -", 0 }, { "Pitch drive", 'p', 0, 1, "PITCH DRV", 0 }, { "Trigger drive", 't', 0, 1, "TRIG DRV", 0 }, { "Restart", 'r', 0, 1, "RESTART", 0 } };
@@ -57,11 +58,14 @@ static const Action A_STICKS[]  = { { "Play / swell", ' ', 0, 1, "PLAY / SWELL",
   { "Pad X blocks...", KEY_SET + REG_PADBLK2, 0, 0, NULL, 0 }, { "Pad Y blocks...", KEY_SET + REG_PADBLK3, 0, 0, NULL, 0 } };
 #define ACT(a) a, (int)(sizeof a / sizeof *a)
 static const struct { const Action *a; int n; } ACTIONS[TAB_COUNT] = {
-  [TAB_EDITOR] = { ACT(A_EDITOR) }, [TAB_PATCHES] = { ACT(A_PATCHES) }, [TAB_CTRL] = { ACT(A_CTRL) }, [TAB_DEVICES] = { ACT(A_DEVICES) }, [TAB_DELAY] = { ACT(A_DELAY) },
+  [TAB_EDITOR] = { ACT(A_EDITOR) }, [TAB_PATCHES] = { ACT(A_PATCHES) }, [TAB_CTRL] = { ACT(A_CTRL) }, [TAB_DEVICES] = { ACT(A_DEVICES) }, [TAB_FX] = { ACT(A_FX) },
   [TAB_BUFFER] = { ACT(A_BUFFER) }, [TAB_PULSERS] = { ACT(A_PULSERS) }, [TAB_SEQ] = { ACT(A_SEQ) }, [TAB_MATRIX] = { ACT(A_MATRIX) },
   [TAB_KEYS] = { NULL, 0 }, [TAB_PLAY] = { NULL, 0 }, [TAB_STICKS] = { ACT(A_STICKS) }, [TAB_SCOPE] = { NULL, 0 } };
 
-/* The current screen's actions: on DEVICES, only those of the page showing. Returns how many. */
+/* Which page of its screen is showing: the DEVICES or FX page, or -1 for a screen with no pages. */
+static int page_of(const Pad *p, int tab) { return tab == TAB_DEVICES ? p->d->dev.sub : tab == TAB_FX ? p->d->fx.sub : -1; }
+
+/* The current screen's actions: on DEVICES and FX, only those of the page showing. Returns how many. */
 #define MAX_ACTIONS 16
 static int actions_here(const Pad *p, const Action *out[MAX_ACTIONS]) {
   int tab = cur_tab(p), n = 0;
@@ -69,14 +73,14 @@ static int actions_here(const Pad *p, const Action *out[MAX_ACTIONS]) {
     const Action *a = &ACTIONS[tab].a[i];
     /* The tablet's deck does this its own way: Reference opens the handheld's palette (the deck has its own word lists) */
     if (p->d->tablet && a->key == KEY_F3) continue;
-    if (!a->page || a->page == ON(p->d->dev.sub)) out[n++] = a;
+    if (!a->page || a->page == ON(page_of(p, tab))) out[n++] = a;
   }
   return n;
 }
 
 static int desk_page(const Pad *p);
 
-static const char *const TAB_NAMES[TAB_COUNT] = { "Editor", "Patches", "Control", "Devices", "Delay", "Buffer", "Pulsers", "Sequencer", "Matrix", "Keys", "Play", "Sticks", "Scope" };
+static const char *const TAB_NAMES[TAB_COUNT] = { "Editor", "Patches", "Control", "Devices", "FX", "Buffer", "Pulsers", "Sequencer", "Matrix", "Keys", "Play", "Sticks", "Scope" };
 
 /* Go to screen lists the screens this machine has (no KEYS on the handheld): row r of the list is tab goto_tab(r). */
 static int goto_count(const Pad *p) { int n = 0; for (int t = 0; t < TAB_COUNT; t++) n += desk_tab_shown(p->d, t); return n; }
@@ -198,7 +202,7 @@ static void menu_key(Pad *p, Button b) {
         d->setup.pad_swap = !d->setup.pad_swap;
         if (d->setup_apply) d->setup_apply(d, SETUP_SAVE);            /* main.c writes setup.txt */
         break;
-      case MM_SCREEN:                                                 /* colour, white, amber, green in turn; the menu stays open to see each */
+      case MM_SCREEN:                                                 /* white, amber, green in turn; the menu stays open to see each */
         d->setup.mono = (d->setup.mono + 1) % GFX_MONO_MODES;
         if (d->setup_apply) d->setup_apply(d, SETUP_SAVE);
         break;
@@ -275,7 +279,8 @@ static const char *const HELP_LINES[] = {
   "Control    every register, in units",
   "Devices    Lorenz, cellular, Turing,",
   "           quantiser (L2/R2: page)",
-  "Delay      tape delay, spring or Fezverb",
+  "FX         tape delay, spring or Fezverb,",
+  "           level (L2/R2: page)",
   "Buffer     the tape and its voices",
   "Pulsers    four timers that trigger blocks",
   "Sequencer  eight steps",
@@ -329,38 +334,40 @@ typedef struct {
 } Rule;
 
 typedef struct {
-  int tab, page;         /* the screen, and for DEVICES the page (-1: any) */
+  int tab, page;         /* the screen, and for DEVICES and FX the page (-1: any) */
   Rule abxy[4];          /* A, B, X, Y */
   const char *more;      /* the end of the hint: what the buttons above do not say (pages, for example) */
 } ScreenRules;
 
 #define NONE        { NULL, NULL, DO_NOTHING, 0, 0 }
-#define COARSE      { "COARSE", "coarse", DO_HELD, 0, 0 }
+#define COARSE      { "COARSE", NULL, DO_HELD, 0, 0 }     /* Y is coarse everywhere, so no hint word */
 #define BACK        { "BACK", NULL, DO_KEY, KEY_ESC, 0 }
-/* on the DEVICES pages and DELAY, A does the same as X (the hint names only X) */
+/* on the DEVICES pages and FX, A does the same as X (the hint names only X) */
 #define MAIN(cap, word) { cap, NULL, DO_KEY, KEY_ENTER, 0 }, NONE, { cap, word, DO_TEXT, ' ', 0 }, COARSE
 
 static const ScreenRules SCREEN_RULES[] = {
   { TAB_EDITOR, -1, { { "WORDS", "words", DO_WORDS, 0, 0 }, { "DELETE", "del", DO_DELETE_WORD, 0, 0 },
                       { "APPLY", "apply", DO_KEY, KEY_ENTER, MOD_CTRL }, { "LINE/SEL", "line", DO_HELD, 0, 0 } }, NULL },
   { TAB_PATCHES, -1, { { "LOAD", "load", DO_KEY, KEY_ENTER, 0 }, { "DELETE", "delete", DO_KEY, 'd', MOD_CTRL },
-                       { "SAVE", "save", DO_KEY, 's', MOD_CTRL }, { "COARSE", NULL, DO_HELD, 0, 0 } }, "L2 list" },
+                       { "SAVE", "save", DO_KEY, 's', MOD_CTRL }, { "COARSE", NULL, DO_HELD, 0, 0 } }, NULL },
   { TAB_CTRL, -1, { { "STEP UP", "+", DO_STEP_UP, 0, 0 }, { "STEP DOWN", "-", DO_STEP_DOWN, 0, 0 },
                     { "UNITS/RAW", "units", DO_KEY, KEY_TAB, 0 }, COARSE }, NULL },
-  { TAB_DEVICES, DEV_LORENZ,    { MAIN("RESTART", "restart") }, "L2/R2 page" },
-  { TAB_DEVICES, DEV_CELLULAR,  { MAIN("STEP", "step") }, "L2/R2 page" },
-  { TAB_DEVICES, DEV_TURING,    { MAIN("STEP", "step") }, "L2/R2 page" },
-  { TAB_DEVICES, DEV_QUANTISER, { MAIN("ON/OFF", "on/off") }, "L2/R2 page" },
-  { TAB_DELAY, -1,   { MAIN("FREEZE", "freeze") }, NULL },
+  { TAB_DEVICES, DEV_LORENZ,    { MAIN("RESTART", "restart") }, NULL },
+  { TAB_DEVICES, DEV_CELLULAR,  { MAIN("STEP", "step") }, NULL },
+  { TAB_DEVICES, DEV_TURING,    { MAIN("STEP", "step") }, NULL },
+  { TAB_DEVICES, DEV_QUANTISER, { MAIN("ON/OFF", "on/off") }, NULL },
+  { TAB_FX, FX_DELAY,  { MAIN("FREEZE", "freeze") }, NULL },
+  { TAB_FX, FX_SPRING, { MAIN("TYPE", "type") }, NULL },
+  { TAB_FX, FX_LEVEL,  { NONE, NONE, NONE, COARSE }, NULL },
   { TAB_BUFFER, -1,  { { "ADJUST", "adjust", DO_KEY, KEY_ENTER, 0 }, BACK, { "TRIGGER", "trigger", DO_TEXT, ' ', 0 },
-                       { "COARSE", NULL, DO_HELD, 0, 0 } }, "L2/R2 page" },
+                       { "COARSE", NULL, DO_HELD, 0, 0 } }, NULL },
   { TAB_PULSERS, -1, { { "EDIT", "edit", DO_KEY, KEY_ENTER, 0 }, BACK, { "TOGGLE", "toggle", DO_TEXT, ' ', 0 }, COARSE }, NULL },
   { TAB_SEQ, -1,     { { "CLOCK", "clock", DO_KEY, KEY_ENTER, 0 }, BACK, { "ON/OFF", "on/off", DO_TEXT, ' ', 0 },
-                       { "SNAP", "snap", DO_HELD, 0, 0 } }, NULL },
+                       { "SNAP", NULL, DO_HELD, 0, 0 } }, NULL },
   { TAB_MATRIX, -1,  { { "PICK", "pick", DO_KEY, KEY_ENTER, 0 }, { "BACK", "back", DO_KEY, KEY_ESC, 0 },
                        { "DELETE", "delete", DO_KEY, KEY_BACKSPACE, 0 }, COARSE }, NULL },
   { TAB_STICKS, -1,  { { "PAD A", NULL, DO_PAD, 0, 0 }, { "PAD B", NULL, DO_PAD, 1, 0 }, { "PAD X", NULL, DO_PAD, 2, 0 },
-                       { "PAD Y", NULL, DO_PAD, 3, 0 } }, "Dpad play R2+Dpad set ABXY pads" },
+                       { "PAD Y", NULL, DO_PAD, 3, 0 } }, "Dpad play  R2+Dpad set  ABXY pads" },
 };
 
 /* The Patches screen's questions (overwrite? delete? a new patch?): A says yes, B no. */
@@ -378,7 +385,7 @@ static const ScreenRules *rules_here(const Pad *p) {
   int tab = cur_tab(p);
   if (tab == TAB_PATCHES && p->d->pat.mode != PAT_NORMAL) return &QUESTION_RULES;   /* (naming has its own keys: name_key) */
   for (int i = 0; i < (int)(sizeof SCREEN_RULES / sizeof *SCREEN_RULES); i++)
-    if (SCREEN_RULES[i].tab == tab && (SCREEN_RULES[i].page < 0 || SCREEN_RULES[i].page == p->d->dev.sub)) return &SCREEN_RULES[i];
+    if (SCREEN_RULES[i].tab == tab && (SCREEN_RULES[i].page < 0 || SCREEN_RULES[i].page == page_of(p, tab))) return &SCREEN_RULES[i];
   return &NO_RULES;
 }
 
@@ -636,66 +643,84 @@ void pad_tick(Pad *p) {
 
 static const char *tab_hint(const Pad *p) {
   const Desk *d = p->d;
-  if (p->help) return "Up/Down scroll  B close";
-  if (p->menu == MENU_GOTO) return "Up/Down  A choose  B back";
+  if (p->help) return "B close";
+  if (p->menu == MENU_GOTO) return "A choose  B back";
   if (p->menu != MENU_CLOSED) return "L/R tab  A choose  B close";
-  if (cur_tab(p) == TAB_PATCHES && d->pat.mode == PAT_NAMING) return "L/R A add B del X ok Y no";
+  if (cur_tab(p) == TAB_PATCHES && d->pat.mode == PAT_NAMING) return "L/R letter  A add  B del  X ok  Y no";
   if (picking(p)) return wordpick_hint(&p->pick);
   return screen_hint(p);
 }
 
+/* The menus: a pop-up box (frame, outline, shadow) with a header, then one row per entry, the chosen row inverted. The header of
+   the main and screen menus is two tabs (the screen's own actions, and MENU); the go-to list has a title instead. */
 static void draw_menu(Pad *p) {
   Desk *d = p->d; Canvas *cv = &d->cv;
-  int n = menu_rows(p), vis = n < 12 ? n : 12, rh = 10, w = 150, h = vis * rh + 16, x = (cv->w - w) / 2, y = 8;
+  UiPage u;
+  ui_begin(&u, d, 0, 0, cv->w, cv->h);
+  int s = u.s, ih = ui_popup_item_h(&u), n = menu_rows(p), head = (p->menu == MENU_GOTO ? ih : ui_tab_h(&u, 1)) + 2 * s;
+  int room = (cv->h - desk_status_height(d) - 4 * s - head - 4 * s) / ih;           /* rows that fit above the status line */
+  int vis = n < 12 ? n : 12;
+  if (vis > room) vis = room;
+  if (vis < 1) vis = 1;
+  int w = 150 * s, h = head + vis * ih + 4 * s;
+  UiRect r = { (cv->w - w) / 2, 2 * s, w, h };
   p->menu_top = fez_clamp(p->msel - vis / 2, 0, n - vis);
-  gfx_panel(&d->cv, x, y, w, h);
-  if (p->menu == MENU_GOTO) gfx_text(cv, x + 6, y + 4, "GO TO SCREEN", 1, gfx_colour(COL_MAG));
-  else {                                                                  /* two tabs; the open one is lit */
-    /* drawn like the main tab bar: the open tab sits on a filled block, the other is dim. The first tab carries the screen's own name. */
+  ui_popup_frame(&u, r);
+  if (p->menu == MENU_GOTO) {
+    gfx_text(cv, r.x + 4 * s, r.y + 3 * s, "GO TO SCREEN", s, gfx_colour(COL_FG));
+  } else {                                                                /* two tabs; the open one is lit */
     const char *names[2] = { desk_tab_name(cur_tab(p)), "MENU" };
-    int tx = x + 4;
-    for (int t = 0; t < 2; t++) {
-      int on = t == (p->menu == MENU_ACTIONS ? 0 : 1), tw = ((int)strlen(names[t]) + 1) * GFX_CELL_W;
-      if (on) gfx_fill(cv, tx, y + 2, tw, 10, gfx_colour(COL_AMBD));
-      gfx_text(cv, tx + GFX_CELL_W / 2, y + 4, names[t], 1, gfx_colour(on ? COL_AMB : COL_DIM));
-      tx += tw + 4;
-    }
-    if (p->menu == MENU_MAIN) {                                             /* on the MENU tab: which FEZ this is, at the right */
+    UiTabs tabs;
+    u.x = r.x + 2 * s; u.w = r.w - 4 * s; u.y = r.y + 2 * s;
+    ui_sub_tabs(&u, names, 2, p->menu == MENU_ACTIONS ? 0 : 1, &tabs);
+    if (p->menu == MENU_MAIN) {                                             /* on the MENU tab: which FEZ this is, at the right, on the strip */
       const char *v = "v" FEZ_VERSION;
-      gfx_text(cv, x + w - 4 - (int)strlen(v) * GFX_CELL_W, y + 4, v, 1, gfx_colour(COL_DIM));
+      gfx_text(cv, r.x + r.w - 4 * s - (int)strlen(v) * u.cw, tabs.y + (tabs.h - 8 * s) / 2, v, s, gfx_colour(COL_BG));
     }
   }
   for (int i = 0; i < vis; i++) {
-    int row = p->menu_top + i, yy = y + 14 + i * rh, sel = row == p->msel;
-    if (sel) gfx_fill(cv, x + 2, yy - 1, w - 4, rh, gfx_colour(COL_AMBD));
-    gfx_text(cv, x + 8, yy, pad_caps(menu_label(p, row)), 1, gfx_colour(sel ? COL_AMB : COL_FG));
+    int row = p->menu_top + i;
+    UiRect line = { r.x + 2 * s, r.y + head + 2 * s + i * ih, r.w - 4 * s, ih };
+    ui_item(&u, line, pad_caps(menu_label(p, row)), row == p->msel);
   }
 }
 
+/* Naming a patch: a pop-up above the status line with the name so far, and the letter picker under it, the chosen letter boxed. */
 static void draw_name(Pad *p) {
   Desk *d = p->d; Canvas *cv = &d->cv;
-  int w = cv->w - 8, h = 46, x = 4, y = cv->h - 13 - h;
-  gfx_panel(&d->cv, x, y, w, h);
-  gfx_text(cv, x + 4, y + 3, "SAVE PATCH AS", 1, gfx_colour(COL_MAG));
+  UiPage u;
+  ui_begin(&u, d, 0, 0, cv->w, cv->h);
+  int s = u.s, w = cv->w - 8 * s, h = 46 * s, x = 4 * s, y = cv->h - desk_status_height(d) - h - 2 * s;
+  UiRect r = { x, y, w, h };
+  ui_popup_frame(&u, r);
+  gfx_text(cv, x + 4 * s, y + 4 * s, "SAVE PATCH AS", s, gfx_colour(COL_DIM));
   char buf[PATCH_NAME_MAX + 2];
   snprintf(buf, sizeof buf, "%s_", d->pat.name);
-  gfx_text(cv, x + 4, y + 15, buf, 1, gfx_colour(COL_AMB));
+  gfx_text(cv, x + 4 * s, y + 15 * s, buf, s, gfx_colour(COL_FG));
   /* the picker: the letter under the cursor in the middle, its neighbours either side */
   for (int k = -8; k <= 8; k++) {
     int i = (p->letter + k + NLETTERS * 4) % NLETTERS;
     char c[2] = { LETTERS[i] == ' ' ? '_' : LETTERS[i], 0 };
-    gfx_text(cv, x + w / 2 - 2 + k * 10, y + 30, c, 1, gfx_colour(k == 0 ? COL_AMB : COL_DIM));
+    gfx_text(cv, x + w / 2 - 2 * s + k * 10 * s, y + 30 * s, c, s, gfx_colour(k == 0 ? COL_FG : COL_DIM));
   }
-  gfx_frame(cv, x + w / 2 - 5, y + 28, 11, 11, gfx_colour(COL_AMB));
+  UiRect box = { x + w / 2 - 5 * s, y + 28 * s, 11 * s, 11 * s };
+  ui_box(&u, box);
 }
 
+/* The button help: a page of text over the screen, headings in a group rule, the rest in the ink. */
 static void draw_help(Pad *p) {
   Desk *d = p->d; Canvas *cv = &d->cv;
-  gfx_panel(&d->cv, 4, 2, cv->w - 8, cv->h - 13 - 4);
+  UiPage u;
+  ui_begin(&u, d, 0, 0, cv->w, cv->h);
+  int s = u.s;
+  UiRect r = { 4 * s, 2 * s, cv->w - 8 * s, cv->h - desk_status_height(d) - 4 * s };
+  ui_popup_frame(&u, r);
   for (int i = 0; i < HELP_ROWS && p->help_top + i < HELP_N; i++) {
     const char *l = HELP_LINES[p->help_top + i];
     int head = l[0] >= 'A' && l[0] <= 'Z' && l[1] >= 'A' && l[1] <= 'Z';          /* a line that starts with two capitals is a heading */
-    gfx_text(cv, 10, 8 + i * 10, l, 1, gfx_colour(head ? COL_MAG : COL_FG));
+    UiRect line = { r.x + 4 * s, r.y + 6 * s + i * 10 * s, r.w - 8 * s, 10 * s };
+    if (head) { UiPage g = u; g.x = line.x; g.w = line.w; g.y = line.y; g.pitch = line.h; ui_group(&g, l, NULL); }
+    else gfx_text(cv, line.x, line.y + s, l, s, gfx_colour(COL_FG));
   }
 }
 
@@ -705,21 +730,25 @@ static void draw_confirm(Pad *p) {
   const char *title, *line1, *line2;                         /* set by the switch below, which returns for any other mode */
   char buf[PATCH_NAME_MAX + 8];
   switch (d->pat.mode) {
-    case PAT_CONFIRM_NEW:       title = "START A BLANK PATCH?"; line1 = "This patch will be discarded."; line2 = "Unsaved changes are lost."; break;
-    case PAT_CONFIRM_DELETE:    title = "DELETE PATCH?"; snprintf(buf, sizeof buf, "\"%.30s\"", d->pat.name); line1 = buf; line2 = "It cannot be brought back."; break;
+    case PAT_CONFIRM_NEW:       title = "START A BLANK PATCH?"; line1 = "This patch will be discarded."; line2 = ""; break;
+    case PAT_CONFIRM_DELETE:    title = "DELETE PATCH?"; snprintf(buf, sizeof buf, "\"%.30s\"", d->pat.name); line1 = buf; line2 = ""; break;
     case PAT_CONFIRM_LOAD:      title = "LOAD PATCH?"; { char un[40]; desk_unapplied(d, un, sizeof un); snprintf(buf, sizeof buf, "Unapplied: %.17s", un);   /* fits the 192-pixel box */ }
-                                line1 = buf; line2 = "Loading loses these edits."; break;
-    case PAT_CONFIRM_OVERWRITE: title = "REPLACE PATCH?"; snprintf(buf, sizeof buf, "\"%.30s\"", d->pat.name); line1 = buf; line2 = "A patch with that name exists."; break;
+                                line1 = buf; line2 = ""; break;
+    case PAT_CONFIRM_OVERWRITE: title = "REPLACE PATCH?"; snprintf(buf, sizeof buf, "\"%.30s\"", d->pat.name); line1 = buf; line2 = ""; break;
     default: return;
   }
-  int w = 192, h = 64, x = (cv->w - w) / 2, y = (cv->h - h) / 2;
-  gfx_panel(&d->cv, x, y, w, h);
-  gfx_text(cv, x + 8, y + 6, title, 1, gfx_colour(COL_RED));
-  gfx_text(cv, x + 8, y + 20, line1, 1, gfx_colour(COL_FG));
-  gfx_text(cv, x + 8, y + 30, line2, 1, gfx_colour(COL_DIM));
-  /* the two answers, drawn alike as the buttons they are: amber would mark one as selected, as if Left/Right chose */
-  gfx_frame(cv, x + 12, y + 44, 80, 14, gfx_colour(COL_DIM)); gfx_text(cv, x + 20, y + 47, "A  Yes", 1, gfx_colour(COL_FG));
-  gfx_frame(cv, x + 100, y + 44, 80, 14, gfx_colour(COL_DIM)); gfx_text(cv, x + 108, y + 47, "B  No", 1, gfx_colour(COL_FG));
+  UiPage u;
+  ui_begin(&u, d, 0, 0, cv->w, cv->h);
+  int s = u.s, w = 192 * s, h = 64 * s, x = (cv->w - w) / 2, y = (cv->h - h) / 2;
+  UiRect r = { x, y, w, h };
+  ui_popup_frame(&u, r);
+  gfx_text(cv, x + 8 * s, y + 6 * s, title, s, gfx_colour(COL_FG));
+  gfx_text(cv, x + 8 * s, y + 20 * s, line1, s, gfx_colour(COL_FG));
+  gfx_text(cv, x + 8 * s, y + 30 * s, line2, s, gfx_colour(COL_DIM));
+  /* the two answers, drawn alike as the buttons they are: neither is selected, as Left/Right does not choose */
+  UiRect yes = { x + 12 * s, y + 44 * s, 80 * s, 14 * s }, no = { x + 100 * s, y + 44 * s, 80 * s, 14 * s };
+  ui_button(&u, yes, "A  Yes", 0);
+  ui_button(&u, no, "B  No", 0);
 }
 
 void pad_draw(Pad *p) {

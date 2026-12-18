@@ -35,7 +35,7 @@ enum { MOD_SHIFT = 1, MOD_CTRL = 2, MOD_ALT = 4,
 int desk_step_size(int mods);   /* STEP_TAP, STEP_HELD or STEP_COARSE for a Left/Right press with these modifiers */
 
 /* The order of the tabs, which is also the order Ctrl+[ ] and the handheld's L1/R1 walk through them. */
-enum { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, TAB_DEVICES, TAB_DELAY, TAB_BUFFER, TAB_PULSERS, TAB_SEQ, TAB_MATRIX, TAB_KEYS, TAB_PLAY, TAB_STICKS, TAB_SCOPE, TAB_COUNT };   /* KEYS and PLAY on the desktop only, STICKS on the handheld only (desk_tab_shown) */
+enum { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, TAB_DEVICES, TAB_FX, TAB_BUFFER, TAB_PULSERS, TAB_SEQ, TAB_MATRIX, TAB_KEYS, TAB_PLAY, TAB_STICKS, TAB_SCOPE, TAB_COUNT };   /* KEYS and PLAY on the desktop only, STICKS on the handheld only (desk_tab_shown) */
 
 #define MAX_TILES  4
 #define DESK_LAYOUTS 5                 /* the layouts Ctrl+Tab cycles through on the desktop (numbered 1 to 5) */
@@ -51,7 +51,11 @@ typedef struct {
   int ntiles;
   Frac rect[MAX_TILES];
   int tab[MAX_TILES];            /* the tab each tile shows; changed by the user and remembered per layout */
+  unsigned fixed;                /* bit i set: tile i always shows its tab (layout 3's scope strip): nothing changes it, though focus can visit */
 } Layout;
+
+/* A place on the screen last drawn, for a finger (a tab's rows and cells): x, y, w, h in pixels; w 0 means not drawn. */
+typedef struct { int x, y, w, h; } Hit;
 
 /* The block editor's state. Each of the 16 blocks has its own text, which only reaches the running synth when the
    user applies it (Ctrl+Enter), so a half-typed program never changes the sound. */
@@ -80,6 +84,7 @@ typedef struct {
   int chip_top;                  /* the first row of chips on screen */
   int chip_w, chip_x, chip_y;    /* the width the chips are laid out in, and the pixel where the first row starts */
   int chip_pitch, chip_vis;      /* pixels from one row to the next, and how many rows show */
+  Hit fire[11];                  /* the FIRED BY cells as last drawn (w 0: not drawn), for a tap */
   int grid_x, grid_y, grid_pitch, grid_h;   /* the block grid as last drawn (its first cell, its band, the cell spacing): a tap on it picks a block */
 } Editor;
 
@@ -107,7 +112,7 @@ typedef struct {
   int switch_p3;                             /* 1: the handheld's slide switch sets pot MP4 and each flip presses pad 3; 0 (the default): a flip
                                                 does nothing in FEZ. A checkbox in the handheld's Menu. */
   int glow;                                  /* 1 = phosphor glow: trails and a soft halo (gfx_phosphor), by CPU, so off by default */
-  int mono;                                  /* the screen: 0 colour, or one phosphor ink (gfx_mono, GFX_MONO_NAMES) */
+  int mono;                                  /* the screen's ink: 0 white, 1 amber, 2 green (gfx_mono, GFX_MONO_NAMES) */
   int backdrop;                              /* 1 = the output's waveform drawn dimly behind everything (scope_backdrop); off by default */
   int scale;                                 /* the desktop's text scale at start: 0 = pick from the window size, else 1..4 */
   int layout;                                /* the desktop's layout at start: 0..DESK_LAYOUTS-1 (shown and saved as 1..5) */
@@ -122,16 +127,26 @@ typedef struct {
 #define AUDIO_BUF_MAX 8192
 #define AUDIO_BUF_DEFAULT 512
 
+/* Where a page's sub-tab names were last drawn (ui_sub_tabs), for a finger: the bar's band, and each name's span across. */
+typedef struct { int y, h, n, x0[6], x1[6]; } UiTabs;
+enum { SEQ_LENGTH = 8, SEQ_SENDS, SEQ_CLOCK, SEQ_ROWS };   /* the SEQ tab's rows after its eight steps */
+#define PUL_LINES 11     /* PULSERS: 4 pulsers' RUN and RATE, 3 clocks, 4 pulsers' blocks */
+
 /* One setting on a device or buffer page: its label, register, range, and the step for a key press (coarse with Shift). */
 typedef struct { const char *name; int addr, lo, hi, step, coarse; } Setting;
 
 /* A scrolling list of numbers you can step with Left/Right or type into (the CTRL tab). */
 typedef struct { int sel, top; Entry in; } ValueList;
 
+#define BF_MAX_ROWS 10                                          /* the TAPE page has ten settings */
 enum { BFP_TAPE, BFP_VOICES, BFP_COUNT };                      /* the BUFFER tab's pages */
 enum { BFM_NORMAL, BFM_ADJUST, BFM_TYPE };                      /* what the keys do on a voice cell */
-enum { DEV_LORENZ, DEV_CELLULAR, DEV_TURING, DEV_QUANTISER, DEV_DELAY, DEV_KEYS, DEV_STICK, DEV_COUNT };
-#define DEV_PAGES DEV_DELAY  /* the DEVICES tab's pages are the first four; DELAY, KEYS and STICK are drawn by the same code as tabs of their own */
+enum { DEV_LORENZ, DEV_CELLULAR, DEV_TURING, DEV_QUANTISER, DEV_KEYS, DEV_STICK, DEV_COUNT };
+#define DEV_PAGES 4  /* the DEVICES tab's pages are the first four; KEYS and STICK are drawn by the same code as tabs of their own */
+enum { FX_DELAY, FX_SPRING, FX_LEVEL, FX_PAGES };               /* the FX tab's pages */
+#define FX_MAX_ROWS 8
+/* Where one row of the FX tab was last drawn, for a finger (tab_fx_tap): its band, its control, and a selector's two cells. */
+typedef struct { int y, h, x, w, addr, kind, cx[2], cw[2]; } FxRow;
 #define CA_HIST 64                                        /* generations of the automaton kept for the picture */
 #define KB_HIST 480                                       /* frames of the keyboard's note trace (about 8 s) */
 #define LZ_HIST 400                                       /* points of the Lorenz trace */
@@ -152,6 +167,7 @@ typedef struct Desk {
   char msg[160]; double msg_until, msg_since;   /* msg_since: when it showed, so a long one can slide (draw_status) */
   char hint_shown[160]; double hint_since;      /* the key hint last drawn in the status bar and when it first showed, so a long one can slide */
   double now_ms;
+  const char *page_help;         /* the help of the setting a page has selected, for the status line (desk_page_help); cleared each frame */
   float peak;                    /* recent output level 0..1, for the scope's header (set by the platform layer) */
   float cpu, cpu_peak;           /* audio load: share of real time the callback uses, smoothed; and the worst in 3 s, with the time the
                                     UI held the audio lock added (drawing does not hold it) (1.0 = at the deadline) */
@@ -162,6 +178,7 @@ typedef struct Desk {
   int help, help_top;            /* the F1 help page is open; how far it is scrolled (narrow windows only) */
   int setup_open, setup_row;     /* the F2 setup page is open; the row under the cursor */
   int setup_learn;               /* MIDI learn on the MIDI MAP tab: the pot number + 1 waiting for a CC, 0 when not learning */
+  UiTabs setup_tabs;             /* where the setup page's tab names were last drawn */
   int setup_scroll;              /* lines the current tab is scrolled up (setup.c keeps the cursor in view) */
   int gamepads;                  /* gamepads plugged in (desktop; main.c counts them): any shows the STICKS tab */
   Entry setup_in;                /* a CC number being typed */
@@ -187,6 +204,7 @@ typedef struct Desk {
   int play_tap; double play_tap_at;       /* the PLAY tab: the last fresh key press (not a repeat) and when, to spot a double tap */
   int circle_x, circle_y, circle_r;   /* the STICKS circle as last drawn, in canvas pixels (r 0: not on screen), so a touch can play it */
   int quit;                      /* set when the user asks to quit */
+  int uitest;                    /* 1: the screen shows the UI toolkit's test page instead (fez --uitest; uitest.c), for checking how the controls look */
   int quit_ask;                  /* 1 while the "quit?" dialog is open (Ctrl+Q asks first); Enter or Ctrl+Q again quits, anything else cancels */
   int has_switch;                /* 1 when the launch script found the Brick's slide switch (FEZ_SWITCH; KNULLI only): only then does the Menu show its checkbox */
   int handheld;                  /* 1 on the small screen (256x192): one tile, a shorter status bar, hints supplied by pad.c */
@@ -200,7 +218,7 @@ typedef struct Desk {
      is worth (span), the limits, and a step to round to (1: none). */
   struct { int y, h, n, tab[TAB_COUNT + 2], x0[TAB_COUNT + 2], x1[TAB_COUNT + 2]; } bar;
   struct { int tab, x, y, rh, cw, top, rows, bar_w; } list;   /* y: the first row's top; cw: a text column's width; top: the first row's number; rows: how many show */
-  struct { int tab, addr, route, from, w, span, lo, hi, snap; } drag;
+  struct { int tab, addr, route, from, w, span, lo, hi, snap, curve; } drag;   /* curve 3 (a matrix weight): the bar's position x in -1..1 is worth 32767 x x^3, so small weights get room */
   struct { int last[MAX_LIST]; double at[MAX_LIST]; int seeded; } chg;   /* the SCOPE tab's changes: each CTRL register's value at the last look, and when it last changed (now_ms + 1; 0 never) */
 
   /* the audio thread's copy of the output, for the scope */
@@ -221,6 +239,7 @@ typedef struct Desk {
     char shown[PATCH_NAME_MAX]; PatchInfo shown_info;   /* the selected user patch's header, read from disk once, not every frame */
     int text_key; double text_since;    /* which patch's text is shown (list and row), and since when: its scroll starts at the top */
     double drawn_ms;                         /* when the tab was last drawn: a gap means it has just come to the front */
+    UiTabs tabs;                             /* where FILES and EXAMPLES were last drawn */
   } pat;
   RegEntry regs[MAX_LIST]; int nregs;
   int pars[MAX_LIST];      int npars;              /* every parameter register except GATE, in address order */
@@ -228,13 +247,20 @@ typedef struct Desk {
   int crow[MAX_LIST + 32]; int ncrow;        /* CTRL's rows: a register index, or a group heading as -(n+1) */
   int ctl_raw;                               /* CTRL shows raw numbers (1) or friendly units (0) */
   Editor ed;
-  struct { int sel; Entry in; } seq;                                     /* SEQ: the selected step, and a note being typed */
+  struct {                                   /* SEQ */
+    int sel; Entry in;                       /* the selected row (0 to 7 a step, SEQ_LENGTH, SEQ_SENDS, SEQ_CLOCK), and a note being typed */
+    int sends;                               /* which SENDS choice Left/Right are on: 0 PITCH, 1 GATE */
+    Hit step[8][3];                          /* where each step's gate box, note bar and whole row were last drawn (for a finger) */
+    Hit len, pitch, gate, restart;           /* ... and the LENGTH bar, the two CLOCK SENDS boxes and the RESTART button (w 0: not drawn) */
+  } seq;
   struct {                                   /* BUFFER */
     int page;                                /* BFP_TAPE or BFP_VOICES */
     int set;                                 /* TAPE: the setting under the cursor */
     int voice, cell;                         /* VOICES: the row, and the cell in it (0 pos, 1 rate, 2 length, 3 level, 4 to 7 the flags) */
-    int cols;                                /* VOICES: the tile's width in text columns when last drawn (tab_buffer_tap places the columns from it) */
     int mode; Entry in;                      /* adjusting a value, or typing one */
+    UiTabs tabs;                             /* where the page names were last drawn */
+    Hit band[BF_MAX_ROWS], ctl[BF_MAX_ROWS]; /* TAPE: each setting's row and its control, as last drawn (w 0: not drawn) */
+    Hit hit[BUF_VOICES][9];                  /* VOICES: each voice's cells (0 to 3 the pos, rate, length and level values, 4 to 7 the flags, 8 the pos bar), as last drawn */
   } bf;
   struct {                                   /* DEVICES */
     int sub;                                 /* which device page */
@@ -245,15 +271,30 @@ typedef struct Desk {
     unsigned ca_gen, tm_gen;                 /* the core's step counts at the last look: a change means a step ran, even one that gave the same row */
     int lz_x[LZ_HIST], lz_z[LZ_HIST]; int lz_n, lz_head;   /* the Lorenz trace: a ring of (X, Z) register values */
     int8_t kb_hist[KB_HIST]; int kb_n;       /* the keyboard's note trace, oldest first: the note held that frame, or -1 */
+    UiTabs tabs;                             /* where the page names were last drawn */
+    Hit band[8], ctl[8];                     /* each setting's row and its control, as last drawn (w 0: not drawn) */
+    Hit button, rule_bits;                   /* the page's RESTART or STEP button, and CELLULAR's eight rule-bit cells (w 0: none) */
   } dev;
+  struct {                                   /* FX */
+    int sub;                                 /* which page: FX_DELAY, FX_SPRING or FX_LEVEL */
+    int sel[FX_PAGES];                       /* the row under the cursor on each page */
+    Entry in;                                /* a value being typed */
+    UiTabs tabs;                             /* where the page names were last drawn */
+    int nrow; FxRow row[FX_MAX_ROWS];        /* and the rows of the page showing */
+  } fx;
   struct {                                   /* MATRIX */
     int row, cell, mode;                     /* the route under the cursor; its cell (0 source, 1 destination, 2 weight); what the keys do now */
     int adding;                              /* a new route is being built: Esc while picking removes it */
     char filter[24]; int flen, psel;         /* pick lists: typed filter, and the highlighted row of the filtered list */
-    int help_key; double help_since;         /* pick lists: which entry's help is showing, and since when (a long one scrolls) */
     Entry in;                                /* a weight being typed */
+    int help_key; double help_since;         /* the pick list's note: which entry it shows, and since when (a long one scrolls) */
+    int dst_x[MAX_ROUTES + 1], bar_x;        /* where each shown row's DEST name and its bar start, for a finger */
   } mtx;
-  struct { int row, field, keep[2]; Entry in; int adjusting, grid_y, cols; } pul;   /* PULSERS: the cell under the cursor, a rate being typed; where BLOCKS was last drawn and the tile's width in columns (for a finger) */
+  struct {                                   /* PULSERS: the screen's lines are the four pulsers' RUN and RATE, then the clocks SEQ TM GRN, then each pulser's blocks */
+    int row, field, keep[3];                 /* the line under the cursor and the cell in it; the cell last used in each of the three kinds of line */
+    Entry in; int adjusting;                 /* a rate being typed; Left/Right changing the rate */
+    int nline; struct { int y, h, n; Hit cell[16]; } line[PUL_LINES];   /* where each line's cells were last drawn, for a finger (h 0: not drawn) */
+  } pul;
   struct { int mode, target, sel; } tp;      /* the trigger pop-up (trigpick.c): TP_CLOSED, TP_SOURCE (target: a set's register) or TP_BLOCK (target: a block); sel: the cell under the cursor */
 
   /* the system clipboard, supplied by the platform layer (may be NULL) */
@@ -324,6 +365,7 @@ const char *trigpick_hint(const Desk *d);       /* the status bar's hint while i
 int  trigpick_cells(const Desk *d);             /* the cells, for the tablet's deck: how many (0 when closed), */
 const char *trigpick_cell_name(const Desk *d, int i);   /* each one's name ("B3", or "CA"), */
 int  trigpick_cell_on(const Desk *d, int i);    /* whether it is ticked, */
+void trigpick_toggle_block(Desk *d, int source, int block);   /* flip one source's bit for one block (the editor's FIRED BY row): the register bit the pop-up writes */
 void trigpick_toggle(Desk *d, int i);           /* and a finger on it: select it and tick or untick it */
 void desk_bench_ask(Desk *d);                           /* start the speed test (main.c runs it a frame later, so the message shows first) */
 const char *desk_bench_text(const Desk *d);             /* "41.3x real time" (only once it has run) */
@@ -337,6 +379,7 @@ void desk_patches_load_path(Desk *d, const char *path);   /* load a patch file f
 void desk_patches_begin_save(Desk *d);       /* Ctrl+S: ask for a name */
 void desk_patches_begin_new(Desk *d);        /* Ctrl+N: ask whether to throw this patch away and start a blank one */
 const char *desk_tab_name(int tab);
+int desk_status_height(const Desk *d);    /* the status line's height along the bottom: the pages that cover the tiles stop above it */
 const char *desk_device_name(int page);   /* a DEVICES page's name as its page bar shows it ("CELLULAR", ...) */
 void desk_patches_loaded_blank(Desk *d);     /* start from a blank patch */
 void desk_patches_loaded_example(Desk *d, int index);   /* load an example patch into the synth and the UI */
@@ -344,21 +387,11 @@ void editor_watch_blocks(Desk *d);           /* once per frame: note which block
 
 /* drawing helpers in character cells (desk.c) */
 void view_text(View *v, int col, int row, const char *s, int colour);
-void view_help_foot(View *v, const char *help);   /* a help caption on the tile's last pixel row, under a rule */
+void desk_page_help(View *v, const char *help);   /* the focused tab's selected setting's help, shown on the status line */
 void view_text_right(View *v, int col, int width, int row, const char *s, int colour);
-/* A toggle cell, as PULSERS, BUFFER's VOICES and the trigger pop-up draw them, in pixels: x, y, the row's height h and
-   the cell's width w. Green when on, an amber frame under the cursor, glow (0..1) a magenta flash. VIEW_CELL_H is the
-   least height one takes: the text, VIEW_CELL_PAD pixels (at scale 1) above and below it, and the frame's two lines. */
-#define VIEW_CELL_PAD 2
-#define VIEW_CELL_H(scale) ((8 + 2 * VIEW_CELL_PAD + 2) * (scale))
-void view_cell(View *v, int x, int y, int h, int w, const char *label, int on, int cursor, double glow);
-void view_row_text(View *v, int col, int width, int y, int h, const char *s, uint32_t rgb, int right);   /* text centred in a tall row (see desk.c) */
-void view_cell_head(View *v, int col, int cols, int row, const char *label);   /* a column head on text row `row`, centred over cells `cols` text columns wide from `col` */
-void view_pages(View *v, const char *const names[], int n, int showing);   /* the page names along a tab's top row, the showing one lit */
 void view_fill(View *v, int col, int row, int cols, int rows, int colour);
 void view_blocks(View *v, int col, int width, int row, int set, int colour);   /* a set of blocks as 8x2 dots, right-aligned in width cells */
 void view_bar(View *v, int col, int row, int cols, double value, int fg, int bg);
-void view_scrollbar(View *v, int top, int visible, int total, int row, int rows);
 /* n lines (each with its colour) in `rows` rows from (col, row). If they do not fit they scroll by themselves, one line at
    a time; since_ms is when this text first showed, so it starts at the top. */
 void view_lines_scroll(View *v, int col, int row, int rows, char lines[][64], const int *colours, int n, double since_ms);
@@ -369,6 +402,7 @@ int  wrap_text(const char *s, int width, char lines[][64], int max_lines);   /* 
 void tab_editor_draw(Desk *d, View *v);   void tab_editor_key(Desk *d, int key, int mods);   void tab_editor_text(Desk *d, int ch);
 void tab_patches_draw(Desk *d, View *v);  void tab_patches_key(Desk *d, int key, int mods);  void tab_patches_text(Desk *d, int ch);
 void tab_pulsers_draw(Desk *d, View *v);  void tab_pulsers_key(Desk *d, int key, int mods);  void tab_pulsers_text(Desk *d, int ch);
+void tab_devices_tap(Desk *d, int x, int y);   /* a page name: switch; a row: select it; a bar: drag; a choice: make it; BLOCKS (second tap): the pop-up */
 void tab_devices_draw(Desk *d, View *v);  void tab_devices_key(Desk *d, int key, int mods);  void tab_devices_text(Desk *d, int ch);
 void tab_devices_stick(Desk *d, int x, int y);   /* the STICKS tab: the left stick moved (x right, y up, -32767..32767) */
 void tab_devices_stick_release(Desk *d);         /* let go of the stick's note and LPG (leaving the tab) */
@@ -384,6 +418,7 @@ void tab_matrix_draw(Desk *d, View *v);   void tab_matrix_key(Desk *d, int key, 
 void tab_seq_draw(Desk *d, View *v);      void tab_seq_key(Desk *d, int key, int mods);      void tab_seq_text(Desk *d, int ch);
 void tab_ctrl_draw(Desk *d, View *v);     void tab_ctrl_key(Desk *d, int key, int mods);     void tab_ctrl_text(Desk *d, int ch);
 void desk_help_draw(Desk *d);   int desk_help_key(Desk *d, int key);    /* help.c: the F1 page */
+void desk_uitest_draw(Desk *d);   /* uitest.c: every control of the UI toolkit in every state, on one page (fez --uitest) */
 enum { SETUP_SAVE, SETUP_AUDIO, SETUP_MIDI, SETUP_OSC };
 void desk_setup_draw(Desk *d);  void desk_setup_key(Desk *d, int key, int mods);  void desk_setup_text(Desk *d, int ch);   /* setup.c: the F2 page */
 void desk_setup_open(Desk *d);
@@ -399,17 +434,17 @@ void tab_scope_draw(Desk *d, View *v);    void tab_scope_key(Desk *d, int key, i
 void scope_backdrop(Desk *d);                /* the output's waveform, dim, behind every screen (Setup.backdrop; desk_draw calls it last) */
 void changes_watch(Desk *d);              /* once per frame: note which registers changed (for the SCOPE tab's list) */
 void ctrl_value_text(Desk *d, char *buf, size_t n, int a, int v);   /* a register's value as CTRL shows it */
-void tab_delay_draw(Desk *d, View *v);    void tab_delay_key(Desk *d, int key, int mods);    void tab_delay_text(Desk *d, int ch);    /* in tab_devices.c */
+void tab_fx_draw(Desk *d, View *v);       void tab_fx_key(Desk *d, int key, int mods);       void tab_fx_text(Desk *d, int ch);       /* in tab_fx.c */
+void tab_fx_tap(Desk *d, int x, int y);       /* a page name: switch; a row: select it; a bar: start a drag; a selector's choice: make it */
 void tab_keys_draw(Desk *d, View *v);     void tab_keys_key(Desk *d, int key, int mods);     void tab_keys_text(Desk *d, int ch);     /* in tab_devices.c */
 void tab_sticks_draw(Desk *d, View *v);   void tab_sticks_key(Desk *d, int key, int mods);   void tab_sticks_text(Desk *d, int ch);   /* in tab_devices.c */
 const Setting *settings_of(int sub, int *n);   /* a device page's settings rows (tab_devices.c), and how many */
-void draw_settings(Desk *d, View *v, int sub, int col, int row, int width);   /* ... drawn as a list from column col, row row */
-void tab_play_draw_keys(Desk *d, View *v, int pane_w, int prows, int sx, int sy, int swidth);   /* the KEYS and STICKS pictures (tab_play.c) */
-void tab_play_draw_stick(Desk *d, View *v, int x0, int y0, int side, int sx, int sy, int swidth);
+void tab_play_draw_keys(Desk *d, View *v);   /* the KEYS page (tab_play.c); the STICKS picture is tab_play_draw_stick */
+void tab_play_draw_stick(Desk *d, View *v);
 void tab_play_draw(Desk *d, View *v);     void tab_play_key(Desk *d, int key, int mods);     void tab_play_text(Desk *d, int ch);     /* the desktop's PLAY tab (tab_play.c) */
 /* A pot's slider, as the PLAY tab and the tablet's deck draw it: value 0..32767 (below 0 shows as 0), ink its colour, lit
    an amber frame (under a finger, or just moved by a key), label one line under the travel at text size scale. */
-void desk_draw_slider(Canvas *cv, int x, int y, int w, int h, int value, int ink, int lit, const char *label, int scale);
+void desk_draw_slider(Desk *d, Canvas *cv, int x, int y, int w, int h, int value, int lit, const char *label, int scale);
 double pad_light(const FezSynth *s, int n);     /* how lit pad n is: 1 as a block in its set runs, fading to 0 over 200 ms */
 void desk_pad_label(const FezSynth *s, int n, char *out, size_t cap);   /* pad n's label: "B3", "B3+" (more blocks) or "--" */
 void desk_hand_size(int screen_w, int screen_h, int *w, int *h, int *scale);   /* the handheld's picture for a screen: see desk.c */

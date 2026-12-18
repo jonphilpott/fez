@@ -30,6 +30,23 @@ int  regview_fmt_device(char *out, size_t n, const FezSynth *s, int addr, int va
 void regview_fmt_blocks(char *out, size_t n, int set);   /* a set of blocks (bit n = block n) as four hex digits, "0x0012" */   /* a buffer voice or slew time register in friendly units: 1, or 0 if not one */
 void regview_fmt_interval(char *out, size_t n, int pitch);   /* MDPITCH with MDTRACK on: semitones from C4 (+7st) */
 
+/* Typing a value in the units the value column shows ("50" on a percent row is 50%; "1.5s", "200ms", "2k" and note names like
+   c#3 are accepted too; a bare number is in the unit the row shows now). Returns 1 and sets *raw, or 0 if the text is not
+   understood or the register has no units (regview_has_units is 0: a switch or a plain number, typed raw). The inverse of
+   regview_fmt_param / regview_fmt_device, to the nearest raw value. */
+int  regview_has_units(const FezSynth *s, int addr);
+int  regview_parse_param(const FezSynth *s, int addr, const char *text, int *raw);
+/* The same for a device page's rows (DEVICES, KEYS, STICKS), which show a few registers in units of their own: a Lorenz speed,
+   rho, a root note, the Turing chance as "% random". */
+int  regview_has_setting_units(const FezSynth *s, int addr);
+int  regview_parse_setting(const FezSynth *s, int addr, const char *text, int *raw);
+/* A matrix route's weight, in its destination's units: semitones of depth at a full-scale source for pitch, else percent
+   (a decimal below 10%). Typing takes the same units; a step is an eighth of the weight (4 to 2048 raw), x8 for coarse. */
+int  regview_is_pitch(int addr);
+void regview_fmt_weight(char *out, size_t n, int addr, int w);
+int  regview_parse_weight(int addr, const char *text, int *w);
+int  regview_step_weight(int w, int dir, int size);
+
 /* One line of help (49 characters at most) for a register name; handles families such as CV# for CV0..CV3. */
 const char *regview_help(const char *name);
 
@@ -47,6 +64,10 @@ int  regview_step(int normal, int coarse, int size);
    for PRATE 1 (10 coarse) pulse a minute; otherwise as regview_step with 512 and 4096: a tap 64, held 256, coarse 4096. */
 int  regview_pget(FezSynth *s, int addr);
 void regview_pset(FezSynth *s, int addr, int value);
+/* Switch registers (waves, on/off, spring type, freeze): how many choices, their names, which one a value is, and set one. */
+int  regview_choices(int addr, const char *const **names);   /* the count (0: not a switch) */
+int  regview_choice_of(int addr, int value);
+void regview_choose(FezSynth *s, int addr, int choice);
 void regview_pstep(FezSynth *s, int addr, int dir, int size);  /* size: STEP_TAP, STEP_HELD or STEP_COARSE */
 
 /* What a word in block source is, for colouring and completion. */

@@ -159,7 +159,7 @@ int main(int argc, char **argv) {
   if (file) {
     /* a saved patch: no typing, only a tour. Every 6 s the middle tile changes and the editor shows the next block;
        the caption is the patch's name (set after loading, below). */
-    static const int TOUR[4][2] = { { TAB_BUFFER, 0 }, { TAB_DEVICES, DEV_CELLULAR }, { TAB_DELAY, 0 }, { TAB_MATRIX, 0 } };
+    static const int TOUR[4][2] = { { TAB_BUFFER, 0 }, { TAB_DEVICES, DEV_CELLULAR }, { TAB_FX, 0 }, { TAB_MATRIX, 0 } };
     for (int i = 0; i < 4; i++) {
       double t = 3.0 + 6.0 * i;
       add(i ? t : 0.0, S_TAB, TOUR[i][0], 0, NULL, 0);
@@ -175,7 +175,7 @@ int main(int argc, char **argv) {
     add(15.0, S_CAPTION, 0, 0, "and the grains jump", 0);
     add(15.0, S_TAB, TAB_BUFFER, 0, NULL, 0);
     add(21.0, S_CAPTION, 0, 0, "ten seconds of echo smear it", 0);
-    add(21.0, S_TAB, TAB_DELAY, 0, NULL, 0);
+    add(21.0, S_TAB, TAB_FX, 0, NULL, 0);
     add(25.0, S_TAB, TAB_MATRIX, 0, NULL, 0);
   } else {
   add(0.0, S_TAB, TAB_CTRL, 0, NULL, 0);
@@ -187,7 +187,7 @@ int main(int argc, char **argv) {
   add(t + 0.2, S_PULSER, 0, 40, NULL, 0);                          /* a note about every 1.5 s ... */
   add(t + 0.9, S_PULSER, 2, 28, NULL, 0);                          /* ... and another about every 2.1 s */
   add(9.0, S_CAPTION, 0, 0, "a tape loop that remembers", 0);
-  add(9.0, S_TAB, TAB_DELAY, 0, NULL, 0);
+  add(9.0, S_TAB, TAB_FX, 0, NULL, 0);
   t = add_typed(9.3, 1, LOOP, 30);
   add(t + 0.05, S_RUN, 0, 0, NULL, 0);
   add(15.0, S_CAPTION, 0, 0, "chaos moves the filter", 0);
@@ -263,6 +263,7 @@ int main(int argc, char **argv) {
       continue;
     }
     desk_draw(&desk);
+    gfx_mono_pass(&desk.cv);                            /* the screen is one ink, as the app shows it */
     gfx_fill(&desk.cv, 0, 0, W, TOP_Y, 0x000000);       /* keep the margins black */
     gfx_fill(&desk.cv, 0, 0, SIDE_X, H, 0x000000);
     gfx_fill(&desk.cv, W - SIDE_X, 0, SIDE_X, H, 0x000000);

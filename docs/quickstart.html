@@ -9,23 +9,33 @@
 <style>
 :root {
   --bg: #000000;
-  --fg: #ffffff;
-  --dim: #aaaaaa;
-  --amb: #ffff55;
-  --cyn: #55ffff;
-  --red: #ff5555;
-  --grn: #55ff55;
-  --pnl: #000000;
-  --sel: #5555ff;
-  --ambd: #aa5500;
-  --line: #555555;
-  --mag: #ff55ff;
-  --help: #00aaaa;
+  --fg: #ebf0ff;
+  --mid: #aeb2bc;
+  --dim: #8b8e95;
+  --pnl: #1e1e1d;
+  --line: #6d6f74;
 }
-/* The manual's look: the instrument's own colours on pure black. The colours themselves (--bg, --fg, --dim, --amb, --cyn, --red,
-   --grn, --pnl, --sel, --ambd, --line, --mag) are NOT written here: tools/manual.c puts them in front of this file from
-   core/palette.c, so the app and the manual can never disagree. Each ink keeps the job it has on the screens: gold is selection
-   and headings, cyan register names, green notes, red errors and warnings, magenta group headings. */
+:root[data-ink="amber"] {
+  --bg: #000000;
+  --fg: #ffac20;
+  --mid: #bc811b;
+  --dim: #966819;
+  --pnl: #1f1a10;
+  --line: #755216;
+}
+:root[data-ink="green"] {
+  --bg: #000000;
+  --fg: #3cff6e;
+  --mid: #30bc53;
+  --dim: #299644;
+  --pnl: #141f15;
+  --line: #237537;
+}
+/* The manual's look: the instrument's own screen. One ink on black (white, amber or green: the switch at the top of the contents
+   list), in the screen's shades. The shades (--bg, --fg, --mid, --dim, --line, --pnl) are NOT written here: tools/manual.c
+   works them out from desk/palette.c, the instrument's one colour table, and puts them in front of this file. As on the
+   screen, nothing means something by its colour: the current thing is inverted (ink behind, black text), code is in the
+   editor's three shades with register names underlined, and kinds of box differ by their outline. */
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: 1rem; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }   /* no text enlarging on phones */
@@ -38,9 +48,9 @@ body {
   margin: 0; background: var(--bg); color: var(--fg);
   font: .9375rem/1.65 ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace;
 }
-a { color: var(--cyn); }
-a:hover { color: var(--amb); }
-::selection { background: var(--ambd); color: var(--fg); }
+a { color: var(--fg); text-decoration-color: var(--dim); text-underline-offset: .15em; }
+a:hover { background: var(--fg); color: var(--bg); text-decoration: none; }
+::selection { background: var(--fg); color: var(--bg); }
 
 /* ---- headings drawn in the app's own 5x8 pixel font (tools/manual.c turns the text into an SVG; the real text stays beside it,
    hidden, for search, screen readers and copying). --px is the size of one font pixel. ---- */
@@ -49,64 +59,77 @@ a:hover { color: var(--amb); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 header.top { padding: 2.5rem 1.5rem 1.25rem; border-bottom: 1px solid var(--line); }
-header.top h1 { margin: 0; color: var(--amb); line-height: 1; --px: 10px; }
+header.top h1 { margin: 0; color: var(--fg); line-height: 1; --px: 10px; }
 header.top p { margin: .75rem 0 0; color: var(--dim); max-width: 60ch; }
 
 .page { display: flex; align-items: flex-start; gap: 2rem; padding: 0 1.5rem 4rem; max-width: 100rem; }
 
-/* ---- the contents list, set like the app's tab bar: the chapter you are in sits on a dark gold block ---- */
-nav#toc { position: sticky; top: 0; flex: 0 0 15rem; max-height: 100vh; overflow-y: auto; padding: 1.25rem 0; }
-nav#toc a { display: block; padding: .15rem .6rem; color: var(--dim); text-decoration: none; }
+/* ---- the contents list, set like the app's tab bar: the chapter you are in is inverted ---- */
+/* sticky beside the text; on a window too short for it, it scrolls (wheel or finger) but shows no scroll bar */
+nav#toc { position: sticky; top: 0; flex: 0 0 15rem; max-height: 100vh; overflow-y: auto; overflow-x: hidden; padding: .75rem 0;
+          line-height: 1.45; scrollbar-width: none; }
+nav#toc::-webkit-scrollbar { display: none; }
+nav#toc a { display: block; padding: .1rem .6rem; color: var(--dim); text-decoration: none; }
 nav#toc a:hover { color: var(--fg); }
-nav#toc a.on { background: var(--ambd); color: var(--amb); }
-nav#toc a .n { display: inline-block; width: 2.2em; color: var(--sel); }
-nav#toc p.part { margin: 1rem 0 .25rem; padding: 0 .6rem; color: var(--mag); font-size: .85em; letter-spacing: .08em; text-transform: uppercase; }
+nav#toc a.on { background: var(--fg); color: var(--bg); }
+nav#toc a .n { display: inline-block; width: 2.2em; color: var(--line); }
+nav#toc p.part { margin: .6rem 0 .1rem; padding: 0 .6rem; color: var(--dim); font-size: .85em; letter-spacing: .08em; text-transform: uppercase; }
 nav#toc p.part:first-of-type { margin-top: 0; }
-nav#toc a.on .n { color: var(--amb); }
-nav#toc input { width: 100%; margin: 0 0 .75rem; padding: .35rem .5rem; background: var(--pnl); color: var(--fg);
+nav#toc a.on .n { color: var(--bg); }
+nav#toc input { width: 100%; margin: 0 0 .5rem; padding: .2rem .5rem; background: var(--pnl); color: var(--fg);
                 border: 1px solid var(--line); font: inherit; }
-nav#toc input:focus { outline: 2px solid var(--amb); }
+nav#toc input:focus { outline: 1px solid var(--fg); }
+/* the ink switch: a selector like the app's (WHITE / AMBER / GREEN), the chosen one inverted */
+.inks { display: flex; margin: 0 0 .5rem; border: 1px solid var(--fg); border-radius: 4px; overflow: hidden; }
+.inks button { flex: 1; padding: .15rem 0; background: var(--bg); color: var(--fg); border: 0; border-left: 1px solid var(--fg);
+               font: inherit; font-size: .8em; cursor: pointer; }
+.inks button:first-child { border-left: 0; }
+.inks button.on { background: var(--fg); color: var(--bg); }
 
 main { flex: 1 1 auto; min-width: 0; max-width: 78ch; padding-top: 1.5rem; }
 section.chapter { margin: 0 0 4rem; }
 /* the name of one of the manual's three parts, above its first chapter */
-main > p.part { margin: 0 0 1rem; color: var(--mag); letter-spacing: .12em; text-transform: uppercase; }
-section.chapter > h2 { margin: 0 0 1.5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--line); color: var(--amb); --px: 3px; line-height: 1; }
-section.chapter > h2 .num { color: var(--sel); font-size: 1rem; margin-right: .75rem; vertical-align: middle; }
-h3 { color: var(--amb); font-size: 1.05rem; margin: 2.25rem 0 .5rem; }
-h4 { color: var(--cyn); font-size: 1rem; margin: 1.5rem 0 .25rem; }
-h5 { color: var(--fg); font-size: .95rem; margin: 1.25rem 0 .25rem; }
+main > p.part { margin: 0 0 1rem; color: var(--dim); letter-spacing: .12em; text-transform: uppercase; }
+section.chapter > h2 { margin: 0 0 1.5rem; padding-bottom: .6rem; border-bottom: 1px solid var(--fg); color: var(--fg); --px: 3px; line-height: 1; }
+section.chapter > h2 .num { color: var(--dim); font-size: 1rem; margin-right: .75rem; vertical-align: middle; }
+/* a section heading is set like the app's group headings: the name, then a dotted rule to the right edge */
+h3 { display: flex; align-items: baseline; gap: .6em; color: var(--fg); font-size: 1.05rem; margin: 2.25rem 0 .5rem; text-transform: uppercase; letter-spacing: .04em; }
+h3::after { content: ""; flex: 1; border-bottom: 2px dotted var(--line); }
+h4 { color: var(--fg); font-size: 1rem; margin: 1.5rem 0 .25rem; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: .2em; }
+h5 { color: var(--mid); font-size: .95rem; margin: 1.25rem 0 .25rem; }
 p, ul, ol { margin: .75rem 0; }
 li { margin: .3rem 0; }
 
-/* ---- code: a dark panel with the editor's inks (words gold, registers cyan, notes green, numbers white, comments quiet) ---- */
+/* ---- code: a panel with the editor's three shades (words and registers in ink, registers underlined, numbers and notes a
+   little under, comments dim) ---- */
 code, pre { font: inherit; }
-code { background: var(--pnl); border: 1px solid var(--sel); padding: 0 .3em; }
-pre { background: var(--pnl); border: 1px solid var(--line); border-left: 3px solid var(--amb); padding: .75rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }   /* long lines wrap instead of hiding behind a scroll bar */
+code { background: var(--pnl); border: 1px solid var(--line); border-radius: 3px; padding: 0 .3em; }
+pre { background: var(--pnl); border: 1px solid var(--line); border-left: 3px solid var(--fg); padding: .75rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }   /* long lines wrap instead of hiding behind a scroll bar */
 pre code { background: none; border: 0; padding: 0; }
-.op   { color: var(--amb); }
-.reg  { color: var(--cyn); }
-.note { color: var(--grn); }
-.num  { color: var(--fg); }
+.op   { color: var(--fg); }
+.reg  { color: var(--fg); text-decoration: underline; text-underline-offset: .2em; }
+.note { color: var(--mid); }
+.num  { color: var(--mid); }
 .cmt  { color: var(--dim); }
 
 /* ---- the stack: what a word does to it, ( a b -- c ), and what it holds at a moment, 25 9. Not code you type, so not in a
-   code panel: magenta (the app's ink for things that move) in a dashed outline. Use <span class="stack"> for both. ---- */
-.stack { color: var(--mag); border: 1px dashed var(--mag); padding: 0 .3em; white-space: nowrap; }
+   code panel: a dashed outline. Use <span class="stack"> for both. ---- */
+.stack { color: var(--fg); border: 1px dashed var(--dim); padding: 0 .3em; white-space: nowrap; }
 
 /* ---- boxes ---- */
 .warn, .note-box { margin: 1.25rem 0; padding: .6rem 1rem; background: var(--pnl); border: 1px solid var(--line); }
-.warn { border-color: var(--red); border-left-width: 4px; }
-.warn::before { content: "WATCH OUT  "; color: var(--red); font-weight: bold; }
-.note-box { border-left: 4px solid var(--mag); }
-.note-box::before { content: "NOTE  "; color: var(--mag); font-weight: bold; }
+/* the kinds of box differ by shape, as errors do on the screen: a warning has a double outline and an inverted label */
+.warn { border: 3px double var(--fg); }
+.warn::before { content: "WATCH OUT"; margin-right: .75em; padding: 0 .3em; background: var(--fg); color: var(--bg); font-weight: bold; }
+.note-box { border-left: 4px solid var(--fg); }
+.note-box::before { content: "NOTE  "; color: var(--fg); font-weight: bold; }
 /* a note that only matters on the handheld, kept out of the way of the main text */
-.handheld { margin: 1.25rem 0; padding: .6rem 1rem; background: var(--pnl); border: 1px solid var(--line); border-left: 4px solid var(--grn); }
-.handheld::before { content: "ON THE HANDHELD  "; color: var(--grn); font-weight: bold; }
+.handheld { margin: 1.25rem 0; padding: .6rem 1rem; background: var(--pnl); border: 1px dashed var(--dim); }
+.handheld::before { content: "ON THE HANDHELD  "; color: var(--fg); font-weight: bold; }
 /* the register families at the top of a chapter, and the glossary */
 table.fam { margin: 1rem 0 1.5rem; }
 table.fam td:first-child { white-space: nowrap; }
-dl.gloss dt { margin-top: .9rem; color: var(--amb); font-weight: bold; }
+dl.gloss dt { margin-top: .9rem; color: var(--fg); font-weight: bold; }
 dl.gloss dd { margin: .2rem 0 0 1.5rem; }
 .draft { color: var(--dim); border: 1px dashed var(--line); padding: .6rem 1rem; }
 figure { margin: 1.5rem 0; }
@@ -118,12 +141,12 @@ figure.tab img { width: 426px; }   /* the tablet's picture is 426 px wide: shown
 .shots { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin: 1.5rem 0; }
 .shots figure { margin: 0; }
 figcaption { color: var(--dim); margin-top: .4rem; }
-kbd { background: var(--sel); color: var(--fg); padding: 0 .4em; border-radius: 2px; }
+kbd { border: 1px solid var(--dim); color: var(--fg); padding: 0 .35em; border-radius: 3px; }   /* outlined, like the key hints on the screen */
 
-/* ---- charts: set like the Economist's. A short gold tag, a plain title that states the point, a quiet subtitle, little ink, a
+/* ---- charts: set like the Economist's. A short ink tag, a plain title that states the point, a quiet subtitle, little ink, a
    source line. The pictures are inline SVG so they take the palette (and the print colours) from the same variables. ---- */
 .chart { margin: 2.25rem 0; overflow-x: auto; }
-.chart .tag { width: 2.75rem; height: .45rem; background: var(--amb); margin-bottom: .6rem; }
+.chart .tag { width: 2.75rem; height: .45rem; background: var(--fg); margin-bottom: .6rem; }
 .chart .head b { display: block; color: var(--fg); font-size: 1.05rem; line-height: 1.35; }
 .chart .head span { color: var(--dim); }
 .chart .src { color: var(--dim); font-size: .8rem; margin: .6rem 0 0; }
@@ -131,26 +154,28 @@ svg.flow { display: block; width: 100%; min-width: 660px; height: auto; margin-t
 .flow text { font: 12px ui-monospace, "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", monospace; fill: var(--fg); }
 .flow .t { font-weight: bold; }
 .flow .d { fill: var(--dim); font-size: 10.5px; }
-.flow .r { fill: var(--cyn); font-size: 10px; }
+.flow .r { fill: var(--mid); font-size: 10px; text-decoration: underline; }   /* register names, underlined as in the editor */
 .flow .node { fill: var(--pnl); stroke: var(--line); stroke-width: 1; }
 .flow .ln { fill: none; stroke-width: 1.5; }
 .flow .ln.fg { stroke: var(--fg); }   .flow .hd.fg { fill: var(--fg); }
-.flow .ln.mag { stroke: var(--mag); } .flow .hd.mag { fill: var(--mag); }
-.flow .ln.cyn { stroke: var(--cyn); } .flow .hd.cyn { fill: var(--cyn); }
-.flow .ln.dash { stroke-dasharray: 4 3; }
+/* three kinds of line, told apart by shape: sound (fg) solid ink, triggers (mag) dotted ink, register values (cyn) solid and
+   dimmer; a dashed one is a weaker link. The class names keep the old colour names the figures use. */
+.flow .ln.mag { stroke: var(--fg); stroke-dasharray: 1.5 3; stroke-linecap: round; } .flow .hd.mag { fill: var(--fg); }
+.flow .ln.cyn { stroke: var(--mid); } .flow .hd.cyn { fill: var(--mid); }
+.flow .ln.dash { stroke-dasharray: 6 4; stroke-linecap: butt; }
 .flow .dot { fill: var(--fg); }
 
 /* ---- the references ---- */
-.ref { padding: .6rem 0; border-top: 1px solid var(--sel); }
-.ref .name { color: var(--amb); font-weight: bold; }          /* a word: gold, as in the editor */
+.ref { padding: .6rem 0; border-top: 1px dotted var(--line); }
+.ref .name { color: var(--fg); font-weight: bold; }          /* a word: ink, as in the editor */
 .ref .stack { margin-left: .75rem; }
 .ref p { margin: .25rem 0 0; }
 table.regs { width: 100%; border-collapse: collapse; }
-table.regs th, table.regs td { text-align: left; vertical-align: top; padding: .25rem .6rem .25rem 0; border-top: 1px solid var(--sel); }
-table.regs td.name { color: var(--cyn); font-weight: bold; white-space: nowrap; }
+table.regs th, table.regs td { text-align: left; vertical-align: top; padding: .25rem .6rem .25rem 0; border-top: 1px dotted var(--line); }
+table.regs td.name { color: var(--fg); font-weight: bold; white-space: nowrap; text-decoration: underline; text-underline-offset: .2em; }   /* a register: underlined, as in the editor */
 table.regs td.addr, table.regs td.def { color: var(--dim); white-space: nowrap; }
 table.regs td.addr { padding-right: 1.5rem; }
-table.regs tr.grp th { color: var(--mag); padding-top: 1.5rem; border-top: 1px solid var(--line); letter-spacing: .08em; }
+table.regs tr.grp th { color: var(--fg); padding-top: 1.5rem; border-top: 1px solid var(--line); letter-spacing: .08em; }
 .hide { display: none; }
 
 /* ---- the quick start (docs/quickstart.html): one column, no contents list, two-pair key tables; short enough to print ---- */
@@ -159,9 +184,9 @@ body.quick header.top { max-width: 52rem; margin: 0 auto; }
 body.quick .lede { color: var(--fg); }
 body.quick .next { margin-top: 2rem; color: var(--dim); }
 table.keys { width: 100%; border-collapse: collapse; margin: .5rem 0 1rem; }
-table.keys th, table.keys td { text-align: left; vertical-align: top; padding: .2rem .6rem .2rem 0; border-top: 1px solid var(--sel); }
-table.keys th { color: var(--amb); white-space: nowrap; font-weight: bold; }
-table.keys.words th { color: var(--cyn); }
+table.keys th, table.keys td { text-align: left; vertical-align: top; padding: .2rem .6rem .2rem 0; border-top: 1px dotted var(--line); }
+table.keys th { color: var(--fg); white-space: nowrap; font-weight: bold; }
+table.keys.words th { color: var(--fg); font-weight: normal; }
 
 /* ---- a wide screen: everything half as big again (see html at the top) ---- */
 @media screen and (min-width: 75rem) {   /* in a media query rem is always 16 px, whatever html says */
@@ -180,12 +205,13 @@ table.keys.words th { color: var(--cyn); }
   header.top h1 { --px: 6px; }
   table.regs td.addr { display: none; }
   table.keys th, table.keys td { display: block; border-top: 0; padding: 0; }   /* the key tables stack, a pair under a pair */
-  table.keys th { padding-top: .4rem; border-top: 1px solid var(--sel); }
+  table.keys th { padding-top: .4rem; border-top: 1px dotted var(--line); }
 }
 
 /* ---- on paper: black on white, no contents list ---- */
 @media print {
-  :root { --bg: #fff; --fg: #000; --dim: #444; --amb: #7a5c00; --cyn: #005f6b; --red: #b00020; --grn: #006b3a; --pnl: #f3f3f3; --sel: #bbb; --ambd: #eee; --line: #888; --mag: #8a0080; }
+  :root, :root[data-ink] { --bg: #fff; --fg: #000; --mid: #333; --dim: #555; --line: #888; --pnl: #f3f3f3; }
+  .inks { display: none; }
   nav#toc { display: none; }
   .page { display: block; padding: 0; }
   header.top { padding: 0 0 1rem; }

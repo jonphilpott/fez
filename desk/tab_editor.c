@@ -17,6 +17,7 @@
      Ctrl+B            which trigger sources trigger this block (the pop-up in trigpick.c)
      Note: [ and ] are not typed in the editor. They are the "previous / next page" keys of every tab, and no block needs them. */
 #include "desk.h"
+#include "ui.h"
 #include "words.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -27,7 +28,7 @@
 #define MAX_CAND   64
 #define POPUP_ROWS 6
 #define FLASH_MS 250.0         /* how long a block's cell flashes after it runs */
-#define HEADER_ROWS 2          /* screen rows taken by the block grid above the text */
+#define TRIG_SOURCES_MAX 11    /* the most trigger sources the FIRED BY row holds (TRIG_SOURCE_COUNT, tested) */
 
 /* ---------------------------------------------------------------- the text and the cursor */
 
@@ -533,18 +534,24 @@ int desk_editor_replace(Desk *d, const char *word) {
   return 1;
 }
 
-/* A finger on the tablet's screen at picture pixel x, y. On the block grid at the top it picks that block (the whole band is the
-   target, not just the small cells). Below, on a chip, it selects the chip (and on the chip already selected,
+/* A finger (or the mouse) at picture pixel x, y. On the block cells at the top it picks that block; on a FIRED BY cell it toggles
+   that source. The rest is the handheld's and tablet's chips: on a chip, it selects the chip (and on the chip already selected,
    it moves to the gap after it, the only way to reach a gap that is a few pixels wide); anywhere else on a row, the nearest
    gap on it. */
 void desk_editor_tap(Desk *d, int x, int y) {
   Editor *e = ed(d);
-  if (!desk_buttons(d)) return;
+  /* the block cells: the whole band is the target, not just the small cells */
   if (e->grid_pitch > 0 && x >= e->grid_x && y >= e->grid_y && y < e->grid_y + e->grid_h) {
     int b = (x - e->grid_x) / e->grid_pitch;
     if (b < NUM_BLOCKS) switch_block(d, b - e->blk);
     return;
   }
+  /* FIRED BY: a cell toggles its source, the register bit the Ctrl+B pop-up writes */
+  for (int i = 0; i < TRIG_SOURCES_MAX && i < TRIG_SOURCE_COUNT; i++) {
+    const Hit *h = &e->fire[i];
+    if (h->w && x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h) { trigpick_toggle_block(d, i, e->blk); return; }
+  }
+  if (!desk_buttons(d)) return;
   if (e->chip_pitch <= 0 || x < e->chip_x || y < e->chip_y) return;
   int row = (y - e->chip_y) / e->chip_pitch;
   if (row >= e->chip_vis) return;
@@ -673,37 +680,60 @@ void tab_editor_text(Desk *d, int ch) {
   e->want_col = e->cursor - chunk_start(txt(d), e->cursor, imax(e->width, 8));
 }
 
-/* ---------------------------------------------------------------- drawing */
+/* ---------------------------------------------------------------- drawing
 
-/* Colour for every character of one line: operations amber, registers cyan, notes green, comments dim. */
-static void colour_line(const char *t, int ls, int le, unsigned char *out, int max) {
+   The page is built from the toolkit (ui.c):
+
+     BLOCKS ........................ 38/128 - changed       sixteen cells, the block being edited filled
+     [0][1][2]...[F]                                          a square top right: unapplied changes; a dot bottom right: it just ran
+      1  \ a comment                                         the code: line numbers and comments dim, register names underlined,
+      2  1 PITCH !                                           the word under the cursor inverted, a word that will not compile boxed
+     (!) the alert, when the block will not compile or halted
+     TRIGGER ....................
+     FIRED BY:  [P0][P1][P2][P3][CA][LZ][KB][PAD0]...        the trigger sources that fire this block; a tap toggles one
+
+   The handheld has no group headings, and draws the code as chips (words in small boxes) instead of plain text. */
+
+/* How a character of code is drawn: plain, a comment (dim), or a register name (underlined). */
+enum { ST_PLAIN, ST_COMMENT, ST_REG, ST_NUM };
+
+/* The style of every character of one line. */
+static void style_line(const char *t, int ls, int le, unsigned char *out, int max) {
   int i = ls;
   while (i < le) {
     int k = i - ls;
-    if (t[i] == ' ') { if (k < max) out[k] = COL_FG; i++; continue; }
+    if (t[i] == ' ') { if (k < max) out[k] = ST_PLAIN; i++; continue; }
     int j = i;
     if (t[i] == '\\') {                                       /* a comment runs to the end of the line */
-      for (; j < le; j++) if (j - ls < max) out[j - ls] = COL_DIM;
+      for (; j < le; j++) if (j - ls < max) out[j - ls] = ST_COMMENT;
       return;
     }
     char tok[32]; int n = 0;
     for (; j < le && t[j] != ' '; j++) if (n < 31) tok[n++] = t[j];
     tok[n] = '\0';
     int kind = regview_token_kind(tok);
-    int col = kind == TOK_OP ? COL_AMB : kind == TOK_REG ? COL_CYN : kind == TOK_NOTE ? COL_GRN : COL_FG;
-    for (; i < j; i++) if (i - ls < max) out[i - ls] = (unsigned char)col;
+    int st = kind == TOK_REG ? ST_REG : kind == TOK_NUM || kind == TOK_NOTE ? ST_NUM : ST_PLAIN;   /* numbers and notes take the middle shade */
+    for (; i < j; i++) if (i - ls < max) out[i - ls] = (unsigned char)st;
   }
 }
 
-/* The word the cursor is in (or just after), copied into out. Returns 0 if the cursor is on a space, or in a comment
-   (a backslash earlier on the same line starts one). */
-static int word_under_cursor(const char *t, int c, char *out, int cap) {
+/* The word the cursor is in (or just after) as [*a, *b). Returns 0 if the cursor is on a space, or in a comment (a backslash
+   earlier on the same line starts one). */
+static int word_span(const char *t, int c, int *a, int *b) {
   int ls = line_start(t, c);
   for (int i = ls; i < c; i++) if (t[i] == '\\') return 0;
-  int a = c, b = c;
-  while (a > ls && !isspace((unsigned char)t[a - 1])) a--;
-  while (t[b] && !isspace((unsigned char)t[b])) b++;
-  if (a == b || b - a >= cap) return 0;
+  int x = c, y = c;
+  while (x > ls && !isspace((unsigned char)t[x - 1])) x--;
+  while (t[y] && !isspace((unsigned char)t[y])) y++;
+  if (x == y) return 0;
+  *a = x; *b = y;
+  return 1;
+}
+
+/* The word under the cursor, copied into out. Returns 0 if there is none. */
+static int word_under_cursor(const char *t, int c, char *out, int cap) {
+  int a, b;
+  if (!word_span(t, c, &a, &b) || b - a >= cap) return 0;
   memcpy(out, t + a, (size_t)(b - a)); out[b - a] = '\0';
   return 1;
 }
@@ -725,76 +755,81 @@ static int reg_value(Desk *d, int a, char *out, size_t n) {
   return 0;
 }
 
-/* A line about the word under the cursor, for the status line, in three parts: `name` (a register's), `val` (its value
-   now, "" if it has none) and `text` (the rest). An operation gives its stack picture as the text ("SCALE ( index scale
-   -- pitch )", from core/words.c); a register its name, value and one-line help (from tables.c), so a counter kept in P0
-   can be watched by standing on it. Drawn every frame, so the value is live. Returns 0 if the word is neither. */
-static int word_help(Desk *d, const char *t, int c, char *name, char *val, char *text, int cap) {
-  char w[32];
-  name[0] = val[0] = text[0] = '\0';
+/* A line about the word under the cursor, for the status line: "CUTOFF 2.1k: Filter cutoff ..." for a register (its value
+   now, so a counter kept in P0 can be watched by standing on it), "SCALE ( index scale -- pitch ): what it does" for an operation (its stack
+   picture and sentence, from core/words.c). Drawn every frame, so the value is live. Returns 0 if the word is neither. */
+static int word_help(Desk *d, const char *t, int c, char *out, int cap) {
+  char w[32], val[64];
+  out[0] = '\0';
   if (!word_under_cursor(t, c, w, sizeof w)) return 0;
   for (int i = 0; i < WORD_COUNT; i++)
-    if (!strcasecmp(w, WORD_TABLE[i].name)) { snprintf(text, (size_t)cap, "%s %s", WORD_TABLE[i].name, WORD_TABLE[i].stack); return 1; }
+    if (!strcasecmp(w, WORD_TABLE[i].name)) {
+      /* "DUP ( a -- a a ): copy the top". The handheld's status row is short (about 38 characters before the CPU meter): if the
+         stack picture and the sentence do not both fit, the sentence wins, as "DUP: copy the top". */
+      int room = d->handheld ? 38 : cap;
+      snprintf(out, (size_t)cap, "%s %s: %s", WORD_TABLE[i].name, WORD_TABLE[i].stack, WORD_TABLE[i].text);
+      if ((int)strlen(out) > room) snprintf(out, (size_t)cap, "%s: %s", WORD_TABLE[i].name, WORD_TABLE[i].text);
+      return 1;
+    }
   for (int i = 0; i < NAME_COUNT; i++)
     if (!strcasecmp(w, NAME_TABLE[i].name)) {
-      snprintf(name, (size_t)cap, "%s", NAME_TABLE[i].name);
-      if (!reg_value(d, NAME_TABLE[i].addr, val, (size_t)cap)) val[0] = '\0';
-      snprintf(text, (size_t)cap, "%s", regview_help(NAME_TABLE[i].name));
+      if (!reg_value(d, NAME_TABLE[i].addr, val, sizeof val)) val[0] = '\0';
+      snprintf(out, (size_t)cap, "%s%s%s: %s", NAME_TABLE[i].name, val[0] ? " " : "", val, regview_help(NAME_TABLE[i].name));
       return 1;
     }
   return 0;
 }
 
-/* The block as chips (the handheld and the tablet), in the editor's text area. Each is a box with its word in the colour the text
-   editor gives it; the selected chip is amber, a selection is dim blue, the chip that would not compile (bad_s) red. The gap
-   cursor is an amber bar, blinking like the text cursor. */
-static void draw_chips(Desk *d, View *v, int bad_s) {
+/* The block as chips (the handheld and the tablet), in area. Each is a small outlined box with its word (a comment is dim and
+   cut short with ".."); the selected chip is filled, a selection is on the panel shade, the chip that would not compile (bad_s)
+   has a box round it. The gap cursor is a bar of the ink, blinking like the text cursor. */
+static void draw_chips(Desk *d, UiPage *p, UiRect a, int focused, int bad_s) {
   Editor *e = ed(d);
   const char *t = txt(d);
-  int s = d->scale, h = chip_h(s), pitch = h + 2 * s, y0 = v->y + HEADER_ROWS * v->rh;
-  int vis = imax(1, (v->rows - HEADER_ROWS - 2) * v->rh / pitch);
-  e->chip_w = v->w; e->chip_x = v->x; e->chip_y = y0; e->chip_pitch = pitch; e->chip_vis = vis;   /* where they are, for Up, Down and a tap */
+  int s = d->scale, h = chip_h(s), pitch = h + 2 * s;
+  int vis = imax(1, a.h / pitch);
+  e->chip_w = a.w; e->chip_x = a.x; e->chip_y = a.y; e->chip_pitch = pitch; e->chip_vis = vis;   /* where they are, for Up, Down and a tap */
   int cur, n = chips(d, &cur), last_row = chip_buf[n - 1].row, sa = 0, sb = 0, has_sel = selection(d, &sa, &sb);
   /* 1) scroll so the cursor's row shows */
   if (chip_buf[cur].row < e->chip_top) e->chip_top = chip_buf[cur].row;
   if (chip_buf[cur].row >= e->chip_top + vis) e->chip_top = chip_buf[cur].row - vis + 1;
-  e->cur_y = y0 + (chip_buf[cur].row - e->chip_top) * pitch;             /* (the F3 palette keeps clear of it) */
+  e->cur_y = a.y + (chip_buf[cur].row - e->chip_top) * pitch;             /* (the F3 palette keeps clear of it) */
   /* 2) each chip */
-  unsigned char colours[BLOCK_SRC_MAX];
-  int coloured = -1;                                                    /* the line whose colours are in `colours` */
   for (int i = 0; i < n; i++) {
     const ChipItem *c = &chip_buf[i];
     int r = c->row - e->chip_top;
     if (!c->chip || r < 0 || r >= vis) continue;
-    int ls = line_start(t, c->start);
-    if (ls != coloured) { memset(colours, COL_FG, sizeof colours); colour_line(t, ls, line_end(t, ls), colours, BLOCK_SRC_MAX); coloured = ls; }
-    int sel = i == cur && v->focused, bad = c->start == bad_s;
-    int fill = sel ? COL_AMB : has_sel && c->start >= sa && c->pos <= sb ? COL_SEL : bad && !gfx_mono ? COL_RED : COL_PNL;
-    int ink = sel || (bad && !gfx_mono) ? COL_BG : bad ? COL_RED : colours[c->start - ls];     /* (in mono red and amber look alike: red letters, which are underlined) */
-    int x = v->x + c->x0, y = y0 + r * pitch, w = c->x1 - c->x0;
+    int sel = i == cur && focused, bad = c->start == bad_s;
+    int comment = t[c->start] == '\\';
+    int state = sel ? UI_SEL : comment ? UI_OFF : UI_PLAIN;
+    if (!sel && has_sel && c->start >= sa && c->pos <= sb) state |= UI_SHADE;
+    UiRect box = { a.x + c->x0, a.y + r * pitch, c->x1 - c->x0, h };
     char word[64];
-    int show = imin(imin(c->len, 63), (w - 2 * CHIP_PAD * s - 2 + s) / v->cw);                   /* a long comment is cut to fit */
+    int room = (box.w - 2 * CHIP_PAD * s - 2 + s) / p->cw, show = imin(c->len, 63);
     memcpy(word, t + c->start, (size_t)show); word[show] = '\0';
-    gfx_box(&d->cv, x, y, w, h, gfx_colour(fill), gfx_colour(bad ? COL_RED : sel ? COL_AMB : COL_DIM));   /* red wins, so a selected error still shows */   /* (light grey: the block cells above use the dark grey) */
-    gfx_text(&d->cv, x + CHIP_PAD * s + 1, y + CHIP_PAD * s + 1, word, s, gfx_colour(ink));
+    if (show > room) {                                                    /* too long for the chip: cut, and say so with two dots */
+      show = imax(room - 2, 0);
+      snprintf(word, sizeof word, "%.*s..", show, t + c->start);
+    }
+    ui_chip(p, box, word, state | (!comment && regview_token_kind(word) >= TOK_NOTE && !(show > room) ? UI_MIDTEXT : 0));
+    if (bad) { UiRect o = { box.x - s, box.y - s, box.w + 2 * s, box.h + 2 * s }; ui_box(p, o); }
   }
-  /* 3) the gap cursor, as tall as a chip and a pixel scale more either side */
+  /* 3) the gap cursor: a bar 2 pixels (times the scale) wide, as tall as a chip and a pixel scale more either side */
   int r = chip_buf[cur].row - e->chip_top;
-  if (!chip_buf[cur].chip && v->focused && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0))
-    gfx_fill(&d->cv, v->x + chip_buf[cur].x0 + s, y0 + r * pitch - s, CHIP_GAP * s / 2, h + 2 * s, gfx_colour(COL_AMB));
+  if (!chip_buf[cur].chip && focused && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0))
+    gfx_fill(&d->cv, a.x + chip_buf[cur].x0 + s, a.y + r * pitch - s, 2 * s, h + 2 * s, gfx_colour(COL_FG));
   /* 4) a scroll bar when the rows do not all fit */
-  if (last_row + 1 > vis) {
-    int area = vis * pitch, bh = area * vis / (last_row + 1), by = y0 + (area - bh) * e->chip_top / (last_row + 1 - vis);
-    gfx_fill(&d->cv, v->x + v->w - 2 * s, by, s, bh, gfx_colour(COL_DIM));
-  }
+  if (last_row + 1 > vis) ui_scrollbar(p, a.x + a.w + p->cw - ui_scrollbar_w(p), a.y, vis * pitch, e->chip_top, vis, last_row + 1);
 }
 
-/* The block as plain text, with a character cursor (the desktop, or the tablet while a keyboard types). bad_s is where the
-   word to flag starts, or -1. */
-static void draw_text(Desk *d, View *v, int bad_s) {
+/* The block as plain text (no line numbers) and a character cursor (the desktop, or the tablet while a keyboard types), in
+   area. bad_s is where the word to flag starts, or -1. *cx and *cy get the cursor's column and row on screen, for the
+   completion pop-up (draw_completion), which is drawn last so nothing covers it. */
+static void draw_text(Desk *d, UiPage *p, UiRect a, int focused, int bad_s, int *cx, int *cy) {
   Editor *e = ed(d);
   const char *t = txt(d);
-  int vis_rows = v->rows - HEADER_ROWS - 2, vis_cols = v->cols;
+  int lh = p->ch, gut = 0, tx0 = a.x + gut;                    /* the code starts at the left edge: no line numbers */
+  int vis_rows = imax(1, a.h / lh), vis_cols = imax(8, (a.w - gut) / p->cw);
 
   /* 1. where the cursor is on screen. Lines wrap every `vis_cols` characters (see chunk_start). */
   e->width = vis_cols;
@@ -809,175 +844,156 @@ static void draw_text(Desk *d, View *v, int bad_s) {
   if (cur_row < e->top) e->top = cur_row;
   if (cur_row >= e->top + vis_rows) e->top = cur_row - vis_rows + 1;
 
-  /* 2. the text, one screen row (chunk) at a time. First find the word to flag, if any (bad_s: where it starts). */
+  /* 2. what is marked: the word to flag (bad_s: where it starts), the word under the cursor (inverted), a selection (inverted) */
   int bad_e = -1;
   if (bad_s >= 0) { bad_e = bad_s; while (t[bad_e] && !isspace((unsigned char)t[bad_e]) && t[bad_e] != '\\') bad_e++; }
   int sa = 0, sb = 0, has_sel = selection(d, &sa, &sb);
-  /* while Tab or Up/Down is cycling through the popup, the word it put in the text is still a choice, not settled text:
-     draw it the way the popup draws its highlighted row (dark amber, amber letters) until Enter or another key settles it */
+  int wa = -1, wb = -1;
+  if (focused && !has_sel && !word_span(t, e->cursor, &wa, &wb)) wa = wb = -1;
+  /* while Tab or Up/Down is cycling through the popup, the word it put in the text is still a choice, not settled text: it is boxed */
   int pick_s = -1, pick_e = -1;
-  if (v->focused && e->cycle) {
+  if (focused && e->cycle) {
     char pp[16]; int ps, pl; const char *pc[MAX_CAND];
     if (popup_cands(d, pp, &ps, &pl, pc) > 0) {
       pick_s = e->cycle_start; pick_e = pick_s + e->cycle_len;
       if (pick_e > pick_s && t[pick_e - 1] == ' ') pick_e--;       /* the space Tab added after the word is not part of it */
     }
   }
+
+  /* 3. the text, one screen row (chunk) at a time */
   int row = 0, ls = 0;
   for (;;) {
     int le = line_end(t, ls);
-    unsigned char colours[BLOCK_SRC_MAX];
-    memset(colours, COL_FG, sizeof colours);
-    colour_line(t, ls, le, colours, BLOCK_SRC_MAX);
+    unsigned char styles[BLOCK_SRC_MAX];
+    memset(styles, ST_PLAIN, sizeof styles);
+    style_line(t, ls, le, styles, BLOCK_SRC_MAX);
     for (int cs = ls; ; cs += vis_cols, row++) {
-      int sr = row - e->top;
-      if (sr >= 0 && sr < vis_rows)
+      int sr = row - e->top, y = a.y + sr * lh;
+      if (sr >= 0 && sr < vis_rows) {
         for (int x = 0; x < vis_cols && cs + x < le; x++) {
           int ci = cs + x;
-          if (has_sel && ci >= sa && ci < sb) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_SEL);
-          /* the flagged word: red block, dark letters. In mono, red and amber (the cursor) come out the same shade, so there
-             it is red letters instead, which gfx_text underlines in mono: a block would look just like the cursor. */
-          int bad = ci >= bad_s && ci < bad_e && !gfx_mono;
-          int bad_mono = ci >= bad_s && ci < bad_e && gfx_mono;
-          if (bad) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_RED);
-          int picking = ci >= pick_s && ci < pick_e;           /* the word Tab just put in, still open to change */
-          if (picking) view_fill(v, x, HEADER_ROWS + sr, 1, 1, COL_AMBD);
+          int inv = (has_sel && ci >= sa && ci < sb) || (ci >= wa && ci < wb);
           char ch[2] = { t[ci], '\0' };
-          view_text(v, x, HEADER_ROWS + sr, ch, bad ? COL_BG : picking ? COL_AMB : bad_mono ? COL_RED : colours[ci - ls]);
+          int st = styles[ci - ls];
+          ui_glyphs(p, tx0 + x * p->cw, y, lh, ch, inv ? UI_T_INVERT : st == ST_COMMENT ? UI_T_DIM : st == ST_NUM ? UI_T_MID : UI_T_PLAIN);
+          if (st == ST_REG) ui_underline(p, tx0 + x * p->cw, y, lh, 1);
         }
+        /* a box round a word that will not compile, and round the choice Tab has put in: the part of it on this row */
+        for (int k = 0; k < 2; k++) {
+          int from = k ? pick_s : bad_s, to = k ? pick_e : bad_e;
+          int f = imax(from, cs), g = imin(to, imin(cs + vis_cols, le));
+          if (from >= 0 && g > f) { UiRect b = { tx0 + (f - cs) * p->cw - p->s, y, (g - f) * p->cw + 2 * p->s, lh }; ui_box(p, b); }
+        }
+      }
       if (cs + vis_cols > le) { row++; break; }               /* that was the line's last chunk */
     }
     if (!t[le] || row >= e->top + vis_rows) break;
     ls = le + 1;
   }
 
-  /* 3. the cursor: a block that blinks. It stays solid for half a second after each key so you never lose it while
-        typing. In an unfocused tile it is an outline. */
-  int cx = cur_col, cy = cur_row - e->top;
-  e->cur_y = cy >= 0 && cy < vis_rows ? v->y + (HEADER_ROWS + cy) * v->rh : -1;
-  if (cy >= 0 && cy < vis_rows && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0)) {
-    int x = v->x + cx * v->cw, y = v->y + (HEADER_ROWS + cy) * v->rh;
-    if (v->focused) {
-      gfx_fill(&d->cv, x, y, v->cw, v->rh, gfx_colour(COL_AMB));
-      if (t[e->cursor] && t[e->cursor] != '\n') {             /* draw the character under the block in the background colour */
-        char ch[2] = { t[e->cursor], '\0' };
-        view_text(v, cx, HEADER_ROWS + cy, ch, COL_BG);
-      }
-    } else gfx_frame(&d->cv, x, y, v->cw, v->rh, gfx_colour(COL_DIM));
+  /* 4. the cursor: a block that blinks. It stays solid for half a second after each key so you never lose it while
+        typing. In an unfocused tile it is an outline. Inside the inverted word the block is the other way round, so it still shows. */
+  *cx = cur_col; *cy = cur_row - e->top;
+  e->cur_y = *cy >= 0 && *cy < vis_rows ? a.y + *cy * lh : -1;
+  if (*cy >= 0 && *cy < vis_rows && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0)) {
+    int x = tx0 + cur_col * p->cw, y = a.y + *cy * lh;
+    char ch[2] = { t[e->cursor] && t[e->cursor] != '\n' ? t[e->cursor] : ' ', '\0' };
+    if (focused) {
+      int in_word = e->cursor >= wa && e->cursor < wb;
+      ui_glyphs(p, x, y, lh, ch, in_word ? UI_T_PLAIN : UI_T_INVERT);
+      if (in_word) { UiRect b = { x, y, p->cw, lh }; ui_box(p, b); }
+    } else { UiRect b = { x, y, p->cw, lh }; ui_box(p, b); }
   }
+}
 
-  /* 4. the completion popup, under the word being typed (above it if there is no room below) */
+/* The completion pop-up (desktop), under the word being typed (above it if there is no room below). */
+static void draw_completion(Desk *d, UiPage *p, UiRect a, int cx, int cy) {
+  Editor *e = ed(d);
   char prefix[16]; int wstart, wlen;
   const char *cand[MAX_CAND];
-  int n = v->focused ? popup_cands(d, prefix, &wstart, &wlen, cand) : 0;
-  {
-    if (n > 0) {
-      int shown = imin(n, POPUP_ROWS), next = e->cycle ? e->cycle_idx : e->pick % n;   /* highlight the word now in the editor, or the one Tab or Enter will insert */
-      int first = next >= shown ? next - shown + 1 : 0, width = 0;
-      for (int i = 0; i < n; i++) width = imax(width, (int)strlen(cand[i]));
-      width += 2;
-      int px = cx - wlen, py = cy + 1;
-      if (py + shown > vis_rows) py = cy - shown;
-      if (px + width > vis_cols) px = vis_cols - width;
-      if (px < 0) px = 0;
-      if (py >= 0) {
-        view_fill(v, px, HEADER_ROWS + py, width, shown, COL_PNL);
-        gfx_frame(&d->cv, v->x + px * v->cw - 1, v->y + (HEADER_ROWS + py) * v->rh - 1, width * v->cw + 2, shown * v->rh + 2, gfx_colour(COL_AMB));
-        for (int i = 0; i < shown; i++) {
-          int ci = first + i;
-          if (ci == next) view_fill(v, px, HEADER_ROWS + py + i, width, 1, COL_AMBD);
-          view_text(v, px + 1, HEADER_ROWS + py + i, cand[ci], ci == next ? COL_AMB : COL_FG);
-        }
-      }
-    }
-  }
+  int n = popup_cands(d, prefix, &wstart, &wlen, cand);
+  if (n <= 0 || cy < 0) return;
+  int lh = p->ch, gut = 4 * p->cw, shown = imin(n, POPUP_ROWS);
+  int next = e->cycle ? e->cycle_idx : e->pick % n;        /* highlight the word now in the editor, or the one Tab or Enter will insert */
+  int first = next >= shown ? next - shown + 1 : 0, width = 0;
+  for (int i = 0; i < n; i++) width = imax(width, (int)strlen(cand[i]));
+  UiRect r = { a.x + gut + (cx - wlen) * p->cw - 4 * p->s, a.y + (cy + 1) * lh, (width + 2) * p->cw + 4 * p->s, ui_popup_h(p, shown) };
+  if (r.y + r.h > a.y + a.h) r.y = a.y + cy * lh - r.h;
+  if (r.x + r.w > a.x + a.w) r.x = a.x + a.w - r.w;
+  if (r.x < a.x) r.x = a.x;
+  if (r.y < a.y) return;
+  ui_popup(p, r, &cand[first], shown, next - first);
 }
 
 void tab_editor_draw(Desk *d, View *v) {
   Editor *e = ed(d);
   const char *t = txt(d);
-  int vis_rows = v->rows - HEADER_ROWS - 2, vis_cols = v->cols;
-  if (vis_rows < 1 || vis_cols < 8) return;
   const Block *blk = &d->synth->vm.blocks[e->blk];
-  int len = txt_len(d);
-  e->cursor = imin(e->cursor, len);
+  e->cursor = imin(e->cursor, txt_len(d));
 
-  /* 1. the grid of 16 blocks, one bordered cell each. The block being edited is filled amber; a square in the top
-        right corner means it has changes you have not applied, one in the bottom right that a trigger source triggers it. */
-  {
-    int sc = d->scale, pitch = (v->cols / NUM_BLOCKS >= 3 ? 3 : 2) * v->cw;
-    int bh = v->rh + 4 * sc, by = v->y + (HEADER_ROWS * v->rh - bh) / 2, bw = pitch - 2 * sc, mark = 2 * sc;
-    e->grid_x = v->x; e->grid_y = v->y; e->grid_pitch = pitch; e->grid_h = HEADER_ROWS * v->rh;   /* for a tap (desk_editor_tap) */
-    for (int b = 0; b < NUM_BLOCKS; b++) {
-      const Block *bb = &d->synth->vm.blocks[b];
-      int sel = b == e->blk, dirty = strcmp(e->text[b], bb->src) != 0, x = v->x + b * pitch;
-      /* a block that just ran flashes magenta and fades back over a quarter of a second */
-      double age = d->now_ms - e->flash_at[b], flash = e->flash_at[b] > 0 && age < FLASH_MS ? 1.0 - age / FLASH_MS : 0.0;
-      gfx_box(&d->cv, x, by, bw, bh, gfx_mix(gfx_colour(sel ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), flash * 0.7),
-              gfx_mix(gfx_colour(sel ? COL_AMB : bb->halted ? COL_RED : COL_LINE), gfx_colour(COL_MAG), flash));
-      char label[2] = { "0123456789ABCDEF"[b], '\0' };
-      int tc = sel ? COL_AMB : bb->halted ? COL_RED : bb->c.count ? COL_FG : COL_DIM;
-      gfx_text(&d->cv, x + (bw - GFX_CELL_W * sc) / 2, by + (bh - 8 * sc) / 2, label, sc, gfx_colour(tc));
-      if (dirty) gfx_fill(&d->cv, x + bw - mark - sc - 1, by + sc + 1, mark, mark, gfx_colour(COL_AMB));
-      if (fez_block_sources(d->synth, b)) gfx_fill(&d->cv, x + bw - mark - sc - 1, by + bh - mark - sc - 1, mark, mark, gfx_colour(COL_CYN));
-    }
-  }
-
-  /* 2. the word to flag, if any: the token that will not compile, or (when the text is as applied) the one that halted the
-        block. The trial compile changes nothing until the user applies. */
+  /* 1. whether the text would compile (the trial compile changes nothing until the user applies), and the word to flag: the
+        token that will not compile, or (when the text is as applied) the one that halted the block */
   Compiled tmp;
   vm_compile(&tmp, t, BLOCK_SLOTS);
   int dirty = strcmp(t, blk->src) != 0, bad_s = -1;
   if (!tmp.ok) bad_s = tmp.err_pos;
   else if (blk->halted && !dirty && blk->fault_slot >= 0 && blk->fault_slot < blk->c.count) bad_s = blk->c.pos[blk->fault_slot];
-
-  /* 3. the text: chips on the handheld and the tablet, plain text on the desktop and while a keyboard types */
-  if (desk_buttons(d)) draw_chips(d, v, bad_s);
-  else draw_text(d, v, bad_s);
-
-  /* 4. status: size and state on one line, the problem (or a reminder) on the next */
-  char line[128], hname[128], hval[128];
-  snprintf(line, sizeof line, "B%X  %d/%d", e->blk, tmp.ok ? tmp.count : blk->c.count, BLOCK_SLOTS);   /* the block's tab above carries the changed marker; the colour here repeats it */
-  gfx_fill(&d->cv, v->x, v->y + (v->rows - 2) * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
-  view_text(v, 0, v->rows - 2, line, dirty ? COL_AMB : COL_DIM);
-  /* the trigger sources that trigger this block, at the right: "P0 CA PAD0" in magenta, or "no trigger" in grey
-     (Ctrl+B, or the menu's "Triggered by", opens the pop-up that changes them) */
-  {
-    char who[64]; size_t k = 0;
-    int from = fez_block_sources(d->synth, e->blk);
-    for (int i = 0; i < TRIG_SOURCE_COUNT; i++)
-      if ((from >> i) & 1) k += (size_t)snprintf(who + k, sizeof who - k, "%s%s", k ? " " : "", TRIG_SOURCE_TABLE[i].name);
-    if (!k) snprintf(who, sizeof who, "no trigger");
-    int len = (int)strlen(line) + 2, room = v->cols - len;
-    if (room > 0) view_text_right(v, len, room, v->rows - 2, who, from ? COL_MAG : COL_DIM);
-  }
-  /* the second line, most important first: a halt, a compile error, a fault that did not stop the block, then help */
-  char why[80];
+  char why[80], alert[160];
   vm_fault_text(blk, why, sizeof why);                       /* e.g. "! needs 2, stack had 1" */
-  if (blk->halted) {
-    snprintf(line, sizeof line, "HALTED: %s", why[0] ? why : vm_fault_name(blk->fault));
-    if ((int)strlen(line) + 19 <= v->cols) strcat(line, " (apply to restart)");   /* only where it fits (not on the handheld) */
-    view_text(v, 0, v->rows - 1, line, COL_RED);
+  alert[0] = '\0';
+  if (blk->halted) snprintf(alert, sizeof alert, "HALTED: %s%s", why[0] ? why : vm_fault_name(blk->fault), dirty ? "" : " (apply to restart)");
+  else if (!tmp.ok) snprintf(alert, sizeof alert, "%s", tmp.err);
+
+  /* 2. the BLOCKS group: the code size and state, and the sixteen cells */
+  UiPage p;
+  ui_begin_view(&p, v);
+  ui_columns(&p, 9, 0);
+  if (!d->handheld) {
+    char note[40];
+    int slots = tmp.ok ? tmp.count : blk->c.count;
+    if (!tmp.ok) snprintf(note, sizeof note, "will not compile");
+    else snprintf(note, sizeof note, dirty ? "%d/%d - changed" : "%d/%d", slots, BLOCK_SLOTS);
+    ui_group(&p, "BLOCKS", note);
   }
-  else if (!tmp.ok) { snprintf(line, sizeof line, "ERR %.100s", tmp.err); view_text(v, 0, v->rows - 1, line, COL_RED); }
-  else if (why[0] && !dirty) view_text(v, 0, v->rows - 1, why, COL_AMB);   /* it ran on, but something went wrong (until re-applied) */
-  else if (word_help(d, t, e->cursor, hname, hval, line, sizeof line)) {   /* what the word under the cursor does (and a register's value) */
-    /* 1) a register's name and value stay put on the left: "P0 = 5:", the name cyan like register names, the value magenta
-          like everything that moves */
-    int col = 0, row = v->rows - 1;
-    if (hname[0]) {
-      view_text(v, col, row, hname, COL_CYN); col += (int)strlen(hname);
-      if (hval[0]) { view_text(v, col, row, " =", COL_CYN); col += 3; view_text(v, col, row, hval, COL_MAG); col += (int)strlen(hval); }
-      view_text(v, col, row, ":", COL_CYN); col += 2;
-    }
-    /* 2) the rest in the room left. Too long for it (the handheld's line is about 50 characters): it scrolls by itself, a
-          wrapped line at a time (view_lines_scroll), from the top again whenever the cursor moves to another word. */
-    int key = e->blk * BLOCK_SRC_MAX + e->cursor;
-    if (key != e->help_key) { e->help_key = key; e->help_since = d->now_ms; }
-    static char lines[8][64]; int cols[8];
-    int n = wrap_text(line, imin(v->cols - col, 63), lines, 8);
-    for (int i = 0; i < n; i++) cols[i] = COL_HELP;
-    view_lines_scroll(v, col, row, 1, lines, cols, n, e->help_since);
+  UiRect cells = ui_take(&p, p.ctl_h);
+  unsigned changed = 0, fired = 0;
+  for (int b = 0; b < NUM_BLOCKS; b++) {
+    if (strcmp(e->text[b], d->synth->vm.blocks[b].src)) changed |= 1u << b;
+    if (e->flash_at[b] > 0 && d->now_ms - e->flash_at[b] < FLASH_MS) fired |= 1u << b;    /* it just ran: a dot for a quarter of a second */
   }
-  else view_text(v, 0, v->rows - 1, desk_buttons(d) ? (dirty ? "X applies this block" : "Menu: apply and run") : dirty ? "Ctrl+Enter applies, Ctrl+R applies and runs" : "Ctrl+R runs it once", COL_DIM);
+  ui_blocks(&p, cells, NUM_BLOCKS, NULL, 1u << e->blk, -1);
+  ui_block_marks(&p, cells, NUM_BLOCKS, 1u << e->blk, changed, fired);
+  UiRect c0 = ui_block_cell(&p, cells, NUM_BLOCKS, NULL, 0), c1 = ui_block_cell(&p, cells, NUM_BLOCKS, NULL, 1);
+  e->grid_x = c0.x; e->grid_y = cells.y; e->grid_pitch = c1.x - c0.x; e->grid_h = cells.h;   /* for a tap (desk_editor_tap) */
+
+  /* 3. room: the code takes what the alert (if any) and the TRIGGER group leave */
+  int alert_h = alert[0] ? ui_alert_h(&p, alert) + 2 * p.s : 0;      /* (ui_take leaves 2 pixels of air) */
+  int trig_h = (d->handheld ? 0 : p.pitch + p.ch) + p.pitch;
+  UiRect code = { p.x, p.y, p.w, p.bottom - p.y - alert_h - trig_h };
+  if (code.h < 3 * p.ch) code.h = 3 * p.ch;
+  int cx = 0, cy = -1;
+  if (desk_buttons(d)) draw_chips(d, &p, code, v->focused, bad_s);
+  else draw_text(d, &p, code, v->focused, bad_s, &cx, &cy);
+  p.y = code.y + code.h;
+  if (alert[0]) ui_alert(&p, alert);
+
+  /* 4. the TRIGGER group: which trigger sources fire this block. Names as trigpick lists them, shortened (PAD0 to D0) if they
+        would not fit. A tap toggles one; Ctrl+B opens the pop-up that edits the same registers. */
+  if (!d->handheld) { ui_gap(&p); ui_group(&p, "TRIGGER", NULL); }
+  static const char *const SHORT[TRIG_SOURCES_MAX] = { "P0", "P1", "P2", "P3", "CA", "LZ", "KB", "D0", "D1", "D2", "D3" };
+  const char *full[TRIG_SOURCES_MAX];
+  int nsrc = imin(TRIG_SOURCE_COUNT, TRIG_SOURCES_MAX);
+  for (int i = 0; i < nsrc; i++) full[i] = TRIG_SOURCE_TABLE[i].name;
+  UiRect fr = ui_row(&p, "FIRED BY", NULL, UI_PLAIN);
+  const char *const *labels = ui_blocks_width(&p, nsrc, full) <= fr.w ? full : SHORT;
+  ui_blocks(&p, fr, nsrc, labels, (unsigned)fez_block_sources(d->synth, e->blk), -1);
+  memset(e->fire, 0, sizeof e->fire);
+  for (int i = 0; i < nsrc; i++) { UiRect c = ui_block_cell(&p, fr, nsrc, labels, i); e->fire[i].x = c.x; e->fire[i].y = c.y; e->fire[i].w = c.w; e->fire[i].h = c.h; }
+
+  /* 5. the completion pop-up, over everything; and the status line's help: the word under the cursor, or the block's fault */
+  if (!desk_buttons(d) && v->focused) draw_completion(d, &p, code, cx, cy);
+  static char help[200];
+  if (!alert[0] && why[0] && !dirty) snprintf(help, sizeof help, "%s", why);   /* it ran on, but something went wrong (until re-applied) */
+  else if (!word_help(d, t, e->cursor, help, sizeof help)) help[0] = '\0';
+  if (help[0]) desk_page_help(v, help);
 }

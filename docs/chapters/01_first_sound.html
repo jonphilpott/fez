@@ -9,7 +9,7 @@ build/fez</pre>
 
 <p>To run FEZ on a handheld such as the TrimUI Brick, read <a href="#install">Putting FEZ on the Brick</a> in the handheld chapter, which also says which button does the job of each key. The rest of this chapter uses the desktop keys.</p>
 
-<p>The window is cut into three tiles: the <b>editor</b> on the left, a <b>scope</b> (a picture of the sound wave) at top right, and the <b>CTRL</b> list below it. <b>Ctrl+Tab</b> changes the layout, and <b>F1</b> shows every key on one page. The app starts from a blank patch, which is silent until something plays it.</p>
+<p>The window is cut into three tiles: the <b>editor</b> on the left, a <b>scope</b> (a picture of the sound wave) at top right, and the <b>CTRL</b> list below it. <b>Ctrl+Tab</b> changes the layout, and <b>F1</b> shows every key on one page. The app starts from a blank patch, named "untitled", which is silent until something plays it.</p>
 <figure class="shot"><img src="shots/desk-layout1.png" alt="Layout 1 with Tide Pools loaded"><figcaption>Layout 1 with Tide Pools loaded: the editor on the left holds block 0, the scope is at top right and the CTRL list below it. The numbered boxes above the code are the sixteen blocks.</figcaption></figure>
 
 
@@ -17,7 +17,7 @@ build/fez</pre>
 
 <ol>
   <li>Press <b>Ctrl+]</b> to move to the PATCHES tab.</li>
-  <li>Press <b>Right</b> to switch from MY PATCHES to EXAMPLES. The thirteen built-in patches are listed. Typing letters narrows the list.</li>
+  <li>Press <b>Right</b> to switch from FILES to EXAMPLES. The thirteen built-in patches are listed. Typing letters narrows the list.</li>
   <li>Pick one with <b>Up</b> and <b>Down</b> and press <b>Enter</b>.</li>
 </ol>
 
@@ -49,11 +49,11 @@ build/fez</pre>
 
 <p>Typing changes nothing yet, so a half-typed line never alters the sound. Press <b>Ctrl+Enter</b> to <b>apply</b> the block (the editor compiles it and swaps it in), or <b>Ctrl+R</b> to apply it and run it once. Press <b>Ctrl+R</b>: you should hear a C. Change <code>C4</code> to <code>E4</code>, press <b>Ctrl+R</b> again, and the note moves up four semitones.</p>
 
-<p>If the block has a mistake, the editor shows what and where in red, and the old version keeps running. Try typing <code>-5</code>: it refuses with <code>no negative numbers: write 5 NEG</code>. The <a href="#language">language chapter</a> explains why.</p>
+<p>If the block has a mistake, the editor shows what and where, underlined, and the old version keeps running. Try typing <code>-5</code>: it refuses with <code>no negative numbers: write 5 NEG</code>. The <a href="#language">language chapter</a> explains why.</p>
 
 <h3 id="save">Keep it</h3>
 
-<p>Press <b>Ctrl+S</b>, type a name, and press Enter. The patch is saved as a plain text file in <code>~/FEZ/patches/</code>, and appears under MY PATCHES. There is no autosave: a patch you do not save is gone when you quit. Press <b>Ctrl+T</b> to record what you hear to a WAV file in <code>~/FEZ/recordings/</code>, and <b>Ctrl+T</b> again to stop.</p>
+<p>Press <b>Ctrl+S</b>, type a name, and press Enter. The patch is saved as a plain text file in <code>~/FEZ/patches/</code>, and appears under FILES. There is no autosave: a patch you do not save is gone when you quit. Press <b>Ctrl+T</b> to record what you hear to a WAV file in <code>~/FEZ/recordings/</code>, and <b>Ctrl+T</b> again to stop.</p>
 
 <h3 id="next">Where to go next</h3>
 

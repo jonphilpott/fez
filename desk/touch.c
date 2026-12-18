@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <math.h>
 #include "touch.h"
+#include "ui.h"
 
 /* ---------------------------------------------------------------- sizes */
 
@@ -118,7 +119,7 @@ static void add(TouchCtl *out, int *n, CtlKind kind, int arg, int x, int y, int 
 
 static void add_screens(const Touch *t, TouchCtl *out, int *n, int height) {
   static const int GO[] = { TAB_EDITOR, TAB_PATCHES, TAB_CTRL, DEVICE_PAGE(DEV_LORENZ), DEVICE_PAGE(DEV_CELLULAR),
-                            DEVICE_PAGE(DEV_TURING), DEVICE_PAGE(DEV_QUANTISER), TAB_DELAY, TAB_BUFFER, TAB_PULSERS,
+                            DEVICE_PAGE(DEV_TURING), DEVICE_PAGE(DEV_QUANTISER), TAB_FX, TAB_BUFFER, TAB_PULSERS,
                             TAB_SEQ, TAB_MATRIX, TAB_STICKS, TAB_SCOPE, -1 };
   int go[sizeof GO / sizeof *GO], count = 0;                   /* the screens this tablet has (no SCOPE: it is always on show) */
   for (unsigned i = 0; i < sizeof GO / sizeof *GO; i++) if (GO[i] < 0 || GO[i] >= DEVICE_PAGE(0) || desk_tab_shown(t->d, GO[i])) go[count++] = GO[i];
@@ -611,7 +612,7 @@ static void centred(Canvas *cv, const TouchCtl *c, int y, const char *s, int sca
 /* The slider itself is drawn by desk_draw_slider (tab_play.c), which the desktop's PLAY tab shares. */
 static void draw_slider(Touch *t, const TouchCtl *c) {
   int value = fez_reg_read(t->d->synth, REG_MP0 + t->bank * 8 + c->arg);   /* from the register, so MIDI and gamepad moves show too */
-  desk_draw_slider(&t->cv, c->x, c->y, c->w, c->h, value, c->arg < 4 ? COL_MAG : COL_CYN, held_down(t, c), touch_label(t, c), 1);
+  desk_draw_slider(t->d, &t->cv, c->x, c->y, c->w, c->h, value, held_down(t, c), touch_label(t, c), 1);
 }
 
 /* The D-pad's arrows: a small triangle built from rows (or columns) of growing length. */
@@ -624,40 +625,45 @@ static void arrow(Canvas *cv, const TouchCtl *c, Button b, uint32_t colour) {
   }
 }
 
+/* One button, in the one ink: pressed or "on" (the open page, the screen showing, a ticked cell, the group chosen, mute while
+   it is on) is inverted, a control that does nothing just now is dim, anything else is an outline. */
 static void draw_button(Touch *t, const TouchCtl *c) {
   Canvas *cv = &t->cv;
+  UiPage p;
+  ui_begin_on(&p, t->d, cv, 1, c->x, c->y, c->w, c->h);
   const char *label = touch_label(t, c);
   int on = enabled(t, c), face = c->kind == CTL_BUTTON && c->arg >= BTN_A && c->arg <= BTN_Y && !touch_coding(t) &&
            !(cur_screen(t) == TAB_STICKS && !pad_overlay(t->pad));   /* (no letters there: see page_layout) */
-  /* amber fill: the open page, anything under a finger, and mute while it is on. Cyan fill: the screen showing. */
   int lit = held_down(t, c) || (c->kind == CTL_PAGE && c->arg == touch_page(t)) || (c->kind == CTL_MUTE && t->d->muted);
-  int here = c->kind == CTL_SCREEN && screen_here(t, c->arg);
   if (c->kind == CTL_DROP && t->drop) lit = 1;
   if (c->kind == CTL_RUNS && t->d->tp.mode == TP_BLOCK) lit = 1;
-  int fill = lit ? COL_AMB : here ? COL_CYN : COL_PNL;
-  if (c->kind == CTL_RUNS && !lit && fez_block_sources(t->d->synth, t->d->ed.blk)) { here = 1; fill = COL_MAG; }   /* something triggers this block */
-  if (c->kind == CTL_TRIG && trigpick_cell_on(t->d, c->arg)) { here = 1; fill = COL_MAG; }   /* ticked */
-  /* the editor's deck: the word list showing is cyan, the chosen group and octave magenta, APPLY amber */
-  if (c->kind == CTL_LIST && c->arg == t->list) { here = 1; fill = COL_CYN; }
-  if ((c->kind == CTL_GROUP && c->arg == t->group) || (c->kind == CTL_OCTAVE && c->arg == t->octave)) { here = 1; fill = COL_MAG; }
-  if (c->kind == CTL_BUTTON && c->arg == BTN_X && touch_coding(t)) { here = 1; fill = COL_AMB; }
-  if (c->kind == CTL_GO) { here = 1; fill = COL_GRN; }
-  int ink = lit || here ? COL_BG : c->kind == CTL_ACTION || (c->kind == CTL_BUTTON && c->arg == BTN_B && touch_coding(t)) ? COL_MAG :
-            c->kind == CTL_NUMBER ||
-            (c->kind == CTL_KEY && c->arg == KEY_PUT) || c->kind == CTL_PAD || c->kind == CTL_GATE || (c->kind == CTL_BUTTON && c->arg == BTN_START) ? COL_AMB : COL_FG;
+  if (c->kind == CTL_SCREEN && screen_here(t, c->arg)) lit = 1;
+  if (c->kind == CTL_RUNS && fez_block_sources(t->d->synth, t->d->ed.blk)) lit = 1;                      /* something triggers this block */
+  if (c->kind == CTL_TRIG && trigpick_cell_on(t->d, c->arg)) lit = 1;                                    /* ticked */
+  if (c->kind == CTL_LIST && c->arg == t->list) lit = 1;                                                 /* the editor's word list showing */
+  if ((c->kind == CTL_GROUP && c->arg == t->group) || (c->kind == CTL_OCTAVE && c->arg == t->octave)) lit = 1;
+  if (c->kind == CTL_BUTTON && c->arg == BTN_X && touch_coding(t)) lit = 1;
+  if (c->kind == CTL_GO) lit = 1;
+  if (c->kind == CTL_QUIT && c->arg == 2) {                       /* the question: not a button, just words */
+    centred(cv, c, c->y + (c->h - GFX_CELL_H + 1) / 2, label, 1, gfx_colour(COL_FG));
+    return;
+  }
   int scale = c->kind == CTL_PAD || c->kind == CTL_NUMBER ? 2 : 1;
   int lines = strchr(label, '\n') ? 2 : 1;
-  /* a control that does nothing just now: black, with its outline and label faded most of the way into it */
-  if (c->kind == CTL_QUIT && c->arg == 2) on = 1, fill = COL_BG, ink = COL_RED;   /* the question: not a button, but not faded */
-  uint32_t text = on ? gfx_colour(ink) : gfx_mix(gfx_colour(COL_BG), gfx_colour(here ? COL_CYN : COL_DIM), 0.45);
-  uint32_t edge = on ? gfx_colour(lit || here ? fill : COL_LINE) : gfx_mix(gfx_colour(COL_BG), gfx_colour(COL_LINE), 0.4);
-  gfx_box(cv, c->x, c->y, c->w, c->h, gfx_colour(on ? fill : COL_BG), edge);
-  if (c->kind == CTL_TRIG && c->arg == t->d->tp.sel) gfx_frame(cv, c->x + 1, c->y + 1, c->w - 2, c->h - 2, gfx_colour(COL_AMB));   /* the cell the D-pad or arrows are on */
+  p.ink = on ? COL_FG : COL_DIM;
+  UiRect r = { c->x, c->y, c->w, c->h };
+  if (c->kind == CTL_TRIG) {                                      /* a trigger cell is a chip, as in the pop-up (trigpick.c) */
+    ui_chip(&p, r, label, !on ? UI_OFF : lit ? UI_SEL : UI_PLAIN);
+    if (c->arg == t->d->tp.sel) { UiRect in = { c->x + 2, c->y + 2, c->w - 4, c->h - 4 }; ui_box(&p, in); }   /* the cell the D-pad or arrows are on */
+    return;
+  }
+  ui_button(&p, r, "", on && lit);
+  uint32_t text = gfx_colour(on && lit ? COL_BG : on ? COL_FG : COL_DIM);
   centred(cv, c, c->y + (c->h - lines * GFX_CELL_H * scale + scale) / 2, label, scale, text);
   if (c->kind == CTL_BUTTON && c->arg <= BTN_RIGHT) arrow(cv, c, (Button)c->arg, text);
   if (face) {                                                    /* the button's letter in the corner */
     char letter[2] = { "ABXY"[c->arg - BTN_A], '\0' };
-    gfx_text(cv, c->x + 3, c->y + 3, letter, 1, on && !lit ? gfx_colour(COL_AMB) : text);
+    gfx_text(cv, c->x + 3, c->y + 3, letter, 1, text);
   }
 }
 

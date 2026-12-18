@@ -106,7 +106,7 @@ static void rec_start(void) {
   snprintf(dir, sizeof dir, "%srecordings/", home_fez);
   time_t now = time(NULL); struct tm *tm = localtime(&now);
   size_t k = 0;
-  for (const char *c = desk.loaded_name; *c && k < sizeof name - 1; c++) if (userpatch_name_char_ok((unsigned char)*c)) name[k++] = *c;   /* (blank) becomes blank */
+  for (const char *c = desk.loaded_name; *c && k < sizeof name - 1; c++) if (userpatch_name_char_ok((unsigned char)*c)) name[k++] = *c;   /* only the characters a file name may hold */
   name[k] = '\0';
   char stamp[32]; strftime(stamp, sizeof stamp, "%Y-%m-%d_%H%M%S", tm);
   snprintf(path, sizeof path, "%s%s_%s.wav", dir, stamp, name);

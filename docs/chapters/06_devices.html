@@ -1,4 +1,4 @@
-<p>A <b>device</b> is a part of FEZ that makes changing numbers without you writing them. Devices make no sound themselves. Each makes its numbers in its own way: a row of bits that changes every step, a smooth curve that never repeats, or a melody that changes a little each time round. You use those numbers by routing them through the <a href="#matrix">matrix</a>, reading them in a block, or letting a device fire a pulser when something happens. Each device has a page on the DEVICES tab (move between pages with <b>[</b> and <b>]</b>).</p>
+<p>A <b>device</b> is a part of FEZ that makes changing numbers without you writing them. Devices make no sound themselves. Each makes its numbers in its own way: a row of bits that changes every step, a smooth curve that never repeats, or a melody that changes a little each time round. You use those numbers by routing them through the <a href="#matrix">matrix</a>, reading them in a block, or letting a device fire a pulser when something happens. Each device has a page on the DEVICES tab: LORENZ, CELLULAR, TURING and QUANTISER, named in a strip along the top (move between pages with <b>[</b> and <b>]</b>, or tap a name). A page is a few groups of rows: a bar for each setting with its value at the right, selector buttons for choices, a row of sixteen cells for a set of blocks, and under OUTPUTS the device's results as read-only meters. <b>Up</b> and <b>Down</b> pick a row and the status line explains it; <b>Space</b> does the page's main action (a step, a restart). Type digits (and a point) and press <b>Enter</b> to give a setting an exact value in the units shown, such as <code>2.5</code> for the Lorenz speed.</p>
 
 <p>Each device has its own family of registers, named by its first letters.</p>
 <table class="regs fam">
@@ -18,12 +18,12 @@
 
 <p>Picture a row of 16 cells, each on or off, joined in a ring. At each <b>generation</b> every cell looks at itself and its two neighbours, which gives three bits, or a number from 0 to 7. A <b>rule</b> says what the cell becomes for each of the eight patterns. The rule is itself a number from 0 to 255, one bit for each pattern, and it is held in <code>CARULE</code>. Rule 30 produces a tangled, unpredictable-looking pattern from almost nothing, and rule 90 draws triangles. The row is <code>CAROW</code>, one bit per cell.</p>
 
-<p>The page draws the current rule as a legend, the way textbooks do. Each of the eight patterns, from 111 down to 000, appears as three cells with the cell it produces underneath. Read left to right and top to bottom, the cells underneath spell the rule in binary, as the <code>RULE</code> row shows beside the number.</p>
+<p>The page draws the current rule as a legend, the way textbooks do, in a group called RULE and its number. Each of the eight patterns, from 111 down to 000, appears as three cells with the cell it produces underneath. Read left to right and top to bottom, the cells underneath spell the rule in binary. The BITS row shows the same eight bits as boxes numbered 7 to 0: tap one, or pick it and press Space, to flip that bit of the rule.</p>
 
 <ul>
-  <li><code>CASTEP</code>: write a number from 1 to 16 to run that many generations. <code>1 CASTEP !</code> runs one. On the DEVICES page, Space does it.</li>
+  <li><code>CASTEP</code>: write a number from 1 to 16 to run that many generations. <code>1 CASTEP !</code> runs one. On the DEVICES page, the STEP button (or Space) does it.</li>
   <li><code>CATAP</code> picks one cell to watch (0 to 15) and <code>CABIT</code> reads its state.</li>
-  <li><code>CABLK</code> is the set of blocks to trigger when the watched cell is <b>born</b>, which means it was off and is now on. 0 means none. On the DEVICES page, <b>Enter</b> on the BLOCKS line opens the trigger pop-up to tick them (see <a href="#triggers">Triggers</a>).</li>
+  <li><code>CABLK</code> is the set of blocks to trigger when the watched cell is <b>born</b>, which means it was off and is now on. 0 means none. On the DEVICES page, <b>Enter</b> on the BLOCKS row opens the trigger pop-up to tick them (see <a href="#triggers">Triggers</a>).</li>
   <li><code>CACOUNT</code> is the number of live cells, and <code>CADENS</code> is the same as a proportion, for the matrix. Both are read only.</li>
 </ul>
 
@@ -42,7 +42,7 @@ CAROW @ 15 AND 13 COLOUR C3 + PITCH !
 
 <p>Turn pulser 0 on at 120 pulses a minute. <code>COLOUR</code> turns a number into a note of a five-note scale: the first number steps up the scale, and the second chooses which of the sixteen scales, 0 to 15. The word reference explains it in full.</p>
 
-<figure class="shot pad"><img src="shots/pad-cellular.png" alt="The cellular automaton page on the handheld: the recent generations as a grid of squares, the watched cell marked by the grey column, and the settings (rule, tap, trigger) on the right, with the rule's legend under them."><figcaption>The cellular automaton page on the handheld. Each row of squares is one generation, with the newest at the bottom. The grey column is the watched cell. The settings are on the right, with the rule's legend under them.</figcaption></figure>
+<figure class="shot pad"><img src="shots/pad-cellular.png" alt="The cellular automaton page on the handheld: the recent generations as a grid of squares, the watched cell marked by a highlighted column, and the settings (rule, tap, trigger) on the right, with the rule's legend under them."><figcaption>The cellular automaton page on the handheld. Each row of squares is one generation, with the newest at the bottom. The highlighted column is the watched cell. The settings are on the right, with the rule's legend under them.</figcaption></figure>
 
 <h3 id="lorenz">Lorenz attractor</h3>
 
@@ -59,7 +59,7 @@ CAROW @ 15 AND 13 COLOUR C3 + PITCH !
 <pre class="fez">LZX CUTOFF 6000 ROUTE        \ the filter wanders
 LZZ FOLD 4000 ROUTE</pre>
 
-<figure class="shot pad"><img src="shots/pad-lorenz.png" alt="The Lorenz page"><figcaption>The Lorenz page: the path of the attractor, and its settings.</figcaption></figure>
+<figure class="shot pad"><img src="shots/pad-lorenz.png" alt="The Lorenz page"><figcaption>The Lorenz page: the path of the attractor on the left, and its settings and the three outputs on the right.</figcaption></figure>
 
 <h3 id="quantiser">Quantiser</h3>
 
@@ -71,7 +71,7 @@ LZZ FOLD 4000 ROUTE</pre>
   <li><code>QROOT</code> is the note the scale is built on, written like a pitch: <code>C3 QROOT !</code>.</li>
 </ul>
 
-<p>A scale's number reads best in hexadecimal (base 16, written with <code>0x</code> in front): the first digit picks a group and the second a scale in that group. Group 0 holds the seven <b>modes</b> of the major scale. A mode is the major scale played from a different note of it, so all seven use the white keys of a piano, each starting somewhere else. Group 1 holds the rest. A number past the end of its group wraps round inside it, so <code>0x07</code> is ionian again, and <code>0x20</code> starts again at group 0. The word <code>SCALE</code> takes the same numbers. On the DEVICES tab, Left and Right step through the table in order.</p>
+<p>A scale's number reads best in hexadecimal (base 16, written with <code>0x</code> in front): the first digit picks a group and the second a scale in that group. Group 0 holds the seven <b>modes</b> of the major scale. A mode is the major scale played from a different note of it, so all seven use the white keys of a piano, each starting somewhere else. Group 1 holds the rest. A number past the end of its group wraps round inside it, so <code>0x07</code> is ionian again, and <code>0x20</code> starts again at group 0. The word <code>SCALE</code> takes the same numbers. On the DEVICES tab, Left and Right step through the table in order, and the page's PITCH and OUTPUT rows show the pitch going in and the note coming out (OUTPUT reads off while the quantiser is off).</p>
 
 <table class="regs" id="scale-table">
 <tr><th>QSCALE</th><th>Scale</th><th>Notes (semitones above the root)</th></tr>
@@ -111,7 +111,7 @@ LFO PITCH 3000 ROUTE         \ an octave each way, in key</pre>
 
 <h3 id="turing">Turing machine</h3>
 
-<p>The Turing machine is a ring of up to 16 bits that changes a little at each step. At each <b>step</b> the oldest bit is taken, flipped with some chance, and put back in as the newest. If the chance is 0, nothing is ever flipped and the pattern repeats exactly. If it is a half, a coin toss, the pattern is random. In between, you get a melody that nearly repeats and changes a little each time round. Above a half the machine locks up again: at full chance every bit flips, so the pattern comes back inverted each time round and repeats exactly over twice its length. The DEVICES page shows the chance as how random it is, not as the odds of a flip.</p>
+<p>The Turing machine is a ring of up to 16 bits that changes a little at each step. At each <b>step</b> the oldest bit is taken, flipped with some chance, and put back in as the newest. If the chance is 0, nothing is ever flipped and the pattern repeats exactly. If it is a half, a coin toss, the pattern is random. In between, you get a melody that nearly repeats and changes a little each time round. Above a half the machine locks up again: at full chance every bit flips, so the pattern comes back inverted each time round and repeats exactly over twice its length. The DEVICES page shows the chance as how random it is, not as the odds of a flip: 0 percent random is locked, 100 percent is a coin toss, and typing a number there means that.</p>
 
 <ul>
   <li><code>TMLEN</code>: how many bits are in the loop, 2 to 16. The loop length is the length of the repeating phrase.</li>

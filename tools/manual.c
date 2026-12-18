@@ -1,7 +1,7 @@
 /* Builds the manual: docs/manual.html, one page (and the short, printable docs/quickstart.html from
    docs/quickstart_template.html and docs/quickstart_body.html, with the same style and the same code checks), from
      docs/template.html     the page skeleton, with {{STYLE}} {{TITLE}} {{NAV}} {{CONTENT}} marking where things go
-     docs/style.css         the look (its colours are NOT in it: they are written in front of it from desk/palette.c)
+     docs/style.css         the look (its colours are NOT in it: manual.c writes them in front of it)
      docs/chapters/ (html)    the prose, one file per chapter, written by hand
      the tables in core/    the word reference (core/words.c) and the register reference (core/tables.c, core/regview.c)
    so a colour, a register or a word has one definition and the manual cannot drift from the program.
@@ -19,11 +19,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include "fez.h"
-#include "palette.h"
 #include "regview.h"
 #include "reg_names.h"
 #include "tables.h"
 #include "words.h"
+#include "palette.h"   /* the inks and levels: the page is coloured like the screen */
 
 /* ---------------------------------------------------------------- the chapters, in order */
 
@@ -240,13 +240,26 @@ static void register_reference(FILE *out) {
 
 /* ---------------------------------------------------------------- the page */
 
-/* The palette as CSS variables, from the one table the screens use. */
+/* The manual's colours as CSS variables. The instrument's screens are one ink on black now (desk/palette.c), so the page has
+   its own table: the sixteen EGA colours it has always used, each with the job its name says (gold: selection and headings,
+   cyan: register names, green: notes, red: warnings, magenta: group headings and stack pictures). */
 static void palette_css(FILE *out) {
-  static const char *const NAMES[COL_COUNT] = { "bg", "fg", "dim", "amb", "cyn", "red", "grn", "pnl", "sel", "ambd", "line", "mag", "help" };
-  fputs(":root {\n", out);
-  for (int i = 0; i < COL_COUNT; i++)
-    fprintf(out, "  --%s: #%02x%02x%02x;\n", NAMES[i], FEZ_PALETTE[i][0], FEZ_PALETTE[i][1], FEZ_PALETTE[i][2]);
-  fputs("}\n", out);
+  /* The page's shades, one CSS name for each palette entry, worked out exactly as the screen does (gfx_mono_pass): a level
+     of the ink, blended up from the glass grey, on black. The first ink (white) is the page's default; the others apply when
+     the page's ink switch sets <html data-ink="amber"> (or green). */
+  static const char *const NAME[COL_COUNT] = { [COL_BG] = "bg", [COL_FG] = "fg", [COL_MID] = "mid", [COL_DIM] = "dim",
+                                               [COL_PNL] = "pnl", [COL_LINE] = "line" };
+  for (int k = 0; k < FEZ_INKS; k++) {
+    if (k == 0) fputs(":root {\n", out); else fprintf(out, ":root[data-ink=\"%s\"] {\n", FEZ_INK_NAMES[k]);
+    for (int i = 0; i < COL_COUNT; i++) {
+      double lv = FEZ_MONO_LEVEL[i];
+      int rgb[3];
+      for (int ch = 0; ch < 3; ch++)
+        rgb[ch] = lv <= 0 ? 0 : (int)(FEZ_GLASS[ch] + (FEZ_INK[k][ch] - FEZ_GLASS[ch]) * lv + 0.5);
+      fprintf(out, "  --%s: #%02x%02x%02x;\n", NAME[i], rgb[0], rgb[1], rgb[2]);
+    }
+    fputs("}\n", out);
+  }
 }
 
 static void contents(FILE *out) {

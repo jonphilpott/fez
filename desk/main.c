@@ -429,14 +429,15 @@ static void tablet_event(SDL_Window *win, const SDL_Event *ev, int pw, int ph) {
 }
 
 int main(int argc, char **argv) {
-  /* Arguments, in any order: --brick for the handheld UI, --fullscreen to start full screen (the live USB image does), and a
-     patch file to load at start (fez my.fez). */
+  /* Arguments, in any order: --brick for the handheld UI, --fullscreen to start full screen (the live USB image does),
+     --uitest to show the UI toolkit's test page (for developers), and a patch file to load at start (fez my.fez). */
   const char *patch_arg = NULL;
-  int start_fullscreen = 0;
+  int start_fullscreen = 0, uitest = 0;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--brick")) brick_mode = 1;
     else if (!strcmp(argv[i], "--tablet")) brick_mode = tablet_mode = 1;   /* the handheld UI, with a touch deck under it */
     else if (!strcmp(argv[i], "--fullscreen")) start_fullscreen = 1;
+    else if (!strcmp(argv[i], "--uitest")) uitest = 1;           /* the UI toolkit's test page instead of the tabs (desk/uitest.c) */
     else if (argv[i][0] != '-') patch_arg = argv[i];
     /* other "-" options (macOS adds -psn_... when launched from Finder) are ignored */
   }
@@ -497,6 +498,7 @@ int main(int argc, char **argv) {
 
   fez_init(&synth, (uint32_t)SDL_GetTicks() | 1);            /* seed the random generator from the clock */
   desk_init(&desk, &synth);
+  desk.uitest = uitest;
   desk.has_switch = getenv("FEZ_SWITCH") != NULL;              /* set by the KNULLI launch script only (see read_switch) */
   if (brick_mode) { desk_set_handheld(&desk); pad_init(&pad, &desk); pick = &pad.pick; }
   else { wordpick_init(&desk_pick, &desk); pick = &desk_pick; }
@@ -584,7 +586,7 @@ int main(int argc, char **argv) {
       if (ev.type == SDL_WINDOWEVENT) repaint = 1;            /* uncovered, resized, shown again: the window needs the picture again */
       if (ev.type == SDL_QUIT) desk.quit = 1;
       else if (ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_m) {
-        if (!ev.key.repeat) { desk.setup.mono = (desk.setup.mono + 1) % GFX_MONO_MODES; setup_apply(&desk, SETUP_SAVE); }   /* Ctrl+M: colour, white, amber, green */
+        if (!ev.key.repeat) { desk.setup.mono = (desk.setup.mono + 1) % GFX_MONO_MODES; setup_apply(&desk, SETUP_SAVE); }   /* Ctrl+M: white, amber, green */
       }
       else if (tablet_mode) tablet_event(win, &ev, pw, ph);
       else if (brick_mode) hand_event(win, &ev);

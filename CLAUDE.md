@@ -17,7 +17,8 @@ functions). No libraries beyond libc, libm and SDL2 (the apps only). No iOS code
     desk/    every UI's screens and controls (desktop, handheld --brick, tablet --tablet). Only main.c, host_audio.c,
              midi.c and osc.c touch SDL or the OS (PLATFORM in the Makefile); tests and tools build the rest.
              host.h shares main.c's and host_audio.c's globals. userpatch.c is the only patch disk code, wavrec.c the only
-             recording disk code. palette.c is the one colour table. pad.c is the handheld's buttons (SCREEN_RULES: one row
+             recording disk code. palette.c is the one colour table. ui.c is the UI toolkit (every control, one style;
+             uitest.c shows them all: fez --uitest, make uishot). pad.c is the handheld's buttons (SCREEN_RULES: one row
              per screen), touch.c the tablet's deck, wordpick.c the word palette and number dial (every UI's),
              tab_*.c one screen each (tab_play.c: KEYS and STICKS).
     test/    test_*.c, one binary (build/test_core)
@@ -76,7 +77,11 @@ judged by ear: render catches silence, clipping, NaN and runaway feedback, nothi
   button reaches goes in that screen's menu actions (`A_*` tables in pad.c).
 - The tablet has no tab bar (PAGE changes screen). Fingers on the screen go through `desk_tap` / `desk_drag`, using where
   things were last drawn (`Desk.list`, `Desk.drag`). `touch_layout` is the one source of the deck's rectangles.
-- Colours: each ink has one job (amber selection, cyan names and waves, green on, red errors, magenta movement).
+- Pages are built from the toolkit in desk/ui.c. A control a page needs that it lacks is added to ui.c first, never drawn
+  by the page itself. The toolkit only draws; taps still use `Desk.list` / `Desk.drag`.
+- The screen is one ink on black (white, amber or green; `gfx_mono_pass`). The palette is COL_BG, COL_FG (ink), COL_MID,
+  COL_DIM, COL_PNL (the panel shade) and COL_LINE; pages draw nothing else. COL_MID is for code only (numbers and notes in
+  the editor). Selection and "on" are shown by inverting, errors by shape (a box), never by colour.
 - Frames are only uploaded when the picture changed (main.c; macOS uploads every frame), so anything that animates must change the picture.
 - Keys: plain `[` `]` change page, Ctrl+`[` `]` change tab; F1 help lists every key, so keep it in step.
 - No autosave. MIDI notes play nothing for now (only CCs act). Settings live in `~/FEZ/setup.txt`, never in patches.

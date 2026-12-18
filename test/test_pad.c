@@ -226,8 +226,8 @@ void test_pad(void) {
   for (int i = 0; i < 4; i++) tap(BTN_DOWN);                                    /* past Go to, New, Record, Pulsers: the swap checkbox */
   tap(BTN_A); CHECK(d.setup.pad_swap == 0 && saves == 1 && pad.menu == 0, "the swap checkbox turns the swap off, asks for a save and keeps the menu open");
   tap(BTN_A); CHECK(d.setup.pad_swap == 1 && saves == 2, "and A again turns it back on");
-  tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.mono == 1 && saves == 3 && pad.menu == 0, "the Screen row steps to white, saves and keeps the menu open");
-  tap(BTN_A); tap(BTN_A); tap(BTN_A); CHECK(d.setup.mono == 0, "four presses go round to colour");
+  tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.mono == 1 && saves == 3 && pad.menu == 0, "the Screen row steps to amber, saves and keeps the menu open");
+  tap(BTN_A); tap(BTN_A); CHECK(d.setup.mono == 0, "three presses go round to white");
   tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.glow == 1 && pad.menu == 0, "the Glow checkbox turns the phosphor on and keeps the menu open");
   tap(BTN_A); CHECK(d.setup.glow == 0, "and A again turns it off");
   tap(BTN_DOWN); tap(BTN_A); CHECK(d.setup.backdrop == 1 && pad.menu == 0, "the Scope backdrop checkbox turns it on and keeps the menu open");
@@ -289,6 +289,19 @@ void test_pad(void) {
     tap(BTN_MENU); tap(BTN_A);
     CHECK(!pad.pick.open, "CTRL: Set value on a heading opens nothing");
     d.vl.sel = row; }                                 /* (the screen never leaves its cursor on a heading) */
+  /* CTRL: every register has exactly one row, and scrolling to any of them puts it on show */
+  { RegEntry all[MAX_LIST]; int n = regview_list(all, MAX_LIST), seen[MAX_LIST] = { 0 }, ok = n == d.nregs;
+    for (int r = 0; r < d.ncrow; r++) if (d.crow[r] >= 0) seen[d.crow[r]]++;
+    for (int i = 0; i < n; i++) if (seen[i] != 1 || all[i].addr != d.regs[i].addr) ok = 0;
+    CHECK(ok, "CTRL: every register appears once in the list");
+    int shown = 1;
+    for (int r = 0; r < d.ncrow; r++) {
+      if (d.crow[r] < 0) continue;
+      d.vl.sel = r; desk_draw(&d);
+      if (r < d.list.top || r >= d.list.top + d.list.rows) shown = 0;
+    }
+    CHECK(shown, "CTRL: scrolling to any register brings its row on show");
+    d.vl.sel = 1; d.vl.top = 0; }
   pad_goto(&pad, TAB_EDITOR);
   /* Start fires the gate */
   s.env.phase = ENV_IDLE; tap(BTN_START); CHECK(s.env.phase == ENV_ATT, "Start fires the gate (the envelope starts its attack)");
@@ -305,12 +318,55 @@ void test_pad(void) {
   /* every screen draws without trouble, with every overlay */
   for (int t = 0; t < TAB_COUNT; t++) { d.layouts[LAYOUT_HAND].tab[0] = t; tap(BTN_MENU); desk_draw(&d); pad_draw(&pad); tap(BTN_B); desk_draw(&d); pad_draw(&pad); }
 
-  /* the Devices screen has four pages: R2 walks round them (DELAY, KEYS and STICKS are screens of their own) */
+  /* the Devices screen has four pages: R2 walks round them (KEYS and STICKS are screens of their own) */
   d.layouts[LAYOUT_HAND].tab[0] = TAB_DEVICES; d.dev.sub = DEV_LORENZ;
   int pages_seen = 0;
   for (int i = 0; i < 12; i++) { tap(BTN_R2); pages_seen |= 1 << d.dev.sub; }
   CHECK(pages_seen == (1 << DEV_PAGES) - 1, "R2 visits the four device pages and no others");
   d.dev.sub = DEV_LORENZ; tap(BTN_L2); CHECK(d.dev.sub == DEV_QUANTISER, "L2 from the first page wraps to the last");
+
+  /* DEVICES, by finger: a page name turns to that page; a bit of the rule flips; the Turing pulser mask takes a tap; RESTART is there */
+  d.dev.sub = DEV_LORENZ; desk_draw(&d);
+  CHECK(d.dev.button.w > 0, "DEVICES: LORENZ draws a RESTART button");
+  desk_tap(&d, d.dev.tabs.x0[DEV_TURING] + 2, d.dev.tabs.y + 2);
+  CHECK(d.dev.sub == DEV_TURING, "DEVICES: a finger on a page name turns to it");
+  d.dev.sub = DEV_CELLULAR; desk_draw(&d);
+  { int rule = fez_reg_read(&s, REG_CARULE);
+    desk_tap(&d, d.dev.rule_bits.x + 2, d.dev.rule_bits.y + 2);
+    CHECK(fez_reg_read(&s, REG_CARULE) == (rule ^ 128), "DEVICES: a finger on the rule's leftmost bit flips bit 7"); fez_reg_write(&s, REG_CARULE, rule); }
+  d.dev.sub = DEV_LORENZ;
+  /* BUFFER: MODE has three buttons, and a finger on the last makes it ONCE */
+  d.layouts[LAYOUT_HAND].tab[0] = TAB_BUFFER; d.bf.page = BFP_TAPE; desk_draw(&d);
+  desk_tap(&d, d.bf.ctl[0].x + d.bf.ctl[0].w - 3, d.bf.ctl[0].y + 2);
+  CHECK(s.mem[REG_BWMODE] == 2, "BUFFER: a finger on ONCE sets the write head mode");
+  s.mem[REG_BWMODE] = 1;
+  d.bf.page = BFP_VOICES; desk_draw(&d);
+  { int f0 = s.mem[REG_GFLG0 + 1];
+    desk_tap(&d, d.bf.hit[1][5].x + 2, d.bf.hit[1][5].y + 2);
+    CHECK(s.mem[REG_GFLG0 + 1] == (f0 ^ 2) && d.bf.voice == 1, "BUFFER: a finger on a flag box picks its voice and switches it"); s.mem[REG_GFLG0 + 1] = f0; }
+  d.bf.page = BFP_TAPE; d.bf.voice = 0;
+
+  /* the FX screen: R2 turns DELAY, SPRING, LEVEL and round; X freezes or flips the type; a finger finds a bar */
+  d.layouts[LAYOUT_HAND].tab[0] = TAB_FX; d.fx.sub = FX_DELAY; desk_draw(&d);
+  tap(BTN_R2); CHECK(d.fx.sub == FX_SPRING, "FX: R2 turns to SPRING");
+  tap(BTN_R2); tap(BTN_R2); CHECK(d.fx.sub == FX_DELAY, "FX: R2 wraps round from LEVEL to DELAY");
+  fez_reg_write(&s, REG_DLYFRZ, 0); tap(BTN_X); CHECK(fez_reg_read(&s, REG_DLYFRZ) >= 16384, "FX: X freezes the tape");
+  tap(BTN_X); CHECK(fez_reg_read(&s, REG_DLYFRZ) < 16384, "FX: X unfreezes it");
+  tap(BTN_R2); fez_reg_write(&s, REG_SPRTYPE, 0); tap(BTN_X); CHECK(fez_reg_read(&s, REG_SPRTYPE) >= 16384, "FX: X on SPRING switches to Fezverb");
+  tap(BTN_R2); s.master_level = 10000; desk_draw(&d); tap(BTN_RIGHT); CHECK(s.master_level > 10000, "FX: Right on LEVEL raises the master level");
+  d.fx.sub = FX_DELAY; d.fx.sel[FX_DELAY] = 0; desk_draw(&d);
+  desk_tap(&d, d.fx.row[0].x + 4, d.fx.row[0].y + 2);
+  CHECK(d.drag.w > 0 && d.drag.addr == REG_DLYTIME, "FX: a finger on the TIME bar starts a drag of DLYTIME");
+  d.drag.w = 0;
+
+  /* the SEQ screen: Down walks the eight steps and on to LENGTH, SENDS and CLOCK; each does its own thing */
+  d.layouts[LAYOUT_HAND].tab[0] = TAB_SEQ; d.seq.sel = 7; s.mem[REG_SQLEN] = 8; s.mem[REG_SQDRV] = 0;
+  tap(BTN_DOWN); CHECK(d.seq.sel == SEQ_LENGTH, "SEQ: Down from step 8 reaches LENGTH");
+  tap(BTN_LEFT); CHECK(s.mem[REG_SQLEN] == 7, "SEQ: Left on LENGTH shortens the loop");
+  tap(BTN_DOWN); tap(BTN_RIGHT); tap(BTN_X); CHECK(d.seq.sel == SEQ_SENDS && s.mem[REG_SQDRV] == 2, "SEQ: on SENDS, Right picks GATE and X switches it on");
+  tap(BTN_DOWN); s.sq_cur = 3; tap(BTN_X); CHECK(d.seq.sel == SEQ_CLOCK && s.sq_cur == 7, "SEQ: X on CLOCK restarts");
+  tap(BTN_DOWN); CHECK(d.seq.sel == 0, "SEQ: Down from CLOCK wraps to step 1");
+  s.mem[REG_SQLEN] = 8; s.mem[REG_SQDRV] = 3;
 
   /* the sticks are modulation pots MP0..MP3 */
   CHECK(fez_reg_read(&s, REG_MP0) == 0 && fez_reg_read(&s, REG_MP3) == 0, "the pots start at the sticks' centre, 0");
@@ -478,7 +534,7 @@ void test_pad(void) {
     desk_key(&d, 'n', MOD_CTRL);
     CHECK(d.pat.mode == PAT_CONFIRM_NEW, "Ctrl+N asks too");
     tap(BTN_A);
-    CHECK(d.pat.mode == PAT_NORMAL && strcmp(d.loaded_name, "(blank)") == 0 && d.ed.text[0][0] == '\0', "A says yes: a blank patch with empty blocks");
+    CHECK(d.pat.mode == PAT_NORMAL && strcmp(d.loaded_name, "untitled") == 0 && d.ed.text[0][0] == '\0', "A says yes: a blank patch with empty blocks");
     CHECK(s.mem[REG_PITCH] != before && !s.pulsers[0].on, "the registers are back to the defaults and the pulsers are off");
   }
 
@@ -490,7 +546,7 @@ void test_pad(void) {
     char un[64];
     CHECK(desk_unapplied(&d, un, sizeof un) == 1 && !strcmp(un, "B2"), "the unapplied block is found");
     tap(BTN_A);
-    CHECK(d.pat.mode == PAT_CONFIRM_LOAD && strcmp(d.loaded_name, "(blank)") == 0, "a load with an unapplied edit asks first and loads nothing yet");
+    CHECK(d.pat.mode == PAT_CONFIRM_LOAD && strcmp(d.loaded_name, "untitled") == 0, "a load with an unapplied edit asks first and loads nothing yet");
     pad_draw(&pad);
     tap(BTN_B);
     CHECK(d.pat.mode == PAT_NORMAL && !strcmp(d.ed.text[2], "1 PITCH !"), "B says no and keeps the edit");
@@ -508,8 +564,58 @@ void test_pad(void) {
     d.layouts[LAYOUT_HAND].tab[0] = TAB_MATRIX;
     desk_key(&d, KEY_ESC, 0);
     CHECK(s.nroutes == loaded && !d.mtx.adding, "a load ends the half-made route, and Esc then deletes nothing");
+    /* adding a route by key: Enter on "+ ADD", pick the source (typing narrows the list), then the destination, then the weight */
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_MATRIX;
+    d.mtx.mode = MTX_NORMAL; d.mtx.adding = 0;
+    int before = s.nroutes;
+    d.mtx.row = before; desk_key(&d, KEY_ENTER, 0);
+    CHECK(s.nroutes == before + 1 && d.mtx.mode == MTX_PICK_SRC, "key: + ADD makes a route and opens the sources");
+    pad_draw(&pad);
+    desk_text(&d, 'e'); desk_text(&d, 'n'); desk_text(&d, 'v');       /* "env" narrows the sources */
+    desk_key(&d, KEY_ENTER, 0);
+    CHECK(d.mtx.mode == MTX_PICK_DST && !strcmp(SRC_TABLE[s.routes[before].src].name, "ENV"), "key: a typed filter and Enter choose ENV, then the destinations open");
+    pad_draw(&pad);
+    desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_ENTER, 0);
+    CHECK(d.mtx.mode == MTX_NORMAL && !d.mtx.adding && d.mtx.cell == 2 && s.routes[before].dst == d.pars[1], "key: the destination is chosen and the cursor lands on the weight");
+    desk_key(&d, KEY_UP, 0); desk_key(&d, KEY_DOWN, 0);
+    desk_key(&d, KEY_LEFT, 0); desk_key(&d, KEY_LEFT, 0); desk_key(&d, KEY_ENTER, 0);   /* the source cell: open its list again */
+    CHECK(d.mtx.mode == MTX_PICK_SRC && !d.mtx.adding, "key: Enter on a source opens the list, starting on the current source");
+    desk_key(&d, KEY_ESC, 0);
+    CHECK(d.mtx.mode == MTX_NORMAL && s.nroutes == before + 1, "key: Esc closes the list and keeps an existing route");
+    desk_key(&d, KEY_DELETE, 0);
+    CHECK(s.nroutes == before, "key: Delete removes the route");
     d.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
   }
+
+  /* the editor's FIRED BY row and the Ctrl+B pop-up read and write the same registers: a tap on a cell shows in the pop-up,
+     and a toggle in the pop-up shows on the row */
+  { static Desk de; static uint32_t big[1024 * 600];
+    CHECK(TRIG_SOURCE_COUNT <= 11, "the FIRED BY row has room for every trigger source");
+    desk_init(&de, &s); desk_set_canvas(&de, big, 1024, 600); desk_set_layout(&de, 4); de.focus = 0;   /* layout 5: the editor alone */
+    de.layouts[4].tab[0] = TAB_EDITOR; de.ed.blk = 3;
+    desk_draw(&de);
+    int src = 5, bit = 1 << 3, before = fez_block_sources(&s, 3);
+    const Hit *h = &de.ed.fire[src];
+    CHECK(h->w > 0, "the FIRED BY cells are drawn");
+    desk_tap(&de, h->x + h->w / 2, h->y + h->h / 2);
+    CHECK(fez_block_sources(&s, 3) == (before ^ (1 << src)) && ((s.mem[TRIG_SOURCE_TABLE[src].addr] & bit) != 0) != ((before >> src) & 1), "a tap on a FIRED BY cell toggles that source's bit for the block");
+    desk_key(&de, 'b', MOD_CTRL);
+    CHECK(de.tp.mode == TP_BLOCK && trigpick_cell_on(&de, src) == ((fez_block_sources(&s, 3) >> src) & 1), "Ctrl+B's pop-up shows what the row set");
+    de.tp.sel = src; desk_key(&de, KEY_ENTER, 0);
+    CHECK(fez_block_sources(&s, 3) == before, "a toggle in the pop-up changes the row's source set back");
+    desk_key(&de, KEY_ESC, 0); }
+
+  /* layout 3's strip along the top is the scope and stays the scope: no key or tap changes it; the other tiles still change */
+  { static Desk d3; static uint32_t big3[1024 * 600];
+    desk_init(&d3, &s); desk_set_canvas(&d3, big3, 1024, 600); d3.focus = 0; desk_set_layout(&d3, 2);
+    CHECK(d3.focus == 1, "layout 3 starts with the left tile focused, not the scope strip");
+    d3.focus = 0;
+    desk_key(&d3, ']', MOD_CTRL); desk_key(&d3, '[', MOD_CTRL); desk_key(&d3, ']', MOD_ALT); desk_key(&d3, KEY_F6, 0);
+    CHECK(d3.layouts[2].tab[0] == TAB_SCOPE, "layout 3: Ctrl+] and the F keys leave the top tile on SCOPE");
+    desk_draw(&d3);
+    CHECK(d3.bar.n == 0, "layout 3: the top tile's tab names are not touchable");
+    d3.focus = 1; desk_key(&d3, ']', MOD_CTRL);
+    CHECK(d3.layouts[2].tab[1] != TAB_CTRL, "layout 3: the tiles below still change tab"); }
 
   /* the desktop palette (F3 in the editor): typed letters find a word in any list, Enter puts it in, Esc closes */
   { static Desk dd; static WordPick dp; static uint32_t big[1024 * 600];

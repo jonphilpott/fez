@@ -22,7 +22,7 @@
 
 <p>Every word in the reference has a <b>stack picture</b>: a drawing of what the word does to the stack, such as <span class="stack">( a b -- c )</span>. Everything left of the two dashes is what the word takes, and everything on the right is what it leaves. The top of the stack is on the right. So <code>-</code> is <span class="stack">( a b -- a-b )</span>: it takes b from the top, a from beneath it, and leaves a minus b. <code>10 3 -</code> leaves 7.</p>
 
-<p>This manual also shows what the stack holds at a given moment, drawn the same way but without brackets or dashes: after <code>10 3</code> the stack is <span class="stack">10 3</span>, with 3 on top. Code you type is shown in a dark box, like <code>10 3 -</code>; anything about the stack is shown in a dashed magenta outline, like <span class="stack">10 3</span>.</p>
+<p>This manual also shows what the stack holds at a given moment, drawn the same way but without brackets or dashes: after <code>10 3</code> the stack is <span class="stack">10 3</span>, with 3 on top. Code you type is shown in a box, like <code>10 3 -</code>; anything about the stack is shown in a dashed outline, like <span class="stack">10 3</span>.</p>
 
 <p>Five words move numbers about without changing them. Each is shown with its stack picture and what it does to a stack that starts as <span class="stack">1 2 3</span>:</p>
 
@@ -111,7 +111,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <h4>Scratch registers and private ones</h4>
 
-<p>You will often want somewhere to keep a number from one run of a block to the next. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767. To see what one holds, put the editor's cursor on it: the line under the code shows its value as it changes, such as <code>P0 = 5 in B2</code> (block 2's P0). This works for any register you can read, such as <code>CUTOFF = 342Hz</code>.</p>
+<p>You will often want somewhere to keep a number from one run of a block to the next. There are two places. <b>S0 to S15</b> are sixteen scratch registers that every block can see, so blocks can leave each other messages. <b>P0 to P15</b> are private: each block has its own, and no other block can touch them. Use P for a counter that belongs to one block, and S to share. Both hold -32768 to 32767. To see what one holds, put the editor's cursor on it: the status line at the bottom shows its value as it changes, such as <code>P0 = 5 in B2</code> (block 2's P0). This works for any register you can read, such as <code>CUTOFF = 342Hz</code>.</p>
 
 <p>Each block also counts its own runs in <b>CTR</b>, which you can read but not write. It starts at 0, goes up by 1 each run and wraps to 0 after 32767. Applying the block sets it back to 0. That makes it a <b>clock divider</b>, a way to act on only every second, third or fourth run. This block plays a note on every fourth run:</p>
 
@@ -131,7 +131,7 @@ A4          \ a note name: C-1 to G9; # sharp, b flat</pre>
 
 <h3 id="faults">When something goes wrong</h3>
 
-<p>A <b>fault</b> is a mistake caught while a block runs. Some stop the block: taking from an empty stack, a jump to a label that is not there, a loop that reaches the step limit. The block <b>halts</b>: the editor shows <code>HALTED</code> in red, a line on what went wrong, such as <code>! needs 2, stack had 1</code>, and a red mark on the word that caused it. Others let the block run on, because there is a sensible answer: dividing by zero gives 0, and writing to a register that cannot be written does nothing. These show a line in amber, such as <code>! to KBGATE: cannot be written</code>. The rest of FEZ carries on either way. Applying the block again (<b>Ctrl+Enter</b>) clears the fault and restarts it.</p>
+<p>A <b>fault</b> is a mistake caught while a block runs. Some stop the block: taking from an empty stack, a jump to a label that is not there, a loop that reaches the step limit. The block <b>halts</b>: the editor shows <code>HALTED</code>, a line on what went wrong, such as <code>! needs 2, stack had 1</code>, and a mark on the word that caused it. Others let the block run on, because there is a sensible answer: dividing by zero gives 0, and writing to a register that cannot be written does nothing. These show a line, such as <code>! to KBGATE: cannot be written</code>. The rest of FEZ carries on either way. Applying the block again (<b>Ctrl+Enter</b>) clears the fault and restarts it.</p>
 
 <p>Division by zero is gentle: <code>1 0 /</code> leaves 0, notes the fault, and the block carries on.</p>
 

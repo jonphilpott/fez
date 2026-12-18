@@ -17,6 +17,7 @@
 
    Key and tap handlers run with the audio locked (main.c), so a toggle is a plain register write. */
 #include "desk.h"
+#include "ui.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -69,6 +70,11 @@ static void flip(Desk *d, int addr, int block) {
 static void toggle(Desk *d, int i) {
   if (d->tp.mode == TP_SOURCE) flip(d, d->tp.target, i);
   else flip(d, TRIG_SOURCE_TABLE[i].addr, d->tp.target);
+}
+
+/* Flip block `block` in source `source`'s set, as a cell of the BLOCK pop-up does. */
+void trigpick_toggle_block(Desk *d, int source, int block) {
+  if (source >= 0 && source < TRIG_SOURCE_COUNT && block >= 0 && block < NUM_BLOCKS) flip(d, TRIG_SOURCE_TABLE[source].addr, block);
 }
 
 /* Select cell i and toggle it: what a finger on the tablet's box does. */
@@ -126,7 +132,7 @@ void trigpick_text(Desk *d, int ch) {
 
 const char *trigpick_hint(const Desk *d) {
   if (d->tablet && !d->typing) return "Tap a box to tick it; tap the screen when done";   /* the boxes are on its deck */
-  return desk_buttons(d) ? "Dpad move  A toggle  B done" : "Arrows move  Space/Enter toggle  Esc done";
+  return desk_buttons(d) ? "A toggle  B done" : "Space toggle";
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -165,9 +171,12 @@ void trigpick_draw(Desk *d) {
   int s = d->scale;
   Box b = box_of(d);
   gfx_unclip(cv);
-  gfx_panel(cv, b.x, b.y, b.w, b.h);
+  UiPage p;
+  ui_begin(&p, d, b.x, b.y, b.w, b.h);
+  UiRect frame = { b.x, b.y, b.w - s, b.h - s };
+  ui_popup_frame(&p, frame);
 
-  /* 1) the title, and what the selected cell means */
+  /* 1) the title as a heading row, and under it what the selected cell means, dim */
   char title[48], line[64];
   int sel = d->tp.sel;
   if (d->tp.mode == TP_SOURCE) {
@@ -179,21 +188,19 @@ void trigpick_draw(Desk *d) {
     snprintf(title, sizeof title, "B%X TRIGGER SOURCES", d->tp.target);
     snprintf(line, sizeof line, "%s: when %s", TRIG_SOURCE_TABLE[sel].name, TRIG_SOURCE_TABLE[sel].what);
   }
-  int ty = b.y + (b.rh - GFX_CELL_H * s) / 2;
-  gfx_text(cv, b.x + 2 * b.cw, ty, title, s, gfx_colour(COL_AMB));
-  gfx_text(cv, b.x + 2 * b.cw, ty + b.rh, line, s, gfx_colour(COL_HELP));
+  UiPage hp = p;                                               /* the heading, with its dotted rule, inside the box's margins */
+  hp.x = b.x + 2 * b.cw; hp.w = b.w - 4 * b.cw; hp.y = b.y; hp.pitch = b.rh;
+  ui_group(&hp, title, NULL);
+  line[(b.w - 4 * b.cw) / b.cw] = '\0';                        /* (cut to fit the box) */
+  ui_glyphs(&p, b.x + 2 * b.cw, b.y + b.rh, b.rh, line, UI_T_DIM);
 
-  /* 2) the cells: green when on, glowing magenta for a moment after they act, an amber frame on the selected one */
+  /* 2) the cells: filled when on, the other way round for a moment after they act, a ring on the selected one */
   for (int i = 0; i < cell_count(d); i++) {
     int r, c;
     cell_place(d, i, &r, &c);
-    int x = b.gx + c * CELL_CHARS * b.cw, y = b.gy + r * b.rh, w = CELL_CHARS * b.cw - 2 * s, h = b.rh - 2 * s;
-    int on = cell_on(d, i);
-    uint32_t fill = gfx_mix(gfx_colour(on ? COL_GRN : i == sel ? COL_AMBD : COL_PNL), gfx_colour(COL_MAG), cell_light(d, i));
-    gfx_box(cv, x, y, w, h, fill, gfx_colour(i == sel ? COL_AMB : COL_LINE));
-    const char *lab = trigpick_cell_name(d, i);
-    int len = (int)strlen(lab);
-    gfx_text(cv, x + (w - len * b.cw + s) / 2, y + (h - 8 * s) / 2, lab, s, gfx_colour(on ? COL_BG : COL_DIM));
+    UiRect cell = { b.gx + c * CELL_CHARS * b.cw, b.gy + r * b.rh, CELL_CHARS * b.cw - 2 * s, b.rh - 2 * s };
+    int on = cell_on(d, i) != (cell_light(d, i) > 0.4);
+    ui_chip(&p, cell, trigpick_cell_name(d, i), on ? UI_SEL : UI_PLAIN);
+    if (i == sel) ui_cursor(&p, cell);
   }
 }
-

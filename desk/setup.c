@@ -2,7 +2,7 @@
    each pot.
 
    It is a full-window page like F1 help, on the desktop only. Its parts:
-     SCREEN         colour, or one ink: white, amber or green (see gfx_mono_pass)
+     SCREEN         the ink: white, amber or green (see gfx_mono_pass); an old "colour" reads as white
      TEXT, LAYOUT   the text scale (auto or 1..4) and layout (1..5) the desktop starts with
      AUDIO OUTPUT   the output devices SDL found; Enter on one switches to it ("default" follows the system's choice)
      MIDI INPUT     the MIDI inputs found (see midi.c); Enter on one listens to it, "none" stops listening
@@ -21,6 +21,7 @@
 #include "desk.h"
 #include "regview.h"
 #include "gfx.h"
+#include "ui.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -387,225 +388,234 @@ void desk_setup_text(Desk *d, int ch) {
   else if (ch == 'r' || ch == 'R') desk_setup_open(d);                        /* look for devices again (one was just plugged in) */
 }
 
-/* The cursor's highlight bar on a row. It also notes which screen line that was, so the page can scroll to keep it in view.
-   The first row under a heading also notes the heading's line in seen_head, so that scrolling up to that row shows the
-   heading too (otherwise the page stops one line short and the heading stays hidden). */
-static int seen_line, seen_head;
+/* ---------------------------------------------------------------- drawing
+
+   The page is built from the toolkit (ui.c): the title as a group heading, the four tabs as sub-tabs, then the tab's rows. A
+   setting is a row (a label, and a control: selector, checkbox, bar or text); a device is a row of a list, the one under the
+   cursor inverted and the one in use marked "*". The rows scroll under the tabs when they do not all fit.
+
+   seen_y and seen_head are the pixel row (as drawn, scroll included) of the row under the cursor and of its group's heading, noted
+   while drawing so that the page can scroll to keep them in view. */
+static int seen_y, seen_head;
 static int imin(int a, int b) { return a < b ? a : b; }
-static void hilite(View *v, int col, int row) { view_fill(v, col, row, COLW - 2, 1, COL_AMBD); seen_line = row; }
 
-/* One row of a device list: a mark on the one in use, the cursor's highlight. head: the line of the list's heading, for
-   its first row (-1 for the others). */
-static void device_row(Desk *d, View *v, int col, int row, int r, const char *name, int in_use, int head) {
+/* A row of the tab: the cursor's one is inverted, and noted for the scroll. head_y: the heading above it, for the first row of a group
+   (-1 for the others). Returns the control's place. */
+static UiRect srow(Desk *d, UiPage *p, int r, const char *label, const char *value, int head_y) {
   int sel = r == d->setup_row;
-  if (sel) { hilite(v, col, row); seen_head = head; }
-  view_text(v, col, row, in_use ? "*" : " ", COL_GRN);
-  char buf[COLW]; snprintf(buf, sizeof buf, "%.*s", COLW - 5, name);
-  view_text(v, col + 2, row, buf, sel ? COL_AMB : in_use ? COL_GRN : COL_FG);
+  if (sel) { seen_y = p->y; seen_head = head_y; }
+  return ui_row(p, label, value, sel ? UI_SEL : UI_PLAIN);
 }
 
-/* The static footer, as on the editor's screen: a rule, then FOOT_ROWS lines that never scroll. GENERAL gives three lines of help;
-   every other tab gives two, because its last line is the last MIDI or OSC message, which is what you watch while mapping a knob or
-   testing OSC (a third help line there would be drawn over). */
-#define FOOT_ROWS 3
-static void draw_foot(Desk *d, View *v, int tab) {
-  static const char *const HELP[TABS][FOOT_ROWS] = {
-    { "Enter: use a device   R: look again", "Buffer: Left/Right halve or double it;", "smaller = less delay, larger = more slack" },
-    { "Enter: use a device   R: look again", "Channel: Left/Right", "" },
-    { "Type a port or host, then Enter", "Ports: Left/Right (Shift 10); 0 is off", "" },
-    { "Left/Right: CC (Shift 10), or type a CC", "Space: mode   Enter, move a knob: learn", "" },
-  };
-  static const char *const BUTTON_HELP[TABS][FOOT_ROWS] = {          /* the same, for the tablet's deck */
-    { "A: use a device", "Buffer: Left/Right halve or double it;", "smaller = less delay, larger = more slack" },
-    { "A: use a device", "Channel: Left/Right", "" },
-    { "Ports: Left/Right; 0 is off", "Typing a port or host needs a keyboard", "" },
-    { "Left/Right: CC", "X: mode   A, move a knob: learn", "" },
-  };
-  int first = v->rows - FOOT_ROWS;
-  gfx_fill(&d->cv, v->x, v->y + first * v->rh - 3, v->w, 1, gfx_colour(COL_LINE));
-  for (int i = 0; i < FOOT_ROWS; i++) view_text(v, 0, first + i, (desk_buttons(d) ? BUTTON_HELP : HELP)[tab][i], COL_HELP);
-  if (tab != T_GENERAL) {
-    view_text(v, 0, v->rows - 1, "LAST MESSAGE", COL_MAG);
-    view_text(v, 14, v->rows - 1, d->midi_last[0] ? d->midi_last : "(nothing yet)", d->midi_last[0] ? COL_MAG : COL_DIM);
-  }
+/* One row of a device list: the one in use marked "*", the one under the cursor inverted. */
+static void device_row(Desk *d, UiPage *p, int r, const char *name, int in_use, int head_y) {
+  int sel = r == d->setup_row;
+  if (sel) { seen_y = p->y; seen_head = head_y; }
+  char buf[SETUP_NAME + 4];
+  snprintf(buf, sizeof buf, "%s %s", in_use ? "*" : " ", name);
+  UiRect row = { p->x, p->y, p->w, p->pitch };
+  ui_item(p, row, buf, sel);
+  p->y += p->pitch;
 }
 
-/* One tab's rows, drawn from screen line `row` down (the page's scroll has already been taken off it). The rows are numbered
-   across all tabs, so `r` starts at this tab's first row. Returns the line just below the last thing drawn. */
-static int draw_tab(Desk *d, View *v, int tab, int row) {
-  int r = tab_first(d, tab), sel, found, end = 0, wide = v->cols >= 2 * COLW + 2;
+/* A device that was saved but is not plugged in now: said by shape, a "!" and the words. */
+static void missing_row(UiPage *p, const char *name) {
+  char b[SETUP_NAME + 32];
+  snprintf(b, sizeof b, "! saved %s: not found", name);
+  UiRect row = { p->x, p->y, p->w, p->pitch };
+  ui_text(p, row, b);
+  p->y += p->pitch;
+}
+
+/* The help line of each tab, for the status line. */
+static const char *tab_help(const Desk *d, int tab) {
+  static const char *const HELP[TABS] = {
+    "Buffer: smaller = less delay, larger = more slack. R: look for devices again",
+    "Enter uses the device; Left/Right changes the channel. R: look for devices again",
+    "Type a port or host, then Enter. Ports: Left/Right (Shift 10); 0 is off",
+    "Left/Right: CC (Shift 10), or type one. Space: mode. Enter, then move a knob: learn" };
+  static const char *const BUTTON_HELP[TABS] = {
+    "Buffer: smaller = less delay, larger = more slack",
+    "A uses the device; Left/Right changes the channel",
+    "Ports: Left/Right; 0 is off. Typing a port or host needs a keyboard",
+    "Left/Right: CC. X: mode. A, then move a knob: learn" };
+  return (desk_buttons(d) ? BUTTON_HELP : HELP)[tab];
+}
+
+/* One tab's rows, drawn from p->y down. The rows are numbered across all tabs, so `r` starts at this tab's first row.
+   Returns the pixel row just below the last thing drawn. */
+static int draw_tab(Desk *d, UiPage *p, int tab) {
+  int r = tab_first(d, tab), found, head, wide = p->w >= 2 * COLW * p->cw;
   char buf[64];
   if (tab == T_GENERAL) {
-    sel = r == d->setup_row;                                                   /* the theme: Left/Right steps colour, white, amber, green */
-    if (sel) hilite(v, 0, row);
-    snprintf(buf, sizeof buf, "THEME    < %s >", GFX_MONO_NAMES[d->setup.mono]);
-    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
-    r++;
-    sel = r == d->setup_row;                                 /* the glow: Left/Right (or Enter) switch it */
-    if (sel) hilite(v, 0, row);
-    snprintf(buf, sizeof buf, "GLOW     < %s >", d->setup.glow ? "on" : "off");
-    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
-    r++;
-    sel = r == d->setup_row;                                 /* the scope backdrop: Left/Right (or Enter) switch it */
-    if (sel) hilite(v, 0, row);
-    snprintf(buf, sizeof buf, "BACKDROP < %s >", d->setup.backdrop ? "on" : "off");
-    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
-    r++;
-    if (d->handheld) r++;                                    /* the small screen has one text size and one layout: neither row */
+    static const char *const INKS[3] = { "WHITE", "AMBER", "GREEN" };
+    static const char *const SIZES[5] = { "AUTO", "1", "2", "3", "4" };
+    static const char *const LAYOUT_NUMS[DESK_LAYOUTS] = { "1", "2", "3", "4", "5" };
+    static const char *const LAYOUT_DESC[DESK_LAYOUTS] = {                     /* what each starts with (init_layouts in desk.c) */
+      "editor, scope, ctrl", "editor | ctrl", "scope / ctrl, devices", "three columns", "editor, whole window" };
+    UiRect c = srow(d, p, r++, "THEME", NULL, -1);                              /* the ink: Left/Right steps white, amber, green */
+    ui_selector(p, c, INKS, 3, 1u << d->setup.mono);
+    c = srow(d, p, r++, "GLOW", NULL, -1);                                      /* Left/Right (or Enter) switch it */
+    ui_checkbox(p, c.x, c, d->setup.glow);
+    c = srow(d, p, r++, "BACKDROP", NULL, -1);                                  /* the scope behind the screens */
+    ui_checkbox(p, c.x, c, d->setup.backdrop);
+    if (d->handheld) r += 2;                                                    /* the small screen has one text size and one layout: neither row */
     else {
-      sel = r == d->setup_row;                                                   /* the text size at start: auto, then 1..4 */
-      if (sel) hilite(v, 0, row);
-      if (d->setup.scale) snprintf(buf, sizeof buf, "TEXT     < %d >", d->setup.scale);
-      else snprintf(buf, sizeof buf, "TEXT     < auto >");
-      view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
-      r++;
-      sel = r == d->setup_row;                                                   /* the layout at start, by its number and name */
-      if (sel) hilite(v, 0, row);
-      static const char *const LAYOUT_DESC[DESK_LAYOUTS] = {                     /* what each starts with (init_layouts in desk.c) */
-        "editor, scope, ctrl", "editor | ctrl", "scope / ctrl, devices", "three columns", "editor, whole window" };
-      /* "LAYOUT   < n >  " takes 16 of the highlight's COLW - 2 characters; %.*s cuts a longer description to the rest */
-      snprintf(buf, sizeof buf, "LAYOUT   < %d >  %.*s", d->setup.layout + 1, COLW - 2 - 16, LAYOUT_DESC[d->setup.layout]);
-      view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+      c = srow(d, p, r++, "TEXT", NULL, -1);                                    /* the text size at start: auto, then 1..4 */
+      ui_selector(p, c, SIZES, 5, 1u << d->setup.scale);
+      c = srow(d, p, r++, "LAYOUT", NULL, -1);                                   /* the layout at start, by its number */
+      ui_selector(p, c, LAYOUT_NUMS, DESK_LAYOUTS, 1u << d->setup.layout);
+      c = ui_row(p, "", NULL, UI_OFF);                                           /* and what it holds, dim, under the buttons */
+      ui_text(p, c, LAYOUT_DESC[d->setup.layout]);
     }
-    r++;
-    row++;
-    view_text(v, 0, row++, "SPEED TEST", COL_MAG);                           /* Enter runs it; the score is x times real time */
-    sel = r == d->setup_row;
-    if (sel) { hilite(v, 0, row); seen_head = row - 1; }                       /* keep SPEED TEST in view with it */
-    if (d->bench_score > 0) { view_text(v, 0, row, "Run again", sel ? COL_AMB : COL_FG); view_text(v, 14, row, desk_bench_text(d), COL_GRN); }
-    else view_text(v, 0, row, "Run the speed test", sel ? COL_AMB : COL_FG);
-    row++;
-    r++;
-    view_text(v, 0, row++, desk_buttons(d) ? "A: run (4 s, sound stops)" : "Enter: run (4 s, sound stops)", COL_DIM);      /* always there, so the rows below never move */
-    row++;
-    int head = row;
-    view_text(v, 0, row++, "AUDIO OUTPUT", COL_MAG);
-    device_row(d, v, 0, row++, r++, "default (the system's choice)", d->setup.audio[0] == '\0', head);
+    ui_gap(p);
+    head = p->y;
+    ui_group(p, "SPEED TEST", d->bench_score > 0 ? desk_bench_text(d) : NULL);   /* Enter runs it; the score is x times real time */
+    c = srow(d, p, r++, "", NULL, head);
+    UiRect b = { c.x, c.y, 14 * p->cw, c.h };
+    ui_button(p, b, d->bench_score > 0 ? "RUN AGAIN" : "RUN", r - 1 == d->setup_row);
+    UiRect t = { b.x + b.w + p->cw, c.y, c.w - b.w - p->cw, c.h };
+    ui_text(p, t, "4 s, the sound stops");                                     /* always there, so the rows below never move */
+    ui_gap(p);
+    head = p->y;
+    ui_group(p, "AUDIO OUTPUT", NULL);
+    device_row(d, p, r++, "default (the system's choice)", d->setup.audio[0] == '\0', head);
     found = !d->setup.audio[0];
-    for (int i = 0; i < d->n_audio; i++) { int on = !strcmp(d->audio_names[i], d->setup.audio); found |= on; device_row(d, v, 0, row++, r++, d->audio_names[i], on, -1); }
-    if (!found) { char b[COLW + 24]; snprintf(b, sizeof b, "  saved %.*s: not found", COLW - 20, d->setup.audio); view_text(v, 0, row++, b, COL_RED); }
-    row++;
-    sel = r == d->setup_row;                                                   /* the buffer: Left/Right halve or double it */
-    if (sel) hilite(v, 0, row);
-    snprintf(buf, sizeof buf, "BUFFER   < %d >  %.1f ms", d->setup.audio_buf, 1000.0 * d->setup.audio_buf / FEZ_SAMPLE_RATE);
-    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+    for (int i = 0; i < d->n_audio; i++) { int on = !strcmp(d->audio_names[i], d->setup.audio); found |= on; device_row(d, p, r++, d->audio_names[i], on, -1); }
+    if (!found) missing_row(p, d->setup.audio);
+    ui_gap(p);
+    snprintf(buf, sizeof buf, "%.1f ms", 1000.0 * d->setup.audio_buf / FEZ_SAMPLE_RATE);
+    c = srow(d, p, r++, "BUFFER", buf, -1);                                     /* Left/Right halve or double it */
+    /* the sizes it can be, in samples: the powers of two from AUDIO_BUF_MIN (64) to AUDIO_BUF_MAX (8192), as a selector; the value says the time */
+    static const char *const BUF_SIZES[] = { "64", "128", "256", "512", "1K", "2K", "4K", "8K" };
+    int chosen = 0;
+    for (int k = 0, b = AUDIO_BUF_MIN; b < d->setup.audio_buf && k < 7; k++, b *= 2) chosen = k + 1;
+    ui_selector(p, c, BUF_SIZES, 8, 1u << chosen);
   } else if (tab == T_MIDI) {
-    int head = row;
-    view_text(v, 0, row++, "MIDI INPUT", COL_MAG);
-    device_row(d, v, 0, row++, r++, "none", d->setup.midi[0] == '\0', head);
+    head = p->y;
+    ui_group(p, "MIDI INPUT", NULL);
+    device_row(d, p, r++, "none", d->setup.midi[0] == '\0', head);
     found = !d->setup.midi[0];
-    for (int i = 0; i < d->n_midi; i++) { int on = !strcmp(d->midi_names[i], d->setup.midi); found |= on; device_row(d, v, 0, row++, r++, d->midi_names[i], on, -1); }
-    if (!found) { char b[COLW + 24]; snprintf(b, sizeof b, "  saved %.*s: not found", COLW - 20, d->setup.midi); view_text(v, 0, row++, b, COL_RED); }
-    row++;
-    sel = r == d->setup_row;
-    if (sel) hilite(v, 0, row);
-    if (d->setup.chan) snprintf(buf, sizeof buf, "CHANNEL  %d", d->setup.chan); else snprintf(buf, sizeof buf, "CHANNEL  every one");
-    view_text(v, 0, row++, buf, sel ? COL_AMB : COL_FG);
+    for (int i = 0; i < d->n_midi; i++) { int on = !strcmp(d->midi_names[i], d->setup.midi); found |= on; device_row(d, p, r++, d->midi_names[i], on, -1); }
+    if (!found) missing_row(p, d->setup.midi);
+    ui_gap(p);
+    if (d->setup.chan) snprintf(buf, sizeof buf, "%d", d->setup.chan); else snprintf(buf, sizeof buf, "every");
+    UiRect c = srow(d, p, r++, "CHANNEL", buf, -1);
+    ui_bar(p, c, d->setup.chan / 16.0, UI_NO_NOW, 0);
   } else if (tab == T_OSC) {
-    sel = r == d->setup_row;                                                   /* the port listened on, and whether it is open */
-    if (sel) hilite(v, 0, row);
-    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "IN PORT  %s_", d->setup_in.buf);
-    else if (d->setup.osc_port) snprintf(buf, sizeof buf, "IN PORT  %d", d->setup.osc_port);
-    else snprintf(buf, sizeof buf, "IN PORT  off");
-    view_text(v, 0, row, buf, sel ? COL_AMB : COL_FG);
-    if (d->setup.osc_port && d->osc_state) view_text(v, 20, row, d->osc_state > 0 ? "listening" : "in use", d->osc_state > 0 ? COL_GRN : COL_RED);
-    row++; r++;
-    sel = r == d->setup_row;                                                   /* where OSC0..OSC15 are sent */
-    if (sel) hilite(v, 0, row);
-    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OUT HOST %s_", d->setup_in.buf);
-    else snprintf(buf, sizeof buf, "OUT HOST %s", d->setup.osc_out_host);
-    view_text(v, 0, row, buf, sel ? COL_AMB : COL_FG);
-    if (d->osc_out_state < 0) view_text(v, 26, row, "bad", COL_RED);
-    row++; r++;
+    head = p->y;
+    ui_group(p, "RECEIVE", NULL);                                              /* the port listened on, and whether it is open */
+    int sel = r == d->setup_row;
+    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
+    else if (d->setup.osc_port) snprintf(buf, sizeof buf, "%d", d->setup.osc_port);
+    else snprintf(buf, sizeof buf, "off");
+    UiRect c = srow(d, p, r++, "IN PORT", NULL, head);
+    char line[96];
+    snprintf(line, sizeof line, "%s%s", buf, d->setup.osc_port && d->osc_state ? (d->osc_state > 0 ? "   listening" : "   in use") : "");
+    ui_text(p, c, line);
+    ui_gap(p);
+    head = p->y;
+    ui_group(p, "SEND", NULL);                                                 /* where OSC0..OSC15 are sent */
     sel = r == d->setup_row;
-    if (sel) hilite(v, 0, row);
-    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "OUT PORT %s_", d->setup_in.buf);
-    else if (d->setup.osc_out_port) snprintf(buf, sizeof buf, "OUT PORT %d", d->setup.osc_out_port);
-    else snprintf(buf, sizeof buf, "OUT PORT off");
-    view_text(v, 0, row, buf, sel ? COL_AMB : COL_FG);
-    row++;
+    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf); else snprintf(buf, sizeof buf, "%s", d->setup.osc_out_host);
+    c = srow(d, p, r++, "HOST", NULL, head);
+    snprintf(line, sizeof line, "%s%s", buf, d->osc_out_state < 0 ? "   bad address" : "");
+    ui_text(p, c, line);
+    sel = r == d->setup_row;
+    if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
+    else if (d->setup.osc_out_port) snprintf(buf, sizeof buf, "%d", d->setup.osc_out_port);
+    else snprintf(buf, sizeof buf, "off");
+    c = srow(d, p, r++, "PORT", NULL, -1);
+    ui_text(p, c, buf);
   } else {
     /* the blocks (the CC that triggers each one) and the pots; side by side when the window is wide enough */
-    int col = 0, prow = row;
-    view_text(v, col, prow++, "BLOCKS", COL_MAG);
-    for (int i = 0; i < NUM_BLOCKS; i++, r++, prow++) {
-      sel = r == d->setup_row;
-      if (sel) { hilite(v, col, prow); if (i == 0) seen_head = row; }           /* B0 keeps BLOCKS in view */
-      snprintf(buf, sizeof buf, "B%X", i);                                    /* the editor's name for the block */
-      view_text(v, col, prow, buf, sel ? COL_AMB : COL_CYN);
-      if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
-      else if (d->setup.block_cc[i] < 0) snprintf(buf, sizeof buf, "off");
-      else snprintf(buf, sizeof buf, "CC %d", d->setup.block_cc[i]);
-      view_text_right(v, col + 5, 6, prow, buf, d->setup.block_cc[i] < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
+    UiPage left = *p, right = *p;
+    if (wide) {
+      left.w = p->w / 2 - p->cw; right.x = p->x + p->w / 2 + p->cw; right.w = p->w / 2 - p->cw;
     }
-    prow++;
-    if (wide) { col = COLW + 2; prow = row; }                                  /* else the pots go underneath */
-    int pots_head = prow;
-    view_text(v, col, prow++, "POTS", COL_MAG);                               /* CC number, mode, and the pot's value now (watch a knob move it) */
-    view_text(v, col, prow++, "pot    CC    mode   now", COL_DIM);
-    for (int i = 0; i < NUM_POTS; i++, r++, prow++) {
-      sel = r == d->setup_row;
-      if (sel) { hilite(v, col, prow); if (i == 0) seen_head = pots_head; }     /* MP0 keeps POTS and its column names in view */
+    ui_columns(&left, 5, 10); ui_columns(&right, 5, 10);
+    int start_y = p->y;
+    head = left.y;
+    ui_group(&left, "BLOCKS", NULL);
+    for (int i = 0; i < NUM_BLOCKS; i++, r++) {
+      int sel = r == d->setup_row, off = d->setup.block_cc[i] < 0 && !(sel && d->setup_in.editing);
+      snprintf(buf, sizeof buf, "B%X", i);                                      /* the editor's name for the block */
+      if (sel && d->setup_in.editing) snprintf(buf + 8, sizeof buf - 8, "CC %s_", d->setup_in.buf);
+      else if (d->setup.block_cc[i] < 0) snprintf(buf + 8, sizeof buf - 8, "off");
+      else snprintf(buf + 8, sizeof buf - 8, "CC %d", d->setup.block_cc[i]);
+      if (sel) { seen_y = left.y; seen_head = i == 0 ? head : -1; }
+      UiRect c = ui_row(&left, buf, NULL, sel ? UI_SEL : off ? UI_OFF : UI_PLAIN);
+      ui_text(&left, c, buf + 8);
+    }
+    UiPage *pp = &right;
+    if (!wide) { right = *p; right.y = left.y + left.ch; ui_columns(&right, 5, 10); }
+    else right.y = start_y;
+    int pots_head = pp->y;
+    ui_group(pp, "POTS", "CC, mode, value now");                               /* CC number, mode, and the pot's value now (watch a knob move it) */
+    for (int i = 0; i < NUM_POTS; i++, r++) {
+      int sel = r == d->setup_row, learning = d->setup_learn == i + 1;
       snprintf(buf, sizeof buf, "MP%d", i);
-      view_text(v, col, prow, buf, sel ? COL_AMB : COL_CYN);
-      int learning = d->setup_learn == i + 1;
-      if (sel && d->setup_in.editing) snprintf(buf, sizeof buf, "%s_", d->setup_in.buf);
-      else if (learning) snprintf(buf, sizeof buf, "?");                       /* waiting for a knob */
-      else if (d->setup.pot[i].cc < 0) snprintf(buf, sizeof buf, "off");
-      else snprintf(buf, sizeof buf, "%d", d->setup.pot[i].cc);
-      view_text_right(v, col + 5, 4, prow, buf, learning ? COL_AMB : d->setup.pot[i].cc < 0 && !(sel && d->setup_in.editing) ? COL_DIM : COL_FG);
-      view_text(v, col + 13, prow, MODE_NAMES[d->setup.pot[i].mode], COL_FG);
-      view_bar(v, col + 20, prow, COLW - 23, fez_reg_read(d->synth, REG_MP0 + i) / 32767.0, COL_MAG, COL_SEL);
+      char val[24];
+      if (sel && d->setup_in.editing) snprintf(val, sizeof val, "%s_", d->setup_in.buf);
+      else if (learning) snprintf(val, sizeof val, "? learning");
+      else if (d->setup.pot[i].cc < 0) snprintf(val, sizeof val, "off");
+      else snprintf(val, sizeof val, "%d %s", d->setup.pot[i].cc, MODE_NAMES[d->setup.pot[i].mode]);
+      if (sel) { seen_y = pp->y; seen_head = i == 0 ? pots_head : -1; }
+      UiRect c = ui_row(pp, buf, val, sel ? UI_SEL : d->setup.pot[i].cc < 0 && !learning ? UI_OFF : UI_PLAIN);
+      ui_bar(pp, c, fez_reg_read(d->synth, REG_MP0 + i) / 32767.0, UI_NO_NOW, 0);
     }
-    end = prow;
+    return left.y > right.y ? left.y : right.y;
   }
-  return tab == T_MAP ? end : row;
+  return p->y;
 }
 
 void desk_setup_draw(Desk *d) {
   Canvas *cv = &d->cv;
-  int s = d->scale, status = GFX_CELL_H * s + 4;
-  View v;
-  v.d = d; v.focused = 1;
-  v.cw = GFX_CELL_W * s; v.rh = GFX_CELL_H * s;
-  v.x = 8 * s; v.y = 4 * s; v.w = cv->w - 16 * s; v.h = cv->h - status - 8 * s;
-  v.cols = v.w / v.cw; v.rows = v.h / v.rh;
+  int s = d->scale, status = desk_status_height(d);
+  UiPage p;
   gfx_unclip(cv);
   gfx_fill(cv, 0, 0, cv->w, cv->h - status, gfx_colour(COL_BG));               /* cover the tiles, leave the status bar */
-  gfx_frame(cv, 0, 0, cv->w, cv->h - status, gfx_colour(COL_AMB));
-  gfx_clip(cv, 0, 0, cv->w, cv->h - status);
-  view_text(&v, 0, 0, "FEZ SETUP", COL_AMB);
-  view_text_right(&v, 10, v.cols - 10, 0, desk_buttons(d) ? "NEXT/PREV tab   B: close" : "[ ] tab   F2 or Esc: close", COL_DIM);
-  gfx_fill(cv, v.x, v.y + v.rh + s, v.w, 1, gfx_colour(COL_LINE));             /* a pixel clear of the title's letters */
-  v.y += 4 * s; v.h -= 4 * s; v.rows = v.h / v.rh;                             /* move everything below down, clear of the rule */
+  ui_begin(&p, d, 6 * s, 3 * s, cv->w - 12 * s, cv->h - status - 6 * s);
+  UiRect whole = { 0, 0, cv->w, cv->h - status };
+  ui_box(&p, whole);
+  ui_columns(&p, 9, 10);
+  if (d->handheld) ui_columns(&p, 9, 8);
+  ui_group(&p, "FEZ SETUP", NULL);
 
-  /* 1. the tab bar. The footer (help, last message) is drawn after the rows (draw_foot). */
-  int tab = tab_of(d, d->setup_row), tx = 0;
-  for (int i = 0; i < TABS; i++) {
-    int w = (int)strlen(TAB_NAMES[i]);
-    if (i == tab) view_fill(&v, tx, 1, w + 2, 1, COL_AMBD);
-    view_text(&v, tx + 1, 1, TAB_NAMES[i], i == tab ? COL_AMB : COL_DIM);
-    tx += w + 3;
-  }
-  /* 2. the rows of the tab, scrolled so the one under the cursor is in view. They are drawn clipped between the tab bar and the
-        footer; if the cursor was off screen, the scroll is corrected and the tab drawn again (at most twice). */
-  int top = 3, bot = v.rows - FOOT_ROWS - 2, end = 0;      /* the content lines; one blank line above the footer rule */
+  /* 1. the four tabs */
+  int tab = tab_of(d, d->setup_row);
+  ui_sub_tabs(&p, TAB_NAMES, TABS, tab, &d->setup_tabs);
+
+  /* 2. the rows of the tab, scrolled so the one under the cursor is in view. They are drawn clipped under the tabs and above the
+        last-message line; if the cursor was off screen, the scroll is corrected and the tab drawn again (at most twice). */
+  int foot = tab == T_GENERAL ? 0 : p.pitch + 2 * s, top = p.y, bot = p.bottom - foot - s;
+  int end = 0;
+  UiPage page = p;
   for (int pass = 0; pass < 2; pass++) {
     gfx_unclip(cv);
-    gfx_fill(cv, v.x, v.y + top * v.rh, v.w, (bot - top + 1) * v.rh, gfx_colour(COL_BG));
-    gfx_clip(cv, v.x, v.y + top * v.rh, v.w, (bot - top + 1) * v.rh);
-    seen_line = seen_head = -1;
-    end = draw_tab(d, &v, tab, top - d->setup_scroll);
+    gfx_fill(cv, p.x, top, p.w + p.cw, bot - top, gfx_colour(COL_BG));
+    gfx_clip(cv, p.x - 2 * s, top, p.w + p.cw + 2 * s, bot - top);
+    seen_y = seen_head = -1;
+    page = p; page.y = top - d->setup_scroll;
+    end = draw_tab(d, &page, tab);
     int old = d->setup_scroll;
-    int above = seen_head >= 0 ? seen_head : seen_line;                                            /* the highest line to show */
-    if (seen_line >= 0 && above < top) d->setup_scroll -= top - above;                             /* cursor (or its heading) above the window */
-    else if (seen_line > bot) d->setup_scroll += seen_line - bot;                                  /* below it */
-    else if (end <= bot && d->setup_scroll > 0) d->setup_scroll -= imin(d->setup_scroll, bot + 1 - end);   /* room to spare: scroll back */
+    int above = seen_head >= 0 ? seen_head : seen_y;                                               /* the highest line to show */
+    if (seen_y >= 0 && above < top) d->setup_scroll -= top - above;                                /* cursor (or its heading) above the window */
+    else if (seen_y >= 0 && seen_y + p.pitch > bot) d->setup_scroll += seen_y + p.pitch - bot;    /* below it */
+    else if (end <= bot && d->setup_scroll > 0) d->setup_scroll -= imin(d->setup_scroll, bot - end);   /* room to spare: scroll back */
     if (d->setup_scroll < 0) d->setup_scroll = 0;
     if (d->setup_scroll == old) break;
   }
   gfx_unclip(cv);
-  view_scrollbar(&v, d->setup_scroll, bot - top + 1, end - top + d->setup_scroll, top, bot - top + 1);   /* the same bar as the CTRL list */
-  draw_foot(d, &v, tab);
-  gfx_unclip(cv);
+  ui_scrollbar(&p, p.x + p.w + p.cw, top, bot - top, d->setup_scroll, bot - top, end - top + d->setup_scroll);   /* the same bar as the CTRL list */
+
+  /* 3. the last MIDI message, for the tabs where a knob or an OSC sender is being tried; and the tab's help, on the status line */
+  if (tab != T_GENERAL) {
+    UiPage q = p;
+    q.y = p.bottom - p.pitch - s;
+    UiRect c = ui_row(&q, "LAST MSG", NULL, UI_OFF);
+    ui_text(&q, c, d->midi_last[0] ? d->midi_last : "(nothing yet)");
+  }
+  View hv = { d, 0, 0, 0, 0, 0, 0, 0, 0, 1 };
+  desk_page_help(&hv, tab_help(d, tab));
 }

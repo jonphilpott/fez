@@ -4,6 +4,7 @@
    The changes: see changes_watch below.
    Also here: the backdrop (scope_backdrop), the same waveform drawn dimly behind every screen when Setup.backdrop is on. */
 #include "desk.h"
+#include "ui.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -15,16 +16,17 @@
    by drawing it several times, shifted up and down a pixel at a time. Two passes (all the glow, then all the core) so the glow of one
    segment never paints over the core of the last. `sc` is the text scale, so the beam keeps the same visual weight in a big or small
    window. `ch` is 0 for left, 1 for right; `start` is the first sample to draw. */
-static void draw_lane(Desk *d, int px, int py, int pw, int ph, int ch, unsigned start, int colour) {
+static void draw_lane(Desk *d, UiPage *p, int px, int py, int pw, int ph, int ch, unsigned start, int colour) {
   Canvas *cv = &d->cv;
   unsigned mask = SCOPE_RING - 1;
-  gfx_fill(cv, px, py, pw, ph, gfx_colour(COL_PNL));
+  UiRect lane = { px, py, pw, ph };
+  ui_panel(p, lane);                                                            /* the lane is a panel, like any moving picture */
   gfx_fill(cv, px, py + ph / 2, pw, 1, gfx_colour(COL_LINE));                   /* zero line */
-  gfx_fill(cv, px, py + ph / 4, pw, 1, gfx_colour(COL_SEL));                    /* plus and minus one half */
-  gfx_fill(cv, px, py + 3 * ph / 4, pw, 1, gfx_colour(COL_SEL));
+  gfx_fill(cv, px, py + ph / 4, pw, 1, gfx_colour(COL_LINE));                   /* plus and minus one half */
+  gfx_fill(cv, px, py + 3 * ph / 4, pw, 1, gfx_colour(COL_LINE));
   int sc = d->scale;
-  /* the beam: bright, a touch toward white. In mono the plain ink, because the mono pass knows its shade but would dim a blend. */
-  uint32_t core = gfx_mono ? gfx_colour(colour) : gfx_mix(gfx_colour(colour), gfx_colour(COL_FG), 0.12);
+  /* the beam: the plain ink, because the mono pass knows its shade but would dim a blend */
+  uint32_t core = gfx_colour(colour);
   uint32_t glow = gfx_mix(gfx_colour(COL_BG), gfx_colour(colour), 0.45);       /* the halo around it */
   Canvas tile = *cv;                                                           /* remember the tile's clip, to put it back after */
   gfx_clip(cv, px, py, pw, ph);                                                /* a tall wave must not spill into the other lane */
@@ -57,13 +59,14 @@ static unsigned trigger_start(const Desk *d) {
 
 static void draw_scope(Desk *d, View *v) {
   char info[64];
+  UiPage p;
+  ui_begin_view(&p, v);
   snprintf(info, sizeof info, "%.0f ms  peak %.2f", SHOWN * 1000.0 / FEZ_SAMPLE_RATE, d->peak);
-  if ((int)strlen(info) > v->cols - 8) snprintf(info, sizeof info, "peak %.2f", d->peak);   /* narrow: the time across never changes, so it goes first */
-  view_text(v, 0, 0, "SCOPE", COL_AMB);
-  view_text_right(v, 8, v->cols - 8, 0, info, COL_DIM);
+  if ((int)strlen(info) > v->cols - 14) snprintf(info, sizeof info, "peak %.2f", d->peak);   /* narrow: the time across never changes, so it goes first */
+  ui_group(&p, "SCOPE", info);
   if (!d->scope || !d->scope_head) return;
 
-  int px = v->x, py = v->y + v->rh, pw = v->w, ph = v->h - v->rh;
+  int px = v->x, py = p.y, pw = v->w, ph = v->y + v->h - p.y;
   if (pw < 8 || ph < 16) return;
 
   /* 1. where to start: both lanes start at the same sample, so any time difference between the ears shows as a shift
@@ -71,14 +74,14 @@ static void draw_scope(Desk *d, View *v) {
   unsigned start = trigger_start(d);
   /* 2. two lanes, left above right, with a small gap */
   int gap = 3, lane = (ph - gap) / 2;
-  draw_lane(d, px, py, pw, lane, 0, start, COL_GRN);
-  draw_lane(d, px, py + lane + gap, pw, lane, 1, start, COL_CYN);
+  draw_lane(d, &p, px, py, pw, lane, 0, start, COL_FG);
+  draw_lane(d, &p, px, py + lane + gap, pw, lane, 1, start, COL_FG);
 }
 
 /* ---------------------------------------------------------------- the backdrop
 
    The same stretch of the output the scope shows, left and right mixed into one trace, across the whole window behind every
-   screen: a dim cyan beam through the middle, swinging up to 40% of the window's height either way at full scale. It is
+   screen: a dim beam through the middle, swinging up to 40% of the window's height either way at full scale. It is
    drawn after everything else, but only onto pixels still the plain background colour, so it shows in the empty space and
    never covers a letter, bar or panel. While there is sound it moves, so every frame is new and is uploaded (main.c): that
    costs a little CPU, which is why it is a setting, off at first. */
@@ -88,7 +91,7 @@ void scope_backdrop(Desk *d) {
   Canvas *cv = &d->cv;
   if (!d->scope || !d->scope_head || cv->w < 2) return;
   unsigned start = trigger_start(d), mask = SCOPE_RING - 1;
-  uint32_t bg = gfx_colour(COL_BG), ink = gfx_mix(bg, gfx_colour(COL_CYN), BACKDROP_INK);
+  uint32_t bg = gfx_colour(COL_BG), ink = gfx_mix(bg, gfx_colour(COL_FG), BACKDROP_INK);
   int mid = cv->h / 2, swing = cv->h * 40 / 100, thick = d->scale, prev = mid;
   for (int x = 0; x < cv->w; x++) {
     /* 1) the sample under this column, left and right averaged, kept to full scale */
@@ -149,21 +152,23 @@ static void draw_changes(Desk *d, View *v) {
     while (k > 0 && d->chg.at[list[k - 1]] < at) { list[k] = list[k - 1]; k--; }
     list[k] = i;
   }
-  view_text(v, 0, 0, "WRITE LOG", COL_AMB);
+  UiPage p;
+  ui_begin_view(&p, v);
+  ui_group(&p, "WRITE LOG", NULL);
 
   /* 2. down the first column, then the next, as many as fit; older ones fade, and the oldest fall off the end */
-  int rows = v->rows - 1, cols = v->cols / COL_W;
+  int lh = p.ch + p.s, y0 = p.y, rows = (v->y + v->h - y0) / lh, cols = v->cols / COL_W;
   if (rows < 1) return;
   if (cols < 1) cols = 1;
   for (int k = 0; k < n && k < rows * cols; k++) {
-    int i = list[k], col = (k / rows) * COL_W, row = 1 + k % rows;
+    int i = list[k], x = v->x + (k / rows) * COL_W * p.cw, y = y0 + k % rows * lh;
     double age = d->now_ms + 1 - d->chg.at[i];
-    int ink = age < FRESH_MS ? COL_MAG : age < DIM_MS ? COL_FG : COL_DIM;
+    int style = age < FRESH_MS ? UI_T_INVERT : age < DIM_MS ? UI_T_PLAIN : UI_T_DIM;   /* just changed: inverted */
     char buf[24];
     ctrl_value_text(d, buf, sizeof buf, d->regs[i].addr, d->chg.last[i]);
-    view_text(v, col, row, d->regs[i].name, ink);
-    if (fez_is_trigger_set(d->regs[i].addr) && !d->ctl_raw) view_blocks(v, col + 9, 7, row, d->chg.last[i], ink);   /* a set of blocks: dots */
-    else view_text_right(v, col + 9, 7, row, buf, ink);
+    ui_glyphs(&p, x, y, lh, d->regs[i].name, style);
+    if (fez_is_trigger_set(d->regs[i].addr) && !d->ctl_raw) { p.ink = style == UI_T_DIM ? COL_DIM : COL_FG; ui_block_set(&p, x + 9 * p.cw, y, lh, (unsigned)d->chg.last[i]); }   /* a set of blocks: dots */
+    else ui_glyphs(&p, x + 9 * p.cw + (7 - (int)strlen(buf)) * p.cw, y, lh, buf, style == UI_T_INVERT ? UI_T_PLAIN : style);
   }
 }
 

@@ -36,6 +36,25 @@ void gfx_fill(Canvas *c, int x, int y, int w, int h, uint32_t rgb) {
   for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) c->px[j * c->w + i] = rgb;
 }
 
+/* Square dots of side s, n of them, the first at (x, y) and each the next (dx, dy) further on: a dotted rule, one pixel write
+   at a time with no per-dot call (a page has hundreds of dots a frame). */
+void gfx_dots(Canvas *c, int x, int y, int n, int dx, int dy, int s, uint32_t rgb) {
+  for (int k = 0; k < n; k++, x += dx, y += dy) {
+    int x0 = x < c->clip_x0 ? c->clip_x0 : x, x1 = x + s > c->clip_x1 ? c->clip_x1 : x + s;
+    int y0 = y < c->clip_y0 ? c->clip_y0 : y, y1 = y + s > c->clip_y1 ? c->clip_y1 : y + s;
+    for (int j = y0; j < y1; j++) for (int i = x0; i < x1; i++) c->px[j * c->w + i] = rgb;
+  }
+}
+
+/* A box filled with a checker of squares of side s, the top-left square coloured: the fill of a read-only meter. */
+void gfx_checker(Canvas *c, int x, int y, int w, int h, int s, uint32_t rgb) {
+  int x0 = x < c->clip_x0 ? c->clip_x0 : x, x1 = x + w > c->clip_x1 ? c->clip_x1 : x + w;
+  int y0 = y < c->clip_y0 ? c->clip_y0 : y, y1 = y + h > c->clip_y1 ? c->clip_y1 : y + h;
+  for (int j = y0; j < y1; j++)
+    for (int i = x0; i < x1; i++)
+      if ((((i - x) / s) + ((j - y) / s)) % 2 == 0) c->px[j * c->w + i] = rgb;
+}
+
 /* Rounded corners, drawn the way the old black-and-white Macintosh drew its buttons: no blending, just a staircase of
    whole pixels. CORNER[level] says, for the top rows of a box, how far in from the side each row starts; the rows after
    the list start at the side itself. The bottom rows are the same, upside down. For example level 3, {3, 1, 1}:
@@ -85,8 +104,6 @@ void gfx_box(Canvas *c, int x, int y, int w, int h, uint32_t fill, uint32_t edge
   gfx_frame(c, x, y, w, h, edge);
 }
 
-void gfx_panel(Canvas *c, int x, int y, int w, int h) { gfx_box(c, x, y, w, h, gfx_colour(COL_BG), gfx_colour(COL_AMB)); }
-
 /* Bresenham's line: walk from one end to the other one pixel at a time, always stepping along the longer axis and
    stepping along the shorter one when the accumulated error says it is time. Integer maths only. */
 void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb) {
@@ -104,7 +121,6 @@ void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb) {
 
 /* Each character is 8 rows of 5 bits; bit 4 of a row is the leftmost pixel. Anything outside ASCII 32..126 shows as '?'. */
 int gfx_mono;
-const char *const GFX_MONO_NAMES[GFX_MONO_MODES] = { "colour", "white", "amber", "green" };
 
 /* Saturation (0 grey .. 1 pure hue) and value (the brightest channel, 0..1) of a pixel: the HSV model's S and V. */
 static void sat_val(uint32_t rgb, double *s, double *v) {
@@ -114,8 +130,6 @@ static void sat_val(uint32_t rgb, double *s, double *v) {
 }
 
 void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb) {
-  /* In mono mode red (errors) is as bright as amber (selection), so error text is underlined to tell them apart. */
-  if (gfx_mono && rgb == gfx_colour(COL_RED)) gfx_fill(c, x, y + 8 * scale, (int)strlen(s) * GFX_CELL_W * scale, scale > 1 ? scale / 2 : 1, rgb);
   for (int k = 0; s[k]; k++) {
     int ch = (unsigned char)s[k];
     const unsigned char *g = FONT5[ch >= 32 && ch < 127 ? ch - 32 : 31];
@@ -130,33 +144,22 @@ void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb) {
    jobs the hues did survive as intensity. Any other colour
    (a blend made by gfx_mix) gets the value squared, times 0.72 for a grey and 1.0 for a full colour. Screens repeat a few
    colours, so the last answer is kept and most pixels cost one comparison. */
-/* The inks for waves, names, notes and movement (CYN, GRN, MAG) sit above 1, part of the way to HOT: a richer, more golden
-   amber than plain text (which is how they looked with the glow on, without its blur). Selection and errors stay at 2.
-   COL_AMBD is only ever a selection background, so it sits well below DIM text (0.56) and FG (0.80) to keep them readable on it. */
-static const double MONO_LEVEL[COL_COUNT] = {
-  [COL_BG] = 0, [COL_PNL] = 0.06, [COL_SEL] = 0.32, [COL_LINE] = 0.42, [COL_AMBD] = 0.16, [COL_DIM] = 0.56,
-  [COL_FG] = 0.80, [COL_CYN] = 1.5, [COL_GRN] = 1.5, [COL_MAG] = 1.5, [COL_HELP] = 0.56, [COL_AMB] = 2.0, [COL_RED] = 2.0
-};
+/* The levels, the inks and the glass are in palette.c (FEZ_MONO_LEVEL, FEZ_INK, FEZ_GLASS), shared with the manual. */
 
 static double mono_level(uint32_t p) {
-  for (int i = 0; i < COL_COUNT; i++) if ((p | 0xff000000u) == gfx_colour(i)) return MONO_LEVEL[i];
+  for (int i = 0; i < COL_COUNT; i++) if ((p | 0xff000000u) == gfx_colour(i)) return FEZ_MONO_LEVEL[i];
   double sat, val; sat_val(p, &sat, &val);
   return val * val * (0.72 + 0.28 * sat);
 }
 
-/* The amber is sampled from a photo of a DEC VT320's amber screen (bright text about RGB 240, 165, 30). A real tube's glass
-   is not black: lit by the room it is a dark warm grey (72, 72, 64 in that photo), and dim phosphor shows over it. So
-   every shade is blended from GLASS (level 0) up to the ink (level 1), not from black: dim orange over black reads as
-   brown, over grey it reads as faint phosphor. GLASS is that grey at about a quarter, dark enough for contrast.
-   The background itself (level 0) is black, as on the colour screens: only what is drawn on it is blended from GLASS. */
+/* Every shade is blended from FEZ_GLASS (level 0) up to the ink (level 1), not from black (see palette.c for why).
+   The background itself (level 0) is black, as on the colour screens: only what is drawn on it is blended from the glass. */
 void gfx_mono_pass(Canvas *c) {
-  static const double INK[GFX_MONO_MODES][3] = { { 0, 0, 0 }, { 235, 240, 255 }, { 255, 172, 32 }, { 60, 255, 110 } };
   /* HOT: the top shade (selection, errors), level 2. Amber's is Jon's terminal yellow (255, 255, 0); white's is white;
      green's is a paler green, kept well short of white so it still reads as green. */
-  static const double HOT[GFX_MONO_MODES][3] = { { 0, 0, 0 }, { 255, 255, 255 }, { 255, 255, 0 }, { 140, 255, 150 } };
-  static const double GLASS[3] = { 17, 17, 15 };
-  if (!gfx_mono) return;
-  const double *ink = INK[gfx_mono], *hot = HOT[gfx_mono];
+  static const double HOT[GFX_MONO_MODES][3] = { { 255, 255, 255 }, { 255, 255, 0 }, { 140, 255, 150 } };
+  int m = gfx_mono >= 0 && gfx_mono < GFX_MONO_MODES ? gfx_mono : 0;
+  const double *ink = FEZ_INK[m], *hot = HOT[m];
   uint32_t last_in = 0, last_out = 0;                         /* 0 has no alpha, so it never matches a pixel: the first one is worked out */
   for (int i = 0; i < c->w * c->h; i++) {
     uint32_t p = c->px[i];
@@ -167,7 +170,7 @@ void gfx_mono_pass(Canvas *c) {
       for (int ch = 0; ch < 3; ch++) {
         /* 0..1 blends glass to ink; 1..2 blends ink to HOT, so the top shade (selection, errors) is a hotter colour than
            everything else, not just a little brighter, as the brightest phosphor on a tube is */
-        double v = k <= 0 ? 0 : k <= 1 ? GLASS[ch] + (ink[ch] - GLASS[ch]) * k : ink[ch] + (hot[ch] - ink[ch]) * (k - 1);
+        double v = k <= 0 ? 0 : k <= 1 ? FEZ_GLASS[ch] + (ink[ch] - FEZ_GLASS[ch]) * k : ink[ch] + (hot[ch] - ink[ch]) * (k - 1);
         last_out |= (uint32_t)(v + 0.5) << (16 - 8 * ch);
       }
     }

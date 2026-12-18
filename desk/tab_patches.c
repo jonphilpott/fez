@@ -1,7 +1,7 @@
 /* The PATCHES tab: load and save patches.
 
-   Two lists, switched with [ and ] (or Left/Right):
-     MY PATCHES   your own, one text file each in the patch folder (see userpatch.c). The default list. Its first row,
+   Two lists, switched with [ and ] (or Left/Right), named by sub-tabs along the top:
+     FILES        your own, one text file each in the patch folder (see userpatch.c). The default list. Its first row,
                   "+ NEW BLANK PATCH", starts from nothing (as Ctrl+N does), so the way to a blank patch is on screen.
      EXAMPLES     the patches built into the program (read-only), with a description and what to listen for
    The program starts from a blank patch (no code, pulsers off), not from an example.
@@ -14,7 +14,7 @@
 
    The load and save code lives here because a patch is picked, named and confirmed here. The text format is in the core
    (patchfile.c); disk access is in userpatch.c. */
-#include "desk.h"
+#include "ui.h"
 #include "userpatch.h"
 #include <ctype.h>
 #include <stdio.h>
@@ -36,13 +36,13 @@ static void disk_end(Desk *d)   { if (d->audio_lock) d->audio_lock(); }
 static const char *list_name(const Desk *d, int sub, int i) { return sub == SUB_EXAMPLES ? PATCH_TABLE[i].name : d->pat.names[i]; }
 static int list_size(const Desk *d, int sub) { return sub == SUB_EXAMPLES ? PATCH_COUNT : d->pat.nuser; }
 
-/* MY PATCHES starts with a row that is not a file: "+ NEW BLANK PATCH". In the list of visible rows it is NEW_ROW, never a
+/* FILES starts with a row that is not a file: "+ NEW BLANK PATCH". In the list of visible rows it is NEW_ROW, never a
    real index, so each place that reads a row asks is_new() first: Enter asks to start blank, delete skips it, and the text
    beside the list says what it does. It is shown only while nothing is typed in the filter, which narrows the files. */
 #define NEW_ROW (-1)
 static int is_new(int row) { return row == NEW_ROW; }
 
-/* The rows that match the filter, as indexes into the full list (or NEW_ROW, first in MY PATCHES). Returns how many. */
+/* The rows that match the filter, as indexes into the full list (or NEW_ROW, first in FILES). Returns how many. */
 static int visible_rows(const Desk *d, int *rows, int max) {
   int n = 0, sub = d->pat.sub;
   if (sub == SUB_MINE && !d->pat.flen && max > 0) rows[n++] = NEW_ROW;
@@ -81,7 +81,7 @@ static void shown_read(Desk *d, int locked) {
 void desk_patches_loaded_blank(Desk *d) {
   fez_load_blank(d->synth);
   d->pulsers_on = 1;
-  snprintf(d->loaded_name, sizeof d->loaded_name, "(blank)"); d->loaded_user = 0;
+  snprintf(d->loaded_name, sizeof d->loaded_name, "untitled"); d->loaded_user = 0;
   d->pat.info.name[0] = d->pat.info.desc[0] = d->pat.info.listen[0] = '\0';
 }
 
@@ -161,7 +161,7 @@ void desk_patches_begin_save(Desk *d) {
   if (!d->pat.dir[0]) { desk_say(d, "NO SAVE FOLDER"); return; }
   d->pat.mode = PAT_NAMING;
   /* pre-filled with the loaded name: Enter alone re-saves; or retype. Only the characters a file name may hold are kept,
-     so a blank patch, "(blank)", starts as "blank" and Enter saves it instead of failing. */
+     so a blank patch, "untitled", starts with that name and Enter saves it instead of failing. */
   int k = 0;
   for (const char *c = d->loaded_name; *c && k < (int)sizeof d->pat.name - 1; c++)
     if (userpatch_name_char_ok((unsigned char)*c)) d->pat.name[k++] = *c;
@@ -189,56 +189,82 @@ static void refresh_keep_selection(Desk *d) {
   shown_read(d, 0);                                            /* called from drawing, which runs without the lock */
 }
 
+/* The question or prompt that is open, as one line for an alert; "" when there is none. */
+static void question_text(const Desk *d, char *out, size_t n) {
+  out[0] = '\0';
+  switch (d->pat.mode) {
+    case PAT_NAMING:            snprintf(out, n, "Name: %s_", d->pat.name); break;
+    case PAT_CONFIRM_OVERWRITE: snprintf(out, n, "Overwrite \"%s\"?", d->pat.name); break;
+    case PAT_CONFIRM_NEW:       snprintf(out, n, "Discard this patch and start blank?"); break;
+    case PAT_CONFIRM_LOAD: { char un[64]; desk_unapplied((Desk *)d, un, sizeof un); snprintf(out, n, "Not applied: %s. Load and lose them?", un); break; }
+    case PAT_CONFIRM_DELETE:    snprintf(out, n, "Delete \"%s\"?", d->pat.name); break;
+    default: break;
+  }
+}
+
 void tab_patches_draw(Desk *d, View *v) {
   /* The tab was not drawn a moment ago, so it has just come to the front: read the folder again, so patches copied in
      from outside (the Finder, a card reader, another program) show without a restart. Not every frame: it is a disk read. */
   if (d->now_ms - d->pat.drawn_ms > 500) refresh_keep_selection(d);
   d->pat.drawn_ms = d->now_ms;
+  static const char *const SUBS[2] = { "FILES", "EXAMPLES" };
   int rows[MAX_USER_PATCHES > 64 ? MAX_USER_PATCHES : 64];
   int sub = d->pat.sub, n = visible_rows(d, rows, MAX_USER_PATCHES);
-  int wide = v->cols >= 60;                                   /* wide: list on the left, text on the right */
-  int list_col_w = 24, text_rows = wide ? 0 : 8;
-  int top_rows = 2, bottom_rows = 1;                          /* header + filter line above the list; prompt line below */
-  int vis = v->rows - top_rows - bottom_rows - text_rows;
-  if (vis < 3) vis = 3;
-  if (vis > n) vis = n;
   int *sel = &d->pat.sel[sub];
   if (*sel >= n) *sel = n ? n - 1 : 0;
-  int top = *sel - vis / 2; top = top < 0 ? 0 : top > n - vis ? n - vis : top;
 
-  /* header: the two lists, the active one lit */
-  char hdr[48];   /* "filter: " + up to 31 typed letters + "_" must fit */
-  view_fill(v, sub == SUB_MINE ? 0 : 15, 0, sub == SUB_MINE ? 14 : 9, 1, COL_AMBD);
-  snprintf(hdr, sizeof hdr, "MY PATCHES %d", d->pat.nuser);
-  view_text(v, 0, 0, hdr, sub == SUB_MINE ? COL_AMB : COL_DIM);
-  view_text(v, 15, 0, "EXAMPLES", sub == SUB_EXAMPLES ? COL_AMB : COL_DIM);
-  if (d->pat.flen) { snprintf(hdr, sizeof hdr, "filter: %s_", d->pat.filter); view_text(v, 0, 1, hdr, COL_CYN); }
-  else if (!desk_buttons(d)) view_text(v, 0, 1, "filter: _", COL_DIM);   /* an empty filter field, dim: plain words here read as a patch name. (no keyboard on the handheld) */
-
+  /* 1) the page, its sub-tabs, and a question at the bottom (the handheld's are dialogs, drawn by pad.c) */
+  UiPage p;
+  ui_begin_view(&p, v);
+  ui_sub_tabs(&p, SUBS, 2, sub, &d->pat.tabs);
+  char buf[300];
+  question_text(d, buf, sizeof buf);
+  if (!d->handheld && buf[0]) {
+    UiPage q = p;
+    int top = p.bottom - ui_alert_h(&p, buf);                       /* (ui_alert moves q on, so note where it started) */
+    q.y = top;
+    ui_alert(&q, buf);
+    p.bottom = top - p.s;
+  }
+  /* 2) the list, and the text of the selected patch: side by side on a wide tile, the text under the list on a narrow one.
+        The list's rows are as tall as other pages' rows; the last column is the scroll bar. */
+  int avail = p.bottom - p.y, wide = p.w >= 60 * p.cw, sbw = ui_scrollbar_w(&p);
+  UiRect list, text;
+  if (wide) {
+    int lw = 26 * p.cw;
+    UiRect l = { p.x, p.y, lw, avail }, t = { p.x + lw + sbw + 2 * p.cw, p.y, p.x + p.w - (p.x + lw + sbw + 2 * p.cw), avail };
+    list = l; text = t;
+    ui_rule(&p, p.x + lw + sbw + p.cw, p.y, avail, 1);                                  /* a dotted line between them */
+  } else {
+    int th = fez_clamp(avail * 2 / 5, 5 * ui_lines_h(&p), avail - 3 * p.pitch);
+    UiRect l = { p.x, p.y, p.w - sbw, avail - th - 4 * p.s }, t = { p.x, p.y + avail - th, p.w, th };
+    list = l; text = t;
+    ui_rule(&p, p.x, p.y + avail - th - 3 * p.s, p.w, 0);
+  }
+  int vis = list.h / p.pitch;
+  if (vis < 1) vis = 1;
+  if (vis > n) vis = n;
+  int top = fez_clamp(*sel - vis / 2, 0, n > vis ? n - vis : 0);
   for (int r = 0; r < vis; r++) {
-    int i = rows[top + r], is_sel = top + r == *sel;
+    int i = rows[top + r];
     char line[PATCH_NAME_MAX + 4];
     if (is_new(i)) snprintf(line, sizeof line, "+ NEW BLANK PATCH");
     else {
       int loaded = d->loaded_user == (sub == SUB_MINE) && !strcmp(list_name(d, sub, i), d->loaded_name);
       snprintf(line, sizeof line, "%s%s", list_name(d, sub, i), loaded ? " *" : "");
     }
-    if (is_sel) view_fill(v, 0, top_rows + r, wide ? list_col_w : v->cols - 1, 1, COL_AMBD);
-    int ink = is_sel ? COL_AMB : is_new(i) ? COL_GRN : COL_FG;
-    view_text(v, 0, top_rows + r, line, ink);
-    /* In mono the green is just another shade of the one ink, so the NEW row is underlined to stand apart from the files
-       (placed as gfx_text places an error's underline: just under the letters, half a scale step thick) */
-    if (gfx_mono && is_new(i)) {
-      int s = d->scale;
-      gfx_fill(&d->cv, v->x, v->y + (top_rows + r) * v->rh + 8 * s, (int)strlen(line) * GFX_CELL_W * s, s > 1 ? s / 2 : 1, gfx_colour(ink));
-    }
+    UiRect row = { list.x, list.y + r * p.pitch, list.w, p.pitch };
+    ui_item(&p, row, line, top + r == *sel);
   }
-  if (n > vis) view_scrollbar(v, top, vis, n, top_rows, vis);
-  d->list.tab = TAB_PATCHES; d->list.x = v->x; d->list.y = v->y + top_rows * v->rh; d->list.rh = v->rh; d->list.cw = v->cw;   /* for a finger (tab_patches_tap) */
-  d->list.top = top; d->list.rows = vis;
-  if (n == 0) view_text(v, 0, top_rows, sub == SUB_MINE && !d->pat.nuser ? desk_buttons(d) ? "none yet: X saves one" : "none yet: Ctrl+S saves one" : "no match", COL_DIM);
+  if (n > vis) ui_scrollbar(&p, list.x + list.w, list.y, vis * p.pitch, top, vis, n);
+  if (n == 0) {
+    UiRect row = { list.x, list.y, list.w, p.pitch };
+    ui_text(&p, row, sub == SUB_MINE && !d->pat.nuser ? desk_buttons(d) ? "none yet: X saves one" : "none yet: Ctrl+S saves one" : "no match");
+  }
+  d->list.tab = TAB_PATCHES; d->list.x = list.x; d->list.y = list.y; d->list.rh = p.pitch; d->list.cw = p.cw;   /* for a finger (tab_patches_tap) */
+  d->list.top = top; d->list.rows = vis; d->list.bar_w = list.w;
 
-  /* the selected patch's text */
+  /* 3) the selected patch's text: its name, the description, a blank line and "Listen: ...", as lines; too many scroll */
   const char *name = ""; const char *desc = ""; const char *listen = "";
   if (n) {
     int i = rows[*sel];
@@ -253,39 +279,28 @@ void tab_patches_draw(Desk *d, View *v) {
       name = d->pat.names[i]; desc = have ? d->pat.shown_info.desc : ""; listen = have ? d->pat.shown_info.listen : "";
     }
   }
-  int col = wide ? list_col_w + 2 : 0, row = wide ? 0 : top_rows + vis + 1, width = v->cols - col - 2;
-  static char lines[80][64];
-  int colours[80];
-  char buf[300];
+  int width = text.w / p.cw;
+  static char lines[84][64];
+  int dim[84], nl = 0;
   if (width >= 12 && n) {
-    /* The description, a blank line and "Listen: ...", as one list of lines; when they do not fit under the name they
-       scroll (view_lines_scroll), starting at the top each time another patch is picked. */
     int key = sub * 1000 + rows[*sel];
     if (key != d->pat.text_key) { d->pat.text_key = key; d->pat.text_since = d->now_ms; }
-    view_text(v, col, row, name, COL_AMB);
-    int nl = wrap_text(desc, width, lines, 60);
-    for (int i = 0; i < nl; i++) colours[i] = COL_FG;
+    snprintf(lines[nl], sizeof lines[0], "%.63s", name); dim[nl++] = 0;
+    int dl = wrap_text(desc, width, lines + nl, 60);
+    for (int i = 0; i < dl; i++) dim[nl + i] = 0;
+    nl += dl;
     if (listen[0]) {
       snprintf(buf, sizeof buf, "Listen: %s", listen);
-      lines[nl][0] = '\0'; colours[nl++] = COL_FG;
+      lines[nl][0] = '\0'; dim[nl++] = 0;
       int ll = wrap_text(buf, width, lines + nl, 80 - nl);
-      for (int i = 0; i < ll; i++) colours[nl + i] = COL_GRN;
+      for (int i = 0; i < ll; i++) dim[nl + i] = 1;
       nl += ll;
     }
-    view_lines_scroll(v, col, row + 1, v->rows - 1 - (row + 1), lines, colours, nl, d->pat.text_since);
+    ui_lines(&p, text, lines, dim, nl, d->pat.text_since);
   }
-
-  /* the prompt line at the bottom */
-  int pr = v->rows - 1;
-  if (d->handheld && d->pat.mode != PAT_NORMAL) return;     /* the handheld naming picker and questions are dialogs (pad.c) */
-  if (d->pat.mode == PAT_NAMING) { snprintf(buf, sizeof buf, "SAVE AS: %s_   Enter saves, Esc cancels", d->pat.name); view_text(v, 0, pr, buf, COL_AMB); }
-  else if (d->pat.mode == PAT_CONFIRM_OVERWRITE) { snprintf(buf, sizeof buf, "\"%s\" EXISTS. Enter overwrites, Esc cancels", d->pat.name); view_text(v, 0, pr, buf, COL_RED); }
-  else if (d->pat.mode == PAT_CONFIRM_NEW) view_text(v, 0, pr, "DISCARD AND START BLANK? Enter yes, Esc no", COL_RED);
-  else if (d->pat.mode == PAT_CONFIRM_LOAD) {
-    char un[64]; desk_unapplied(d, un, sizeof un);
-    snprintf(buf, sizeof buf, "NOT APPLIED: %s. LOAD AND LOSE THEM? Enter yes, Esc no", un); view_text(v, 0, pr, buf, COL_RED);
-  }
-  else if (d->pat.mode == PAT_CONFIRM_DELETE) { snprintf(buf, sizeof buf, "DELETE \"%s\"? Enter deletes, Esc cancels", d->pat.name); view_text(v, 0, pr, buf, COL_RED); }
+  /* 4) the filter, on the status line */
+  static char help[64];
+  if (d->pat.flen) { snprintf(help, sizeof help, "filter: %s_", d->pat.filter); desk_page_help(v, help); }
 }
 
 /* ---------------------------------------------------------------- keys */
@@ -377,17 +392,13 @@ static void text_inner(Desk *d, int ch) {
 void tab_patches_key(Desk *d, int key, int mods) { key_inner(d, key, mods); shown_read(d, 1); }
 void tab_patches_text(Desk *d, int ch) { text_inner(d, ch); shown_read(d, 1); }
 
-/* A finger: on the header, MY PATCHES or EXAMPLES (they are drawn from columns 0 and 15); on a patch, pick it; on the picked
-   one again, load it, exactly as Enter does (asking first if blocks are not applied). Nothing while a question is open. */
+/* A finger: on FILES or EXAMPLES, that list; on a patch, pick it; on the picked one again, load it, exactly as Enter does
+   (asking first if blocks are not applied). Nothing while a question is open. */
 void tab_patches_tap(Desk *d, int x, int y) {
   if (d->list.tab != TAB_PATCHES || d->pat.mode != PAT_NORMAL) return;
-  int head = d->list.y - 2 * d->list.rh;                       /* the header row, above the filter row */
-  if (y >= head && y < head + d->list.rh) {
-    int sub = x < d->list.x + 15 * GFX_CELL_W * d->scale ? SUB_MINE : SUB_EXAMPLES;
-    if (sub != d->pat.sub) set_sub(d, sub);
-    return;
-  }
-  if (y < d->list.y) return;
+  int tab = ui_sub_tab_at(&d->pat.tabs, x, y);
+  if (tab >= 0) { if (tab != d->pat.sub) set_sub(d, tab); return; }
+  if (y < d->list.y || x < d->list.x || x >= d->list.x + d->list.bar_w) return;
   int r = (y - d->list.y) / d->list.rh;
   if (r >= d->list.rows) return;
   int *sel = &d->pat.sel[d->pat.sub];

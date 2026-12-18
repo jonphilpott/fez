@@ -385,7 +385,7 @@ const HelpDef HELP_TABLE[] = {
   { "SQDRV", "Clock action: bit 0 pitch, bit 1 gate" },
   { "SQOUT", "Current step value, matrix source" },
   { "SQ#", "Step # pitch, 256 to a semitone" },
-  { "BWMODE", "Write head: 0 frozen, 1 running, 2 one-shot" },
+  { "BWMODE", "What the write head does" },
   { "BWFB", "Buffer feedback, soft clipped" },
   { "BWKP", "Keep: level of the old tape under the head" },
   { "BWSRC", "Record: post-gate, raw osc, raw mod voice, mixer" },

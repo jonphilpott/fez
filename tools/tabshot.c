@@ -32,7 +32,7 @@ int main(int argc, char **argv) {
   const char *prefix = argc > 2 ? argv[2] : "tab";
   int w = argc > 4 ? atoi(argv[3]) : 640, h = argc > 4 ? atoi(argv[4]) : 960;
   if ((w < h ? w < 400 || h < 600 : w < 600 || h < 400) || w > 1024 || h > 1024) { fprintf(stderr, "size: 400x600 (or 600x400) to 1024x1024\n"); return 1; }
-  { const char *e = getenv("FEZ_MONO"); if (e) gfx_mono = e[0] == 'w' ? 1 : e[0] == 'a' ? 2 : e[0] == 'g' ? 3 : 0; }
+  { const char *e = getenv("FEZ_MONO"); if (e) gfx_mono = e[0] == 'a' ? 1 : e[0] == 'g' ? 2 : 0; }
   fez_init(&synth, 1);
   desk_init(&desk, &synth);
   desk_patches_loaded_example(&desk, patch - 1); desk_reload_editor(&desk);
@@ -53,7 +53,7 @@ int main(int argc, char **argv) {
   for (int i = 0; i < 8; i++) fez_set_pot(&synth, i, POTS[i]);
   touch.page = DECK_PLAY; shot(prefix, "play");
   touch.page = DECK_EDIT;
-  static const char *const SCREENS[TAB_COUNT] = { "editor", "patches", "ctrl", "devices", "delay", "buffer", "pulsers", "seq", "matrix", "keys", "play", "sticks", "scope" };
+  static const char *const SCREENS[TAB_COUNT] = { "editor", "patches", "ctrl", "devices", "fx", "buffer", "pulsers", "seq", "matrix", "keys", "play", "sticks", "scope" };
   for (int tab = 0; tab < TAB_COUNT; tab++) {
     if (!desk_tab_shown(&desk, tab)) continue;
     pad_goto(&pad, tab);
@@ -74,6 +74,10 @@ int main(int argc, char **argv) {
   { int n; const Setting *st = settings_of(DEV_CELLULAR, &n);       /* its BLOCKS setting, and the row of sixteen A opens */
     for (int i = 0; i < n; i++) if (st[i].addr == REG_CABLK) desk.dev.sel[DEV_CELLULAR] = i; }
   trigpick_open_source(&desk, REG_CABLK); shot(prefix, "cellular_blocks"); trigpick_close(&desk); desk.dev.sel[DEV_CELLULAR] = 0;
+  pad_goto(&pad, TAB_FX);                                           /* the FX tab's other pages */
+  desk.fx.sub = FX_SPRING; shot(prefix, "fx_spring");
+  desk.fx.sub = FX_LEVEL;  shot(prefix, "fx_level");
+  desk.fx.sub = FX_DELAY;
   pad_goto(&pad, TAB_STICKS); shot(prefix, "circle");                 /* (drawn once, so the circle's place is known) */
   touch_down(&touch, 1, desk.circle_x + desk.circle_r / 2, desk.circle_y - desk.circle_r / 2);
   shot(prefix, "circle_played");

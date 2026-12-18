@@ -15,7 +15,7 @@
 
 <h3 id="pulsers">Pulsers</h3>
 
-<p>A <b>pulser</b> is a clock that ticks at a steady rate. There are four, numbered 0 to 3. Each has an on/off switch and a rate in <b>pulses per minute</b>, and both are set on the PULSERS tab. At 60 a pulser fires once a second; at 120, twice. The rate is also a register, <code>PRATE0</code> to <code>PRATE3</code> (10 to 600), so a block can change it as it plays: <code>90 180 50 P ? PRATE1 !</code> sets pulser 1 to 90 or 180, at random, each time the block runs. <b>Ctrl+P</b> switches all four off and on again without losing their settings.</p>
+<p>A <b>pulser</b> is a clock that ticks at a steady rate. There are four, numbered 0 to 3. Each has an on/off switch and a rate in <b>pulses per minute</b>, and both are set on the PULSERS tab, in the group called PULSERS: a box for RUN, then a bar for the rate with its value (such as 120 BPM) at the right. At 60 a pulser fires once a second; at 120, twice. The rate is also a register, <code>PRATE0</code> to <code>PRATE3</code> (10 to 600), so a block can change it as it plays: <code>90 180 50 P ? PRATE1 !</code> sets pulser 1 to 90 or 180, at random, each time the block runs. <b>Ctrl+P</b> switches all four off and on again without losing their settings.</p>
 
 <p>A pulser does nothing by itself when it fires: it starts whatever is connected to it. Two kinds of thing can be connected:</p>
 
@@ -25,6 +25,8 @@
 </ul>
 
 <p>A pulser can do both at once: the same fire can run a block and step the sequencer. You can also fire a pulser from code with <code>TRIG</code>: <code>2 TRIG</code> fires pulser 2 at the next tick, which triggers its blocks and clocks whatever listens to it. <b>F</b> on the PULSERS tab does the same by hand.</p>
+
+<p>The PULSERS tab has two more groups. <b>CLOCKS</b> has a row each for SEQ, TM and GRN, the things a pulser can clock, with a cell for each of P0 to P3; a filled cell means that pulser clocks it. <b>BLOCKS</b> has a row of sixteen cells for each pulser, one per block; a filled cell is a block the pulser triggers. A pulser's name and its cells flash as it fires. <b>Up</b> and <b>Down</b> move between rows and <b>Left</b> and <b>Right</b> along them; <b>Space</b> toggles the box or cell under the cursor, and <b>Tab</b> steps through every cell. On the rate bar, type digits and press <b>Enter</b> to set the rate in pulses a minute, or press <b>Enter</b> and use <b>Left</b> and <b>Right</b> to nudge it. If you stop the pulsers with <b>Ctrl+P</b>, a PULSERS OFF mark shows in the status line until you start them again.</p>
 
 <h3 id="triggers">Triggers</h3>
 
@@ -39,9 +41,9 @@
 <tr><td>PAD0 to PAD3</td><td><code>PADBLK0</code> to <code>PADBLK3</code></td><td>a pad is pressed (see below)</td></tr>
 </table>
 
-<p>A set is one number whose binary digits say which blocks are in it: bit 0 is block 0, bit 1 is block 1, and so on up to bit 15, block 15. So <code>1</code> is block 0, <code>2</code> is block 1, <code>6</code> is blocks 1 and 2, and <code>0</code> is no block at all. <code>2 PBLK0 !</code> makes pulser 0 trigger block 1. Block 15 is the top bit, which makes the number negative, so you rarely type it; the pop-up below is easier. CTRL and the DEVICES pages show a set as a little picture of sixteen dots in two rows of eight: blocks 0 to 7 along the top, 8 to 15 along the bottom. A block in the set is a bright dot, one not in it a dark grey dot. With CTRL set to raw a set is its plain number, and the editor's status line shows it as four hexadecimal digits, such as <code>0x0012</code>: each digit covers four blocks, the last digit blocks 0 to 3 and the first blocks 12 to 15, so <code>0x0012</code> is blocks 1 and 4.</p>
+<p>A set is one number whose binary digits say which blocks are in it: bit 0 is block 0, bit 1 is block 1, and so on up to bit 15, block 15. So <code>1</code> is block 0, <code>2</code> is block 1, <code>6</code> is blocks 1 and 2, and <code>0</code> is no block at all. <code>2 PBLK0 !</code> makes pulser 0 trigger block 1. Block 15 is the top bit, which makes the number negative, so you rarely type it; the pop-up below is easier. CTRL and the DEVICES pages show a set as a little picture of sixteen cells in two rows of eight: blocks 0 to 7 along the top, 8 to 15 along the bottom. A block in the set is a filled cell, one not in it an empty one. With CTRL set to raw a set is its plain number, and the editor's status line shows it as four hexadecimal digits, such as <code>0x0012</code>: each digit covers four blocks, the last digit blocks 0 to 3 and the first blocks 12 to 15, so <code>0x0012</code> is blocks 1 and 4.</p>
 
-<p>You seldom need the numbers, because every set can be ticked in a <b>trigger pop-up</b>. There are two kinds. On a source (<b>Enter</b> on a BLOCKS line of the DEVICES tab, or <b>Enter</b> on a set's row on CTRL, where Left and Right leave a set alone) the pop-up shows sixteen boxes, B0 to BF, one for each block the source can trigger; blocks are named in hexadecimal, so BA to BF are blocks 10 to 15. In the editor, <b>Ctrl+B</b> turns it round: the pop-up shows every source, and you tick the ones that trigger the block you are editing. Either way, the arrow keys move, <b>Space</b> or <b>Enter</b> ticks and unticks, and <b>Esc</b> closes. A ticked box is green, and it flashes magenta when the block runs.</p>
+<p>You seldom need the numbers, because every set can be ticked in a <b>trigger pop-up</b>. There are two kinds. On a source (<b>Enter</b> on a BLOCKS line of the DEVICES tab, or <b>Enter</b> on a set's row on CTRL, where Left and Right leave a set alone) the pop-up shows sixteen boxes, B0 to BF, one for each block the source can trigger; blocks are named in hexadecimal, so BA to BF are blocks 10 to 15. In the editor, <b>Ctrl+B</b> turns it round: the pop-up shows every source, and you tick the ones that trigger the block you are editing. Either way, the arrow keys move, <b>Space</b> or <b>Enter</b> ticks and unticks, and <b>Esc</b> closes. A ticked box is lit, and it flashes when the block runs.</p>
 
 <p>The <b>pads</b> are four buttons for triggering blocks by hand: <b>K</b>, <b>L</b>, <b>;</b> and <b>'</b> on the KEYS tab, <b>A</b>, <b>B</b>, <b>X</b> and <b>Y</b> on the STICKS screen, and four buttons on the tablet. At first pad 0 triggers block 0, pad 1 block 1, and so on. Shift with a pad's key (on the desktop) opens its pop-up to choose other blocks; the sets are saved with the patch. The desktop's PLAY tab goes further, with a key for every block (see <a href="#play-page">the PLAY tab</a>).</p>
 
@@ -51,7 +53,9 @@
 
 <pre class="fez">AMP @ OSC0 !   4 RUN !</pre>
 
-<figure class="shot pad"><img src="shots/pad-pulsers.png" alt="The four pulsers on the handheld"><figcaption>The four pulsers on the handheld. The top table has one row per pulser: its on/off switch (RUN), its rate in pulses a minute (BPM) and the time between pulses (EVERY), and what it clocks: the sequencer (SEQ), the Turing machine (TM) and the grains (GRN). Under BLOCKS each pulser has a row of sixteen boxes, one per block; a green box is a block the pulser triggers (here each pulser triggers the block of its own number). A pulser's name and its green boxes flash magenta as it fires. The desktop PULSERS tab shows the same.</figcaption></figure>
+<figure class="shot pad"><img src="shots/pad-pulsers.png" alt="The four pulsers on the handheld"><figcaption>The four pulsers on the handheld. Under PULSERS each pulser has a RUN box and a rate bar. Under CLOCKS, the cells say which pulsers clock the sequencer (SEQ), the Turing machine (TM) and the grains (GRN). Under BLOCKS each pulser has a row of sixteen cells, one per block; a filled cell is a block the pulser triggers (here each pulser triggers the block of its own number). The desktop PULSERS tab shows the same.</figcaption></figure>
+
+<figure class="shot"><img src="shots/desk-pulsers.png" alt="The PULSERS tab on the desktop"><figcaption>The PULSERS tab on the desktop, with Tide Pools playing: the three groups PULSERS, CLOCKS and BLOCKS.</figcaption></figure>
 
 <h3 id="sequencer">The sequencer</h3>
 
@@ -71,7 +75,9 @@
 
 <p>With pulser 0 turned on and set to 120, that plays two notes a second, round and round. Pitches are in the units of <a href="#pitch">Pitch</a>, so you can add a semitone offset to a step with <code>ST</code>. Since steps are just registers, a block can rewrite them while the sequence plays.</p>
 
-<figure class="shot pad"><img src="shots/pad-seq.png" alt="The sequencer on the handheld"><figcaption>The sequencer on the handheld: eight steps, each with a pitch and an ON or off switch (step 4 is off, so it is a rest). The picked step is highlighted, and the title says which pulser clocks it.</figcaption></figure>
+<p>The SEQ tab has two groups. <b>STEPS</b> has a row per step: its number (a <b>&gt;</b> marks the step played last), a box that says whether the step plays, a bar for its note, and the note's name. <b>Space</b> switches the step, <b>Left</b> and <b>Right</b> move the note in small steps (with <b>Shift</b>, to the next whole note), and typing a note name such as <code>c#3</code> or <code>bb2</code> sets it exactly. <b>SEQUENCER</b> has a LENGTH bar (<b>+</b> and <b>-</b> change it); a SENDS selector, PITCH and GATE, which are the two halves of <code>SQDRV</code> (<b>P</b> and <b>T</b> toggle them; with neither on the sequencer only updates <code>SQOUT</code>); and a CLOCK row that names which pulser clocks it, read-only (set it on the PULSERS tab), and a RESTART button (<b>R</b>) that sends it back to step 1. <b>Enter</b> clocks it once by hand. F1 lists these keys.</p>
+
+<figure class="shot pad"><img src="shots/pad-seq.png" alt="The sequencer on the handheld"><figcaption>The sequencer on the handheld: eight steps, each with a pitch and an ON or off switch (step 4 is off, so it is a rest). The picked step is inverted, and a &gt; marks the step played last. The sequencer group below has the length, what it sends and a restart button.</figcaption></figure>
 
 <h3 id="slew">Slew</h3>
 
@@ -88,7 +94,7 @@
 
 <p class="note-box">effective value = the register's own value + (weight &divide; 32768) &times; the source, then limited to 0 to 32767.</p>
 
-<p>The sound reads the effective value. The register itself is not changed: the CTRL tab shows it, <code>CUTOFF @</code> reads it, and only the sound uses the effective value. A weight of 32767 passes the whole source, 16384 passes half, and a negative weight turns the source upside down. You can have 16 routes. They are set in the MATRIX tab, or from code with <code>ROUTE</code>:</p>
+<p>The sound reads the effective value. The register itself is not changed: the CTRL tab shows it, <code>CUTOFF @</code> reads it, and only the sound uses the effective value. A weight of 32767 passes the whole source, 16384 passes half, and a negative weight turns the source upside down. On the MATRIX tab a weight is shown in the units of its destination (below). You can have 16 routes. They are set in the MATRIX tab, or from code with <code>ROUTE</code>:</p>
 
 <pre class="fez">LFO CUTOFF 4000 ROUTE       \ the LFO moves the cutoff up and down
 ENV FMAMT 8000 ROUTE        \ each note starts bright
@@ -96,9 +102,14 @@ ENV CUTOFF 6000 NEG ROUTE   \ a negative weight</pre>
 
 <p>The word takes the source, the destination and the weight, in that order. Routing the same pair again just changes the weight. Any register that shapes the sound can be a destination, except <code>GATE</code>. That covers the voice, the mixer, the mod voice, the delay and spring, each buffer voice's position, speed and level, and three speeds: the LFO's (<code>LFORATE</code>), the Lorenz attractor's (<code>LZRATE</code>) and the pulsers' (<code>PRATE0</code> to <code>PRATE3</code>). The pulser rates are pulses per minute, 10 to 600, so for them the weight is a share of that range: a weight of 32767 on a source at full adds the whole 590. A full matrix, or an unknown source or destination, is a fault.</p>
 
-<p>In the MATRIX tab, the source and destination lists are grouped under headings, as on the CTRL tab, and the highlighted entry is explained underneath. A destination shows its current value; a source shows its current output as a bar either side of zero.</p>
+<p>The MATRIX tab has a ROUTES group with one row per route: <code>SOURCE &gt; DESTINATION</code>, a bar that runs from -100% to +100% either side of its middle, and the weight as a number. A small tick on the bar shows how much the source adds right now, so you can watch a route work. Press <b>Enter</b> on a source or destination to open a pick list, grouped under headings with the highlighted entry explained on the status line; <b>Backspace</b> deletes the route, and the <b>+ ADD</b> button makes a new one.</p>
+
+<p>The weight is shown in the destination's own units, because a share of 32768 means little to the ear. For <code>PITCH</code> and <code>MDPITCH</code> it is the depth in semitones when the source is at full strength: <code>+0.25st</code> is a gentle vibrato from an LFO, <code>+12st</code> a whole octave. For everything else it is a percentage of the destination's range, with one decimal below 10 percent (<code>0.4%</code>). Type a weight and press <b>Enter</b>: <code>0.25</code> or <code>0.25st</code> for a pitch, <code>40</code> for 40 percent. <b>Left</b> and <b>Right</b> step the weight by an eighth of itself (at least a tiny amount), so small weights get small steps and large ones large steps, and they go on through zero to the other sign; <b>Shift</b> steps eight times as far. The bar is drawn on a cube curve, so its middle holds the small weights; a finger or a drag along the bar uses the same curve, which makes gentle vibrato easy to land on. The stored weight and the patch file do not change: for pitch, 100 percent is 128 semitones.</p>
 
 <figure class="shot pad"><img src="shots/pad-matrix.png" alt="The matrix on the handheld, one route to a row"><figcaption>The matrix on the handheld, one route to a row: a source, a destination and a weight. These are the routes of Tide Pools.</figcaption></figure>
+
+<figure class="shot"><img src="shots/desk-matrix.png" alt="The MATRIX tab with a vibrato route and a cutoff route"><figcaption>The MATRIX tab. The first route sends the LFO to PITCH with a weight of +0.25st, a gentle vibrato; the second sends it to CUTOFF at 40%. The tick on each bar is how much the source adds right now.</figcaption></figure>
+<figure class="shot pad"><img src="shots/pad-matrix-pick.png" alt="The pick list for a route's source on the handheld"><figcaption>The pop-up list that Enter opens on a source: entries under group headings, with the highlighted one explained on the status line.</figcaption></figure>
 
 <h4>The sources</h4>
 

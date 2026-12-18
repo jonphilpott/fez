@@ -50,11 +50,13 @@ You need a C compiler, `make` and SDL2 (`brew install sdl2` on a Mac, `libsdl2-d
 |---|---|
 | `make` | Builds the app, `build/fez`. |
 | `build/fez [--brick \| --tablet] [--fullscreen] [file.fez]` | Runs it: desktop, handheld or tablet face. |
+| `build/fez --uitest` | Shows the UI toolkit's test page instead of the tabs. |
 | `make test` | Builds and runs `build/test_core`. Must end `all tests ok`. |
 | `make check` | The tests, a render of every example patch, a stress render, then both again built with the undefined-behaviour checker. Must end `check ok`. **Run it before you call any work done.** |
 | `make render && build/render all` | Renders every example and prints peak, RMS, NaN and silence for each. |
 | `build/render 3 10 out.wav` | Renders example 3 for 10 seconds to a WAV file you can listen to. |
 | `make deskshot` / `padshot` / `tabshot` | Draws the desktop, handheld or tablet screens to `.ppm` pictures, with no window. |
+| `make uishot` | Draws the UI toolkit's test page at every scale and in every theme, to `.ppm` pictures. |
 | `tools/shots.sh` | Remakes the manual's screenshots in `docs/shots/` (converts with `sips`, ImageMagick, `pnmtopng` or Python's Pillow, whichever it finds). |
 | `make manual` | Rebuilds `docs/manual.html` and `docs/quickstart.html`. |
 | `make lib` | Builds `build/libfez.a`: the core and the screens, without SDL, for another program to embed. |
@@ -297,17 +299,39 @@ Every screen draws into a `Canvas`, a plain array of 32-bit pixels (`desk/gfx.h`
 primitives: fill, frame, line, and text in the 5x8 pixel font `FONT5` (in `core/tables.c`, so the manual can draw
 headings with it). Tabs mostly use the `view_*` helpers in `desk.c`, which work in character cells inside a tile.
 
-Colours are indexes into one table, `FEZ_PALETTE` (`desk/palette.c`), the 16 EGA colours. Each ink has one job:
+Every screen is built from the UI toolkit in `desk/ui.c` (`ui.h` explains it): one ink on black, shaded panels behind
+moving pictures, and a set of controls that all share one style. A page is laid out with a `UiPage`: `ui_begin` (or
+`ui_begin_view` for a tile, or `ui_begin_on` for another canvas at its own scale, which the tablet's deck uses) starts it,
+`ui_columns` and `ui_fit_labels` set the columns, `ui_group` adds a heading with a dotted rule, `ui_row` gives a label and
+value and hands back the place for the control, `ui_take` reserves a block of rows for a picture, and `ui_gap` and
+`ui_rule` space and divide. The controls draw into the place a row gives: `ui_bar`, `ui_span_bar` (a bar with a start and
+an end), `ui_meter`, `ui_selector`, `ui_blocks` (the 16 block cells; `ui_block_set` and `ui_block_dots` are the small
+forms), `ui_checkbox`, `ui_button`, `ui_vslider`, `ui_chip`, `ui_text`, `ui_item` and `ui_lines`, `ui_glyphs` (code
+shades), `ui_panel` and `ui_panel_round` (the shade behind a picture, square or a disc), `ui_scrollbar`, `ui_box` and
+`ui_underline` (marks), `ui_sub_tabs` and `ui_tab_bar`, `ui_hints` and `ui_help_line` (the status line), and the pop-ups
+`ui_popup_frame`, `ui_popup_groups`, `ui_popup`, `ui_popup_note` and `ui_alert`. The toolkit only draws; a tab still
+records where things went for a finger (`Desk.list`, `Desk.drag`; the drag's `curve` says how a finger maps to a value, 3
+being the cube curve of a route weight). A control a page needs that the toolkit lacks goes into `ui.c` first, never
+into the page. A page also gives its selected row's help to the status line with `desk_page_help`, and never draws help
+text itself. `build/fez --uitest` shows every control in every state on one page, and `make uishot && build/uishot` draws
+that page at every scale and in every theme; look at those after any change to `ui.c`.
 
-| Ink | Job |
-|---|---|
-| amber | the selection |
-| cyan | names and waveforms |
-| green | something is on |
-| red | errors |
-| magenta | movement (a value changing on its own) |
+The screen is one ink on black: white, amber or green (the setting `Setup.mono`). Screens draw with colour indexes
+into one table, `FEZ_PALETTE` (`desk/palette.c`), and `gfx_mono_pass` (which always runs) turns each index into a
+brightness of the ink (`FEZ_MONO_LEVEL`, beside the inks `FEZ_INK` and their names in `palette.c`). There are six:
 
-Keep to these. A reader learns the code by its colours.
+| Index | Brightness | Job |
+|---|---|---|
+| `COL_FG` | 1 | the ink: text, outlines, fills, selection (by inverting) |
+| `COL_MID` | 0.72 | code only: number literals and note names in the editor (`UI_T_MID`, `UI_MIDTEXT`) |
+| `COL_DIM` | 0.56 | help, comments, disabled rows |
+| `COL_LINE` | 0.42 | dotted rules, dead cells, axes |
+| `COL_PNL` | 0.06 | the shade behind a moving picture |
+| `COL_BG` | 0 | the ground, and text on an inverted shape |
+
+Nothing is told apart by hue. Selection and "on" are inverted shapes, and errors are marked by shape (a box, an alert).
+`gfx.c` also has `gfx_dots` and `gfx_checker` for the dotted rules and the shade patterns; there is no `gfx_panel` (use
+`ui_popup_frame`) and no `view_scrollbar` (use `ui_scrollbar`).
 
 `main.c` uploads a frame only when the picture changed (it compares the pixels with the last frame). So anything that
 animates must change the picture; a blinking cursor that redraws the same pixels will not blink.
@@ -453,10 +477,21 @@ deck reads these tables. Run `make padshot tabshot` and look at the pictures; ca
 This is rare and touches many files; read how SEQ (`tab_seq.c`) is wired first.
 
 1. Add `TAB_X` to the enum in `desk/desk.h`, and a row to `TABS` in `desk.c`.
-2. Write `tab_x.c` with draw, key and text functions, declared in `desk.h`.
+2. Write `tab_x.c` with draw, key and text functions, declared in `desk.h`. Build the page from the toolkit (section 5.2): a
+   `UiPage`, `ui_group` and `ui_row`, the controls, and `desk_page_help` for the selected row's help. Record each row's
+   place in `Desk.list` (and bars in `Desk.drag`) and write a `tab_x_tap` so fingers work.
 3. Add a `SCREEN_RULES` row and an `A_*` table in `pad.c`.
 4. Check the tablet's deck (`touch_layout`) and `desk_tab_shown`.
-5. Add a picture in `tools/padshot.c` and `tools/shots.sh`, and a section in the manual.
+5. Add a picture in `tools/padshot.c` and `tools/shots.sh`, a section in the manual, and an entry for the new file in
+   the file list of this guide (`make check` fails without it).
+
+### 6.10a Add a control to the toolkit
+
+1. Write the control in `desk/ui.c` and declare it in `ui.h`, drawing only with the palette in section 5.2 and showing
+   "selected" and "on" by inverting. Take a `UiPage` and the place a row gave; give back any rectangle a finger needs.
+2. Show it in each state (plain, selected, off, on) on the test page, `desk/uitest.c`.
+3. `make uishot && build/uishot`, and look at every scale and theme, including the handheld.
+4. Use it from a page, and add the tap in the page's `tab_X_tap` using the rectangle it returned.
 
 ### 6.11 Edit the manual
 
@@ -578,7 +613,11 @@ gamepad stick and D-pad as a scale (`play_stick`, `play_dpad`). Pure core code, 
 
 **`regview.c`, `regview.h`** Listing, formatting and editing registers for every screen: `regview_list`,
 `regview_fmt_param` (a value in units: "440Hz", "1.2s"), `regview_step` (how big a Left/Right step is), `regview_help`
-(a register's help line), `regview_token_kind` (how the editor colours a token), and `REG_GROUPS`, the CTRL headings.
+(a register's help line), `regview_token_kind` (how the editor shades a token), `REG_GROUPS`, the CTRL headings, and the typing
+and weight functions: `regview_has_units` and `regview_parse_param` (the inverse of `regview_fmt_param`: a typed number
+in the units shown), `regview_has_setting_units` and `regview_parse_setting` (the same for a device page's settings),
+`regview_is_pitch`, and `regview_fmt_weight`, `regview_parse_weight` and `regview_step_weight` (a matrix route's weight in
+its destination's units, and how far Left/Right steps it).
 
 **`patchfile.c`, `patchfile.h`** A patch as text and back: `patchfile_write`, `patchfile_read` (with every old-version
 conversion), `patchfile_info`. The file format and version history are in the header. Pure functions on memory; the
@@ -609,8 +648,14 @@ callback locked out.
 **`gfx.c`, `gfx.h`** The canvas and drawing primitives, the monochrome screen modes (`gfx_mono_pass`) and the phosphor
 glow (`gfx_phosphor`). Knows nothing about SDL.
 
-**`palette.c`, `palette.h`** The colour table, `FEZ_PALETTE`, and the `COL_` names. The manual's colours come from here
-too.
+**`palette.c`, `palette.h`** The colour table, `FEZ_PALETTE`, and the `COL_` names; the three inks (`FEZ_INK`, `FEZ_INK_NAMES`),
+the glass grey they are blended from and each entry's level of the ink (`FEZ_MONO_LEVEL`). The manual's page takes its
+shades and its WHITE / AMBER / GREEN switch from here too (`palette_css` in `tools/manual.c`).
+
+**`ui.c`, `ui.h`** The UI toolkit: every control in the one style, and the `UiPage` that lays a page out in rows (section 5.2).
+Sizes are written at text scale 1 and multiplied by the scale. Only draws; knows nothing about tabs.
+
+**`uitest.c`** The toolkit's test page (`fez --uitest`, `build/uishot`): each control in each state, nothing working.
 
 **`help.c`** The F1 help page: two tables of keys, `LEFT` and `RIGHT`. Keep it in step with every key.
 
@@ -627,8 +672,11 @@ confirm questions.
 **`tab_values.c`** The CTRL tab: every register in one scrolling list under `REG_GROUPS` headings, with fine, held and
 coarse steps and typed values.
 
-**`tab_devices.c`** The DEVICES tab (Lorenz, cellular, Turing, quantiser pages), plus the DELAY, KEYS and STICKS tabs,
+**`tab_devices.c`** The DEVICES tab (Lorenz, cellular, Turing, quantiser pages), plus the KEYS and STICKS tabs,
 which are single pages drawn by the same code (`page_draw`, `page_key`). Each page's settings are a `Setting` list.
+
+**`tab_fx.c`** The FX tab: three pages (DELAY with the tape picture, SPRING, LEVEL with the master level and three
+meters), each a table of `FxItem` rows drawn with the toolkit; `tab_fx_tap` finds a row from where it was last drawn.
 
 **`tab_play.c`** The playing pages' drawing (the piano on KEYS, the circle on STICKS) and the gamepad's sticks and
 buttons everywhere (`desk_gamepad_axis`, `desk_gamepad_button`). What a gesture plays is in `core/play.c`.
@@ -678,6 +726,9 @@ thread, never the audio thread.
 
 **`manual.c`** Builds `docs/manual.html` and `docs/quickstart.html` from `docs/template.html`, `docs/style.css`, the
 chapters, and the tables in the core (words, registers, palette). Compiles every `<pre class="fez">`.
+
+**`uishot.c`** Draws the UI toolkit's test page (`desk/uitest.c`) at text scales 1, 2 and 3 and on the handheld, in white,
+amber and green, to `.ppm` files (`build/uishot [PREFIX]`).
 
 **`deskshot.c`**, **`padshot.c`**, **`tabshot.c`** Draw the desktop, handheld or tablet screens to `.ppm` files, pressing
 keys or buttons to reach each screen. `tools/shots.sh` runs them and converts the pictures the manual uses.

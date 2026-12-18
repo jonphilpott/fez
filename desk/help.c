@@ -6,6 +6,8 @@
    characters) so a column is 48 characters wide. In a window too narrow for two columns, both tables are shown one after the
    other and Up/Down scroll the page. */
 #include "desk.h"
+#include "ui.h"
+#include <stdio.h>
 #include <string.h>
 
 typedef struct { const char *key, *text; } HelpLine;
@@ -20,11 +22,11 @@ static const HelpLine LEFT[] = {
   { "Up / Down",     "pick a row; its help shows below" },
   { "Left / Right",  "change it: tap fine, hold fast" },
   { "Shift+L / R",   "change it in big steps" },
-  { "0-9, Enter",    "type an exact number, store it" },
+  { "0-9, Enter",    "type a value in the units shown" },
   { "Esc",           "cancel what you are typing" },
   { "Ctrl+=  Ctrl+-", "text bigger / smaller" },
   { "Ctrl+F",        "full screen on / off" },
-  { "Ctrl+M",        "cycle screen colour (saved)" },
+  { "Ctrl+M",        "cycle the screen's ink (saved)" },
   { "Ctrl+Q",        "quit (asks first)" },
   { "F1",            "this help (F1 or Esc closes it)" },
   { "F2",            "setup: audio, MIDI, OSC, pots," },
@@ -49,7 +51,7 @@ static const HelpLine LEFT[] = {
   { "  low row",     "Z S X D C V G B H N J M" },
   { "  high row",    "Q 2 W 3 E R 5 T 6 Y 7 U" },
   { "  K L ; '",    "pads: trigger their blocks" },
-  { "  Shift+K L ; '", "choose a pad's blocks" },
+  { "  Shift+K L ; '", "assign a pad's blocks" },
   { "  Space",       "let go of every key" },
   { "PLAY tab",      "sliders for the pots MP0-MP15" },
   { "  1 to 8",      "raise a slider (hold: faster)" },
@@ -70,13 +72,37 @@ static const HelpLine LEFT[] = {
   { "Space  S",      "start / stop the picked voice" },
   { "R  F",          "record a one-shot / freeze" },
   { "C",             "empty the tape" },
+  { "", "" },
+  { NULL, "SEQ TAB" },
+  { "Up / Down",     "a step, then LENGTH SENDS CLOCK" },
+  { "Left / Right",  "its note (Shift: next note)" },
+  { "",              "LENGTH; SENDS: pitch or gate" },
+  { "A to G",        "type a note: c#3, bb2, g" },
+  { "Space",         "on/off; SENDS; CLOCK restarts" },
+  { "Enter",         "clock the sequencer once" },
+  { "R",             "restart (next clock: step 1)" },
+  { "P  T",          "clock sends pitch / gate" },
+  { "+  -",          "steps in the loop (1 to 8)" },
+  { "", "" },
+  { NULL, "PULSERS TAB" },
+  { "Up / Down",     "pick a line" },
+  { "Left / Right",  "along it; Tab: every cell" },
+  { "Space  Enter",  "toggle the cell" },
+  { "Enter on rate", "adjust it with Left/Right" },
+  { "0-9, Enter",    "type a rate in BPM" },
+  { "+  -   F",      "rate up / down;  fire it now" },
+  { "", "" },
+  { NULL, "FX TAB" },
+  { "[  ]  Tab",     "DELAY / SPRING / LEVEL page" },
+  { "Space  Enter",  "freeze tape / spring or Fezverb" },
+  { "", "" },
 };
 
 /* ---- the right column: files, recording, the editor ---- */
 static const HelpLine RIGHT[] = {
   { NULL, "PATCHES AND RECORDING" },
   { "PATCHES tab",   "Enter loads the picked patch" },
-  { "Left / Right",  "MY PATCHES / EXAMPLES" },
+  { "Left / Right",  "FILES / EXAMPLES" },
   { "letters",       "type to filter the list" },
   { "Ctrl+S",        "save under a name (any tab)" },
   { "Ctrl+N",        "new blank patch (asks first)" },
@@ -113,65 +139,70 @@ static const HelpLine RIGHT[] = {
 
 #define COUNT(a) ((int)(sizeof(a) / sizeof((a)[0])))
 #define COL_WIDTH 48          /* characters in one column: 2 x 48 + 2 fits the 1024-wide window at the default text size */
-#define KEY_WIDTH 16          /* characters before the description */
+#define KEY_WIDTH 15          /* characters before the description: the longest key ("Ctrl+Backspace") and a space */
 
-/* One line at (col, row) of the view. */
-static void draw_line(View *v, const HelpLine *l, int col, int row) {
-  if (!l->key) { view_text(v, col, row, l->text, COL_MAG); return; }               /* a heading */
-  view_text(v, col, row, l->key, COL_CYN);
-  view_text(v, col + KEY_WIDTH, row, l->text, COL_FG);
+/* The two tables are one list: LEFT, then RIGHT. The wide page cuts it into two columns of about the same length at a group
+   heading (a group is never split), the heading that leaves the longer column shortest. */
+static int help_total(void) { return COUNT(LEFT) + COUNT(RIGHT); }
+static const HelpLine *help_line(int i) { return i < COUNT(LEFT) ? &LEFT[i] : &RIGHT[i - COUNT(LEFT)]; }
+static int help_split(void) {
+  int total = help_total(), best = total, best_longest = total;
+  for (int i = 1; i < total; i++) {
+    if (help_line(i)->key) continue;                                          /* only at a heading */
+    int longest = i > total - i ? i : total - i;
+    if (longest < best_longest) { best_longest = longest; best = i; }
+  }
+  return best;
+}
+
+/* One line at column `col` of page p, in the row at y (lh high): a heading is a group heading with its dotted rule across
+   the column; any other line is its key in the ink, then the description, dimmer. */
+static void draw_line(UiPage *p, const HelpLine *l, int col, int colw, int y, int lh) {
+  int x = p->x + col * p->cw;
+  if (!l->key) {
+    UiPage h = *p;
+    h.x = x; h.w = colw * p->cw - p->cw; h.y = y; h.pitch = lh;
+    ui_group(&h, l->text, NULL);
+    return;
+  }
+  char text[96];                                                              /* cut to the column, so it never runs into the next one */
+  snprintf(text, sizeof text, "%.*s", colw - KEY_WIDTH - 1, l->text);
+  ui_glyphs(p, x, y, lh, l->key, UI_T_PLAIN);
+  ui_glyphs(p, x + KEY_WIDTH * p->cw, y, lh, text, UI_T_DIM);
 }
 
 void desk_help_draw(Desk *d) {
   Canvas *cv = &d->cv;
-  int s = d->scale, status = GFX_CELL_H * s + 4;
-  View v;
-  v.d = d; v.focused = 1;
-  v.cw = GFX_CELL_W * s; v.rh = GFX_CELL_H * s;
-  v.x = 8 * s; v.y = 4 * s; v.w = cv->w - 16 * s; v.h = cv->h - status - 8 * s;
-  v.cols = v.w / v.cw; v.rows = v.h / v.rh;
-
+  int s = d->scale, status = desk_status_height(d);
+  UiPage p;
   gfx_unclip(cv);
   gfx_fill(cv, 0, 0, cv->w, cv->h - status, gfx_colour(COL_BG));              /* cover the tiles, leave the status bar */
-  gfx_frame(cv, 0, 0, cv->w, cv->h - status, gfx_colour(COL_AMB));
+  ui_begin(&p, d, 8 * s, 4 * s, cv->w - 16 * s, cv->h - status - 8 * s);
+  UiRect whole = { 0, 0, cv->w, cv->h - status };
+  ui_box(&p, whole);
   gfx_clip(cv, 0, 0, cv->w, cv->h - status);
 
-  view_text(&v, 0, 0, "FEZ HELP", COL_AMB);
-  view_text(&v, 9, 0, "version " FEZ_VERSION, COL_DIM);
-  view_text_right(&v, 10, v.cols - 10, 0, "F1 or Esc: close", COL_DIM);
-  gfx_fill(cv, v.x, v.y + v.rh + s, v.w, 1, gfx_colour(COL_LINE));             /* a pixel clear of the title's letters */
-  View title = v;
-  v.y += 4 * s; v.h -= 4 * s; v.rows = v.h / v.rh;                             /* move everything below down, clear of the rule */
-
-  int top = 2, avail = v.rows - top;                                          /* rows under the title */
-  int nl = COUNT(LEFT), nr = COUNT(RIGHT);
-  if (v.cols >= 2 * COL_WIDTH + 2) {                                          /* wide: two columns side by side, scrolled together */
-    int longest = nl > nr ? nl : nr;
+  ui_group(&p, "FEZ HELP", "version " FEZ_VERSION);
+  int lh = p.ch + s, cols = (p.w + p.cw) / p.cw, top_y = p.y + 2 * s;          /* a line's height; characters across */
+  int avail = (p.bottom - top_y) / lh;                                        /* lines under the title */
+  int total = help_total();
+  int colw = (cols - 2) / 2 > 64 ? 64 : (cols - 2) / 2;                       /* two columns share the width; more room means longer descriptions */
+  if (cols < 2 * COL_WIDTH + 2) colw = COL_WIDTH;
+  if (cols >= 2 * COL_WIDTH + 2) {                                            /* wide: two columns side by side, scrolled together */
+    int split = help_split(), n1 = split, n2 = total - split, longest = n1 > n2 ? n1 : n2;
     int max_top = longest > avail ? longest - avail : 0;                      /* 0 when both columns fit, as on a tall window */
     if (d->help_top > max_top) d->help_top = max_top;
     for (int r = 0; r < avail; r++) {
       int i = d->help_top + r;
-      if (i < nl) draw_line(&v, &LEFT[i], 0, top + r);
-      if (i < nr) draw_line(&v, &RIGHT[i], COL_WIDTH + 2, top + r);
+      if (i < n1) draw_line(&p, help_line(i), 0, colw, top_y + r * lh, lh);
+      if (i < n2) draw_line(&p, help_line(split + i), colw + 2, colw, top_y + r * lh, lh);
     }
-    if (max_top > 0) {
-      view_text(&title, 32, 0, "Up / Down: scroll", COL_DIM);                    /* in the title row, so it covers no help line */
-      view_scrollbar(&v, d->help_top, avail, longest, top, avail);
-    }
+    if (max_top > 0) ui_scrollbar(&p, p.x + p.w + p.cw, top_y, avail * lh, d->help_top, avail, longest);
   } else {                                                                    /* narrow: one long page, scrolled with Up/Down */
-    int total = nl + 1 + nr;
     int max_top = total > avail ? total - avail : 0;
     if (d->help_top > max_top) d->help_top = max_top;
-    for (int r = 0; r < avail; r++) {
-      int i = d->help_top + r;
-      if (i >= total) break;
-      if (i < nl) draw_line(&v, &LEFT[i], 0, top + r);
-      else if (i > nl) draw_line(&v, &RIGHT[i - nl - 1], 0, top + r);
-    }
-    if (max_top > 0) {
-      view_text(&title, 32, 0, "Up / Down: scroll", COL_DIM);
-      view_scrollbar(&v, d->help_top, avail, total, top, avail);
-    }
+    for (int r = 0; r < avail && d->help_top + r < total; r++) draw_line(&p, help_line(d->help_top + r), 0, cols - 1, top_y + r * lh, lh);
+    if (max_top > 0) ui_scrollbar(&p, p.x + p.w + p.cw, top_y, avail * lh, d->help_top, avail, total);
   }
   gfx_unclip(cv);
 }

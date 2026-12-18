@@ -7,6 +7,7 @@
 #define FEZ_GFX_H
 
 #include <stdint.h>
+#include "palette.h"   /* FEZ_INKS */
 
 #define GFX_CELL_W 5            /* pixels per character across, at scale 1 */
 #define GFX_CELL_H 9            /* pixels per text row, at scale 1 */
@@ -24,6 +25,8 @@ uint32_t gfx_mix(uint32_t a, uint32_t b, double t);   /* blend two colours: t = 
 void gfx_clip(Canvas *c, int x, int y, int w, int h);   /* limit drawing to a box (also kept inside the canvas) */
 void gfx_unclip(Canvas *c);
 void gfx_fill(Canvas *c, int x, int y, int w, int h, uint32_t rgb);
+void gfx_dots(Canvas *c, int x, int y, int n, int dx, int dy, int s, uint32_t rgb);   /* n squares of side s, each (dx, dy) after the last */
+void gfx_checker(Canvas *c, int x, int y, int w, int h, int s, uint32_t rgb);         /* a box of squares of side s in a checker */
 /* Boxes have slightly rounded corners (see CORNER in gfx.c). The roundness is a level, 0 (square) to GFX_ROUND_MAX;
    gfx_round picks it from the box's size, so small cells only lose a pixel at each corner and big panels lose more. */
 #define GFX_ROUND_MAX 3
@@ -35,15 +38,13 @@ void gfx_round_fill(Canvas *c, int x, int y, int w, int h, int level, uint32_t r
 void gfx_round_frame(Canvas *c, int x, int y, int w, int h, int level, uint32_t rgb);
 void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb);
 void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb);
-void gfx_panel(Canvas *c, int x, int y, int w, int h);    /* a box over the picture: the background colour, framed in amber */
 
-/* Monochrome screens. 0 is the normal colours; 1 white, 2 amber, 3 green phosphor. The choice is Setup.mono (saved in
-   setup.txt; F2 page, the handheld Menu, Ctrl+M); main.c copies it here every frame. While it is on, text in an
-   errors (red) are underlined and each palette ink gets its own brightness, so the meaning the hues carried moves to
-   intensity; then gfx_mono_pass turns the finished picture into shades of the one ink. */
+/* The screen is one ink on black: 0 white, 1 amber, 2 green phosphor. The choice is Setup.mono (saved in setup.txt; F2
+   page, the handheld Menu, Ctrl+M); main.c copies it here every frame. Screens draw with the palette's COL_ indexes; each
+   has its own brightness (MONO_LEVEL in gfx.c), and gfx_mono_pass turns the finished picture into shades of the one ink. */
 extern int gfx_mono;
-#define GFX_MONO_MODES 4
-extern const char *const GFX_MONO_NAMES[GFX_MONO_MODES];   /* "colour", "white", "amber", "green" */
+#define GFX_MONO_MODES FEZ_INKS
+#define GFX_MONO_NAMES FEZ_INK_NAMES   /* "white", "amber", "green" (palette.c) */
 void gfx_mono_pass(Canvas *c);
 
 /* Phosphor glow (Setup.glow): run on the finished picture, after gfx_mono_pass. Each pixel fades over a few frames instead

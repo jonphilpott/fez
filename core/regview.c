@@ -1,8 +1,10 @@
 #include "regview.h"
 #include "scales.h"
+#include "vm.h"
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 /* ---------------------------------------------------------------- lists */
@@ -153,7 +155,47 @@ void regview_pset(FezSynth *s, int a, int v) {
 /* A register that selects one of a few shapes (CXWAVE: 3, MDWAVE and LFOWAVE: 4; MDTRACK: off or on) is a switch, not a knob: the value is cut into equal bands
    (cx_shape and md_shape in scales.c do the cutting). One step moves to the next shape, so a press never lands inside the same band.
    Returns the number of choices, or 0 for an ordinary register. */
-static int switch_choices(int a) { return a == REG_CXWAVE ? 3 : a == REG_MDWAVE || a == REG_LFOWAVE ? 4 : a == REG_MDTRACK || a == REG_SPRTYPE ? 2 : 0; }
+static int switch_choices(int a) { return a == REG_CXWAVE ? 3 : a == REG_MDWAVE || a == REG_LFOWAVE ? 4 : a == REG_MDTRACK || a == REG_SPRTYPE || a == REG_DLYFRZ ? 2 : 0; }
+
+/* The names of a register's choices, in order (the first is the lowest value), or 0 for an ordinary register. CTRL and the
+   device pages draw these as a row of buttons instead of a bar. The names match what regview_fmt_param prints. Two kinds:
+   switches among the parameters (cut into bands of the 0..32767 range: switch_choices) and small plain numbers (BWMODE 0..2,
+   BWSRC 0..3, QON 0..1), where the choice is the value itself. */
+int regview_choices(int a, const char *const **names) {
+  static const char *const CX[3] = { "TRI", "SQR", "SAW" }, *const MD[4] = { "SIN", "TRI", "SQR", "SAW" };
+  static const char *const OFFON[2] = { "off", "on" }, *const SPR[2] = { "SPRING", "FEZVERB" }, *const FRZ[2] = { "off", "FROZEN" };
+  static const char *const MODE[3] = { "HOLD", "RUN", "ONCE" }, *const SRC[4] = { "GATE", "OSC", "MOD", "MIX" };   /* BWMODE: frozen, running, one-shot. BWSRC: post-gate, raw osc, raw mod, mixer */
+  switch (a) {
+    case REG_CXWAVE: *names = CX; return 3;
+    case REG_MDWAVE: case REG_LFOWAVE: *names = MD; return 4;
+    case REG_MDTRACK: *names = OFFON; return 2;
+    case REG_SPRTYPE: *names = SPR; return 2;
+    case REG_DLYFRZ: *names = FRZ; return 2;
+    case REG_QON: *names = OFFON; return 2;
+    case REG_BWMODE: *names = MODE; return 3;
+    case REG_BWSRC: *names = SRC; return 4;
+    default: return 0;
+  }
+}
+
+/* Which choice a register's value is (0 for an ordinary register). The waves use the same cuts as regview_fmt_param. */
+int regview_choice_of(int a, int v) {
+  if (a == REG_CXWAVE) return cx_shape(v);
+  if (a == REG_MDWAVE || a == REG_LFOWAVE) return md_shape(v);
+  if (a == REG_BWMODE) return fez_clamp(v, 0, 2);
+  if (a == REG_BWSRC) return fez_clamp(v, 0, 3);
+  if (a == REG_QON) return v != 0;
+  return switch_choices(a) ? (v >= 16384) : 0;
+}
+
+/* Make choice c of a switch register: the middle of its band, as regview_pstep does; or for a plain number, the number. */
+void regview_choose(FezSynth *s, int a, int c) {
+  int n = switch_choices(a);
+  if (n) regview_pset(s, a, (2 * fez_clamp(c, 0, n - 1) + 1) * 32768 / (2 * n));
+  else if (a == REG_BWMODE) regview_write(s, a, fez_clamp(c, 0, 2));
+  else if (a == REG_BWSRC) regview_write(s, a, fez_clamp(c, 0, 3));
+  else if (a == REG_QON) regview_write(s, a, c != 0);
+}
 
 int regview_step(int normal, int coarse, int size) {
   if (size == STEP_COARSE) return coarse;
@@ -180,6 +222,239 @@ void regview_pstep(FezSynth *s, int a, int dir, int size) {
            : a >= REG_PRATE0 && a <= REG_PRATE3 ? regview_step(1, 10, size)                 /* pulses per minute */
            : regview_step(512, 4096, size);
   regview_pset(s, a, regview_pget(s, a) + dir * step);
+}
+
+
+/* ---------------------------------------------------------------- typing a value in the units shown
+
+   What you type means what the value column shows: "50" on a percent row is 50%, "1.5s" is a second and a half. These are
+   the inverses of the formatters above. Every curve (cut_hz, atk_sec ...) only ever rises with the raw value, so the inverse
+   is a search: bisect the raw range 0..32767 for the value whose units come closest to the target. A bare number is in the
+   unit the row shows NOW (milliseconds while it reads "250ms", seconds while it reads "1.5s", thousands while "2.1k"), so
+   typing never needs a suffix; a suffix is accepted whenever it is wanted. */
+enum { UN_NONE, UN_NOTE, UN_HZ, UN_SEC, UN_PCT, UN_RATE, UN_LZ };
+
+static int starts_ci(const char *t, const char *word) {
+  while (*t == ' ') t++;
+  for (; *word; t++, word++) if (tolower((unsigned char)*t) != *word) return 0;
+  return 1;
+}
+
+static int is_param_reg(int a) {
+  for (int i = 0; i < PARAM_COUNT; i++) if (PARAM_TABLE[i].addr == a) return a != REG_GATE;
+  return 0;
+}
+
+/* The unit a register's value is shown in (UN_NONE: a switch or a plain number, which is typed raw). */
+static int unit_of(const FezSynth *s, int a) {
+  (void)s;
+  switch (a) {
+    case REG_PITCH: case REG_MDPITCH: return UN_NOTE;
+    case REG_CUTOFF: case REG_MDCUT: case REG_LFORATE: case REG_FMAMT: case REG_NZTONE: case REG_DLYLP: return UN_HZ;
+    case REG_ATK: case REG_REL: case REG_DLYTIME: return UN_SEC;
+    case REG_PRATE0: case REG_PRATE1: case REG_PRATE2: case REG_PRATE3: return UN_RATE;
+    case REG_CXWAVE: case REG_MDWAVE: case REG_LFOWAVE: case REG_DLYFRZ: case REG_MDTRACK: case REG_SPRTYPE: return UN_NONE;
+    default: break;
+  }
+  if (a >= REG_GPOS0 && a <= REG_GPOS7) return UN_SEC;                   /* ms of the tape (see regview_fmt_device) */
+  if (a >= REG_GRATE0 && a <= REG_GRATE7) return UN_NOTE;
+  if (a >= REG_GLEN0 && a <= REG_GLEN7) return UN_SEC;
+  if (a >= REG_GLVL0 && a <= REG_GLVL7) return UN_PCT;
+  if (a >= REG_SLT0 && a <= REG_SLT3) return UN_SEC;
+  if (a == REG_DLYFB || a == REG_LEVEL || is_param_reg(a)) return UN_PCT;
+  return UN_NONE;
+}
+
+int regview_has_units(const FezSynth *s, int a) { return unit_of(s, a) != UN_NONE; }
+
+/* The device pages show a few registers in units CTRL does not (CTRL shows them as a percent or a number): a Lorenz speed, rho, a
+   root note, the Turing chance as "% random". */
+static int setting_unit(int a) {
+  if (a == REG_LZRATE || a == REG_LZRHO) return UN_LZ;                      /* "0.2/s" and "28.0" */
+  if (a == REG_QROOT || a == REG_KBROOT || a == REG_STKROOT) return UN_NOTE;
+  if (a == REG_TMCHANCE) return UN_PCT;
+  return UN_NONE;
+}
+int regview_has_setting_units(const FezSynth *s, int a) { return setting_unit(a) != UN_NONE || regview_has_units(s, a); }
+
+/* A register's value in hertz or seconds, from its raw value (the same scale functions regview_fmt_param prints). */
+static double in_hz(int a, double v) {
+  switch (a) {
+    case REG_CUTOFF: case REG_MDCUT: return cut_hz(v);
+    case REG_LFORATE: return lfo_hz(v);
+    case REG_FMAMT: return fm_depth_hz(v);
+    case REG_NZTONE: return fmin(nz_hz(v), 20000);
+    default: return dly_lp_hz(v);
+  }
+}
+static double in_sec(int a, double v) {
+  switch (a) {
+    case REG_ATK: return atk_sec(v);
+    case REG_REL: return rel_sec(v);
+    case REG_DLYTIME: return dly_sec(v);
+    default: return slew_sec(v);
+  }
+}
+
+/* The raw value whose units are nearest the target, for a curve that rises with raw (0..32767). */
+static double in_units(int a, int kind, double v) {                      /* kind: 0 hertz, 1 seconds, 2 a Lorenz number */
+  if (kind == 2) return a == REG_LZRATE ? lz_units_per_sec(v) : lz_rho(v);
+  return kind == 0 ? in_hz(a, v) : in_sec(a, v);
+}
+static int bisect(int a, int kind, double target) {
+  int lo = 0, hi = 32767;
+  while (hi - lo > 1) {
+    int mid = (lo + hi) / 2;
+    if (in_units(a, kind, mid) < target) lo = mid; else hi = mid;
+  }
+  return fabs(in_units(a, kind, lo) - target) <= fabs(in_units(a, kind, hi) - target) ? lo : hi;
+}
+
+/* "12.5ms" -> 12.5 with the rest ("ms", lower case, no spaces) in suffix. Returns 0 if there is no number at the front. */
+static int split_number(const char *text, double *num, char *suffix, size_t n) {
+  while (*text == ' ') text++;
+  char *end;
+  double v = strtod(text, &end);
+  if (end == text) return 0;
+  size_t k = 0;
+  for (; *end && k + 1 < n; end++) if (*end != ' ') suffix[k++] = (char)tolower((unsigned char)*end);
+  suffix[k] = '\0';
+  *num = v;
+  return 1;
+}
+
+/* A note: a name with an optional octave and cents as the display writes them ("c#3", "A4+12"), or a number, a MIDI note
+   (60 is C4). Pitch in 8.8 semitones. */
+static int parse_note(const char *text, int *pitch) {
+  while (*text == ' ') text++;
+  if (isalpha((unsigned char)text[0]) && tolower((unsigned char)text[0]) >= 'a' && tolower((unsigned char)text[0]) <= 'g') {
+    char name[16]; int i = 0, cents = 0;
+    while (text[i] && !(i >= 2 && (text[i] == '+' || (text[i] == '-' && isdigit((unsigned char)text[i - 1])))) && i < 15) { name[i] = text[i]; i++; }
+    name[i] = '\0';
+    if (text[i]) cents = atoi(text + i);
+    int p;
+    if (vm_parse_note(name, 4, &p) != 1) return 0;
+    *pitch = p + (int)floor(cents * 256 / 100.0 + 0.5);
+    return 1;
+  }
+  double n; char suf[8];
+  if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "st"))) return 0;
+  *pitch = (int)floor(n * 256 + 0.5);
+  return 1;
+}
+
+static int parse_unit(const FezSynth *s, int a, int unit, const char *text, int *raw) {
+  int cur = s ? s->mem[a] : 0;
+  double n; char suf[8];
+  switch (unit) {
+    case UN_NOTE: {
+      int p;
+      if (a == REG_MDPITCH && s && s->mem[REG_MDTRACK] >= 16384) {            /* an interval: semitones above the voice, "+7" or "7st" */
+        if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "st"))) return 0;
+        p = 15360 + (int)floor(n * 256 + 0.5);
+      } else if (!parse_note(text, &p)) return 0;
+      *raw = fez_clamp(p, 0, 32767);
+      return 1;
+    }
+    case UN_PCT: {
+      if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "%"))) return 0;
+      if (a == REG_TMCHANCE) { *raw = fez_clamp((int)floor(16384 * fez_clamp((int)n, 0, 100) / 100.0 + 0.5), 0, 16384); return 1; }   /* "% random": 0 is locked (the bottom), 100 the coin toss in the middle */
+      *raw = fez_clamp((int)floor(n / 100.0 * 32767 + 0.5), 0, 32767);
+      return 1;
+    }
+    case UN_RATE:
+      if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "/min"))) return 0;   /* "290" or "290/min" */
+      *raw = fez_clamp((int)floor(n + 0.5), 0, 32767);
+      return 1;
+    case UN_LZ:                                                                /* units per second, or rho: a plain number, "/s" allowed */
+      if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "/s"))) return 0;
+      *raw = bisect(a, 2, n);
+      return 1;
+    case UN_HZ: {
+      if (!split_number(text, &n, suf, sizeof suf)) return 0;
+      double hz;
+      if (!strcmp(suf, "k") || !strcmp(suf, "khz")) hz = n * 1000;
+      else if (!strcmp(suf, "hz")) hz = n;
+      else if (!suf[0]) hz = in_hz(a, cur) >= 1000 ? n * 1000 : n;           /* bare: what the row shows now, "2.1k" or "340Hz" */
+      else return 0;
+      *raw = bisect(a, 0, hz);
+      return 1;
+    }
+    case UN_SEC: {
+      if (a >= REG_GPOS0 && a <= REG_GPOS7) {                                 /* ms of the tape: a fraction of BUFMS */
+        if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "ms"))) return 0;
+        *raw = fez_clamp((int)floor(n / s->mem[REG_BUFMS] * 32767 + 0.5), 0, 32767);
+        return 1;
+      }
+      if (a >= REG_GLEN0 && a <= REG_GLEN7) {                                 /* a length in ms, or "cont" (0) */
+        if (starts_ci(text, "cont")) { *raw = 0; return 1; }
+        if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, "ms"))) return 0;
+        *raw = fez_clamp((int)floor(n + 0.5), 0, 32767);
+        return 1;
+      }
+      if (a >= REG_SLT0 && a <= REG_SLT3 && starts_ci(text, "off")) { *raw = 0; return 1; }
+      if (!split_number(text, &n, suf, sizeof suf)) return 0;
+      double sec;
+      if (!strcmp(suf, "ms")) sec = n / 1000;
+      else if (!strcmp(suf, "s")) sec = n;
+      else if (!suf[0]) sec = in_sec(a, cur) < 1 ? n / 1000 : n;              /* bare: what the row shows now, "250ms" or "1.5s" */
+      else return 0;
+      *raw = bisect(a, 1, sec);
+      if (a >= REG_SLT0 && a <= REG_SLT3 && *raw < 1) *raw = 1;               /* 0 is "off" for a slew */
+      return 1;
+    }
+    default: return 0;
+  }
+}
+
+int regview_parse_param(const FezSynth *s, int a, const char *text, int *raw) { return parse_unit(s, a, unit_of(s, a), text, raw); }
+
+int regview_parse_setting(const FezSynth *s, int a, const char *text, int *raw) {
+  int unit = setting_unit(a);
+  return parse_unit(s, a, unit != UN_NONE ? unit : unit_of(s, a), text, raw);
+}
+
+/* ---------------------------------------------------------------- a matrix route's weight
+
+   The stored weight is raw: a route adds w x source / 32768 to its destination, so 32768 is the whole of the destination's
+   range. That is 100% for most registers, but for pitch (8.8 semitones) 100% is 128 semitones, and a gentle vibrato is a
+   hundredth of that. So a pitch route's weight is shown, typed and stepped as semitones of depth at a full-scale source. */
+int regview_is_pitch(int addr) { return addr == REG_PITCH || addr == REG_MDPITCH; }
+
+/* "+0.25st" for a pitch destination, else "40%", or "0.4%" below 10 (one decimal, a trailing ".0" dropped). */
+void regview_fmt_weight(char *o, size_t n, int addr, int w) {
+  char num[24];
+  double v = regview_is_pitch(addr) ? w / 256.0 : w * 100.0 / 32768.0;
+  const char *unit = regview_is_pitch(addr) ? "st" : "%";
+  double mag = fabs(v);
+  if (mag >= 10) snprintf(num, sizeof num, "%.0f", v);
+  else {
+    snprintf(num, sizeof num, regview_is_pitch(addr) ? "%.2f" : "%.1f", v);
+    char *dot = strchr(num, '.');                                              /* "0.50" -> "0.5", "2.0" -> "2" */
+    if (dot) { char *e = num + strlen(num); while (e > dot + 1 && e[-1] == '0') *--e = '\0'; if (e == dot + 1) *dot = '\0'; }
+  }
+  if (!strcmp(num, "-0")) strcpy(num, "0");
+  snprintf(o, n, "%s%s%s", regview_is_pitch(addr) && v > 0 ? "+" : "", num, unit);
+}
+
+/* Typed: semitones for a pitch destination ("0.25" or "0.25st"), else percent ("12.5" or "12.5%"). */
+int regview_parse_weight(int addr, const char *text, int *w) {
+  double n; char suf[8];
+  int pitch = regview_is_pitch(addr);
+  if (!split_number(text, &n, suf, sizeof suf) || (suf[0] && strcmp(suf, pitch ? "st" : "%"))) return 0;
+  *w = fez_clamp((int)floor((pitch ? n * 256 : n * 32768 / 100) + 0.5), -32768, 32767);
+  return 1;
+}
+
+/* A Left/Right step of a weight, in the weight's own size: an eighth of it, so a small weight moves in small steps and a large
+   one in large (at least 4 raw, at most 2048; Shift is eight times that). Stepping toward zero stops at zero, so a weight can
+   pass from one sign to the other. */
+int regview_step_weight(int w, int dir, int size) {
+  int mag = w < 0 ? -w : w, step = fez_clamp(mag / 8, 4, 2048);
+  if (size == STEP_COARSE) step *= 8;
+  int nw = w + dir * step;
+  if ((w > 0 && nw < 0) || (w < 0 && nw > 0)) nw = 0;
+  return fez_clamp(nw, -32768, 32767);
 }
 
 /* ---------------------------------------------------------------- source words */

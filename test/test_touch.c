@@ -365,10 +365,11 @@ void test_touch(void) {
   { int r = 0, row = -1;
     for (; r < d.list.rows && row < 0; r++) {                  /* the first row on show with a bar */
       int c = d.crow[d.list.top + r];
-      if (c >= 0 && !d.regs[c].ro && !d.regs[c].wo && !d.regs[c].is_signed && d.regs[c].addr < REG_P0) row = d.list.top + r;
+      const char *const *names;
+      if (c >= 0 && !d.regs[c].ro && !d.regs[c].wo && !d.regs[c].is_signed && !fez_is_trigger_set(d.regs[c].addr) && !regview_choices(d.regs[c].addr, &names)) row = d.list.top + r;
     }
     int a = d.regs[d.crow[row]].addr, from = fez_reg_read(&s, a);
-    int ty = d.list.y + (row - d.list.top) * d.list.rh + d.list.rh / 2, tx = d.list.x + 100;
+    int ty = d.list.y + (row - d.list.top) * d.list.rh + d.list.rh / 2, tx = d.list.x + d.list.bar_w / 2;
     touch_down(&t, 1, tx, ty);
     CHECK(d.vl.sel == row && fez_reg_read(&s, a) == from, "touch: a finger on a CTRL row picks it and changes nothing");
     touch_move(&t, 1, tx + 2, ty);
@@ -379,8 +380,8 @@ void test_touch(void) {
     touch_move(&t, 1, tx + d.list.bar_w, ty);
     CHECK(fez_reg_read(&s, a) == 0, "touch: after lifting, nothing follows"); }
   pad_goto(&pad, TAB_PATCHES); desk_reload_editor(&d); d.pat.sub = SUB_MINE; touch_tick(&t); desk_draw(&d);
-  { int head = d.list.y - 2 * d.list.rh + 1;
-    touch_down(&t, 1, d.list.x + 17 * GFX_CELL_W * d.scale, head); touch_up(&t, 1);
+  { int hx = d.pat.tabs.x0[1] + 2, hy = d.pat.tabs.y + d.pat.tabs.h / 2;     /* the EXAMPLES sub-tab */
+    touch_down(&t, 1, hx, hy); touch_up(&t, 1);
     CHECK(d.pat.sub == SUB_EXAMPLES, "touch: EXAMPLES on the header shows them");
     desk_draw(&d);
     int y2 = d.list.y + 2 * d.list.rh + 1, want = d.list.top + 2;
@@ -390,43 +391,50 @@ void test_touch(void) {
     desk_draw(&d);
     touch_down(&t, 1, d.list.x + 10, d.list.y + (want - d.list.top) * d.list.rh + 1); touch_up(&t, 1);
     CHECK(strcmp(was, d.loaded_name) != 0, "touch: the picked patch again loads it"); }
-  /* SEQ: a row picks its step, ON switches it, a drag along the bar moves the note in whole semitones */
+  /* SEQ: a row picks its step, its box switches it, a drag along the bar moves the note in whole semitones */
   pad_goto(&pad, TAB_SEQ); s.mem[REG_SQLEN] = 8; s.mem[REG_SQEN] = 255; s.mem[REG_SQ0 + 2] = 15360; touch_tick(&t); desk_draw(&d);
-  { int ty = d.list.y + 2 * d.list.rh + d.list.rh / 2, on_x = d.list.x + 4 * d.list.cw, bar_x = d.list.x + 20 * d.list.cw;
+  { Hit box = d.seq.step[2][0], bar = d.seq.step[2][1];
+    int ty = box.y + box.h / 2, on_x = box.x + box.w / 2, bar_x = bar.x + 2;
     touch_down(&t, 1, on_x, ty); touch_up(&t, 1);
-    CHECK(d.seq.sel == 2 && s.mem[REG_SQEN] == (255 ^ 4), "touch: SEQ, a finger on ON picks the step and switches it off");
+    CHECK(d.seq.sel == 2 && s.mem[REG_SQEN] == (255 ^ 4), "touch: SEQ, a finger on a step's box picks the step and switches it off");
     touch_down(&t, 1, bar_x, ty);
     CHECK(s.mem[REG_SQ0 + 2] == 15360, "touch: SEQ, landing on the bar changes nothing");
-    touch_move(&t, 1, bar_x + d.list.bar_w / 48 * 2 + 1, ty);     /* about two semitones' worth (the bar is 48) */
+    touch_move(&t, 1, bar_x + bar.w / 48 * 2 + 1, ty);     /* about two semitones' worth (the bar is 48) */
     CHECK(s.mem[REG_SQ0 + 2] == 15360 + 2 * 256, "touch: SEQ, a drag moves the note two whole semitones");
+    touch_up(&t, 1);
+    s.mem[REG_SQDRV] = 3; touch_down(&t, 1, d.seq.pitch.x + 2, d.seq.pitch.y + 2); touch_up(&t, 1);
+    CHECK(s.mem[REG_SQDRV] == 2, "touch: SEQ, a finger on the PITCH box switches pitch driving off");
+    touch_down(&t, 1, d.seq.len.x + 1, d.seq.len.y + d.seq.len.h / 2); touch_move(&t, 1, d.seq.len.x + 1 - d.seq.len.w, d.seq.len.y + d.seq.len.h / 2);
+    CHECK(s.mem[REG_SQLEN] == 1, "touch: SEQ, a drag left along LENGTH shortens the loop to one step"); s.mem[REG_SQLEN] = 8;
     touch_up(&t, 1); }
-  /* PULSERS: a finger on TM toggles the pulser's bit in TMPUL, one on a block cell its block, and a drag along the rate
-     bar sets the rate; the keys keep Left/Right within a table and Up/Down come back to the column they left */
+  /* PULSERS: a finger on a TM cell toggles that pulser's bit in TMPUL, one on a block cell its block, and a drag along the rate
+     bar sets the rate; the keys keep Left/Right within a line and Up/Down come back to the column they left */
   pad_goto(&pad, TAB_PULSERS); fez_load_patch(&s, 0); s.mem[REG_TMPUL] = 0; s.mem[REG_PBLK0 + 1] = 0; s.mem[REG_PRATE0 + 3] = 120;
   touch_tick(&t); desk_draw(&d);
-  { int cw = d.list.cw, rh = d.list.rh, tm_x = d.list.x + (d.pul.cols - 11) * cw + cw;   /* TM: the second of the three 5-column cells at the right */
-    touch_down(&t, 1, tm_x, d.list.y + 2 * rh + rh / 2); touch_up(&t, 1);
-    CHECK(s.mem[REG_TMPUL] == 4 && d.pul.row == 2, "touch: PULSERS, a finger on P2's TM sets its bit in TMPUL");
-    int block_px = (d.pul.cols - 1 - 3) * cw / NUM_BLOCKS, b5_x = d.list.x + 3 * cw + 5 * block_px + block_px / 2;   /* (the tablet's cells are not capped) */
-    touch_down(&t, 1, b5_x, d.pul.grid_y + rh + rh / 2); touch_up(&t, 1);
-    CHECK(s.mem[REG_PBLK0 + 1] == 1 << 5 && d.pul.row == 1, "touch: PULSERS, a finger on P1's block 5 puts it in PBLK1");
-    int bar_x = d.list.x + 10 * cw, ty = d.list.y + 3 * rh + rh / 2;
+  { Hit tm = d.pul.line[5].cell[2];                                        /* line 5 is TM; its third cell is P2 */
+    touch_down(&t, 1, tm.x + tm.w / 2, tm.y + tm.h / 2); touch_up(&t, 1);
+    CHECK(s.mem[REG_TMPUL] == 4 && d.pul.row == 5 && d.pul.field == 2, "touch: PULSERS, a finger on TM's P2 cell sets its bit in TMPUL");
+    Hit b5 = d.pul.line[8].cell[5];                                        /* line 8 is P1's blocks; cell 5 is block 5 */
+    touch_down(&t, 1, b5.x + b5.w / 2, b5.y + b5.h / 2); touch_up(&t, 1);
+    CHECK(s.mem[REG_PBLK0 + 1] == 1 << 5 && d.pul.row == 8, "touch: PULSERS, a finger on P1's block 5 puts it in PBLK1");
+    Hit bar = d.pul.line[3].cell[1];                                       /* P3's rate bar */
+    int bar_x = bar.x + 2, ty = bar.y + bar.h / 2;
     touch_down(&t, 1, bar_x, ty);
     CHECK(s.mem[REG_PRATE0 + 3] == 120, "touch: PULSERS, landing on the rate bar changes nothing");
-    touch_move(&t, 1, bar_x + d.list.bar_w, ty);
+    touch_move(&t, 1, bar_x + bar.w, ty);
     CHECK(s.mem[REG_PRATE0 + 3] == 600, "touch: PULSERS, a bar's width right is the top rate");
     touch_up(&t, 1);
-    d.pul.row = 0; d.pul.field = 4; desk_key(&d, KEY_RIGHT, 0);       /* GRN, then Right: round to RUN, not into the blocks */
-    CHECK(d.pul.field == 0, "PULSERS: Right from GRN goes round to RUN");
-    d.pul.field = 3; desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_DOWN, 0); desk_key(&d, KEY_DOWN, 0);
-    CHECK(d.pul.row == 0 && d.pul.field >= 5, "PULSERS: Down from P3's row goes into the blocks");
+    d.pul.row = 0; d.pul.field = 1; desk_key(&d, KEY_RIGHT, 0);       /* RATE, then Right: round to RUN, not onto another line */
+    CHECK(d.pul.row == 0 && d.pul.field == 0, "PULSERS: Right from RATE goes round to RUN");
+    d.pul.row = 3; d.pul.field = 1; desk_key(&d, KEY_DOWN, 0);
+    CHECK(d.pul.row == 4, "PULSERS: Down from P3's line goes to the clocks");
     desk_key(&d, KEY_UP, 0);
-    CHECK(d.pul.row == 3 && d.pul.field == 3, "PULSERS: Up again comes back to TM"); }
+    CHECK(d.pul.row == 3 && d.pul.field == 1, "PULSERS: Up again comes back to RATE"); }
   /* MATRIX: a row picks the route and cell, the same cell again opens its list, a tap in the list picks and a second
      chooses; a drag along the bar sets the weight */
   pad_goto(&pad, TAB_MATRIX); fez_load_patch(&s, 0); desk_reload_editor(&d); touch_tick(&t); desk_draw(&d);
   if (s.nroutes > 0) {
-    int ty = d.list.y + d.list.rh / 2 - d.list.top * d.list.rh, src_x = d.list.x + 4 * d.list.cw;
+    int ty = d.list.y + d.list.rh / 2 - d.list.top * d.list.rh, src_x = d.mtx.dst_x[0] - 2 * d.list.cw;
     s.routes[0].w = 1000; d.mtx.row = 1; d.mtx.cell = 1;
     touch_down(&t, 1, src_x, ty); touch_up(&t, 1);
     CHECK(d.mtx.row == 0 && d.mtx.cell == 0 && d.mtx.mode == MTX_NORMAL, "touch: MATRIX, a finger picks the route and its SOURCE");
@@ -434,7 +442,7 @@ void test_touch(void) {
     CHECK(d.mtx.mode == MTX_PICK_SRC, "touch: MATRIX, SOURCE again opens the list of sources");
     desk_draw(&d);
     int was = d.mtx.psel, r = 0;
-    for (; r < d.list.rows; r++) {                                /* an entry row (not a heading) other than the selected one */
+    for (; r < d.list.rows; r++) {                                /* an entry other than the selected one */
       int y = d.list.y + r * d.list.rh + 1; touch_down(&t, 1, d.list.x + 2, y); touch_up(&t, 1);
       if (d.mtx.psel != was) break;
     }
@@ -443,13 +451,41 @@ void test_touch(void) {
     touch_down(&t, 1, d.list.x + 2, d.list.y + r * d.list.rh + 1); touch_up(&t, 1);
     CHECK(d.mtx.mode == MTX_NORMAL && s.routes[0].src == chosen, "touch: MATRIX, the picked entry again chooses it");
     desk_draw(&d);
-    int bar_x = d.list.x + 28 * d.list.cw;
+    int bar_x = d.mtx.bar_x + 2 * d.list.cw;
     ty = d.list.y + (0 - d.list.top) * d.list.rh + d.list.rh / 2;
     touch_down(&t, 1, bar_x, ty);
     CHECK(s.routes[0].w == 1000 && d.mtx.cell == 2, "touch: MATRIX, landing on the bar picks WEIGHT and changes nothing");
     touch_move(&t, 1, bar_x - d.list.bar_w, ty);
-    CHECK(s.routes[0].w == -32768, "touch: MATRIX, a bar's width left is the most negative weight");
+    CHECK(s.routes[0].w == -32767, "touch: MATRIX, a bar's width left is the most negative weight");
     touch_up(&t, 1);
+    /* the bar is drawn at the cube root of the weight and the finger follows it: from 0, a quarter of the way to the right end
+       (x = 0.25) is 32767 x 0.25^3, a small weight, so a gentle vibrato has room in the middle of the bar */
+    s.routes[0].w = 0;
+    touch_down(&t, 1, bar_x, ty);
+    touch_move(&t, 1, bar_x + d.list.bar_w / 8, ty);
+    CHECK(s.routes[0].w >= 440 && s.routes[0].w <= 580, "touch: MATRIX, a drag to a quarter of the bar is a small weight (about 512)");
+    touch_up(&t, 1);
+    /* typing and stepping a weight in its destination's units: semitones on a pitch route */
+    s.routes[0].dst = REG_PITCH; d.mtx.row = 0; d.mtx.cell = 2; d.mtx.mode = MTX_NORMAL;
+    desk_text(&d, '0'); desk_text(&d, '.'); desk_text(&d, '2'); desk_text(&d, '5'); desk_key(&d, KEY_ENTER, 0);
+    CHECK(s.routes[0].w == 64, "MATRIX: typing 0.25 on a pitch route is raw 64 (a quarter of a semitone)");
+    s.routes[0].dst = REG_CUTOFF;
+    desk_text(&d, '5'); desk_text(&d, '0'); desk_key(&d, KEY_ENTER, 0);
+    CHECK(s.routes[0].w == 16384, "MATRIX: typing 50 on another route is 50%");
+    s.routes[0].w = 0; d.mtx.mode = MTX_ADJUST;
+    for (int k = 0; k < 20; k++) desk_key(&d, KEY_RIGHT, 0);
+    CHECK(s.routes[0].w > 50 && s.routes[0].w < 400, "MATRIX: Left/Right steps grow with the weight, so a gentle weight is reachable");
+    d.mtx.mode = MTX_NORMAL;
+    /* "+ ADD": a first tap picks the row, a second adds a route and opens its list of sources; a tap outside the list gives up */
+    desk_draw(&d);
+    int nr = s.nroutes, add_y = d.list.y + (nr - d.list.top) * d.list.rh + d.list.rh / 2;
+    touch_down(&t, 1, d.list.x + 2, add_y); touch_up(&t, 1);
+    CHECK(d.mtx.row == nr && s.nroutes == nr, "touch: MATRIX, a finger picks the + ADD row");
+    touch_down(&t, 1, d.list.x + 2, add_y); touch_up(&t, 1);
+    CHECK(s.nroutes == nr + 1 && d.mtx.mode == MTX_PICK_SRC && d.mtx.adding, "touch: MATRIX, + ADD again adds a route and opens its sources");
+    desk_draw(&d);
+    touch_down(&t, 1, d.list.x - 3, d.list.y); touch_up(&t, 1);
+    CHECK(s.nroutes == nr && d.mtx.mode == MTX_NORMAL, "touch: MATRIX, a tap outside the list gives up the new route");
   } else CHECK(0, "touch: example 0 has a route to test MATRIX with");
   /* a screen with no actions leaves their row and its dead buttons out, so its deck is shorter */
   pad_goto(&pad, TAB_DEVICES); d.dev.sub = DEV_CELLULAR; t.page = DECK_EDIT; touch_tick(&t);

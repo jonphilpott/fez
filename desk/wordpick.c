@@ -1,6 +1,7 @@
 /* The editor's palette of words: see wordpick.h. Every word it puts in ends up as calls into the desktop editor
    (desk_text, desk_key, desk_editor_replace), so the palette never edits the text itself. */
 #include "wordpick.h"
+#include "ui.h"
 #include "words.h"
 #include "tables.h"
 #include <stdio.h>
@@ -237,10 +238,10 @@ void wordpick_move(WordPick *w, WordMove m) {
 }
 
 const char *wordpick_hint(const WordPick *w) {
-  if (w->reg >= 0) return w->num_digit >= 5 ? "U/D pick  A set  R dial  B close" : "L/R digit U/D turn A set B close";
+  if (w->reg >= 0) return w->num_digit >= 5 ? "U/D pick  A set  R dial  B close" : "L/R digit  U/D turn  A set  B close";
   if (w->list == PT_NUMS) return w->num_digit >= 5 ? (replacing(w) ? "U/D pick  A replace  R dial" : "U/D pick  A put in  R dial")
-                                                   : replacing(w) ? "L/R digit U/D turn A replace" : "L/R digit U/D turn A put in";
-  return replacing(w) ? "A replace B close X apply Y del" : "A insert B close X apply Y del";
+                                                   : replacing(w) ? "L/R digit  U/D turn  A replace" : "L/R digit  U/D turn  A put in";
+  return replacing(w) ? "A replace  B close  X apply  Y del" : "A insert  B close  X apply  Y del";
 }
 
 /* ---------------------------------------------------------------- the lists, for the tablet's deck */
@@ -325,28 +326,30 @@ static void triangle(Canvas *cv, int x, int y, int up, int s, uint32_t col) {
 }
 
 /* The NUMS page, from `top` down (about 33 pixels at scale 1) across the width wd from x. On the left the presets, three
-   columns of four, the chosen one highlighted as in a word list (only while the cursor is in them). On the right the dial:
-   five big digits, each with an arrow above and below it (Up and Down turn it); the chosen digit is amber in a frame, its
-   arrows amber too. Leading zeros are dim: they are not written. */
-static void draw_dial(WordPick *w, int x, int wd, int top, int s) {
+   columns of four, the chosen one inverted as in a word list (only while the cursor is in them). On the right the dial:
+   five big digits, each a cell with an arrow above and below it (Up and Down turn it); the chosen digit's cell is inverted.
+   Leading zeros are dim: they are not written. */
+static void draw_dial(WordPick *w, UiPage *p, int x, int wd, int top, int s) {
   Canvas *cv = &w->d->cv;
   int colw = 32 * s, rh = 10 * s;                                       /* a preset column fits "32767" (5 letters of 5 pixels) and a margin */
   for (int i = 0; i < PRESET_ROWS * PRESET_COLS; i++) {
     int col = i / PRESET_ROWS, row = i % PRESET_ROWS, cx = x + 4 * s + col * colw, cy = top + row * rh;
     int sel = w->num_digit == DIAL_LAST - col && w->num_row == row;
-    if (sel) gfx_fill(cv, cx - 1, cy - 1, colw - 1, rh, gfx_colour(COL_AMBD));
-    gfx_text(cv, cx, cy, PRESETS[i].text, s, gfx_colour(sel ? COL_AMB : COL_FG));
+    UiRect r = { cx - 2 * s, cy - s, colw - s, rh };
+    ui_item(p, r, PRESETS[i].text, sel);
   }
   char buf[8]; snprintf(buf, sizeof buf, "%05d", w->num_val);
   int left = x + 4 * s + PRESET_COLS * colw, cx = (left + x + wd) / 2;            /* the dial is centred in the room right of the presets */
   int lead = 1, pitch = 14 * s, dx = cx - (5 * pitch) / 2 + 2 * s, dy = top + 10 * s;
+  UiPage big = *p;                                                      /* the digits are drawn at twice the text size */
+  big.s = 2 * s; big.cw = 2 * p->cw; big.ch = 2 * p->ch;
   for (int i = 0; i < 5; i++) {
     int digit = 4 - i, sel = digit == w->num_digit;                     /* digit: 4 is the ten-thousands, 0 the ones */
     if (buf[i] != '0' || digit == 0) lead = 0;
     char c[2] = { buf[i], 0 };
-    gfx_text(cv, dx + i * pitch, dy, c, 2 * s, gfx_colour(sel ? COL_AMB : lead ? COL_DIM : COL_FG));
-    if (sel) gfx_frame(cv, dx + i * pitch - 3 * s, dy - 3 * s, pitch - s, 21 * s, gfx_colour(COL_AMB));
-    uint32_t ac = gfx_colour(sel ? COL_AMB : COL_DIM);
+    UiRect cell = { dx + i * pitch - 3 * s, dy - 3 * s, pitch - s, 21 * s };
+    ui_chip(&big, cell, c, sel ? UI_SEL : lead ? UI_OFF : UI_PLAIN);
+    uint32_t ac = gfx_colour(sel ? COL_FG : COL_DIM);
     triangle(cv, dx + i * pitch + 2 * s, dy - 9 * s, 1, s, ac);         /* the digit is 8 pixels wide: the arrows sit over its middle */
     triangle(cv, dx + i * pitch + 2 * s, dy + 20 * s, 0, s, ac);
   }
@@ -354,43 +357,45 @@ static void draw_dial(WordPick *w, int x, int wd, int top, int s) {
 
 /* s is the text scale (1 on the handheld, the desktop's own size there) and rows the number of rows of words shown.
    The handheld draws it full width over its status bar; the desktop over the bottom of the editor's tile (its status
-   lines included), with a line of keys at the bottom. */
+   lines included), with a line of keys at the bottom. It is a pop-up box (ui_popup_groups with nothing in it) holding the
+   words as cells, the chosen one inverted. */
 void wordpick_draw(WordPick *w, int s, int rows) {
   Desk *d = w->d; Canvas *cv = &d->cv;
   int desk = !d->handheld, n = list_count(w, w->list), cw = 41 * s, rh = 10 * s;   /* cw: a column, 8 letters wide (cut to fit, below) */
   int help = desk ? 3 : w->ref ? 5 : 0;                     /* lines for the highlighted word's help: the desktop, and the handheld's Reference */
   int h = rows * rh + 24 * s + (help ? (help + 1) * rh : 0); /* (+1: the line of keys under the help) */
-  int x = 4, wd = cv->w - 8, y = cv->h - 13 - h;
+  int x = 4, wd = cv->w - 8, y = cv->h - desk_status_height(d) - h;
   if (desk) { x = d->rect[d->focus].x; wd = d->rect[d->focus].w; y = d->rect[d->focus].y + d->rect[d->focus].h - h; }
   /* at the bottom, or at the top of the tile if that would cover the line being edited (both UIs) */
   if (d->ed.cur_y >= 0 && d->ed.cur_y + rh > y) y = d->rect[d->focus].y;
   if (cw > (wd - 8 * s) / PICK_COLS) cw = (wd - 8 * s) / PICK_COLS;   /* the columns fit inside the frame, so the last one's highlight keeps the same margin as the first */
-  gfx_panel(cv, x, y, wd, h);
+  UiPage p;
+  ui_begin(&p, d, x, y, wd, h);
+  UiRect box = { x, y, wd - 2 * s, h - 2 * s };
+  ui_popup_groups(&p, box, NULL, NULL, 0, -1);
   char t[64];
   if (w->reg >= 0) snprintf(t, sizeof t, "SET %s (raw value)", reg_name(w->reg));
   else if (!desk) snprintf(t, sizeof t, "%s  (L2/R2 tab)", LISTS[w->list].name);
   else snprintf(t, sizeof t, "%s %d/%d", LISTS[w->list].name, w->list + 1, PICK_LISTS);
-  gfx_text(cv, x + 4 * s, y + 3 * s, t, s, gfx_colour(COL_MAG));
+  ui_glyphs(&p, x + 4 * s, y + 3 * s, rh, t, UI_T_PLAIN);
   if (desk) {                                               /* the letters typed so far, on the right of the title */
     char f[32]; snprintf(f, sizeof f, "find: %s_", w->find);
-    gfx_text(cv, x + wd - 4 * s - (int)strlen(f) * GFX_CELL_W * s, y + 3 * s, f, s, gfx_colour(w->find[0] ? COL_AMB : COL_DIM));
+    ui_glyphs(&p, x + wd - 6 * s - (int)strlen(f) * GFX_CELL_W * s, y + 3 * s, rh, f, w->find[0] ? UI_T_PLAIN : UI_T_DIM);
   }
   if (help) {                                               /* the keys along the bottom */
-    gfx_text(cv, x + 4 * s, y + h - rh, desk ? "type: find  Tab: list  Enter: put in  Esc: close" : "A put in  L2/R2 list  B close", s, gfx_colour(COL_DIM));
-    /* the highlighted word's help, wrapped onto its lines over the key line, under a rule; a longer one scrolls
-       (view_lines_scroll, as on the PATCHES tab), from the top each time another word is highlighted */
+    ui_glyphs(&p, x + 4 * s, y + h - rh - 2 * s, rh, desk ? "type: find  Tab: list  Enter: put in  Esc: close" : "A put in  L2/R2 list  B close", UI_T_DIM);
+    /* the highlighted word's help, wrapped onto its lines over the key line; a longer one scrolls (ui_lines, as on the
+       PATCHES tab), from the top each time another word is highlighted */
     char text[512]; word_help(w, w->list, w->sel, text, sizeof text);
-    int key = w->list * 1000 + w->sel, hy = y + h - (help + 1) * rh;
+    int key = w->list * 1000 + w->sel, hy = y + h - (help + 1) * rh - 2 * s;
     if (key != w->help_key) { w->help_key = key; w->help_since = d->now_ms; }
-    gfx_fill(cv, x + 4 * s, hy - 3 * s, wd - 8 * s, 1, gfx_colour(COL_LINE));
-    View hv = { d, x + 4 * s, hy, wd - 8 * s, help * rh, 0, help, GFX_CELL_W * s, rh, 1 };
-    hv.cols = hv.w / hv.cw;
-    static char lines[24][64]; int colours[24];
-    int nl = wrap_text(text, hv.cols, lines, 24);
-    for (int i = 0; i < nl; i++) colours[i] = i == 0 ? COL_CYN : COL_HELP;
-    view_lines_scroll(&hv, 0, 0, help, lines, colours, nl, w->help_since);
+    UiRect hr = { x + 4 * s, hy, wd - 12 * s, help * rh };
+    static char lines[24][64]; int dim[24];
+    int nl = wrap_text(text, hr.w / p.cw, lines, 24);
+    for (int i = 0; i < nl; i++) dim[i] = i != 0;
+    ui_lines(&p, hr, lines, dim, nl, w->help_since);
   }
-  if (w->list == PT_NUMS) { draw_dial(w, x, wd, y + 16 * s, s); return; }
+  if (w->list == PT_NUMS) { draw_dial(w, &p, x, wd, y + 16 * s, s); return; }
   if (w->list == PT_REGS) {                                 /* grouped under CTRL's headings: each cell and heading has its own grid row */
     int sel_row = w->cells[w->sel].row, top = sel_row - rows / 2;
     if (top > w->reg_rows - rows) top = w->reg_rows - rows;
@@ -398,16 +403,16 @@ void wordpick_draw(WordPick *w, int s, int rows) {
     for (int i = 0; i < w->nheads; i++) {
       int r = w->heads[i].row - top;
       if (r < 0 || r >= rows) continue;
-      int hy = y + 16 * s + r * rh, len = (int)strlen(w->heads[i].name);
-      gfx_text(cv, x + 4 * s, hy, w->heads[i].name, s, gfx_colour(COL_MAG));
-      gfx_fill(cv, x + 4 * s + (len + 1) * GFX_CELL_W * s, hy + 4 * s, wd - 12 * s - (len + 1) * GFX_CELL_W * s, 1, gfx_colour(COL_LINE));
+      UiPage hp = p;                                        /* a heading with its dotted rule, in a row of its own */
+      hp.x = x + 4 * s; hp.w = wd - 12 * s; hp.y = y + 16 * s + r * rh - s; hp.pitch = rh;
+      ui_group(&hp, w->heads[i].name, NULL);
     }
     for (int i = 0; i < w->ncells; i++) {
       int r = w->cells[i].row - top;
       if (r < 0 || r >= rows) continue;
-      int cx = x + 4 * s + w->cells[i].col * cw, cy = y + 16 * s + r * rh, sel = i == w->sel;
-      if (sel) gfx_fill(cv, cx - 1, cy - 1, cw - 1, rh, gfx_colour(COL_AMBD));
-      gfx_text(cv, cx, cy, w->cells[i].name, s, gfx_colour(sel ? COL_AMB : COL_FG));
+      int cx = x + 4 * s + w->cells[i].col * cw, cy = y + 16 * s + r * rh;
+      UiRect c = { cx - 2 * s, cy - s, cw - s, rh };
+      ui_item(&p, c, w->cells[i].name, i == w->sel);
     }
     return;
   }
@@ -415,9 +420,9 @@ void wordpick_draw(WordPick *w, int s, int rows) {
   int total_rows = (n + PICK_COLS - 1) / PICK_COLS;
   if (top > total_rows - rows) top = total_rows > rows ? total_rows - rows : 0;
   for (int i = top * PICK_COLS; i < n && i < (top + rows) * PICK_COLS; i++) {
-    int cx = x + 4 * s + (i % PICK_COLS) * cw, cy = y + 16 * s + (i / PICK_COLS - top) * rh, sel = i == w->sel;
-    if (sel) gfx_fill(cv, cx - 1, cy - 1, cw - 1, rh, gfx_colour(COL_AMBD));
-    gfx_text(cv, cx, cy, list_item(w, w->list, i), s, gfx_colour(sel ? COL_AMB : COL_FG));
+    int cx = x + 4 * s + (i % PICK_COLS) * cw, cy = y + 16 * s + (i / PICK_COLS - top) * rh;
+    UiRect c = { cx - 2 * s, cy - s, cw - s, rh };
+    ui_item(&p, c, list_item(w, w->list, i), i == w->sel);
   }
 }
 

@@ -1,4 +1,4 @@
-<p>This chapter covers the desktop app: what is on the screen, how to move around it, and which key does what. The handheld has its own chapter. There is no mouse: everything is done from the keyboard, so it works as well on a laptop in a dark room as on a Raspberry Pi's small screen.</p>
+<p>This chapter covers the desktop app: what is on the screen, how to move around it, and which key does what. The handheld has its own chapter. Everything can be done from the keyboard, so it works as well on a laptop in a dark room as on a Raspberry Pi's small screen. A mouse or a touch screen works too: a click or tap picks a row, a drag along a bar changes it, and a tap on a tab name switches tab.</p>
 
 <p>Two families of registers belong to this chapter: the ones the outside world writes, and the ones FEZ sends out.</p>
 <table class="regs fam">
@@ -9,12 +9,12 @@
 
 <h3 id="window">The window</h3>
 
-<p>The window is cut into <b>tiles</b>, and each tile shows one <b>tab</b>. The tile with the amber frame has the focus: it receives your keys. A <b>layout</b> is one way of cutting the window up; there are five, numbered 1 to 5 like workspaces in a tiling window manager, and <b>Ctrl+Tab</b> moves to the next. Each tile starts on a tab that suits the layout, and you can change any tile's tab:</p>
+<p>The window is cut into <b>tiles</b>, and each tile shows one <b>tab</b>. The tile with the thick frame has the focus: it receives your keys. The screen is drawn in one ink on black (white, amber or green, your choice in the setup page); selections and switches that are on are shown by inverting, a light shape on a dark ground turned to dark on light, and a dimmer ink marks what cannot be changed. A <b>layout</b> is one way of cutting the window up; there are five, numbered 1 to 5 like workspaces in a tiling window manager, and <b>Ctrl+Tab</b> moves to the next. Each tile starts on a tab that suits the layout, and you can change any tile's tab:</p>
 
 <ul>
   <li><b>Layout 1</b>: the editor on the left, the scope and the CTRL list on the right. For writing.</li>
   <li><b>Layout 2</b>: two tiles of equal width, the editor on the left and the CTRL list on the right. For writing code and changing values side by side.</li>
-  <li><b>Layout 3</b>: the scope along the top, the CTRL list and the devices below. For listening to a patch that plays itself.</li>
+  <li><b>Layout 3</b>: the scope along the top, the CTRL list and the devices below. For listening to a patch that plays itself. The strip along the top always shows the SCOPE, so Ctrl+[ and Ctrl+] do nothing there, and the focus starts on the left tile (the arrows still reach the scope).</li>
   <li><b>Layout 4</b>: three columns for a big or very wide screen: the editor, the CTRL list, and on the right the scope above the devices.</li>
   <li><b>Layout 5</b>: one tile filling the window, starting on the editor. For a small screen, or to give one tab all the room.</li>
 </ul>
@@ -24,38 +24,40 @@
 <figure class="shot"><img src="shots/desk-layout3.png" alt="Layout 3"><figcaption>Layout 3: for listening to a patch that plays itself. Here the DEVICES tab shows the Lorenz attractor.</figcaption></figure>
 <figure class="shot"><img src="shots/desk-layout4.png" alt="Layout 4"><figcaption>Layout 4: three columns, for a wide screen.</figcaption></figure>
 
-<p>Move the focus between tiles with <b>Ctrl+Arrows</b>. Change the tab in the focused tile with <b>Ctrl+[</b> and <b>Ctrl+]</b>. Inside a tab, plain <b>[</b> and <b>]</b> move to the previous or next <em>page</em>: the next block in the editor, the next list in PATCHES, the next device in DEVICES. (So the editor cannot type square brackets; the language never needs them.) <b>Alt</b> works like Ctrl everywhere, for keyboards where Ctrl is awkward. <b>Ctrl+=</b> and <b>Ctrl+-</b> make the text bigger and smaller, <b>Ctrl+F</b> goes full screen, and <b>Ctrl+Q</b> asks whether to quit (Enter or Ctrl+Q again says yes, Esc stays), so a slip cannot end a performance. <b>F5</b> to <b>F9</b> send the focused tile straight to the editor, CTRL, DEVICES, MATRIX or KEYS tab, and <b>F1</b> shows every key on one page.</p>
+<p>Move the focus between tiles with <b>Ctrl+Arrows</b>. Change the tab in the focused tile with <b>Ctrl+[</b> and <b>Ctrl+]</b>. Inside a tab, plain <b>[</b> and <b>]</b> move to the previous or next <em>page</em>: the next block in the editor, the next list in PATCHES, the next device in DEVICES. (So the editor cannot type square brackets; the language never needs them.) <b>Alt</b> works like Ctrl everywhere, for keyboards where Ctrl is awkward. <b>Ctrl+=</b> and <b>Ctrl+-</b> make the text bigger and smaller, <b>Ctrl+F</b> goes full screen, and <b>Ctrl+Q</b> asks whether to quit (Enter or Ctrl+Q again says yes, Esc stays), so a slip cannot end a performance. <b>F5</b> to <b>F9</b> send the focused tile straight to the editor, CTRL, DEVICES, MATRIX or KEYS tab, and <b>F1</b> shows every key on one page, grouped under headings (in two columns when the window is wide enough).
 
-<p>The status bar at the bottom shows the layout, the patch name, whether the pulsers are on, a short message about what you just did, and, at the right, the <b>CPU</b> load and the <b>CLIP</b> light. The CPU bar is the time the audio takes as a share of the time it has; green is under 70 percent, amber to 90 and red above. The thin marker on it is the worst moment in the last three seconds. Every example patch uses about 1 percent on an ordinary laptop. CLIP comes on for a second when the output reaches full scale.</p>
+<p>The status bar at the bottom has two parts. On the left it shows the patch name and, after it, a short message about what you just did; when there is no message it shows the help for the row you have picked, so you seldom need to look anything up. The marks MUTED, REC and PULSERS OFF appear there while they are on (PULSERS OFF only once <b>Ctrl+P</b> has stopped them). On the right are the <b>CPU</b> load and the <b>CLIP</b> light. The CPU bar is the time the audio takes as a share of the time it has, and the thin marker on it is the worst moment in the last three seconds. Every example patch uses about 1 percent on an ordinary laptop. CLIP comes on for a second when the output reaches full scale.</p>
 
 <h3 id="tabs">The tabs</h3>
 
 <ul>
   <li><b>EDITOR</b>: sixteen blocks of code. See below.</li>
   <li><b>PATCHES</b>: load, save and delete. See <a href="#patches">Patches</a>.</li>
-  <li><b>CTRL</b>: every register in one list, under group headings, starting with the master volume. <b>Up</b> and <b>Down</b> pick a row; <b>Left</b> and <b>Right</b> change it: a tap takes a small step, so you can land on an exact value, holding the key moves four times faster, and <b>Shift</b> takes big steps. Or type digits and press <b>Enter</b>. <b>Tab</b> switches between real units (Hz, seconds, percent) and raw register numbers.</li>
-  <li><b>DEVICES</b>: pages for Lorenz, the cellular automaton, the Turing machine and the quantiser. <b>Space</b> does the page's main action (a step, a reseed).</li>
-  <li><b>DELAY</b>: the tape delay, its loop drawn live, and its settings. <b>Space</b> freezes the loop, and again lets it go.</li>
-  <li><b>BUFFER</b>: the tape, and its voices.</li>
-  <li><b>PULSERS</b>: the four clocks, a row each: on or off, the rate, what each clocks (SEQ, TM, GRN), and below, under BLOCKS, the blocks each triggers. <b>Space</b> toggles the box under the cursor, <b>F</b> fires the pulser, and you can type a new rate. Left and Right move along a row; Up and Down go through the pulsers and on into BLOCKS.</li>
-  <li><b>SEQ</b>: the eight steps. Type a note name to set a step, and press <b>Enter</b> to clock the sequencer once.</li>
-  <li><b>MATRIX</b>: the routes. <b>Enter</b> picks or adjusts a cell, and <b>Backspace</b> deletes a route.</li>
-  <li><b>KEYS</b>: the computer keyboard as a piano (see below).</li>
-  <li><b>PLAY</b>: eight sliders for the modulation pots, moved from the keyboard (see <a href="#play-page">the PLAY tab</a>).</li>
-  <li><b>STICKS</b>: only while a gamepad is plugged in. Its left stick plays the notes of a scale, and A, B, X and Y are the four pads, which trigger blocks 0 to 3 until you choose others, exactly as on the handheld (see <a href="#stick-page">the STICKS screen</a>).</li>
-  <li><b>SCOPE</b>: a picture of the output wave, steadied by starting each sweep on a rising edge. Beside it, the WRITE LOG lists the registers that have changed, newest first, so you can see what a patch is doing. Entries fade as they age and stay, dim, until newer ones push them off the end. Registers that move by themselves all the time, such as LFO, ENV and the Lorenz outputs, are left out; the pots and LEVEL stay in.</li>
+  <li><b>CTRL</b>: every register in one list, under group headings, starting with the master volume. <b>Up</b> and <b>Down</b> pick a row; <b>Left</b> and <b>Right</b> change it: a tap takes a small step, so you can land on an exact value, holding the key moves four times faster, and <b>Shift</b> takes big steps. Or type digits and press <b>Enter</b>: a typed number is in the units the row shows (<code>50</code> on a percent row is 50%, and <code>1.5s</code>, <code>200ms</code>, <code>2k</code>, <code>440Hz</code> or a note such as <code>c#3</code> are understood where they make sense), and a bare number means the unit shown now. <b>Tab</b> switches between real units (Hz, seconds, percent) and raw register numbers, and typing then is raw. The list is one column with a scroll bar. Registers are shown as bars; a modulated one reads <code>base&gt;now</code> and has a tick at where it is now; read-only registers are meters; choices (LFOWAVE, SPRTYPE and the like) are rows of buttons; a set of blocks is sixteen cells (<b>Enter</b> opens the pop-up); and a register that only acts when written has a FIRE button.</li>
+  <li><b>DEVICES</b>: pages for Lorenz, the cellular automaton, the Turing machine and the quantiser. <b>Space</b> does the page's main action (a step, a restart). See <a href="#devices">Devices</a>.</li>
+  <li><b>FX</b>: the effects, on three pages that <b>[</b> and <b>]</b> turn. DELAY draws the tape loop live above its settings, and <b>Space</b> freezes the loop and lets it go again. SPRING sets the reverb, and <b>Space</b> switches between the spring and Fezverb. LEVEL has the master level and three meters: OUT (the output's peak), AMP and COMP (how far the compressor turns the sound down). See <a href="#delay">the tape delay</a>.</li>
+  <li><b>BUFFER</b>: the tape, and its voices, on two pages. See <a href="#buffer">the buffer</a>.</li>
+  <li><b>PULSERS</b>: the four clocks, in three groups: PULSERS (a RUN box and a rate bar each), CLOCKS (which pulsers clock SEQ, TM and GRN) and BLOCKS (sixteen cells per pulser). <b>Space</b> toggles the cell under the cursor, <b>F</b> fires the pulser, and you can type a new rate. See <a href="#pulsers">Pulsers</a>.</li>
+  <li><b>SEQ</b>: the eight steps, each a box, a note bar and a note name, with a SEQUENCER group under them (LENGTH, SENDS, CLOCK and RESTART). Type a note name to set a step, and press <b>Enter</b> to clock the sequencer once. See <a href="#sequencer">the sequencer</a>.</li>
+  <li><b>MATRIX</b>: the routes, one per row. <b>Enter</b> opens a pick list for a source or destination, <b>Backspace</b> deletes a route, and the <b>+ ADD</b> button makes one. Weights are in the destination's units, semitones for pitch (see <a href="#matrix">the matrix</a>).</li>
+  <li><b>KEYS</b>: the computer keyboard as a piano, with its settings (see below).</li>
+  <li><b>PLAY</b>: eight sliders for the modulation pots, sixteen block buttons and three state buttons, all played from the keyboard (see <a href="#play-page">the PLAY tab</a>).</li>
+  <li><b>STICKS</b>: only while a gamepad is plugged in. Its settings are rows, and a round panel shows the eight directions with the root boxed and the one you hold inverted. Its left stick plays the notes of a scale, and A, B, X and Y are the four pads, which trigger blocks 0 to 3 until you choose others, exactly as on the handheld (see <a href="#stick-page">the STICKS screen</a>).</li>
+  <li><b>SCOPE</b>: a picture of the output wave, a panel for each ear, steadied by starting each sweep on a rising edge. Beside it, the WRITE LOG lists the registers that have changed, newest first, so you can see what a patch is doing. A fresh entry is inverted, and entries dim as they age until newer ones push them off the end. Registers that move by themselves all the time, such as LFO, ENV and the Lorenz outputs, are left out; the pots and LEVEL stay in.</li>
 </ul>
 
 <h3 id="editor">The editor</h3>
 
 <p>The editor shows one of the sixteen blocks at a time. <b>[</b> and <b>]</b> move between them. Each block keeps its own text, and what you type never touches the sound until you apply it, so a half-typed program cannot do anything.</p>
 
+<p>The code is drawn in three shades of the ink: words in full ink, numbers and note names a little dimmer, and comments dimmest. Register names are underlined. There are no line numbers. Above the code a BLOCKS group shows sixteen cells, one per block, with the current one inverted and a note on the right of the heading saying how many of its 128 slots the code uses (and "changed" until you apply it); under the code a TRIGGER group has a FIRED BY row with a cell for each source (P0 to P3, CA, LZ, KB, PAD0 to PAD3). Click a cell, or press <b>Ctrl+B</b>, to change which sources trigger the block.</p>
+
 <ul>
-  <li><b>Ctrl+Enter</b> <b>applies</b> the block: it compiles the text and swaps it in. A mistake is shown in red with the line, and the word that failed is marked with a red block in the text. The old version keeps running. A <b>fault</b> that halted the block is cleared by applying it again.</li>
+  <li><b>Ctrl+Enter</b> <b>applies</b> the block: it compiles the text and swaps it in. A mistake is shown in a box above the TRIGGER group, with the line, and the word that failed is boxed in the text. The old version keeps running. A <b>fault</b> that halted the block is cleared by applying it again.</li>
   <li><b>Ctrl+R</b> applies the block and runs it once, now. If it does not compile, nothing runs and the mistake is marked.</li>
-  <li><b>Ctrl+B</b> opens the trigger pop-up for this block: tick the pulsers, devices and pads that trigger it (see <a href="#triggers">Triggers</a>). The line at the bottom right of the editor lists them, or says "no trigger".</li>
+  <li><b>Ctrl+B</b> opens the trigger pop-up for this block: tick the pulsers, devices and pads that trigger it (see <a href="#triggers">Triggers</a>).</li>
   <li><b>Tab</b> completes the word you are typing, and cycles through the matches if there are several. While the list of matches shows, <b>Up</b> and <b>Down</b> move the highlight and <b>Enter</b> inserts the highlighted word once you have moved the highlight or pressed <b>Tab</b>. Until then, Enter starts a new line as usual.</li>
-  <li>The line under the code explains the word under the cursor: what an operation does, or what a register is for and what it holds now (<code>P0 = 5 in B2</code>), so you can watch a counter count.</li>
+  <li>The status line explains the word under the cursor: for an operation its stack picture and what it does (<code>DUP ( a -- a a ): copy the top number</code>), for a register what it is for and what it holds now (<code>CUTOFF 2.1k: ...</code>), so you can watch a counter count.</li>
   <li><b>F3</b> opens the <b>palette</b>: every word and register, in ten lists (STACK, MATHS, CHANCE, LOGIC, MEMORY, FLOW, NOTES, NUMS, REGS under the CTRL headings, SCRATCH: S0 to S15 and P0 to P15). Type the first letters of a word to find it in any list, or move with the arrows; <b>Tab</b> or <b>[</b> <b>]</b> change the list, <b>Enter</b> puts the word in at the cursor, <b>Backspace</b> takes back a letter, and <b>Esc</b> or <b>F3</b> closes it. Ctrl keys work as usual while it is open. The box shows the highlighted word's help, and scrolls a long one by itself. It sits at the bottom of the editor, or at the top when the cursor is low down.</li>
   <li><b>Ctrl+Z</b> and <b>Ctrl+Y</b> undo and redo. <b>Ctrl+C</b>, <b>Ctrl+X</b> and <b>Ctrl+V</b> copy, cut and paste.</li>
   <li>There are no Home, End or Page keys: the arrows are enough for blocks of 128 slots at the most.</li>
@@ -80,13 +82,17 @@
   S D   G H J          lower octave: black keys
  Z X C V B N M         lower octave: white keys</pre>
 
-<p>To the right of the piano, <b>K</b>, <b>L</b>, <b>;</b> and <b>'</b> are the four <b>pads</b>, which trigger blocks rather than play notes. At first pad 0 triggers block 0, pad 1 block 1, and so on; hold <b>Shift</b> and press a pad's key to open its pop-up and tick other blocks. Each pad lights as its blocks run.</p>
+<p>To the right of the piano, <b>K</b>, <b>L</b>, <b>;</b> and <b>'</b> are the four <b>pads</b>, which trigger blocks rather than play notes. At first pad 0 triggers block 0, pad 1 block 1, and so on; hold <b>Shift</b> and press a pad's key to open its pop-up and tick other blocks. Each pad is a button at the bottom of the page and lights as its blocks run.</p>
+
+<p>The page itself shows a NOTES panel, a trace of what you play (the newest note at the right edge, a line at every C), and the keyboard device's settings as rows: OCTAVE, TYPE (CHROMATIC or COLOUR), COLOUR, ROOT, MODE (NOTES, SWELL or PITCH), SWELL and BLOCKS (the set that a key press triggers; <b>Enter</b> opens the pop-up). COLOUR and ROOT are dim while TYPE is chromatic. <b>Up</b> and <b>Down</b> pick a row and <b>Left</b> and <b>Right</b> change it, as everywhere; the letter keys play, so they are not used for anything else here.</p>
 
 <p>The notes are Z (C), S (C sharp), X (D), D (D sharp), C (E), V (F), G (F sharp), B (G), H (G sharp), N (A), J (A sharp) and M (B), and the upper row is the next octave, starting on Q. <b>Space</b> lets go of every key. Only this tab plays; the rest of the time the letters are for typing. If the window loses focus, every held note is released. How a key behaves is explained in <a href="#keyboard">the keyboard device</a>.</p>
 
+<figure class="shot"><img src="shots/desk-keys.png" alt="The KEYS tab"><figcaption>The KEYS tab: the NOTES trace, the keyboard device's settings as rows, and the four pads at the bottom.</figcaption></figure>
+
 <h3 id="play-page">The PLAY tab</h3>
 
-<p>The PLAY tab is the tablet's PLAY deck for a keyboard. It shows eight sliders, one for each modulation pot from <code>MP0</code> to <code>MP7</code>. A modulation pot is a register that only the outside world sets, so a patch reads it as a knob. Each slider has two keys, one above the other on the keyboard:</p>
+<p>The PLAY tab is the tablet's PLAY deck for a keyboard. It has three groups. <b>POTS</b> shows eight vertical sliders, one for each modulation pot from <code>MP0</code> to <code>MP7</code>, with the two keys that move each under it. A modulation pot is a register that only the outside world sets, so a patch reads it as a knob.</p>
 
 <ul>
   <li>The number keys <b>1</b> to <b>8</b> raise the sliders, from left to right.</li>
@@ -94,9 +100,11 @@
   <li><b>Space</b> swaps the sliders between <code>MP0</code> to <code>MP7</code> and <code>MP8</code> to <code>MP15</code>.</li>
 </ul>
 
-<p>Under the sliders are sixteen pads, one for each block, with a key each. The row of keys from <b>A</b> to <b>K</b> triggers blocks 0 to 7, and the row under it, <b>Z</b> to <b>,</b> (comma), triggers blocks 8 to 15. A block runs at the next tick, as if a pulser had triggered it, and holding a key down triggers it only once. Each pad shows the block's name and its key, and lights magenta whenever the block runs, whatever triggered it. A block with no code has a dim name. With <b>Shift</b>, a block key opens that block's trigger pop-up instead, to choose what else triggers it. (The four pads of the KEYS tab are not here: K is block 7's key.)</p>
+<p><b>BLOCKS</b> is sixteen buttons, one for each block, with a key each. The row of keys from <b>A</b> to <b>K</b> triggers blocks 0 to 7, and the row under it, <b>Z</b> to <b>,</b> (comma), triggers blocks 8 to 15. A block runs at the next tick, as if a pulser had triggered it, and holding a key down triggers it only once. Each button shows the block's name and its key, and lights up whenever the block runs, whatever triggered it. A block with no code has a dim name. With <b>Shift</b>, a block key opens that block's trigger pop-up instead, to choose what else triggers it. (The four pads of the KEYS tab are not here: K is block 7's key.) <b>STATE</b> is three buttons that show and change whether the pulsers are running (<b>Ctrl+P</b>), the sound is muted (<b>Shift+Esc</b>) and the gate (<b>Ctrl+G</b>).</p>
 
-<p>The sliders move as the bars on CTRL do. A tap moves a slider a little, holding the key moves it faster, and Shift moves it in big jumps. Tap a key twice quickly and the slider goes all the way to the top or the bottom. A slider runs from 0 at the bottom to 32767 at the top. The line along the bottom shows whether the pulsers are running and whether the sound is muted, with the keys that change them: <b>Ctrl+P</b>, <b>Shift+Esc</b> and <b>Ctrl+G</b> for the gate.</p>
+<p>The sliders move as the bars on CTRL do. A tap moves a slider a little, holding the key moves it faster, and Shift moves it in big jumps. Tap a key twice quickly and the slider goes all the way to the top or the bottom. A slider runs from 0 at the bottom to 32767 at the top, and the one for the inactive bank is dim.</p>
+
+<figure class="shot"><img src="shots/desk-play.png" alt="The PLAY tab"><figcaption>The PLAY tab: eight pot sliders, sixteen block buttons and the three state buttons.</figcaption></figure>
 
 <h3 id="gamepad">A gamepad</h3>
 
@@ -104,16 +112,18 @@
 
 <h3 id="setup">Sound output, MIDI and OSC: F2</h3>
 
-<p>Press <b>F2</b> for the setup page. It covers the window, like the help page, and <b>F2</b> or <b>Esc</b> closes it. The page has four tabs, <b>GENERAL</b> (the theme, glow, backdrop, text size, layout, speed test, sound output and buffer), <b>MIDI</b>, <b>OSC</b> and <b>MIDI MAP</b> (the pulsers and pots); <b>[</b> and <b>]</b> or <b>Tab</b> change tab, and <b>Up</b> and <b>Down</b> move through the rows of the one you are on. The <b>LAST MESSAGE</b> line at the foot of the MIDI, OSC and MIDI MAP tabs shows the latest message that arrived. Your choices are saved in <code>~/FEZ/setup.txt</code> as soon as you make them, and come back the next time FEZ starts. They are not part of any patch, because they describe your computer and your controllers, not a sound.</p>
+<p>Press <b>F2</b> for the setup page. It covers the window, like the help page, and <b>F2</b> or <b>Esc</b> closes it. The page has four sub-tabs along the top, <b>GENERAL</b> (the theme, glow, backdrop, text size, layout, speed test, sound output and buffer), <b>MIDI</b>, <b>OSC</b> (with RECEIVE and SEND groups) and <b>MIDI MAP</b> (the blocks and pots); <b>[</b> and <b>]</b> or <b>Tab</b> change tab, and <b>Up</b> and <b>Down</b> move through the rows of the one you are on. The <b>LAST MESSAGE</b> line at the foot of the MIDI, OSC and MIDI MAP tabs shows the latest message that arrived. Your choices are saved in <code>~/FEZ/setup.txt</code> as soon as you make them, and come back the next time FEZ starts. They are not part of any patch, because they describe your computer and your controllers, not a sound.</p>
+
+<figure class="shot"><img src="shots/desk-setup.png" alt="The F2 setup page on its GENERAL sub-tab"><figcaption>The F2 setup page on its GENERAL sub-tab.</figcaption></figure>
 
 <ul>
-  <li><b>THEME</b>: <b>Left</b> and <b>Right</b> choose full colour, or one ink on black: white, amber or green.</li>
+  <li><b>THEME</b>: a selector, WHITE, AMBER or GREEN: the screen's ink on black. <b>Ctrl+M</b> cycles it from anywhere.</li>
   <li><b>GLOW</b>: the look of an old phosphor display: movement leaves a short trail and bright text has a soft halo. <b>Left</b>, <b>Right</b> or <b>Enter</b> switch it on or off. It is off at first, because it uses a little more of the processor.</li>
   <li><b>BACKDROP</b>: the sound's waveform, the one the SCOPE tab shows (left and right mixed into one line), drawn dimly behind every screen, in the empty space between things, so you can see the sound whatever you are doing. <b>Left</b>, <b>Right</b> or <b>Enter</b> switch it on or off. It is off at first: while there is sound the whole picture changes every frame, which uses a little more of the processor.</li>
   <li><b>TEXT</b>: the text size the desktop starts with. <b>auto</b> (the first choice) picks one from the window's width; 1 to 4 fix it. The change shows at once. <b>Ctrl+=</b> and <b>Ctrl+-</b> still change the size for the session without changing this.</li>
   <li><b>LAYOUT</b>: which of the five layouts the desktop starts in. It too shows at once, and <b>Ctrl+Tab</b> still moves between layouts without changing it.</li>
   <li><b>AUDIO OUTPUT</b>: the sound devices. <b>Enter</b> on one sends the sound there; <b>default</b> follows whatever the system uses. If the saved device is missing when FEZ starts, for example because it is unplugged, the sound goes to the default instead.</li>
-  <li><b>BUFFER</b>: how many frames of sound the computer is given at a time, 512 unless you change it. <b>Left</b> halves it and <b>Right</b> doubles it, from 64 to 8192, and the sound restarts on the new size at once. A smaller buffer cuts the delay between a key and its sound; a larger one stops the crackle some drivers make with a short buffer, such as a Raspberry Pi's headphone socket. The handheld has no F2 page: edit the line <code>buffer 512</code> in <code>setup.txt</code>, to a power of two.</li>
+  <li><b>BUFFER</b>: how many frames of sound the computer is given at a time, 512 unless you change it. It is a selector, 64, 128, 256, 512, 1K, 2K, 4K or 8K, with the time it takes beside it; <b>Left</b> and <b>Right</b> choose, and the sound restarts on the new size at once. A smaller buffer cuts the delay between a key and its sound; a larger one stops the crackle some drivers make with a short buffer, such as a Raspberry Pi's headphone socket. The handheld has no F2 page: edit the line <code>buffer 512</code> in <code>setup.txt</code>, to a power of two.</li>
   <li><b>MIDI INPUT</b>: the MIDI devices. <b>Enter</b> on one listens to it, and <b>none</b> stops listening. FEZ listens to controllers (CCs) only: MIDI notes do not play it yet. The LAST MESSAGE line still shows them.</li>
   <li><b>CHANNEL</b>: <b>Left</b> and <b>Right</b> choose the MIDI channel FEZ hears, 1 to 16, or every one.</li>
   <li><b>OSC</b> has a block of its own, with three rows:
@@ -221,11 +231,11 @@ while True:
 <tr><td>[ and ]</td><td>previous and next page inside a tab</td></tr>
 <tr><td>Ctrl+Tab</td><td>next layout</td></tr>
 <tr><td>Up, Down, Left, Right</td><td>pick a row, change a value: a tap is a small step, held is faster (Shift: big steps)</td></tr>
-<tr><td>0 to 9, Enter</td><td>type an exact number, store it</td></tr>
+<tr><td>0 to 9, Enter</td><td>type an exact value in the units shown, store it</td></tr>
 <tr><td>Esc</td><td>cancel what you are typing</td></tr>
 <tr><td>Ctrl+= and Ctrl+-</td><td>bigger and smaller text</td></tr>
 <tr><td>Ctrl+F</td><td>full screen on and off</td></tr>
-<tr><td>Ctrl+M</td><td>cycle the screen colour: colour, white, amber, green (saved)</td></tr>
+<tr><td>Ctrl+M</td><td>cycle the screen's ink: white, amber, green (saved)</td></tr>
 <tr><td>Ctrl+Q</td><td>quit (asks first)</td></tr>
 <tr><td>F5 F6 F7 F8 F9</td><td>send the focused tile to the editor, CTRL, DEVICES, MATRIX or KEYS tab</td></tr>
 <tr><td>Alt (Cmd on a Mac)</td><td>works like Ctrl, everywhere</td></tr>
@@ -242,6 +252,9 @@ while True:
 <tr><td>A to K, Z to ,<br>Shift+them</td><td>PLAY tab: trigger blocks 0 to 7 and 8 to 15; choose what triggers the block</td></tr>
 <tr><td>Arrows, Space, Enter, Esc</td><td>trigger pop-up: move; tick (either key); close</td></tr>
 <tr><td>1 to 8<br>Q to I<br>Space</td><td>PLAY tab: raise a pot's slider; lower it (twice quickly: all the way); swap MP0-7 and MP8-15</td></tr>
+<tr><td>Up, Down, Left, Right, Space, Tab</td><td>PULSERS tab: pick a line, move along it, toggle the cell, go through every cell</td></tr>
+<tr><td>F</td><td>PULSERS tab: fire the pulser</td></tr>
+<tr><td>Enter, R, P, T, + and -</td><td>SEQ tab: clock once, restart, pitch on or off, gate on or off, steps in the loop</td></tr>
 <tr><td>Space, S</td><td>BUFFER tab: start or stop the picked voice</td></tr>
 <tr><td>R, F, C</td><td>BUFFER tab: record a one-shot; freeze; empty the tape</td></tr>
 <tr><td>Ctrl+Enter, Ctrl+R</td><td>in the editor: apply the block; apply it and run it once</td></tr>
@@ -255,8 +268,8 @@ while True:
 <tr><td>Ctrl+/</td><td>in the editor: comment or uncomment the line</td></tr>
 <tr><td>Ctrl+Z, Ctrl+Y</td><td>in the editor: undo and redo (Ctrl+Shift+Z also redoes)</td></tr>
 <tr><td>Ctrl+C, Ctrl+X, Ctrl+V</td><td>in the editor: copy, cut and paste</td></tr>
-<tr><td>F1</td><td>the help page (F1 or Esc closes it)</td></tr>
-<tr><td>F2</td><td>the setup page: audio, MIDI, OSC, pots (F2 or Esc closes it)</td></tr>
+<tr><td>F1</td><td>the help page, grouped under headings (F1 or Esc closes it)</td></tr>
+<tr><td>F2</td><td>the setup page: screen, audio, MIDI, OSC, pots (F2 or Esc closes it)</td></tr>
 </table>
 
 <h3 id="playing-try">Try it: a drone to play with a controller</h3>

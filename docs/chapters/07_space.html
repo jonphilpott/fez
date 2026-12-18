@@ -13,6 +13,8 @@
 <tr><td>MIXB</td><td><code>MIXBF</code>, <code>MIXBP</code></td><td>where the buffer's playback goes</td></tr>
 </table>
 
+<p>The <b>FX</b> tab shows all of this on three pages, which <b>[</b> and <b>]</b> (or Tab) turn: <b>DELAY</b>, <b>SPRING</b> and <b>LEVEL</b>. Each setting is a bar you move with Left and Right (Shift for big steps) or type a number into. The selected setting's help shows on the status line at the bottom of the screen. The pages are described under the effect they control, below.</p>
+
 <h3 id="delay">The tape delay</h3>
 
 <p>A delay repeats a sound after a time. A <b>tape delay</b> does it with a loop of tape: each time round, the sound is copied back, a little duller and a little less steady. FEZ's delay copies these imperfections on purpose.</p>
@@ -28,13 +30,17 @@
   <li><code>DLYFRZ</code>: <b>freeze</b>. At or above 16384 the loop stops listening and holds an exact copy of itself: no new sound, no hiss, no filtering. A frozen loop does not fade. You can play over it, and let go to return to normal.</li>
 </ul>
 
+<p>On the FX tab's DELAY page the picture at the top is the tape loop itself, a ring of 12 seconds of sound drawn left to right. The thin line is the read head, the thick one the write head, and the shaded band between them is the echo on its way round. Below it are TIME, FEEDBACK, DAMPING, WOBBLE, NOISE, MIX and INPUT as bars, and FREEZE as a two-way switch.</p>
+
+<figure class="shot pad"><img src="shots/pad-fx.png" alt="The FX tab on the handheld, on its DELAY page with Deep Loop playing"><figcaption>The FX tab's DELAY page on the handheld: the tape loop above, the delay's settings below.</figcaption></figure>
+
 <pre class="fez">19930 DLYTIME !     \ 7.3 seconds round
 29000 DLYFB !       \ nearly 89 percent feedback
 18000 DLYLP !       \ each trip round is darker
 3000 DLYWOB !       \ a trace of wow
 22000 DLYIN !       \ new notes lie over the old</pre>
 
-<p>The patch <b>Deep Loop</b> is built this way. To freeze it, go to the DELAY tab and press Space, or write <code>32767 DLYFRZ !</code>.</p>
+<p>The patch <b>Deep Loop</b> is built this way. To freeze it, go to the FX tab (its DELAY page) and press Space, or write <code>32767 DLYFRZ !</code>.</p>
 
 <h3 id="spring">The spring reverb</h3>
 
@@ -54,6 +60,8 @@
   <li><code>SPRDEC</code>: how much each comb feeds back, so again how long the tail lasts.</li>
   <li><code>SPRTONE</code>: the size of the room: the combs' length, from 30 to 110 milliseconds. Small is a boxy, close room; large is a hall.</li>
 </ul>
+
+<p>The FX tab's SPRING page has a TYPE switch (SPRING or FEZVERB) and the bars MIX, DECAY, TONE and WIDTH; its heading names the reverb that is running. Space flips the switch.</p>
 
 <p>Only one of the two runs at a time, and Fezverb takes a little less processing than the spring. Switching from one to the other cuts off the tail of the one you leave.</p>
 
@@ -76,10 +84,10 @@
   <li>A <b>one-shot</b> records once from wherever the head is, for the length <code>BWLEN</code> (a proportion of the buffer, full by default), writing over what was there; anything past that length is kept, so takes can be layered. Write any non-zero number to <code>BWTRIG</code> to start one.</li>
 </ul>
 
-<p>On the BUFFER tab, <b>R</b> records a one-shot, <b>F</b> freezes the head, <b>S</b> stops the voices, <b>C</b> clears the buffer and <b>Space</b> triggers the voices. The buffer audio is not saved with a patch, and loading a patch empties it.</p>
+<p>The BUFFER tab has two pages, TAPE and VOICES (<b>[</b> and <b>]</b> turn them). The TAPE page draws the tape, and under it the WRITE HEAD group: MODE (HOLD, RUN or ONCE) and SOURCE (GATE, OSC, MOD or MIX) are rows of buttons, and the other registers are bars. Typed numbers are in the units the bar shows, in digits and a point (letters are the keys below). On the BUFFER tab, <b>R</b> records a one-shot, <b>F</b> freezes the head, <b>S</b> stops the voices, <b>C</b> clears the buffer and <b>Space</b> triggers the voices. The buffer audio is not saved with a patch, and loading a patch empties it.</p>
 
-<figure class="shot pad"><img src="shots/pad-buffer.png" alt="The buffer on the handheld, with Deep Loop playing"><figcaption>The tape page of the buffer on the handheld, with Deep Loop playing. The yellow line is the write head, and the magenta lines are read voices sitting behind it. The settings below are the recording registers.</figcaption></figure>
-<figure class="shot pad"><img src="shots/pad-buffer-voices.png" alt="The buffer's VOICES page on the handheld, with Deep Loop playing: four voices sounding, each with a full bar"><figcaption>The VOICES page of the same tab, a row for each of the eight voices. Each bar is the whole tape: the white mark is where a trigger starts the voice, the fill is the stretch of tape it reads (all of it for a continuous voice, as here), and the magenta mark is where it is reading now. The R, V, T and L cells are the flags REL, REV, TRK and LOOP; green is on.</figcaption></figure>
+<figure class="shot pad"><img src="shots/pad-buffer.png" alt="The buffer on the handheld, with Deep Loop playing"><figcaption>The tape page of the buffer on the handheld, with Deep Loop playing. The write head is the line at the left, and any read voices show as lines behind it. The write head's settings are below.</figcaption></figure>
+<figure class="shot pad"><img src="shots/pad-buffer-voices.png" alt="The buffer's VOICES page on the handheld, with Deep Loop playing: four voices sounding, each with a full bar"><figcaption>The VOICES page of the same tab, a row for each of the eight voices. Each bar is the whole tape, and a tick on it is where the voice reads now. To the right of the bar are the voice's start offset, rate, length and level, and four check boxes for the flags REL, REV, TRK and LOOP; a ticked box is on. The picked voice's help is on the status line.</figcaption></figure>
 
 <h4>Read voices</h4>
 
