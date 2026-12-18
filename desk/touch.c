@@ -72,6 +72,7 @@ void touch_tick(Touch *t) {
   if (touch_page(t) != DECK_EDIT || pad_overlay(t->pad)) t->drop = 0;   /* e.g. a gamepad opened the menu */
   if (t->d->tp.mode != TP_CLOSED) t->drop = DROP_NONE;          /* the trigger pop-up opened (a button, a key): its row replaces the list or menu */
   if (t->d->typing) { t->d->hint_override = NULL; return; }     /* typing: the screen's own key hints */
+  if (!pad_overlay(t->pad) && !t->pad->pick.open) t->d->hint_override = "";   /* the deck's buttons are labelled: the handheld's "X step" would say it twice */
   if (touch_coding(t)) t->d->hint_override = "Tap a word to put it in";   /* the pad's hints name buttons the deck lacks */
   if (cur_screen(t) == TAB_STICKS && !pad_overlay(t->pad)) t->d->hint_override = "Drag in the circle to play";
 }
