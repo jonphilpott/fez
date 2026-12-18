@@ -12,6 +12,7 @@
 #include <string.h>
 #include "desk.h"
 #include "wavrec.h"
+#include "tables.h"
 
 #define W 1080
 #define H 1920
@@ -89,6 +90,7 @@ static double add_typed(double t, int blk, const char *text, double cps) {
 static const char *typing; static double type_t0, type_cps; static int typed_n;
 
 static const char *caption1;
+static uint32_t ink = 0xffd21a;                      /* the caption colour: amber, or white in the randomtone reel */
 
 static void goto_block(int blk) {
   while (desk.ed.blk < blk) desk_key(&desk, '.', MOD_CTRL);
@@ -110,7 +112,7 @@ static void do_step(const Step *s, double t) {
 }
 
 /* ---- captions, drawn over the bottom band ---- */
-#define AMBER 0xffd21a
+#define AMBER ink
 #define DIM   0xb0b0b0
 static void centre(int y, const char *s, int scale, uint32_t rgb) {
   int w = (int)strlen(s) * GFX_CELL_W * scale;
@@ -133,12 +135,13 @@ static void draw_caption(double t) {
 
 int main(int argc, char **argv) {
   if (argc < 2) { fprintf(stderr, "usage: demo OUT_DIR [audio]\n"); return 1; }
-  const char *dir = argv[1]; int audio_only = 0, grain = 0;
+  const char *dir = argv[1]; int audio_only = 0, grain = 0, rtone = 0;
   const char *file = NULL;                                   /* a saved patch to play as it is: ./demo OUT_DIR some.fez */
   for (int i = 2; i < argc; i++) {
     size_t n = strlen(argv[i]);
     if (!strcmp(argv[i], "audio")) audio_only = 1;
     if (!strcmp(argv[i], "grainkrell")) grain = 1;
+    if (!strcmp(argv[i], "randomtone")) rtone = 1;      /* the Random Tone example, white ink, scope backdrop on */
     if (n > 4 && !strcmp(argv[i] + n - 4, ".fez")) file = argv[i];
   }
   char path[600];
@@ -166,6 +169,19 @@ int main(int argc, char **argv) {
       if (TOUR[i][0] == TAB_DEVICES) add(t, S_DEVPAGE, TOUR[i][1], 0, NULL, 0);
       add(i ? t : 0.0, S_BLOCK, i, 0, NULL, 0);
     }
+  } else if (rtone) {
+    /* Random Tone: loaded as it ships; the middle tile tours the screens while the editor shows its two blocks, so the viewer
+       sees the registers jump on each new voice, with the scope backdrop moving behind everything */
+    add(0.0, S_TAB, TAB_CTRL, 0, NULL, 0);
+    add(3.0, S_CAPTION, 0, 0, "a new voice every two seconds", 0);
+    add(3.0, S_BLOCK, 0, 0, NULL, 0);
+    add(9.0, S_CAPTION, 0, 0, "a loop writes random values", 0);
+    add(9.0, S_TAB, TAB_SCOPE, 0, NULL, 0);
+    add(15.0, S_CAPTION, 0, 0, "then plays a note", 0);
+    add(15.0, S_BLOCK, 1, 0, NULL, 0);
+    add(15.0, S_TAB, TAB_FX, 0, NULL, 0);
+    add(21.0, S_CAPTION, 0, 0, "over a drone and a smeared echo", 0);
+    add(21.0, S_TAB, TAB_PULSERS, 0, NULL, 0);
   } else if (grain) {
     /* Grainkrell: the patch is loaded as it ships; the performance is only what the viewer should notice, in this order */
     add(0.0, S_TAB, TAB_BUFFER, 0, NULL, 0); add(0.0, S_REG, REG_LZRATE, 10000, NULL, 0);
@@ -208,8 +224,15 @@ int main(int argc, char **argv) {
   if (file) {
     if (patchfile_read(&synth, text, &finfo, err, sizeof err) != 0) { fprintf(stderr, "%s: %s\n", file, err); return 1; }
     add(3.0, S_CAPTION, 0, 0, finfo.name, 0);
+  } else if (rtone) {
+    int idx = -1;
+    for (int i = 0; i < PATCH_COUNT; i++) if (!strcmp(PATCH_TABLE[i].name, "Random Tone")) idx = i;
+    if (idx < 0) { fprintf(stderr, "no Random Tone patch\n"); return 1; }
+    fez_load_patch(&synth, idx);
   } else if (grain) fez_load_patch(&synth, 11);       /* 11 = Grainkrell, the last example */
   else if (patchfile_read(&synth, PIECE, &info, err, sizeof err) != 0) { fprintf(stderr, "piece: %s\n", err); return 1; }
+  if (rtone) { desk.setup.mono = 0; desk.setup.backdrop = 1; ink = 0xffffff; }
+  gfx_mono = desk.setup.mono;                  /* the ink the screens draw in (main.c does this from the saved setup) */
   desk.scope = ring; desk.scope_head = &head;
   desk_reload_editor(&desk);
   desk_set_canvas(&desk, px, W, H);
@@ -220,9 +243,13 @@ int main(int argc, char **argv) {
   L->rect[0] = (Frac){ 56, 89, 944, 325 };   L->tab[0] = TAB_EDITOR;
   L->rect[1] = (Frac){ 56, 325, 944, 655 }; L->tab[1] = TAB_CTRL;
   L->rect[2] = (Frac){ 56, 655, 944, 807 }; L->tab[2] = TAB_SCOPE;
+  if (rtone) {                               /* the backdrop is the scope here, so two tiles: a tall editor and a changing tile */
+    L->ntiles = 2;
+    L->rect[0] = (Frac){ 56, 89, 944, 470 };  L->rect[1] = (Frac){ 56, 470, 944, 807 };
+  }
   desk.layout = 0; desk.focus = 0;
   desk_set_canvas(&desk, px, W, H);          /* again: lays the tiles out */
-  if (!grain && !file) for (int i = 0; i < NUM_PULSERS; i++) synth.pulsers[i].on = 0;
+  if (!grain && !rtone && !file) for (int i = 0; i < NUM_PULSERS; i++) synth.pulsers[i].on = 0;
   desk.now_ms = 1000;
 
   FILE *vid = NULL;

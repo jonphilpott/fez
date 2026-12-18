@@ -788,7 +788,7 @@ it beside `fez`, to run over ssh. Run it before and after a change to drawing co
 **`deskshot.c`**, **`padshot.c`**, **`tabshot.c`** Draw the desktop, handheld or tablet screens to `.ppm` files, pressing
 keys or buttons to reach each screen. `tools/shots.sh` runs them and converts the pictures the manual uses.
 
-**`demo.c`** Makes the 30-second portrait demo video: plays a scripted performance on the real synth and UI, offline,
+**`demo.c`** Makes the 30-second portrait demo video (`demo OUT_DIR randomtone` for the Random Tone reel): plays a scripted performance on the real synth and UI, offline,
 frame by frame. Needs `ffmpeg`.
 
 **`release.sh`** The release script (section 6.12). **`shots.sh`** Remakes `docs/shots/*.png`.
