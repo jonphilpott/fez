@@ -101,6 +101,7 @@ void tab_play_draw_keys(Desk *d, View *v) {
     else if (a == REG_KBROOT) regview_fmt_note(buf, sizeof buf, val);
     else if (a == REG_KBSWELL) snprintf(buf, sizeof buf, "%d ms", val);
     UiRect r = ui_row(&p, st[i].name, buf[0] ? buf : NULL, state);
+    if (a == REG_KBTYPE || a == REG_KBMODE) r.w = p.x + p.w - r.x;   /* these rows show no value: the selector takes its column too, so the names fit */
     if (a == REG_KBTYPE) ui_selector(&p, r, TYPE_NAMES, 2, 1u << (val ? 1 : 0));
     else if (a == REG_KBMODE) ui_selector(&p, r, MODE_NAMES, 3, 1u << (val < 0 ? 0 : val > 2 ? 2 : val));
     else if (a == REG_KBBLK) ui_block_set(&p, r.x, r.y, r.h, (unsigned)val & 0xffff);   /* a set of blocks: the small glyph, where the control goes */
@@ -232,6 +233,7 @@ void tab_play_draw_stick(Desk *d, View *v) {
     else if (a == REG_STKROOT) regview_fmt_note(buf, sizeof buf, val);
     else if (a == REG_STKSWELL) snprintf(buf, sizeof buf, "%d ms", val);
     UiRect r = ui_row(&rp, st[i].name, buf[0] ? buf : NULL, i == sel ? UI_SEL : UI_PLAIN);
+    if (a == REG_STKTYPE || a == REG_STKMODE) r.w = rp.x + rp.w - r.x;   /* these rows show no value: the selector takes its column too, so the names fit */
     if (a == REG_STKTYPE) ui_selector(&rp, r, TYPE_NAMES, 2, 1u << (val ? 1 : 0));
     else if (a == REG_STKMODE) ui_selector(&rp, r, MODE_NAMES, 2, 1u << (val ? 1 : 0));
     else ui_bar(&rp, r, (double)(val - st[i].lo) / (st[i].hi - st[i].lo), UI_NO_NOW, 0);
