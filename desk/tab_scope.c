@@ -57,23 +57,44 @@ static unsigned trigger_start(const Desk *d) {
   return start;
 }
 
-static void draw_scope(Desk *d, View *v) {
+/* The peak level as two short ticks at the lane's left edge, at plus and minus the peak, for where there is no header to
+   write it in. The lane's lines at one half and the edges (full scale) are the ruler. */
+static void draw_peak_ticks(Desk *d, int px, int py, int ph) {
+  int sc = d->scale, half = ph / 2 - sc - 2, off = (int)((d->peak > 1 ? 1 : d->peak) * half);
+  gfx_fill(&d->cv, px, py + ph / 2 - off, 4 * sc, sc, gfx_colour(COL_FG));
+  gfx_fill(&d->cv, px, py + ph / 2 + off, 4 * sc, sc, gfx_colour(COL_FG));
+}
+
+/* `across`: the tablet's upright strip, wide and short. There the waves need every pixel of height, so there is no header
+   line, and the two ears sit side by side (each as tall as the strip) with the peak shown as ticks, not as a number. */
+static void draw_scope(Desk *d, View *v, int across) {
   char info[64];
   UiPage p;
   ui_begin_view(&p, v);
-  snprintf(info, sizeof info, "%.0f ms  peak %.2f", SHOWN * 1000.0 / FEZ_SAMPLE_RATE, d->peak);
-  if ((int)strlen(info) > v->cols - 14) snprintf(info, sizeof info, "peak %.2f", d->peak);   /* narrow: the time across never changes, so it goes first */
-  ui_group(&p, "SCOPE", info);
+  if (!across) {
+    snprintf(info, sizeof info, "%.0f ms  peak %.2f", SHOWN * 1000.0 / FEZ_SAMPLE_RATE, d->peak);
+    if ((int)strlen(info) > v->cols - 14) snprintf(info, sizeof info, "peak %.2f", d->peak);   /* narrow: the time across never changes, so it goes first */
+    ui_group(&p, "SCOPE", info);
+  }
   if (!d->scope || !d->scope_head) return;
 
-  int px = v->x, py = p.y, pw = v->w, ph = v->y + v->h - p.y;
+  int px = v->x, py = across ? v->y : p.y, pw = v->w, ph = v->y + v->h - py;
   if (pw < 8 || ph < 16) return;
 
   /* 1. where to start: both lanes start at the same sample, so any time difference between the ears shows as a shift
      between the two traces */
   unsigned start = trigger_start(d);
   /* 2. two lanes, left above right, with a small gap */
-  int gap = 3, lane = (ph - gap) / 2;
+  int gap = 3;
+  if (across) {
+    int lw = (pw - gap) / 2;
+    draw_lane(d, &p, px, py, lw, ph, 0, start, COL_FG);
+    draw_lane(d, &p, px + lw + gap, py, pw - lw - gap, ph, 1, start, COL_FG);
+    draw_peak_ticks(d, px, py, ph);
+    draw_peak_ticks(d, px + lw + gap, py, ph);
+    return;
+  }
+  int lane = (ph - gap) / 2;
   draw_lane(d, &p, px, py, pw, lane, 0, start, COL_FG);
   draw_lane(d, &p, px, py + lane + gap, pw, lane, 1, start, COL_FG);
 }
@@ -188,7 +209,7 @@ void tab_scope_draw(Desk *d, View *v) {
     b.x = v->x + half; b.w = v->w - half; b.cols = b.w / v->cw;
     gfx_fill(&d->cv, v->x + half - v->cw / 2 - 1, v->y, 1, v->h, gfx_colour(COL_LINE));
   }
-  draw_scope(d, &a);
+  draw_scope(d, &a, d->tablet && v->w > v->h);
   draw_changes(d, &b);
 }
 
