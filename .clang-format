@@ -1,0 +1,18 @@
+# FEZ code layout. Plain C99, 2-space indent, long lines allowed, short one-line ifs and loops kept as written.
+BasedOnStyle: LLVM
+Language: Cpp
+IndentWidth: 2
+ColumnLimit: 125
+ReflowComments: false            # comments are written to teach; leave their line breaks alone
+SortIncludes: Never
+AllowShortIfStatementsOnASingleLine: AllIfsAndElse
+AllowShortLoopsOnASingleLine: true
+AllowShortBlocksOnASingleLine: Always
+AllowShortFunctionsOnASingleLine: All
+AllowShortCaseLabelsOnASingleLine: true
+AlignTrailingComments: true
+SpacesBeforeTrailingComments: 2
+AlignConsecutiveMacros: Consecutive
+AlignArrayOfStructures: Left
+BinPackArguments: true
+BinPackParameters: true

@@ -10,24 +10,27 @@
 #include <stdio.h>
 #include <string.h>
 
-#define CTL_H 12        /* a control's height, at scale 1 */
-#define ROW_H 13        /* a row's height, at scale 1 */
+#define CTL_H 12 /* a control's height, at scale 1 */
+#define ROW_H 13 /* a row's height, at scale 1 */
 /* The font's 8 rows: row 0 is blank, capitals fill rows 1 to 6, and row 7 is for descenders (the tail of p). Text is placed
    so its capitals sit in the middle of a box; text_y says where the glyph's top row goes for that. */
 #define CAP_TOP 1
-#define CAP_H 6
+#define CAP_H   6
 
 static int text_y(const UiPage *p, int y, int h) { return y + (h - CAP_H * p->s) / 2 - CAP_TOP * p->s; }
 
 static uint32_t ink(int colour) { return gfx_colour(colour); }
 
 /* How wide a piece of text is, in pixels, not counting the blank column every letter leaves at its right. */
-static int text_w(const UiPage *p, const char *s) { int n = (int)strlen(s); return n ? n * p->cw - p->s : 0; }
+static int text_w(const UiPage *p, const char *s) {
+  int n = (int)strlen(s);
+  return n ? n * p->cw - p->s : 0;
+}
 
 /* Text centred in a box (across and down). Text too long for the box is cut at the right. */
 static void text_centred(UiPage *p, int x, int y, int w, int h, const char *s, int colour) {
   char buf[64];
-  int fit = (w + p->s) / p->cw;                                   /* how many letters fit */
+  int fit = (w + p->s) / p->cw; /* how many letters fit */
   snprintf(buf, sizeof buf, "%.*s", fit < 0 ? 0 : fit, s);
   gfx_text(p->cv, x + (w - text_w(p, buf)) / 2, text_y(p, y, h), buf, p->s, ink(colour));
 }
@@ -57,7 +60,7 @@ static void disc(UiPage *p, int x, int y, int d, int colour) {
 /* A rectangle with only its top-right corner rounded, as the current tab is drawn. The corner is the level-3 staircase of
    gfx.c (3, 1, 1 pixels in), each step s pixels tall. */
 static void fill_tab(UiPage *p, int x, int y, int w, int h, int colour) {
-  static const int IN[3] = { 3, 1, 1 };
+  static const int IN[3] = {3, 1, 1};
   for (int j = 0; j < h; j++) {
     int step = j / p->s, in = step < 3 ? IN[step] * p->s : 0;
     gfx_fill(p->cv, x, y + j, w - in, 1, ink(colour));
@@ -65,7 +68,10 @@ static void fill_tab(UiPage *p, int x, int y, int w, int h, int colour) {
 }
 
 /* A rect made smaller by `by` pixels on every side. */
-static UiRect inset(UiRect r, int by) { UiRect o = { r.x + by, r.y + by, r.w - 2 * by, r.h - 2 * by }; return o; }
+static UiRect inset(UiRect r, int by) {
+  UiRect o = {r.x + by, r.y + by, r.w - 2 * by, r.h - 2 * by};
+  return o;
+}
 
 /* ---------------------------------------------------------------- laying out a page */
 
@@ -73,14 +79,20 @@ void ui_begin(UiPage *p, Desk *d, int x, int y, int w, int h) { ui_begin_on(p, d
 
 void ui_begin_on(UiPage *p, Desk *d, Canvas *cv, int scale, int x, int y, int w, int h) {
   memset(p, 0, sizeof *p);
-  p->d = d; p->cv = cv; p->s = scale;
-  p->cw = GFX_CELL_W * p->s; p->ch = GFX_CELL_H * p->s;
-  p->x = x; p->w = w - p->cw; p->y = y; p->bottom = y + h;   /* a cell of margin at the right, so values never touch the tile's border */
+  p->d = d;
+  p->cv = cv;
+  p->s = scale;
+  p->cw = GFX_CELL_W * p->s;
+  p->ch = GFX_CELL_H * p->s;
+  p->x = x;
+  p->w = w - p->cw;
+  p->y = y;
+  p->bottom = y + h; /* a cell of margin at the right, so values never touch the tile's border */
   /* The tablet's rows are a finger tall (as its lists are now); the controls grow to fill them and the text stays its size. */
   p->pitch = d->tablet ? 2 * p->ch : ROW_H * p->s;
   p->ctl_h = d->tablet ? p->pitch - 4 * p->s : CTL_H * p->s;
   p->ink = COL_FG;
-  if (d->handheld) ui_columns(p, 9, 8);      /* 256 pixels across: narrower label and value columns */
+  if (d->handheld) ui_columns(p, 9, 8); /* 256 pixels across: narrower label and value columns */
   else ui_columns(p, 10, 10);
 }
 
@@ -94,14 +106,17 @@ void ui_columns(UiPage *p, int label_cols, int value_cols) {
   p->value_w = value_cols * p->cw;
   p->value_x = p->x + p->w - p->value_w;
   p->ctl_w = p->value_x - p->cw - p->ctl_x;
-  if (p->ctl_w < p->cw) p->ctl_w = p->cw;    /* a very narrow page: the control squeezes, but never vanishes */
+  if (p->ctl_w < p->cw) p->ctl_w = p->cw; /* a very narrow page: the control squeezes, but never vanishes */
 }
 
 /* Narrow the label column to the longest of these labels and its colon (never wider than the default), and move the control
    column left to start just after it, so a page of short labels ("P0", "SEQ") has no wide empty margin on its left. */
 void ui_fit_labels(UiPage *p, const char *const labels[], int n) {
   int longest = 0;
-  for (int i = 0; i < n; i++) { int l = (int)strlen(labels[i]) + 1; if (l > longest) longest = l; }   /* + 1 for the colon */
+  for (int i = 0; i < n; i++) {
+    int l = (int)strlen(labels[i]) + 1;
+    if (l > longest) longest = l;
+  } /* + 1 for the colon */
   int w = longest * p->cw + 2 * p->s;
   if (w < p->label_w) p->label_w = w;
   p->ctl_x = p->label_x + p->label_w + p->cw;
@@ -112,8 +127,8 @@ void ui_fit_labels(UiPage *p, const char *const labels[], int n) {
 void ui_gap(UiPage *p) { p->y += p->ch; }
 
 UiRect ui_take(UiPage *p, int h) {
-  UiRect r = { p->x, p->y, p->w, h };
-  p->y += h + 2 * p->s;                     /* a little air under a picture */
+  UiRect r = {p->x, p->y, p->w, h};
+  p->y += h + 2 * p->s; /* a little air under a picture */
   return r;
 }
 
@@ -126,7 +141,9 @@ void ui_group(UiPage *p, const char *name, const char *note) {
     to -= text_w(p, note) + p->cw;
     gfx_text(p->cv, p->x + p->w - text_w(p, note), ty, note, s, ink(COL_FG));
   }
-  if (to - from >= s) gfx_dots(p->cv, from, ty + (CAP_TOP + CAP_H / 2) * s, (to - from - s) / (3 * s) + 1, 3 * s, 0, s, ink(COL_LINE));   /* the dotted rule, at the capitals' middle */
+  if (to - from >= s)
+    gfx_dots(p->cv, from, ty + (CAP_TOP + CAP_H / 2) * s, (to - from - s) / (3 * s) + 1, 3 * s, 0, s,
+             ink(COL_LINE)); /* the dotted rule, at the capitals' middle */
   p->y += p->pitch;
 }
 
@@ -141,14 +158,14 @@ UiRect ui_row(UiPage *p, const char *label, const char *value, int state) {
   state &= ~UI_FLASH;
   p->y += p->pitch;
   p->ink = state == UI_OFF ? COL_DIM : COL_FG;
-  UiRect c = { p->ctl_x, y + (p->pitch - p->ctl_h) / 2, p->ctl_w, p->ctl_h };
+  UiRect c = {p->ctl_x, y + (p->pitch - p->ctl_h) / 2, p->ctl_w, p->ctl_h};
   int ty = text_y(p, c.y, c.h);
   /* 1. the label, right-aligned and ending in a colon; inverted (ground on an ink box) when the row is selected */
   if (label && label[0]) {
     char buf[64];
     snprintf(buf, sizeof buf, "%s:", label);
     int tw = text_w(p, buf), tx = p->label_x + p->label_w - 2 * s - tw;
-    if ((state == UI_SEL) != flash) {          /* inverted: selected, or flashing (both: plain) */
+    if ((state == UI_SEL) != flash) { /* inverted: selected, or flashing (both: plain) */
       gfx_round_fill(p->cv, tx - 2 * s, c.y, tw + 4 * s, c.h, 1, ink(COL_FG));
       gfx_text(p->cv, tx, ty, buf, s, ink(COL_BG));
     } else gfx_text(p->cv, tx, ty, buf, s, ink(p->ink));
@@ -166,7 +183,7 @@ UiRect ui_row_pair(UiPage *p, const char *a, const char *b, int lit, const char 
   int s = p->s, y = p->y;
   p->y += p->pitch;
   p->ink = COL_FG;
-  UiRect c = { p->ctl_x, y + (p->pitch - p->ctl_h) / 2, p->ctl_w, p->ctl_h };
+  UiRect c = {p->ctl_x, y + (p->pitch - p->ctl_h) / 2, p->ctl_w, p->ctl_h};
   int ty = text_y(p, c.y, c.h);
   /* 1. the label "A > B", or "A>B" when the spaces will not fit, with B cut if even that is too long */
   int room = (p->label_w - 2 * s) / p->cw, la = (int)strlen(a), lb = (int)strlen(b);
@@ -204,20 +221,22 @@ static void fill_span(UiRect in, double value, int bipolar, int *x0, int *x1) {
   if (bipolar) {
     value = value < -1 ? -1 : value > 1 ? 1 : value;
     int mid = in.x + in.w / 2, at = mid + (int)lround(value * (in.w / 2));
-    *x0 = at < mid ? at : mid; *x1 = at < mid ? mid : at;
+    *x0 = at < mid ? at : mid;
+    *x1 = at < mid ? mid : at;
   } else {
     value = value < 0 ? 0 : value > 1 ? 1 : value;
-    *x0 = in.x; *x1 = in.x + (int)lround(value * in.w);
+    *x0 = in.x;
+    *x1 = in.x + (int)lround(value * in.w);
   }
 }
 
 void ui_bar(UiPage *p, UiRect r, double value, double now, int bipolar) {
-  UiRect b = bar_box(p, r), in = inset(b, 2 * p->s);           /* in: inside the outline and its pixel of ground */
+  UiRect b = bar_box(p, r), in = inset(b, 2 * p->s); /* in: inside the outline and its pixel of ground */
   outline(p, b.x, b.y, b.w, b.h, 2, p->ink);
   int x0, x1;
   fill_span(in, value, bipolar, &x0, &x1);
   gfx_fill(p->cv, x0, in.y, x1 - x0, in.h, ink(p->ink));
-  if (bipolar) gfx_fill(p->cv, in.x + in.w / 2, b.y + p->s, p->s, b.h - 2 * p->s, ink(p->ink));   /* the centre mark */
+  if (bipolar) gfx_fill(p->cv, in.x + in.w / 2, b.y + p->s, p->s, b.h - 2 * p->s, ink(p->ink)); /* the centre mark */
   if (now > UI_NO_NOW) {
     /* The live value: a tick across the inside, in the ground where it crosses the fill and in ink where it does not. */
     int t0, t1;
@@ -232,9 +251,11 @@ void ui_bar(UiPage *p, UiRect r, double value, double now, int bipolar) {
 void ui_span_bar(UiPage *p, UiRect r, double from, double to, double now) {
   UiRect b = bar_box(p, r), in = inset(b, 2 * p->s);
   outline(p, b.x, b.y, b.w, b.h, 2, p->ink);
-  for (int piece = -1; piece <= 1; piece++) {                    /* the stretch, and its copies one loop to either side: what runs off one end comes in at the other */
+  for (int piece = -1; piece <= 1;
+       piece++) { /* the stretch, and its copies one loop to either side: what runs off one end comes in at the other */
     double a = from + piece, z = to + piece;
-    a = a < 0 ? 0 : a; z = z > 1 ? 1 : z;
+    a = a < 0 ? 0 : a;
+    z = z > 1 ? 1 : z;
     if (z > a) gfx_fill(p->cv, in.x + (int)lround(a * in.w), in.y, (int)lround((z - a) * in.w), in.h, ink(p->ink));
   }
   /* A stretch as long as the whole bar fills it: a gap of ground where it begins keeps that place on show (a BUFFER voice
@@ -286,7 +307,7 @@ void ui_meter(UiPage *p, UiRect r, double value, double now, int bipolar) {
   fill_span(in, value, bipolar, &x0, &x1);
   checker(p, x0, in.y, x1 - x0, in.h, p->ink);
   if (bipolar) gfx_fill(p->cv, in.x + in.w / 2, b.y + p->s, p->s, b.h - 2 * p->s, ink(p->ink));
-  if (now > UI_NO_NOW) {                                          /* a second reading (the CPU meter's worst): a solid tick */
+  if (now > UI_NO_NOW) { /* a second reading (the CPU meter's worst): a solid tick */
     int t0, t1;
     fill_span(in, now, bipolar, &t0, &t1);
     int tx = bipolar ? (now < 0 ? t0 : t1) : t1;
@@ -299,7 +320,7 @@ void ui_meter(UiPage *p, UiRect r, double value, double now, int bipolar) {
 UiRect ui_selector_cell(const UiPage *p, UiRect r, int n, int i) {
   (void)p;
   int x0 = r.x + r.w * i / n, x1 = r.x + r.w * (i + 1) / n;
-  UiRect c = { x0, r.y, x1 - x0, r.h };
+  UiRect c = {x0, r.y, x1 - x0, r.h};
   return c;
 }
 
@@ -309,7 +330,7 @@ void ui_selector(UiPage *p, UiRect r, const char *const names[], int n, unsigned
   outline(p, r.x, r.y, r.w, r.h, 3, p->ink);
   for (int i = 0; i < n; i++) {
     UiRect c = ui_selector_cell(p, r, n, i);
-    if (i > 0) gfx_fill(p->cv, c.x, r.y, s, r.h, ink(p->ink));   /* the divider on its left */
+    if (i > 0) gfx_fill(p->cv, c.x, r.y, s, r.h, ink(p->ink)); /* the divider on its left */
     int on = (chosen >> i) & 1;
     /* A chosen button: filled, inside a ring of ground, so two chosen neighbours stay two buttons. */
     if (on) gfx_fill(p->cv, c.x + 2 * s, r.y + 2 * s, c.w - 3 * s - (i == n - 1 ? s : 0), r.h - 4 * s, ink(p->ink));
@@ -320,7 +341,7 @@ void ui_selector(UiPage *p, UiRect r, const char *const names[], int n, unsigned
 /* Block cells are a little wider than tall, or wider still when a label needs more room (every cell of the row then widens
    to the longest label). Cells share their outlines (each starts on the last one's right edge). */
 static int block_w(const UiPage *p, int n, const char *const labels[]) {
-  int w = p->ctl_h + 6 * p->s;                                    /* wider than tall: air round the letter, and room for the marks */
+  int w = p->ctl_h + 6 * p->s; /* wider than tall: air round the letter, and room for the marks */
   for (int i = 0; labels && i < n; i++) {
     int need = text_w(p, labels[i]) + 10 * p->s;
     if (need > w) w = need;
@@ -334,7 +355,7 @@ int ui_blocks_width(const UiPage *p, int n, const char *const labels[]) { return
 UiRect ui_block_cell(const UiPage *p, UiRect r, int n, const char *const labels[], int i) {
   int w = block_w(p, n, labels), fit = n > 0 ? (r.w - p->s) / n + p->s : w;
   if (w > fit) w = fit > r.h ? fit : r.h;
-  UiRect c = { r.x + i * (w - p->s), r.y, w, r.h };
+  UiRect c = {r.x + i * (w - p->s), r.y, w, r.h};
   return c;
 }
 
@@ -350,10 +371,10 @@ void ui_block_dots(Canvas *cv, int scale, int x, int y, int h, unsigned set, int
 
 void ui_block_set(UiPage *p, int x, int y, int h, unsigned set) { ui_block_dots(p->cv, p->s, x, y, h, set, p->ink); }
 
-int ui_block_set_w(const UiPage *p) { return 23 * p->s; }                 /* 8 dots of 3 pixels, less the last gap */
+int ui_block_set_w(const UiPage *p) { return 23 * p->s; } /* 8 dots of 3 pixels, less the last gap */
 
 /* The labels of a row of sixteen blocks, when ui_blocks is given none. */
-static const char *const HEX[16] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F" };
+static const char *const HEX[16] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F"};
 
 void ui_blocks(UiPage *p, UiRect r, int n, const char *const labels[], unsigned on, int cursor) {
   int s = p->s;
@@ -372,25 +393,33 @@ void ui_block_marks(UiPage *p, UiRect r, int n, unsigned on, unsigned changed, u
   int s = p->s;
   for (int i = 0; i < n; i++) {
     UiRect c = ui_block_cell(p, r, n, NULL, i);
-    int lit = (on >> i) & 1, col = lit ? COL_BG : p->ink;           /* marks show in the ground on a filled cell */
+    int lit = (on >> i) & 1, col = lit ? COL_BG : p->ink; /* marks show in the ground on a filled cell */
     /* Ran since the last frame: the cell's ground pulses to the line shade (from black, or from the ink on the filled
        cell), and its label is drawn again over it. */
     if ((fired >> i) & 1) {
       gfx_fill(p->cv, c.x + s, c.y + s, c.w - 2 * s, c.h - 2 * s, ink(COL_LINE));
       text_centred(p, c.x, c.y, c.w, c.h, HEX[i & 15], col);
     }
-    if ((changed >> i) & 1) gfx_fill(p->cv, c.x + c.w - 4 * s, c.y + 2 * s, 2 * s, 2 * s, ink(col));   /* changed, not applied */
+    if ((changed >> i) & 1)
+      gfx_fill(p->cv, c.x + c.w - 4 * s, c.y + 2 * s, 2 * s, 2 * s, ink(col)); /* changed, not applied */
   }
 }
 
 UiRect ui_checkbox(UiPage *p, int x, UiRect row, int on) {
-  int side = row.h - 2 * p->s, u = side / 9 < p->s ? p->s : side / 9;   /* u: one pixel of the 9x9 drawing below */
-  UiRect b = { x, row.y + (row.h - side) / 2, side, side };
+  int side = row.h - 2 * p->s, u = side / 9 < p->s ? p->s : side / 9; /* u: one pixel of the 9x9 drawing below */
+  UiRect b = {x, row.y + (row.h - side) / 2, side, side};
   outline(p, b.x, b.y, b.w, b.h, 0, p->ink);
   if (on) {
     /* A tick on a 9x9 grid (the outline is its edge): a short stroke down to the right, then a long one up. Each point is
        two pixels tall, so the stroke reads at scale 1. */
-    static const int TICK[6][2] = { { 2, 3 }, { 3, 4 }, { 4, 5 }, { 5, 4 }, { 6, 3 }, { 7, 2 } };
+    static const int TICK[6][2] = {
+        {2, 3},
+        {3, 4},
+        {4, 5},
+        {5, 4},
+        {6, 3},
+        {7, 2}
+    };
     for (int k = 0; k < 6; k++) gfx_fill(p->cv, b.x + TICK[k][0] * u, b.y + TICK[k][1] * u, u, 2 * u, ink(p->ink));
   }
   return b;
@@ -414,7 +443,9 @@ void ui_vslider(UiPage *p, UiRect r, double value, int lit) {
   gfx_fill(p->cv, in.x, in.y + in.h - fill, in.w, fill, ink(p->ink));
 }
 
-void ui_caption(UiPage *p, UiRect r, const char *text, int dim) { text_centred(p, r.x, r.y, r.w, r.h, text, dim ? COL_DIM : p->ink); }
+void ui_caption(UiPage *p, UiRect r, const char *text, int dim) {
+  text_centred(p, r.x, r.y, r.w, r.h, text, dim ? COL_DIM : p->ink);
+}
 
 /* The cursor on one cell of a row that holds several (the checkbox or the bar of a pulser's row): an outline round it, as
    ui_blocks draws its cursor on a block. Drawn at r grown by a pixel, so it sits outside the control's own outline. */
@@ -425,7 +456,11 @@ void ui_cursor(UiPage *p, UiRect r) {
 
 void ui_glyphs(UiPage *p, int x, int y, int h, const char *text, int style) {
   if (style == UI_T_INVERT) gfx_fill(p->cv, x, y, (int)strlen(text) * p->cw, h, ink(COL_FG));
-  gfx_text(p->cv, x, text_y(p, y, h), text, p->s, ink(style == UI_T_INVERT ? COL_BG : style == UI_T_DIM ? COL_DIM : style == UI_T_MID ? COL_MID : COL_FG));
+  gfx_text(p->cv, x, text_y(p, y, h), text, p->s,
+           ink(style == UI_T_INVERT ? COL_BG
+               : style == UI_T_DIM  ? COL_DIM
+               : style == UI_T_MID  ? COL_MID
+                                    : COL_FG));
 }
 
 void ui_underline(UiPage *p, int x, int y, int h, int n) {
@@ -434,8 +469,10 @@ void ui_underline(UiPage *p, int x, int y, int h, int n) {
 
 void ui_box(UiPage *p, UiRect r) {
   int s = p->s;
-  gfx_fill(p->cv, r.x, r.y, r.w, s, ink(COL_FG)); gfx_fill(p->cv, r.x, r.y + r.h - s, r.w, s, ink(COL_FG));
-  gfx_fill(p->cv, r.x, r.y, s, r.h, ink(COL_FG)); gfx_fill(p->cv, r.x + r.w - s, r.y, s, r.h, ink(COL_FG));
+  gfx_fill(p->cv, r.x, r.y, r.w, s, ink(COL_FG));
+  gfx_fill(p->cv, r.x, r.y + r.h - s, r.w, s, ink(COL_FG));
+  gfx_fill(p->cv, r.x, r.y, s, r.h, ink(COL_FG));
+  gfx_fill(p->cv, r.x + r.w - s, r.y, s, r.h, ink(COL_FG));
 }
 
 void ui_chip(UiPage *p, UiRect r, const char *text, int state) {
@@ -446,7 +483,11 @@ void ui_chip(UiPage *p, UiRect r, const char *text, int state) {
     if (shade) gfx_round_fill(p->cv, r.x, r.y, r.w, r.h, 1, ink(COL_PNL));
     outline(p, r.x, r.y, r.w, r.h, 0, state == UI_OFF ? COL_DIM : COL_FG);
   }
-  gfx_text(p->cv, r.x + (r.w - text_w(p, text)) / 2, text_y(p, r.y, r.h), text, p->s, ink(state == UI_SEL ? COL_BG : state == UI_OFF ? COL_DIM : mid ? COL_MID : COL_FG));
+  gfx_text(p->cv, r.x + (r.w - text_w(p, text)) / 2, text_y(p, r.y, r.h), text, p->s,
+           ink(state == UI_SEL   ? COL_BG
+               : state == UI_OFF ? COL_DIM
+               : mid             ? COL_MID
+                                 : COL_FG));
 }
 
 void ui_panel_round(UiPage *p, UiRect r) { disc(p, r.x, r.y, r.w < r.h ? r.w : r.h, COL_PNL); }
@@ -486,27 +527,29 @@ void ui_sub_tabs(UiPage *p, const char *const names[], int n, int current, UiTab
   out->n = n > 6 ? 6 : n;
   for (int i = 0; i < out->n; i++) {
     int w = ui_tab(p, x, y, names[i], i == current, 1);
-    out->x0[i] = x; out->x1[i] = x + w;
+    out->x0[i] = x;
+    out->x1[i] = x + w;
     x += w;
   }
-  out->y = y; out->h = ui_tab_h(p, 1);
+  out->y = y;
+  out->h = ui_tab_h(p, 1);
   p->y += out->h + 2 * p->s;
 }
 
 int ui_sub_tab_at(const UiTabs *t, int x, int y) {
   if (y < t->y || y >= t->y + t->h) return -1;
-  for (int i = 0; i < t->n; i++) if (x >= t->x0[i] && x < t->x1[i]) return i;
+  for (int i = 0; i < t->n; i++)
+    if (x >= t->x0[i] && x < t->x1[i]) return i;
   return -1;
 }
 
 int ui_tab_h(const UiPage *p, int sub) { return tab_body_h(p, sub) + rule_h(p, sub); }
 
 void ui_tab_bar(UiPage *p, int x, int y, int w, int sub) {
-  if (sub) {                                                       /* a sub-tab bar: a dim strip with a rule under it */
+  if (sub) { /* a sub-tab bar: a dim strip with a rule under it */
     gfx_fill(p->cv, x, y, w, tab_body_h(p, sub), ink(COL_DIM));
     gfx_fill(p->cv, x, y + tab_body_h(p, sub), w, rule_h(p, sub), ink(COL_FG));
-  }
-  else gfx_round_fill(p->cv, x, y, w, tab_body_h(p, sub), 2, ink(p->ink));
+  } else gfx_round_fill(p->cv, x, y, w, tab_body_h(p, sub), 2, ink(p->ink));
 }
 
 int ui_tab(UiPage *p, int x, int y, const char *name, int current, int sub) {
@@ -514,12 +557,14 @@ int ui_tab(UiPage *p, int x, int y, const char *name, int current, int sub) {
   int colour;
   if (sub) {
     if (current) fill_tab(p, x, y, w, h, COL_FG);
-    colour = COL_BG;                                              /* the ground on the dim strip, or on the current tab's ink */
+    colour = COL_BG; /* the ground on the dim strip, or on the current tab's ink */
   } else {
-    if (current) fill_tab(p, x, y + p->s, w, h - p->s, COL_BG);    /* a pixel of the strip left above it, so it is a tab, not a hole */
+    if (current)
+      fill_tab(p, x, y + p->s, w, h - p->s, COL_BG); /* a pixel of the strip left above it, so it is a tab, not a hole */
     colour = current ? p->ink : COL_BG;
   }
-  gfx_text(p->cv, x + p->cw, text_y(p, y + (sub || !current ? 0 : p->s), h - (sub || !current ? 0 : p->s)), name, p->s, ink(colour));
+  gfx_text(p->cv, x + p->cw, text_y(p, y + (sub || !current ? 0 : p->s), h - (sub || !current ? 0 : p->s)), name, p->s,
+           ink(colour));
   return w;
 }
 
@@ -545,9 +590,14 @@ static int action_w(const UiPage *p, const char *action, int buttons) {
   return text_w(p, action);
 }
 
-static int key_gap(const UiPage *p, const UiHint *h, int buttons) { (void)buttons; return h->key[0] && h->action[0] ? 3 * p->s : 0; }
+static int key_gap(const UiPage *p, const UiHint *h, int buttons) {
+  (void)buttons;
+  return h->key[0] && h->action[0] ? 3 * p->s : 0;
+}
 
-static int one_hint_w(const UiPage *p, const UiHint *h, int buttons) { return key_w(p, h->key, buttons) + key_gap(p, h, buttons) + action_w(p, h->action, buttons); }
+static int one_hint_w(const UiPage *p, const UiHint *h, int buttons) {
+  return key_w(p, h->key, buttons) + key_gap(p, h, buttons) + action_w(p, h->action, buttons);
+}
 
 int ui_hints_width(const UiPage *p, const UiHint *h, int n, int buttons) {
   int w = 0;
@@ -559,7 +609,8 @@ void ui_hints(UiPage *p, int x, int y, const UiHint *h, int n, int buttons) {
   int s = p->s, hh = ui_status_row_h(p), ty = y + 2 * s;
   for (int i = 0; i < n; i++) {
     int kw = key_w(p, h[i].key, buttons);
-    if (!kw) ;
+    if (!kw)
+      ;
     else if (buttons && strlen(h[i].key) == 1) {
       disc(p, x, y, hh, COL_DIM);
       text_centred(p, x, y, hh, hh, h[i].key, COL_BG);
@@ -580,10 +631,13 @@ void ui_hints(UiPage *p, int x, int y, const UiHint *h, int n, int buttons) {
 /* Is this word a key's name? Anything with a digit or one of / + - [ ] ; ' , (Up/Down, Ctrl+S, F1, 0-9, [ ]), any one
    or two letters (A, L2, Q), and the named keys. Other words ("type", "Tap") start an action. */
 static int is_key(const char *w, int len) {
-  static const char *const NAMED[] = { "Enter", "Tab", "Space", "Esc", "Backspace", "Delete", "Shift", "Arrows", "Dpad", "Menu" };
+  static const char *const NAMED[] = {"Enter",  "Tab",   "Space",  "Esc",  "Backspace",
+                                      "Delete", "Shift", "Arrows", "Dpad", "Menu"};
   if (len <= 2) return 1;
-  for (int i = 0; i < len; i++) if (strchr("0123456789/+-[];',", w[i])) return 1;
-  for (int i = 0; i < (int)(sizeof NAMED / sizeof *NAMED); i++) if ((int)strlen(NAMED[i]) == len && !strncmp(NAMED[i], w, (size_t)len)) return 1;
+  for (int i = 0; i < len; i++)
+    if (strchr("0123456789/+-[];',", w[i])) return 1;
+  for (int i = 0; i < (int)(sizeof NAMED / sizeof *NAMED); i++)
+    if ((int)strlen(NAMED[i]) == len && !strncmp(NAMED[i], w, (size_t)len)) return 1;
   return 0;
 }
 
@@ -592,19 +646,29 @@ int ui_parse_hints(const char *text, UiHint *out, int max, char *buf, int cap) {
   snprintf(buf, (size_t)cap, "%s", text ? text : "");
   char *at = buf;
   while (*at && n < max) {
-    while (*at == ' ') at++;                                    /* the gap before the item */
+    while (*at == ' ') at++; /* the gap before the item */
     if (!*at) break;
-    char *item = at, *end = strstr(at, "  ");                   /* the item runs to the next double space */
-    if (end) { *end = '\0'; at = end + 2; } else at += strlen(at);
+    char *item = at, *end = strstr(at, "  "); /* the item runs to the next double space */
+    if (end) {
+      *end = '\0';
+      at = end + 2;
+    } else at += strlen(at);
     UiHint *h = &out[n++];
-    if (!strncmp(item, "[ ]", 3)) {                             /* "[ ]" is one key, space and all */
-      h->key = "[ ]"; h->action = item[3] ? item + 4 : "";
+    if (!strncmp(item, "[ ]", 3)) { /* "[ ]" is one key, space and all */
+      h->key = "[ ]";
+      h->action = item[3] ? item + 4 : "";
       continue;
     }
     char *sp = strchr(item, ' ');
     int wl = sp ? (int)(sp - item) : (int)strlen(item);
-    if (is_key(item, wl)) { h->key = item; h->action = sp ? sp + 1 : ""; if (sp) *sp = '\0'; }
-    else { h->key = ""; h->action = item; }
+    if (is_key(item, wl)) {
+      h->key = item;
+      h->action = sp ? sp + 1 : "";
+      if (sp) *sp = '\0';
+    } else {
+      h->key = "";
+      h->action = item;
+    }
   }
   return n;
 }
@@ -628,8 +692,8 @@ int ui_popup_h(const UiPage *p, int n) { return n * item_h(p) + 4 * p->s; }
 /* The pop-up's box: ground, a rounded outline, and a solid shadow s pixels down and to the right. */
 void ui_popup_frame(UiPage *p, UiRect r) {
   int s = p->s;
-  gfx_fill(p->cv, r.x + s, r.y + s, r.w, r.h, ink(COL_FG));               /* the shadow, under the box */
-  gfx_round_fill(p->cv, r.x, r.y, r.w, r.h, 2, ink(COL_POP));   /* a shade, so the box reads as raised off the black page */
+  gfx_fill(p->cv, r.x + s, r.y + s, r.w, r.h, ink(COL_FG));   /* the shadow, under the box */
+  gfx_round_fill(p->cv, r.x, r.y, r.w, r.h, 2, ink(COL_POP)); /* a shade, so the box reads as raised off the black page */
   outline(p, r.x, r.y, r.w, r.h, 2, COL_FG);
 }
 
@@ -645,14 +709,16 @@ void ui_popup_groups(UiPage *p, UiRect r, const char *const items[], const char 
     snprintf(buf, sizeof buf, "%.*s", (r.w - 6 * s) / p->cw, items[i]);
     int ty = text_y(p, iy, item_h(p)), tx = r.x + 4 * s;
     gfx_text(p->cv, tx, ty, buf, s, ink(head ? COL_DIM : i == current ? COL_BG : COL_FG));
-    if (head) {                                                          /* a dotted rule from the name to the box's right edge */
+    if (head) { /* a dotted rule from the name to the box's right edge */
       int x0 = tx + (int)strlen(buf) * p->cw + p->cw / 2, x1 = r.x + r.w - 4 * s;
       for (int x = x0; x < x1; x += 2 * s) gfx_fill(p->cv, x, iy + item_h(p) / 2, s, s, ink(COL_LINE));
     }
   }
 }
 
-void ui_popup(UiPage *p, UiRect r, const char *const items[], int n, int current) { ui_popup_groups(p, r, items, NULL, n, current); }
+void ui_popup(UiPage *p, UiRect r, const char *const items[], int n, int current) {
+  ui_popup_groups(p, r, items, NULL, n, current);
+}
 
 void ui_popup_note(UiPage *p, UiRect r, const char *title, const char *text, double since_ms) {
   int s = p->s;
@@ -667,7 +733,7 @@ void ui_popup_note(UiPage *p, UiRect r, const char *title, const char *text, dou
   static int dim[40];
   int nl = wrap_text(text, width, lines, 40);
   for (int i = 0; i < nl; i++) dim[i] = 1;
-  UiRect body = { r.x + 4 * s, r.y + 2 * s + ih + s, r.w - 8 * s, r.h - 4 * s - ih - 2 * s };
+  UiRect body = {r.x + 4 * s, r.y + 2 * s + ih + s, r.w - 8 * s, r.h - 4 * s - ih - 2 * s};
   ui_lines(p, body, lines, dim, nl, since_ms);
 }
 
@@ -675,7 +741,8 @@ void ui_popup_note(UiPage *p, UiRect r, const char *title, const char *text, dou
    line in "..". Returns how many lines. */
 #define ALERT_LINES 3
 static int alert_lines(const UiPage *p, const char *msg, char lines[][64]) {
-  int room = (p->w - 6 * p->s - 2 * p->ch - p->cw) / p->cw;       /* the box's width less its margins, the disc and the gap after it */
+  int room =
+      (p->w - 6 * p->s - 2 * p->ch - p->cw) / p->cw; /* the box's width less its margins, the disc and the gap after it */
   if (room > 60) room = 60;
   if (room < 8) room = 8;
   static char all[8][64];

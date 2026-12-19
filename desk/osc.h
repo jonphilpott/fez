@@ -4,12 +4,12 @@
 #ifndef FEZ_OSC_H
 #define FEZ_OSC_H
 
-int  osc_open(int port);           /* listen on 127.0.0.1:port; 0 ok, -1 failed (port taken, or no sockets here) */
+int osc_open(int port); /* listen on 127.0.0.1:port; 0 ok, -1 failed (port taken, or no sockets here) */
 void osc_close(void);
-int  osc_read(unsigned char *buf, int max);   /* one waiting packet into buf; returns its length, 0 if none waits */
+int osc_read(unsigned char *buf, int max); /* one waiting packet into buf; returns its length, 0 if none waits */
 
-int  osc_out_open(const char *host, int port);   /* send to an IPv4 address; 0 ok, -1 not an address, or no sockets here */
+int osc_out_open(const char *host, int port); /* send to an IPv4 address; 0 ok, -1 not an address, or no sockets here */
 void osc_out_close(void);
-void osc_out_send(const unsigned char *buf, int len);   /* one packet; does nothing if not open */
+void osc_out_send(const unsigned char *buf, int len); /* one packet; does nothing if not open */
 
 #endif

@@ -1,15 +1,14 @@
 /* The buffer device. See buf.h. It makes one call per sample (buf_process), which suits the voice that feeds it
    sample by sample. */
 #include "buf.h"
-#include "filters.h"   /* flush_denormal, dc_block */
+#include "filters.h" /* flush_denormal, dc_block */
 #include <math.h>
 #include <string.h>
 
-
 static double wrap(const BufEngine *e, double p) {
   double n = e->len;
-  if (p >= 0 && p < n) return p;                     /* already inside: nearly always, and fmod is slow on small chips */
-  p = fmod(p, n);                                    /* fmod keeps the sign of p, so a negative p comes out negative */
+  if (p >= 0 && p < n) return p; /* already inside: nearly always, and fmod is slow on small chips */
+  p = fmod(p, n);                /* fmod keeps the sign of p, so a negative p comes out negative */
   if (p < 0) p += n;
   /* A tiny negative p (say -1e-14) plus n rounds to exactly n in floating point, which is one past the end. */
   return p >= n ? 0 : p;
@@ -20,23 +19,29 @@ void buf_init(BufEngine *e, float *store) {
   e->buf = store;
   memset(e->buf, 0, BUF_SAMPLES * sizeof *e->buf);
   e->state = 1;
-  e->c.mode = 1; e->c.bin = 1; e->c.ms = 2000; e->c.bwlen = 32767; e->c.win = 0.5; e->c.pitch = 15360;
+  e->c.mode = 1;
+  e->c.bin = 1;
+  e->c.ms = 2000;
+  e->c.bwlen = 32767;
+  e->c.win = 0.5;
+  e->c.pitch = 15360;
   for (int i = 0; i < BUF_VOICES; i++) e->c.v[i].rate = 15360;
   /* k_off: the delay-time slew, about 40 ms, so changing a tap's position glides its pitch like tape.
      k_lvl: level smoothing, about 10 ms, so level changes do not click. Both are one-pole coefficients,
      1 - e^(-1/(tau * sample rate)). */
   e->k_off = 1 - exp(-1.0 / (0.04 * FEZ_SAMPLE_RATE));
   e->k_lvl = 1 - exp(-1.0 / (0.01 * FEZ_SAMPLE_RATE));
-  e->declick = fmax(8, floor(0.002 * FEZ_SAMPLE_RATE + 0.5));    /* grain edge fade: 2 ms */
+  e->declick = fmax(8, floor(0.002 * FEZ_SAMPLE_RATE + 0.5)); /* grain edge fade: 2 ms */
   e->inv_declick = 1 / e->declick;
-  e->duck = e->declick;                                          /* quiet zone each side of the write head: 2 ms */
+  e->duck = e->declick; /* quiet zone each side of the write head: 2 ms */
   e->inv_duck = 1 / e->duck;
   buf_set_cfg(e, &e->c);
 }
 
 void buf_set_cfg(BufEngine *e, const BufCfg *c) {
   e->c = *c;
-  for (int i = 0; i < BUF_VOICES; i++) if (c->v[i].lvl != 0) e->asleep &= ~(1u << i);   /* a level: wake the voice */
+  for (int i = 0; i < BUF_VOICES; i++)
+    if (c->v[i].lvl != 0) e->asleep &= ~(1u << i); /* a level: wake the voice */
   double l = floor(c->ms * (double)FEZ_SAMPLE_RATE / 1000.0 + 0.5);
   if (l < 64) l = 64;
   if (l > BUF_SAMPLES - 16) l = BUF_SAMPLES - 16;
@@ -47,11 +52,11 @@ void buf_set_cfg(BufEngine *e, const BufCfg *c) {
   for (int i = 0; i < BUF_VOICES; i++) e->vo[i].pos = wrap(e, e->vo[i].pos);
   for (int i = 0; i < BUF_VOICES; i++) {
     const int *flags = &c->v[i].flags;
-    double g = (c->v[i].rate - 15360) / 3072.0;               /* 8.8 semitones to octaves; C4 is unity speed */
-    if (*flags & 4) g += (c->pitch - 15360) / 3072.0;         /* TRK: follow the voice's pitch */
+    double g = (c->v[i].rate - 15360) / 3072.0;       /* 8.8 semitones to octaves; C4 is unity speed */
+    if (*flags & 4) g += (c->pitch - 15360) / 3072.0; /* TRK: follow the voice's pitch */
     g = g < -4 ? -4 : g > 4 ? 4 : g;
-    double r = exp2(g);                                       /* 2 to the power g: octaves to a speed */
-    if (*flags & 2) r = -r;                                   /* REV: play backwards */
+    double r = exp2(g);     /* 2 to the power g: octaves to a speed */
+    if (*flags & 2) r = -r; /* REV: play backwards */
     e->ratio[i] = r;
     /* A relative tap depends on both position and tape length. Leave two samples at each end
        for interpolation. A triggered grain still starts at its exact, unclamped position. */
@@ -94,26 +99,41 @@ static void grain_start(BufEngine *e, int i) {
 void buf_trig(BufEngine *e, int mask) {
   for (int i = 0; i < BUF_VOICES; i++) {
     if (!((mask >> i) & 1)) continue;
-    e->asleep &= ~(1u << i);                                   /* wake it (see BufEngine.asleep) */
+    e->asleep &= ~(1u << i); /* wake it (see BufEngine.asleep) */
     BufVoice *o = &e->vo[i];
-    if (e->c.v[i].len > 0) {                                   /* a grain: length in ms */
+    if (e->c.v[i].len > 0) { /* a grain: length in ms */
       /* A grain still playing is not cut off: jumping its window and position in one sample would click. It fades out
          over the declick time (see read_voices) and only then restarts. A second trigger during the fade changes nothing. */
-      if (o->on) { if (o->kill == 0) o->kill = (int)e->declick; }
-      else grain_start(e, i);
-    } else { o->pos = start_pos(e, i); o->started = 1; }       /* a continuous voice: restart the loop */
+      if (o->on) {
+        if (o->kill == 0) o->kill = (int)e->declick;
+      } else grain_start(e, i);
+    } else {
+      o->pos = start_pos(e, i);
+      o->started = 1;
+    } /* a continuous voice: restart the loop */
   }
 }
 
-void buf_clear(BufEngine *e) {                                 /* empty the buffer and silence every voice */
+void buf_clear(BufEngine *e) { /* empty the buffer and silence every voice */
   memset(e->buf, 0, BUF_SAMPLES * sizeof *e->buf);
   e->wp = 0;
   e->dc.y = 0;
-  for (int i = 0; i < BUF_VOICES; i++) { BufVoice *o = &e->vo[i]; o->on = 0; o->kill = 0; o->started = 0; o->env = 0; o->lvl_s = 0; }
+  for (int i = 0; i < BUF_VOICES; i++) {
+    BufVoice *o = &e->vo[i];
+    o->on = 0;
+    o->kill = 0;
+    o->started = 0;
+    o->env = 0;
+    o->lvl_s = 0;
+  }
 }
 
 void buf_stop(BufEngine *e, int mask) {
-  for (int i = 0; i < BUF_VOICES; i++) if ((mask >> i) & 1) { e->vo[i].on = 0; e->vo[i].kill = 0; }
+  for (int i = 0; i < BUF_VOICES; i++)
+    if ((mask >> i) & 1) {
+      e->vo[i].on = 0;
+      e->vo[i].kill = 0;
+    }
 }
 
 /* Read with 4-point Hermite interpolation on the circular buffer: a smooth curve through four neighbouring
@@ -122,7 +142,7 @@ void buf_stop(BufEngine *e, int mask) {
 static double read_at(const BufEngine *e, double p) {
   int n = e->len;
   const float *b = e->buf;
-  int i1 = (int)p;                                   /* p is not negative, so this rounds down, as floor() would */
+  int i1 = (int)p; /* p is not negative, so this rounds down, as floor() would */
   /* The curve is worked out in float, as the samples are stored: the fraction needs no more than float's seven digits, and
      the Daisy's processor does float arithmetic in about half the time of double (eight voices do this every sample). */
   float f = (float)(p - i1);
@@ -152,53 +172,73 @@ static double read_voices(BufEngine *e) {
   const BufCfg *c = &e->c;
   double sum = 0;
   for (int k = 0; k < BUF_VOICES; k++) {
-    if ((e->asleep >> k) & 1) continue;                        /* silent: see below. A test of one bit costs next to nothing */
+    if ((e->asleep >> k) & 1) continue; /* silent: see below. A test of one bit costs next to nothing */
     BufVoice *o = &e->vo[k];
-    double lt = c->v[k].lvl * (1.0 / 32767.0);     /* a multiply, not a divide: this runs 8 times a sample */
+    double lt = c->v[k].lvl * (1.0 / 32767.0); /* a multiply, not a divide: this runs 8 times a sample */
     /* A silent voice that is staying silent (level 0 and faded out, and not a grain in mid-play) is put to sleep: skipped
        until a level or a trigger wakes it. That is the common case: most patches leave most voices off. The faded level is
        let go to exactly 0 rather than decaying on for seconds far below anything heard. */
     if (lt == 0 && o->lvl_s < 1e-4 && (c->v[k].len == 0 || !o->on)) {
-      o->lvl_s = 0; o->env = 0;
+      o->lvl_s = 0;
+      o->env = 0;
       if (c->v[k].len == 0) o->started = 0;
       e->asleep |= 1u << k;
       continue;
     }
     /* flush: decaying toward 0 it would otherwise end as a "denormal", a tiny number that is very slow on Intel chips */
     o->lvl_s = flush_denormal(o->lvl_s + (lt - o->lvl_s) * e->k_lvl);
-    if (c->v[k].len == 0) {                                    /* continuous voice: a delay tap, or a free-running loop */
-      if (lt == 0 && o->lvl_s < 1e-4) { o->started = 0; o->env = 0; continue; }
+    if (c->v[k].len == 0) { /* continuous voice: a delay tap, or a free-running loop */
+      if (lt == 0 && o->lvl_s < 1e-4) {
+        o->started = 0;
+        o->env = 0;
+        continue;
+      }
       double p;
-      if (c->v[k].flags & 1) {                                 /* REL: a delay tap that sits POS behind the head */
+      if (c->v[k].flags & 1) { /* REL: a delay tap that sits POS behind the head */
         double tgt = e->tap_target[k];
-        if (!o->started) { o->off_s = tgt; o->started = 1; }
-        o->off_s += (tgt - o->off_s) * e->k_off;               /* glide to the new delay time */
+        if (!o->started) {
+          o->off_s = tgt;
+          o->started = 1;
+        }
+        o->off_s += (tgt - o->off_s) * e->k_off; /* glide to the new delay time */
         o->pos = wrap(e, e->wp - o->off_s);
         p = o->pos;
-      } else {                                                 /* free-running loop of the buffer */
-        if (!o->started) { o->pos = start_pos(e, k); o->started = 1; }
-        p = o->pos; o->pos = wrap(e, o->pos + e->ratio[k]);
+      } else { /* free-running loop of the buffer */
+        if (!o->started) {
+          o->pos = start_pos(e, k);
+          o->started = 1;
+        }
+        p = o->pos;
+        o->pos = wrap(e, o->pos + e->ratio[k]);
       }
       o->env = 1;
       sum += read_at(e, p) * o->lvl_s;
-    } else if (o->on) {                                        /* grain: windowed one-shot, optionally looping */
+    } else if (o->on) { /* grain: windowed one-shot, optionally looping */
       double w = grain_window(e, o);
-      if (o->kill > 0) w *= o->kill * e->inv_declick;          /* retriggered: fading out, 1 down to 0 */
+      if (o->kill > 0) w *= o->kill * e->inv_declick; /* retriggered: fading out, 1 down to 0 */
       /* Near the write head the tape holds a seam: new sound on one side, old on the other. A grain reading across it would
          click, whatever its window. So it fades out as it nears the head and back in as it leaves. A frozen tape has no seam. */
       if (e->state != 0) {
-        float d = fabsf((float)o->pos - (float)e->wp);       /* float: much faster than double on the Daisy; whole samples fit exactly */
-        if (d > 0.5f * (float)e->len) d = (float)e->len - d;   /* the shorter way round the circle */
+        float d =
+            fabsf((float)o->pos - (float)e->wp); /* float: much faster than double on the Daisy; whole samples fit exactly */
+        if (d > 0.5f * (float)e->len) d = (float)e->len - d; /* the shorter way round the circle */
         if (d < (float)e->duck) w *= d * (float)e->inv_duck;
       }
       o->env = w;
       sum += read_at(e, o->pos) * w * o->lvl_s;
       o->pos = wrap(e, o->pos + e->ratio[k]);
       if (--o->rem <= 0) {
-        if (c->v[k].flags & 8) { o->rem = o->tot; o->pos = start_pos(e, k); }   /* LOOP: start over */
-        else { o->on = 0; o->env = 0; }
+        if (c->v[k].flags & 8) {
+          o->rem = o->tot;
+          o->pos = start_pos(e, k);
+        } /* LOOP: start over */
+        else {
+          o->on = 0;
+          o->env = 0;
+        }
       }
-      if (o->kill > 0 && (!o->on || --o->kill == 0)) grain_start(e, k);   /* fade done (or grain ended): the retrigger starts */
+      if (o->kill > 0 && (!o->on || --o->kill == 0))
+        grain_start(e, k); /* fade done (or grain ended): the retrigger starts */
     } else o->env = 0;
   }
   return sum;
@@ -206,11 +246,11 @@ static double read_voices(BufEngine *e) {
 
 double buf_process(BufEngine *e, double x) {
   const BufCfg *c = &e->c;
-  double sum = read_voices(e);  /* even with all voices asleep, recording and the head keep going */
-  if (e->state != 0) {                                         /* the head writes unless frozen */
+  double sum = read_voices(e); /* even with all voices asleep, recording and the head keep going */
+  if (e->state != 0) {         /* the head writes unless frozen */
     /* The DC blocker sits on the feedback alone: round the loop an offset could otherwise grow until the soft clip below
        pins it, the tape full of -1s. The input is written untouched, so a recording is exact. */
-    double w = x * c->bin + dc_block(&e->dc, sum) * c->fb;     /* what is to be written */
+    double w = x * c->bin + dc_block(&e->dc, sum) * c->fb; /* what is to be written */
     /* KEEP (BWKP): how much of what the tape already holds under the head stays, added to the new sound. 0 = an overwrite,
        full = sound on sound: the old is kept whole and the new laid over it. BIN sets how loud the new layer goes in, so
        the two together make the blend. */

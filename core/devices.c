@@ -11,19 +11,30 @@
    the three bits (left, me, right) form a number 0..7, and bit n of the RULE register says what that pattern
    becomes. RULE 30 is the classic chaotic one; RULE 90 draws triangles. */
 
-static int popcount16(int x) { int n = 0; x &= 0xffff; while (x) { n += x & 1; x >>= 1; } return n; }
+static int popcount16(int x) {
+  int n = 0;
+  x &= 0xffff;
+  while (x) {
+    n += x & 1;
+    x >>= 1;
+  }
+  return n;
+}
 
 /* Registers hold signed 16-bit values; a 16-bit row with bit 15 set reads back negative. */
 
 int fez_ca_read(const FezSynth *s, int addr) {
   switch (addr) {
-    case REG_CARULE: return s->ca.rule;
-    case REG_CAROW: return fez_i16(s->ca.row);
-    case REG_CACOUNT: return popcount16(s->ca.row);                                   /* live cells */
-    case REG_CADENS: { int d = popcount16(s->ca.row) * 2048; return d > 32767 ? 32767 : d; }   /* density: a matrix source */
-    case REG_CATAP: return s->ca.tap;
-    case REG_CABIT: return (s->ca.row >> s->ca.tap) & 1;                            /* state of the watched cell */
-    default:  return 0;                                                       /* CASTEP reads as 0 */
+  case REG_CARULE: return s->ca.rule;
+  case REG_CAROW: return fez_i16(s->ca.row);
+  case REG_CACOUNT: return popcount16(s->ca.row); /* live cells */
+  case REG_CADENS: {
+    int d = popcount16(s->ca.row) * 2048;
+    return d > 32767 ? 32767 : d;
+  } /* density: a matrix source */
+  case REG_CATAP: return s->ca.tap;
+  case REG_CABIT: return (s->ca.row >> s->ca.tap) & 1; /* state of the watched cell */
+  default: return 0;                                   /* CASTEP reads as 0 */
   }
 }
 
@@ -35,18 +46,20 @@ static void ca_step(FezSynth *s, int generations) {
       if ((s->ca.rule >> (left * 4 + mid * 2 + right)) & 1) next |= 1 << i;
     }
     int before = (r >> s->ca.tap) & 1, after = (next >> s->ca.tap) & 1;
-    if (before == 0 && after == 1) fez_trigger(s, s->mem[REG_CABLK]);         /* a "birth" at the watched cell triggers its blocks */
-    s->ca.row = next; s->ca.hist[s->ca.gen % FEZ_RING] = next; s->ca.gen++;
+    if (before == 0 && after == 1) fez_trigger(s, s->mem[REG_CABLK]); /* a "birth" at the watched cell triggers its blocks */
+    s->ca.row = next;
+    s->ca.hist[s->ca.gen % FEZ_RING] = next;
+    s->ca.gen++;
   }
 }
 
 void fez_ca_write(FezSynth *s, int addr, int v, unsigned *fault) {
   switch (addr) {
-    case REG_CARULE: s->ca.rule = fez_clamp(v, 0, 255); break;
-    case REG_CAROW: s->ca.row = v & 0xffff; break;
-    case REG_CASTEP: ca_step(s, fez_clamp(v, 0, 16)); break;
-    case REG_CATAP: s->ca.tap = fez_clamp(v, 0, 15); break;
-    default:  *fault |= FAULT_ADDR;                                           /* CACOUNT, CADENS, CABIT are read-only */
+  case REG_CARULE: s->ca.rule = fez_clamp(v, 0, 255); break;
+  case REG_CAROW: s->ca.row = v & 0xffff; break;
+  case REG_CASTEP: ca_step(s, fez_clamp(v, 0, 16)); break;
+  case REG_CATAP: s->ca.tap = fez_clamp(v, 0, 15); break;
+  default: *fault |= FAULT_ADDR; /* CACOUNT, CADENS, CABIT are read-only */
   }
 }
 
@@ -65,28 +78,32 @@ static int lz_out(double v, double scale, double offset) {
 
 int fez_lz_read(const FezSynth *s, int addr) {
   switch (addr) {
-    case REG_LZRATE: return s->mem[REG_LZRATE];
-    case REG_LZRHO: return s->lz.rho;
-    case REG_LZX: return lz_out(s->lz.x, 1600.0, 0.0);
-    case REG_LZY: return lz_out(s->lz.y, 1200.0, 0.0);
-    case REG_LZZ: return lz_out(s->lz.z, 1300.0, 25.0);
-    default:  return 0;                                                       /* LZSEED reads as 0 */
+  case REG_LZRATE: return s->mem[REG_LZRATE];
+  case REG_LZRHO: return s->lz.rho;
+  case REG_LZX: return lz_out(s->lz.x, 1600.0, 0.0);
+  case REG_LZY: return lz_out(s->lz.y, 1200.0, 0.0);
+  case REG_LZZ: return lz_out(s->lz.z, 1300.0, 25.0);
+  default: return 0; /* LZSEED reads as 0 */
   }
 }
 
 void fez_lz_write(FezSynth *s, int addr, int v, unsigned *fault) {
   switch (addr) {
-    case REG_LZRATE: s->mem[REG_LZRATE] = (int16_t)fez_clamp(v, 0, 32767); break;
-    case REG_LZRHO: s->lz.rho = fez_clamp(v, 0, 32767); break;
-    case REG_LZSEED: s->lz.x = 0.1 + (v & 0x7fff) / 3277.0; s->lz.y = 1; s->lz.z = 1; break;   /* restart from a new point */
-    default:  *fault |= FAULT_ADDR;                                           /* X, Y, Z are read-only */
+  case REG_LZRATE: s->mem[REG_LZRATE] = (int16_t)fez_clamp(v, 0, 32767); break;
+  case REG_LZRHO: s->lz.rho = fez_clamp(v, 0, 32767); break;
+  case REG_LZSEED:
+    s->lz.x = 0.1 + (v & 0x7fff) / 3277.0;
+    s->lz.y = 1;
+    s->lz.z = 1;
+    break;                       /* restart from a new point */
+  default: *fault |= FAULT_ADDR; /* X, Y, Z are read-only */
   }
 }
 
 void fez_lz_advance(FezSynth *s, double dt_ms) {
   double rho = lz_rho(s->lz.rho);
-  double sim_t = (dt_ms / 1000.0) * lz_units_per_sec(s->eff[REG_LZRATE]);             /* simulated time this tick */
-  int n = (int)ceil(sim_t / 0.005);                                           /* sub-steps of at most 0.005 */
+  double sim_t = (dt_ms / 1000.0) * lz_units_per_sec(s->eff[REG_LZRATE]); /* simulated time this tick */
+  int n = (int)ceil(sim_t / 0.005);                                       /* sub-steps of at most 0.005 */
   if (n < 1) n = 1;
   if (n > 400) n = 400;
   double h = sim_t / n;
@@ -116,26 +133,58 @@ void fez_lz_advance(FezSynth *s, double dt_ms) {
    past the last wraps to the first (0x20 is 0x00), so every number names some scale.
    Group 0 is the seven modes of the major scale: each starts the major scale on a different note.
    Group 1 is everything else: chromatic, pentatonics, blues, whole tone, then scales from further afield. */
-typedef struct { const char *name; int mask; } Scale;
+typedef struct {
+  const char *name;
+  int mask;
+} Scale;
 static const Scale MODES[] = {
-  { "ionian", 0xAB5 }, { "dorian", 0x6AD }, { "phrygian", 0x5AB }, { "lydian", 0xAD5 },
-  { "mixolydian", 0x6B5 }, { "aeolian", 0x5AD }, { "locrian", 0x56B } };
+    {"ionian",     0xAB5},
+    {"dorian",     0x6AD},
+    {"phrygian",   0x5AB},
+    {"lydian",     0xAD5},
+    {"mixolydian", 0x6B5},
+    {"aeolian",    0x5AD},
+    {"locrian",    0x56B}
+};
 static const Scale OTHERS[] = {
-  { "chromatic", 0xFFF }, { "pent major", 0x295 }, { "pent minor", 0x4A9 }, { "blues", 0x4E9 },
-  { "whole tone", 0x555 }, { "harm minor", 0x9AD }, { "mel minor", 0xAAD }, { "phryg dom", 0x5B3 },
-  { "double harm", 0x9B3 }, { "hungarian", 0x9CD }, { "hirajoshi", 0x18D }, { "in sen", 0x4A3 },
-  { "diminished", 0xB6D }, { "augmented", 0x999 }, { "iwato", 0x463 }, { "prometheus", 0x655 } };
-static const struct { const Scale *s; int n; } SCALE_GROUPS[] = {
-  { MODES, (int)(sizeof MODES / sizeof MODES[0]) }, { OTHERS, (int)(sizeof OTHERS / sizeof OTHERS[0]) } };
+    {"chromatic",   0xFFF},
+    {"pent major",  0x295},
+    {"pent minor",  0x4A9},
+    {"blues",       0x4E9},
+    {"whole tone",  0x555},
+    {"harm minor",  0x9AD},
+    {"mel minor",   0xAAD},
+    {"phryg dom",   0x5B3},
+    {"double harm", 0x9B3},
+    {"hungarian",   0x9CD},
+    {"hirajoshi",   0x18D},
+    {"in sen",      0x4A3},
+    {"diminished",  0xB6D},
+    {"augmented",   0x999},
+    {"iwato",       0x463},
+    {"prometheus",  0x655}
+};
+static const struct {
+  const Scale *s;
+  int n;
+} SCALE_GROUPS[] = {
+    {MODES,  (int)(sizeof MODES / sizeof MODES[0])  },
+    {OTHERS, (int)(sizeof OTHERS / sizeof OTHERS[0])}
+};
 #define NUM_GROUPS ((int)(sizeof SCALE_GROUPS / sizeof SCALE_GROUPS[0]))
 
 /* The one place a scale number is read: the group g and the place i in it that the number stands for, after wrapping. */
 static void scale_place(int scale, int *g, int *i) {
-  *g = fez_floor_div(scale, 16); *i = scale - *g * 16;               /* i: the lower hex digit, 0..15 even when scale < 0 */
-  *g -= fez_floor_div(*g, NUM_GROUPS) * NUM_GROUPS;                    /* wrap the group into 0..NUM_GROUPS-1 */
-  *i %= SCALE_GROUPS[*g].n;                                           /* and the place into the group */
+  *g = fez_floor_div(scale, 16);
+  *i = scale - *g * 16;                             /* i: the lower hex digit, 0..15 even when scale < 0 */
+  *g -= fez_floor_div(*g, NUM_GROUPS) * NUM_GROUPS; /* wrap the group into 0..NUM_GROUPS-1 */
+  *i %= SCALE_GROUPS[*g].n;                         /* and the place into the group */
 }
-static const Scale *scale_of(int scale) { int g, i; scale_place(scale, &g, &i); return &SCALE_GROUPS[g].s[i]; }
+static const Scale *scale_of(int scale) {
+  int g, i;
+  scale_place(scale, &g, &i);
+  return &SCALE_GROUPS[g].s[i];
+}
 
 /* The scale number after a step of dir (+1 or -1) from scale, skipping the numbers that only wrap: 0x06 up goes to
    0x10, 0x10 down to 0x06. Holds at the first and last scales. Used by the screens' left and right keys. */
@@ -143,8 +192,16 @@ int fez_scale_step(int scale, int dir) {
   int g, i;
   scale_place(scale, &g, &i);
   i += dir;
-  if (i < 0) { if (g == 0) return 0; g--; i = SCALE_GROUPS[g].n - 1; }
-  if (i >= SCALE_GROUPS[g].n) { if (g == NUM_GROUPS - 1) return g * 16 + i - 1; g++; i = 0; }
+  if (i < 0) {
+    if (g == 0) return 0;
+    g--;
+    i = SCALE_GROUPS[g].n - 1;
+  }
+  if (i >= SCALE_GROUPS[g].n) {
+    if (g == NUM_GROUPS - 1) return g * 16 + i - 1;
+    g++;
+    i = 0;
+  }
   return g * 16 + i;
 }
 
@@ -152,11 +209,17 @@ int fez_scale_mask(int scale) { return scale_of(scale)->mask; }
 /* Degree k of a scale, as a pitch above the root in 8.8 semitones. The mask has one bit per allowed semitone, so
    "degree k" means "the k-th set bit". The degrees repeat every octave: k walks past the last set bit into the next
    octave (and below 0 into the one beneath). Used by the word SCALE and by the handheld's stick. */
-int fez_scale_degree(int scale, int k) {                           /* scale: any number (see scale_of) */
+int fez_scale_degree(int scale, int k) { /* scale: any number (see scale_of) */
   int mask = fez_scale_mask(scale), n = 0;
-  for (int b = 0; b < 12; b++) n += (mask >> b) & 1;                 /* notes per octave (never 0: every mask has bits) */
-  int oct = fez_floor_div(k, n), i = k - oct * n, semi = 0;          /* i: the degree inside its octave, 0..n-1 */
-  for (int b = 0; b < 12; b++) if ((mask >> b) & 1) { if (i-- == 0) { semi = b; break; } }
+  for (int b = 0; b < 12; b++) n += (mask >> b) & 1;        /* notes per octave (never 0: every mask has bits) */
+  int oct = fez_floor_div(k, n), i = k - oct * n, semi = 0; /* i: the degree inside its octave, 0..n-1 */
+  for (int b = 0; b < 12; b++)
+    if ((mask >> b) & 1) {
+      if (i-- == 0) {
+        semi = b;
+        break;
+      }
+    }
   return (oct * 12 + semi) * 256;
 }
 
@@ -174,7 +237,7 @@ const char *fez_scale_name(int scale) { return scale_of(scale)->name; }
 int fez_quantise(int p, int scale, int root) {
   int mask = fez_scale_mask(scale);
   int root_pc = fez_floor_div(root + 128, 256) % 12;
-  int lo = fez_floor_div(p, 256), hi = -fez_floor_div(-p, 256);                     /* hi = ceil(p / 256) */
+  int lo = fez_floor_div(p, 256), hi = -fez_floor_div(-p, 256); /* hi = ceil(p / 256) */
   for (int k = 0; k < 12 && !((mask >> (((lo - root_pc) % 12 + 12) % 12)) & 1); k++) lo--;
   for (int k = 0; k < 12 && !((mask >> (((hi - root_pc) % 12 + 12) % 12)) & 1); k++) hi++;
   int m = (p - lo * 256 <= hi * 256 - p) ? lo : hi;
@@ -191,7 +254,9 @@ void fez_tm_step(FezSynth *s) {
   int nb = (bits >> (len - 1)) & 1;
   double r = s->vm.host.rnd(s->vm.host.ctx);
   if (r * 32768 < s->mem[REG_TMCHANCE]) nb ^= 1;
-  s->tm.bits = ((bits << 1) | nb) & mask; s->tm.hist[s->tm.steps % FEZ_RING] = s->tm.bits; s->tm.steps++;
+  s->tm.bits = ((bits << 1) | nb) & mask;
+  s->tm.hist[s->tm.steps % FEZ_RING] = s->tm.bits;
+  s->tm.steps++;
 }
 
 /* The output: the newest 8 bits (all of them if the loop is shorter), scaled to 0..32767. */
@@ -208,11 +273,15 @@ void fez_seq_clock(FezSynth *s) {
   int n = s->sq_cur, found = 0;
   for (int k = 0; k < len; k++) {
     n = (n + 1 >= len) ? 0 : n + 1;
-    if ((en >> n) & 1) { found = 1; break; }
+    if ((en >> n) & 1) {
+      found = 1;
+      break;
+    }
   }
-  if (!found) return;                                                         /* every step disabled: stay put */
-  s->sq_cur = n; s->sq_count++;
+  if (!found) return; /* every step disabled: stay put */
+  s->sq_cur = n;
+  s->sq_count++;
   int drv = s->mem[REG_SQDRV];
-  if (drv & 1) s->mem[REG_PITCH] = (int16_t)fez_clamp(s->mem[REG_SQ0 + n], 0, 32767);   /* bit 0: write the step's pitch */
-  if (drv & 2) fez_fire_gate(s);                                              /* bit 1: fire the envelope */
+  if (drv & 1) s->mem[REG_PITCH] = (int16_t)fez_clamp(s->mem[REG_SQ0 + n], 0, 32767); /* bit 0: write the step's pitch */
+  if (drv & 2) fez_fire_gate(s);                                                      /* bit 1: fire the envelope */
 }

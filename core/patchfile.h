@@ -32,11 +32,16 @@
 #include <stddef.h>
 #include "fez.h"
 
-#define PATCH_FILE_VERSION 9     /* 2: MDPITCH exists, a version 1 file takes it from FMRATE; 3: DLYMIX and SPRMIX default to 0, not 9000 and 8000, SPRTONE arrives (older files get 0, the old spring), and FMRATE is gone (MDPITCH again tunes the one mod oscillator); all 26 Nov 2026; 4: FOLD defaults to 0, not 12000 (29 Nov 2026); 5: DLYFB defaults to 0 and DLYLP to 8 kHz, not 14000 and 24000 (2 Dec 2026); 6: BWSRC renumbered (0 voice after the gate, 1 raw oscillator, 2 mod voice before MDLVL, 3 mixer); an older file's is mapped, with BIN scaled by MDLVL for the mod voice (9 Dec 2026); 7: scales renumbered as 0xGI (group, scale), QSCALE, STKSCALE and the number before SCALE in code mapped (12 Dec 2026); 8: trigger sources hold sets of blocks (PBLK0..3, CABLK, LZBLK, KBBLK, PADBLK0..3) in place of each block's pulser mask (BP0..15), CATRIG, LZTRIG and KBPUL; the ca and lz lines lose their last number (15 Dec 2026); 9: BWKP is the old tape's level, not a crossfade; an older file's BIN and BWFB are scaled by (1 - BWKP) (16 Dec 2026) */
+#define PATCH_FILE_VERSION                                                                                                  \
+  9 /* 2: MDPITCH exists, a version 1 file takes it from FMRATE; 3: DLYMIX and SPRMIX default to 0, not 9000 and 8000, SPRTONE arrives (older files get 0, the old spring), and FMRATE is gone (MDPITCH again tunes the one mod oscillator); all 26 Nov 2026; 4: FOLD defaults to 0, not 12000 (29 Nov 2026); 5: DLYFB defaults to 0 and DLYLP to 8 kHz, not 14000 and 24000 (2 Dec 2026); 6: BWSRC renumbered (0 voice after the gate, 1 raw oscillator, 2 mod voice before MDLVL, 3 mixer); an older file's is mapped, with BIN scaled by MDLVL for the mod voice (9 Dec 2026); 7: scales renumbered as 0xGI (group, scale), QSCALE, STKSCALE and the number before SCALE in code mapped (12 Dec 2026); 8: trigger sources hold sets of blocks (PBLK0..3, CABLK, LZBLK, KBBLK, PADBLK0..3) in place of each block's pulser mask (BP0..15), CATRIG, LZTRIG and KBPUL; the ca and lz lines lose their last number (15 Dec 2026); 9: BWKP is the old tape's level, not a crossfade; an older file's BIN and BWFB are scaled by (1 - BWKP) (16 Dec 2026) */
 #define PATCH_NAME_MAX 48
 #define PATCH_TEXT_MAX 256
 
-typedef struct { char name[PATCH_NAME_MAX]; char desc[PATCH_TEXT_MAX]; char listen[PATCH_TEXT_MAX]; } PatchInfo;
+typedef struct {
+  char name[PATCH_NAME_MAX];
+  char desc[PATCH_TEXT_MAX];
+  char listen[PATCH_TEXT_MAX];
+} PatchInfo;
 
 /* Write the synth's setup into out (NUL-terminated). Returns the length, or -1 if cap is too small. */
 int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t cap);

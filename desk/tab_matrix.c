@@ -31,10 +31,9 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define LIST_MAX MAX_LIST               /* the longest pick list (70 parameters, 35 sources): the same cap as d->pars */
-#define POPUP_MAX 10                    /* the most entries a pick list shows at once */
-#define ADD_COLS 7                      /* the "+ ADD" button is this many characters wide */
-
+#define LIST_MAX  MAX_LIST /* the longest pick list (70 parameters, 35 sources): the same cap as d->pars */
+#define POPUP_MAX 10       /* the most entries a pick list shows at once */
+#define ADD_COLS  7        /* the "+ ADD" button is this many characters wide */
 
 /* The rows of the screen: every route, plus a "+" row while there is room for another. */
 static int row_count(const Desk *d) { return d->synth->nroutes + (d->synth->nroutes < MAX_ROUTES ? 1 : 0); }
@@ -50,14 +49,17 @@ static const char *dst_name(const Desk *d, int addr) {
 
 static int pick_item_count(const Desk *d) { return d->mtx.mode == MTX_PICK_SRC ? SRC_COUNT - 1 : d->npars; }
 static int pick_item(const Desk *d, int i) { return d->mtx.mode == MTX_PICK_SRC ? i + 1 : d->pars[i]; }
-static const char *pick_item_name(const Desk *d, int i) { return d->mtx.mode == MTX_PICK_SRC ? SRC_TABLE[i + 1].name : dst_name(d, pick_item(d, i)); }
+static const char *pick_item_name(const Desk *d, int i) {
+  return d->mtx.mode == MTX_PICK_SRC ? SRC_TABLE[i + 1].name : dst_name(d, pick_item(d, i));
+}
 
 /* The heading an entry sits under: a source's group (SRC_TABLE), or a parameter's group on CTRL (REG_GROUPS; the parameters
    are in address order, so each group is one run). */
 static const char *pick_item_group(const Desk *d, int i) {
   if (d->mtx.mode == MTX_PICK_SRC) return SRC_TABLE[i + 1].group;
   int a = pick_item(d, i), g = 0;
-  for (int k = 0; k < REG_GROUP_COUNT; k++) if (REG_GROUPS[k].first <= a) g = k;
+  for (int k = 0; k < REG_GROUP_COUNT; k++)
+    if (REG_GROUPS[k].first <= a) g = k;
   return REG_GROUPS[g].name;
 }
 static const char *pick_item_help(const Desk *d, int i) {
@@ -110,35 +112,49 @@ static int draw_popup(Desk *d, UiPage *p, int row_y, int x, int page_top) {
   if (nvis > nr) nvis = nr;
   if (nvis < 1) nvis = 1;
   int top = fez_clamp(sel_row - nvis / 2, 0, nr > nvis ? nr - nvis : 0);
-  const char *names[POPUP_MAX]; char heading[POPUP_MAX];
+  const char *names[POPUP_MAX];
+  char heading[POPUP_MAX];
   for (int i = 0; i < nvis; i++) {
     int code = top + i < nr ? rows[top + i] : 0;
     heading[i] = nr && code < 0;
     names[i] = !nr ? "no match" : code < 0 ? pick_item_group(d, list[-code - 1]) : pick_item_name(d, list[code]);
   }
-  UiRect r = { x, 0, 12 * p->cw + 8 * s, ui_popup_h(p, nvis) };
+  UiRect r = {x, 0, 12 * p->cw + 8 * s, ui_popup_h(p, nvis)};
   int sbw = ui_scrollbar_w(p);
   if (r.x + r.w + 2 * s + sbw > p->x + p->w) r.x = p->x + p->w - r.w - 2 * s - sbw;
   if (r.x < p->x) r.x = p->x;
   r.y = under ? row_y + p->pitch : row_y - r.h;
   ui_popup_groups(p, r, names, heading, nvis, nr ? sel_row - top : -1);
   if (nr > nvis) ui_scrollbar(p, r.x + r.w + 2 * s, r.y + 2 * s, nvis * ih, top, nvis, nr);
-  d->list.tab = TAB_MATRIX; d->list.x = r.x; d->list.y = r.y + 2 * s; d->list.rh = ih; d->list.cw = p->cw;   /* for a finger */
-  d->list.top = top; d->list.rows = nr ? nvis : 0; d->list.bar_w = r.w;
+  d->list.tab = TAB_MATRIX;
+  d->list.x = r.x;
+  d->list.y = r.y + 2 * s;
+  d->list.rh = ih;
+  d->list.cw = p->cw; /* for a finger */
+  d->list.top = top;
+  d->list.rows = nr ? nvis : 0;
+  d->list.bar_w = r.w;
 
   /* the note: as tall as the list (at least five lines), 22 characters wide if there is room */
   if (!n) return 0;
   int gap = 3 * s, right = r.x + r.w + 2 * s + (nr > nvis ? sbw + 2 * s : 0) + gap;
   int need = 14 * p->cw + 8 * s, want = 22 * p->cw + 8 * s;
-  UiRect q = { 0, r.y, 0, r.h < ui_popup_h(p, 5) ? ui_popup_h(p, 5) : r.h };
+  UiRect q = {0, r.y, 0, r.h < ui_popup_h(p, 5) ? ui_popup_h(p, 5) : r.h};
   if (q.y + q.h > p->bottom) q.y = p->bottom - q.h;
   if (q.y < page_top) q.y = page_top;
   int space_r = p->x + p->w - right, space_l = r.x - gap - p->x;
-  if (space_r >= need) { q.x = right; q.w = space_r < want ? space_r : want; }
-  else if (space_l >= need) { q.w = space_l < want ? space_l : want; q.x = r.x - gap - q.w; }
-  else return 0;
+  if (space_r >= need) {
+    q.x = right;
+    q.w = space_r < want ? space_r : want;
+  } else if (space_l >= need) {
+    q.w = space_l < want ? space_l : want;
+    q.x = r.x - gap - q.w;
+  } else return 0;
   int key = d->mtx.mode * 1000 + list[d->mtx.psel];
-  if (key != d->mtx.help_key) { d->mtx.help_key = key; d->mtx.help_since = d->now_ms; }
+  if (key != d->mtx.help_key) {
+    d->mtx.help_key = key;
+    d->mtx.help_since = d->now_ms;
+  }
   ui_popup_note(p, q, pick_item_name(d, list[d->mtx.psel]), pick_item_help(d, list[d->mtx.psel]), d->mtx.help_since);
   return 1;
 }
@@ -148,7 +164,7 @@ void tab_matrix_draw(Desk *d, View *v) {
   int picking = d->mtx.mode == MTX_PICK_SRC || d->mtx.mode == MTX_PICK_DST;
   UiPage p;
   ui_begin_view(&p, v);
-  ui_columns(&p, 15, 7);                                         /* room for "LFO > CUTOFF" and "+0.25st" */
+  ui_columns(&p, 15, 7); /* room for "LFO > CUTOFF" and "+0.25st" */
   if (!d->handheld) {
     char note[16];
     snprintf(note, sizeof note, "%d of %d", s->nroutes, MAX_ROUTES);
@@ -167,24 +183,42 @@ void tab_matrix_draw(Desk *d, View *v) {
   memset(d->mtx.dst_x, 0, sizeof d->mtx.dst_x);
   for (int r = 0; r < vis; r++) {
     int i = top + r, sel = i == d->mtx.row, cur = sel ? d->mtx.cell : -1;
-    if (i >= s->nroutes) {                                         /* the "+ ADD" row */
+    if (i >= s->nroutes) { /* the "+ ADD" row */
       UiRect c = ui_row(&p, "", NULL, UI_PLAIN);
-      UiRect b = { p.label_x, c.y, ADD_COLS * p.cw + 4 * p.s, c.h };   /* in the label column, at the page's left edge */
+      UiRect b = {p.label_x, c.y, ADD_COLS * p.cw + 4 * p.s, c.h}; /* in the label column, at the page's left edge */
       ui_button(&p, b, "+ ADD", sel);
       continue;
     }
     const RouteDef *rt = &s->routes[i];
     int adjusting = cur == 2 && d->mtx.mode == MTX_ADJUST, typing = cur == 2 && d->mtx.mode == MTX_TYPE;
     char buf[24];
-    if (typing) snprintf(buf, sizeof buf, "%s_", d->mtx.in.buf); else regview_fmt_weight(buf, sizeof buf, rt->dst, rt->w);
-    UiRect c = ui_row_pair(&p, SRC_TABLE[fez_clamp(rt->src, 0, SRC_COUNT - 1)].name, dst_name(d, rt->dst), cur == 0 ? 1 : cur == 1 ? 2 : 0, buf, &d->mtx.dst_x[r]);
-    double now = rt->src ? bar_pos((double)rt->w / 32768.0 * fez_matrix_source(s, rt->src) / 32768.0) : UI_NO_NOW;   /* the tick: what the route adds now, on the same curve */
+    if (typing) snprintf(buf, sizeof buf, "%s_", d->mtx.in.buf);
+    else regview_fmt_weight(buf, sizeof buf, rt->dst, rt->w);
+    UiRect c = ui_row_pair(&p, SRC_TABLE[fez_clamp(rt->src, 0, SRC_COUNT - 1)].name, dst_name(d, rt->dst),
+                           cur == 0   ? 1
+                           : cur == 1 ? 2
+                                      : 0,
+                           buf, &d->mtx.dst_x[r]);
+    double now = rt->src ? bar_pos((double)rt->w / 32768.0 * fez_matrix_source(s, rt->src) / 32768.0)
+                         : UI_NO_NOW; /* the tick: what the route adds now, on the same curve */
     ui_bar(&p, c, bar_pos((double)rt->w / 32768.0), now, 1);
-    if (cur == 2) { ui_cursor(&p, c); if (adjusting) { UiRect o = { c.x - 2 * p.s, c.y - 2 * p.s, c.w + 4 * p.s, c.h + 4 * p.s }; ui_cursor(&p, o); } }
+    if (cur == 2) {
+      ui_cursor(&p, c);
+      if (adjusting) {
+        UiRect o = {c.x - 2 * p.s, c.y - 2 * p.s, c.w + 4 * p.s, c.h + 4 * p.s};
+        ui_cursor(&p, o);
+      }
+    }
   }
   if (total > vis) ui_scrollbar(&p, p.x + p.w + p.cw, first_y, vis * p.pitch, top, vis, total);
-  d->list.tab = TAB_MATRIX; d->list.x = p.x; d->list.y = first_y; d->list.rh = p.pitch; d->list.cw = p.cw;   /* for a finger */
-  d->list.top = top; d->list.rows = vis; d->list.bar_w = p.ctl_w;
+  d->list.tab = TAB_MATRIX;
+  d->list.x = p.x;
+  d->list.y = first_y;
+  d->list.rh = p.pitch;
+  d->list.cw = p.cw; /* for a finger */
+  d->list.top = top;
+  d->list.rows = vis;
+  d->list.bar_w = p.ctl_w;
   d->mtx.bar_x = p.ctl_x;
 
   /* 3) the pick list over the rows, and the status line's help: the selected cell's, or the filter and the entry's */
@@ -196,21 +230,27 @@ void tab_matrix_draw(Desk *d, View *v) {
     int noted = draw_popup(d, &p, row_y, d->mtx.mode == MTX_PICK_SRC ? p.label_x : d->mtx.dst_x[d->mtx.row - top], page_top);
     help[0] = '\0';
     if (d->mtx.flen) snprintf(help, sizeof help, "filter: %s_", d->mtx.filter);
-    if (!noted) {                                                /* no room for the note beside the list: the help goes here */
-      snprintf(help + strlen(help), sizeof help - strlen(help), "%s%s", help[0] ? "   " : "", n ? pick_item_help(d, list[d->mtx.psel]) : "no match");
+    if (!noted) { /* no room for the note beside the list: the help goes here */
+      snprintf(help + strlen(help), sizeof help - strlen(help), "%s%s", help[0] ? "   " : "",
+               n ? pick_item_help(d, list[d->mtx.psel]) : "no match");
     }
     desk_page_help(v, help);
   } else if (!rt) desk_page_help(v, "Add a route");
   else if (d->mtx.cell == 0) desk_page_help(v, SRC_TABLE[fez_clamp(rt->src, 0, SRC_COUNT - 1)].help);
   else if (d->mtx.cell == 1) desk_page_help(v, regview_help(dst_name(d, rt->dst)));
-  else if (d->mtx.mode == MTX_ADJUST) desk_page_help(v, desk_buttons(d) ? "ADJUSTING: Left/Right, Y coarse, A done" : "ADJUSTING: Left/Right, Shift coarse, Enter done");
+  else if (d->mtx.mode == MTX_ADJUST)
+    desk_page_help(v, desk_buttons(d) ? "ADJUSTING: Left/Right, Y coarse, A done"
+                                      : "ADJUSTING: Left/Right, Shift coarse, Enter done");
   else if (regview_is_pitch(rt->dst)) desk_page_help(v, "Depth in semitones at full source");
   else desk_page_help(v, "Depth, -100% to 100% of the range (typed: %)");
 }
 
 /* ---------------------------------------------------------------- keys */
 
-static void stop_entry(Desk *d) { d->mtx.mode = MTX_NORMAL; entry_clear(&d->mtx.in); }
+static void stop_entry(Desk *d) {
+  d->mtx.mode = MTX_NORMAL;
+  entry_clear(&d->mtx.in);
+}
 
 static void delete_route(Desk *d, int i) {
   fez_remove_route(d->synth, i);
@@ -218,91 +258,133 @@ static void delete_route(Desk *d, int i) {
 }
 
 static void open_pick(Desk *d, int mode) {
-  d->mtx.mode = mode; d->mtx.flen = 0; d->mtx.filter[0] = '\0'; d->mtx.psel = 0;
+  d->mtx.mode = mode;
+  d->mtx.flen = 0;
+  d->mtx.filter[0] = '\0';
+  d->mtx.psel = 0;
   int list[LIST_MAX], n = pick_filtered(d, list);
   const RouteDef *rt = &d->synth->routes[d->mtx.row];
-  int now = mode == MTX_PICK_SRC ? rt->src : rt->dst;                  /* start on the current choice */
-  for (int k = 0; k < n; k++) if (pick_item(d, list[k]) == now) d->mtx.psel = k;
+  int now = mode == MTX_PICK_SRC ? rt->src : rt->dst; /* start on the current choice */
+  for (int k = 0; k < n; k++)
+    if (pick_item(d, list[k]) == now) d->mtx.psel = k;
 }
 
 static void pick_key(Desk *d, int key) {
   FezSynth *s = d->synth;
   int list[LIST_MAX], n = pick_filtered(d, list);
   switch (key) {
-    case KEY_UP:   if (n) d->mtx.psel = (d->mtx.psel + n - 1) % n; break;
-    case KEY_DOWN: if (n) d->mtx.psel = (d->mtx.psel + 1) % n; break;
-    case KEY_BACKSPACE: if (d->mtx.flen > 0) { d->mtx.filter[--d->mtx.flen] = '\0'; d->mtx.psel = 0; } break;
-    case KEY_ESC:
+  case KEY_UP:
+    if (n) d->mtx.psel = (d->mtx.psel + n - 1) % n;
+    break;
+  case KEY_DOWN:
+    if (n) d->mtx.psel = (d->mtx.psel + 1) % n;
+    break;
+  case KEY_BACKSPACE:
+    if (d->mtx.flen > 0) {
+      d->mtx.filter[--d->mtx.flen] = '\0';
+      d->mtx.psel = 0;
+    }
+    break;
+  case KEY_ESC:
+    d->mtx.mode = MTX_NORMAL;
+    if (d->mtx.adding) {
+      delete_route(d, d->mtx.row);
+      d->mtx.adding = 0;
+    } /* give up on the new route */
+    break;
+  case KEY_ENTER:
+    if (!n) break;
+    if (d->mtx.mode == MTX_PICK_SRC) {
+      s->routes[d->mtx.row].src = pick_item(d, list[d->mtx.psel]);
+      if (d->mtx.adding) open_pick(d, MTX_PICK_DST);
+      else d->mtx.mode = MTX_NORMAL; /* a new route goes on to its destination */
+    } else {
+      s->routes[d->mtx.row].dst = pick_item(d, list[d->mtx.psel]);
       d->mtx.mode = MTX_NORMAL;
-      if (d->mtx.adding) { delete_route(d, d->mtx.row); d->mtx.adding = 0; }                 /* give up on the new route */
-      break;
-    case KEY_ENTER:
-      if (!n) break;
-      if (d->mtx.mode == MTX_PICK_SRC) {
-        s->routes[d->mtx.row].src = pick_item(d, list[d->mtx.psel]);
-        if (d->mtx.adding) open_pick(d, MTX_PICK_DST); else d->mtx.mode = MTX_NORMAL;     /* a new route goes on to its destination */
-      } else {
-        s->routes[d->mtx.row].dst = pick_item(d, list[d->mtx.psel]);
-        d->mtx.mode = MTX_NORMAL;
-        if (d->mtx.adding) { d->mtx.adding = 0; d->mtx.cell = 2; }                         /* ...then lands on the weight */
-      }
-      break;
-    default: break;
+      if (d->mtx.adding) {
+        d->mtx.adding = 0;
+        d->mtx.cell = 2;
+      } /* ...then lands on the weight */
+    }
+    break;
+  default: break;
   }
 }
 
 static void step_weight(Desk *d, int dir, int mods) {
   RouteDef *rt = &d->synth->routes[d->mtx.row];
-  rt->w = regview_step_weight(rt->w, dir, desk_step_size(mods));   /* a step in proportion to the weight: small weights, small steps */
+  rt->w = regview_step_weight(rt->w, dir,
+                              desk_step_size(mods)); /* a step in proportion to the weight: small weights, small steps */
 }
 
 void tab_matrix_key(Desk *d, int key, int mods) {
   FezSynth *s = d->synth;
-  if (d->mtx.mode == MTX_PICK_SRC || d->mtx.mode == MTX_PICK_DST) { pick_key(d, key); return; }
+  if (d->mtx.mode == MTX_PICK_SRC || d->mtx.mode == MTX_PICK_DST) {
+    pick_key(d, key);
+    return;
+  }
   d->mtx.row = fez_clamp(d->mtx.row, 0, row_count(d) - 1);
   int on_route = d->mtx.row < s->nroutes;
 
   switch (key) {
-    case KEY_UP: case KEY_DOWN: {
-      int n = row_count(d);
-      d->mtx.row = (d->mtx.row + n + (key == KEY_DOWN ? 1 : -1)) % n;
+  case KEY_UP:
+  case KEY_DOWN: {
+    int n = row_count(d);
+    d->mtx.row = (d->mtx.row + n + (key == KEY_DOWN ? 1 : -1)) % n;
+    stop_entry(d);
+    break;
+  }
+  case KEY_LEFT:
+  case KEY_RIGHT: {
+    int dir = key == KEY_RIGHT ? 1 : -1;
+    if (d->mtx.mode == MTX_ADJUST && on_route) step_weight(d, dir, mods); /* only while adjusting */
+    else {
+      d->mtx.cell = fez_clamp(d->mtx.cell + dir, 0, 2);
       stop_entry(d);
-      break;
     }
-    case KEY_LEFT: case KEY_RIGHT: {
-      int dir = key == KEY_RIGHT ? 1 : -1;
-      if (d->mtx.mode == MTX_ADJUST && on_route) step_weight(d, dir, mods);   /* only while adjusting */
-      else { d->mtx.cell = fez_clamp(d->mtx.cell + dir, 0, 2); stop_entry(d); }
-      break;
+    break;
+  }
+  case KEY_ENTER:
+    if (!on_route) { /* the "+" row: make a route and choose its source */
+      s->routes[s->nroutes].src = 1;
+      s->routes[s->nroutes].dst = d->pars[0];
+      s->routes[s->nroutes].w = 0;
+      s->nroutes++;
+      d->mtx.adding = 1;
+      d->mtx.cell = 0;
+      open_pick(d, MTX_PICK_SRC);
+    } else if (d->mtx.mode == MTX_TYPE) { /* in the units shown: semitones for a pitch route, else percent */
+      int w;
+      if (regview_parse_weight(s->routes[d->mtx.row].dst, d->mtx.in.buf, &w)) s->routes[d->mtx.row].w = w;
+      else desk_say(d, "NOT A WEIGHT");
+      stop_entry(d);
+    } else if (d->mtx.cell == 0) open_pick(d, MTX_PICK_SRC);
+    else if (d->mtx.cell == 1) open_pick(d, MTX_PICK_DST);
+    else { /* weight: start or stop adjusting */ d->mtx.mode = d->mtx.mode == MTX_ADJUST ? MTX_NORMAL : MTX_ADJUST;
+      desk_say(d, d->mtx.mode == MTX_ADJUST ? (desk_buttons(d) ? "ADJUSTING: Left/Right, A when done"
+                                                               : "ADJUSTING: Left/Right change, Enter when done")
+                                            : "WEIGHT RELEASED");
     }
-    case KEY_ENTER:
-      if (!on_route) {                                                  /* the "+" row: make a route and choose its source */
-        s->routes[s->nroutes].src = 1; s->routes[s->nroutes].dst = d->pars[0]; s->routes[s->nroutes].w = 0;
-        s->nroutes++;
-        d->mtx.adding = 1; d->mtx.cell = 0;
-        open_pick(d, MTX_PICK_SRC);
-      }
-      else if (d->mtx.mode == MTX_TYPE) {                              /* in the units shown: semitones for a pitch route, else percent */
-        int w;
-        if (regview_parse_weight(s->routes[d->mtx.row].dst, d->mtx.in.buf, &w)) s->routes[d->mtx.row].w = w; else desk_say(d, "NOT A WEIGHT");
-        stop_entry(d);
-      }
-      else if (d->mtx.cell == 0) open_pick(d, MTX_PICK_SRC);
-      else if (d->mtx.cell == 1) open_pick(d, MTX_PICK_DST);
-      else {                                                            /* weight: start or stop adjusting */
-        d->mtx.mode = d->mtx.mode == MTX_ADJUST ? MTX_NORMAL : MTX_ADJUST;
-        desk_say(d, d->mtx.mode == MTX_ADJUST ? (desk_buttons(d) ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right change, Enter when done") : "WEIGHT RELEASED");
-      }
-      break;
-    case KEY_ESC: stop_entry(d); break;
-    case KEY_BACKSPACE:
-      if (d->mtx.mode == MTX_TYPE) { entry_backspace(&d->mtx.in); if (!d->mtx.in.editing) stop_entry(d); }
-      else if (on_route) { delete_route(d, d->mtx.row); stop_entry(d); desk_say(d, "ROUTE DELETED"); }
-      break;
-    case KEY_DELETE:
-      if (on_route) { delete_route(d, d->mtx.row); stop_entry(d); desk_say(d, "ROUTE DELETED"); }
-      break;
-    default: break;
+    break;
+  case KEY_ESC: stop_entry(d); break;
+  case KEY_BACKSPACE:
+    if (d->mtx.mode == MTX_TYPE) {
+      entry_backspace(&d->mtx.in);
+      if (!d->mtx.in.editing) stop_entry(d);
+    } else if (on_route) {
+      delete_route(d, d->mtx.row);
+      stop_entry(d);
+      desk_say(d, "ROUTE DELETED");
+    }
+    break;
+  case KEY_DELETE:
+    if (on_route) {
+      delete_route(d, d->mtx.row);
+      stop_entry(d);
+      desk_say(d, "ROUTE DELETED");
+    }
+    break;
+  default: break;
   }
 }
 
@@ -314,11 +396,15 @@ void tab_matrix_tap(Desk *d, int x, int y) {
   /* 1) a pick list: a tap on an entry picks it, on the picked one again chooses it, outside the list closes it */
   if (d->mtx.mode == MTX_PICK_SRC || d->mtx.mode == MTX_PICK_DST) {
     int r = (y - d->list.y) / d->list.rh;
-    if (x < d->list.x || x >= d->list.x + d->list.bar_w || y < d->list.y || r >= d->list.rows) { pick_key(d, KEY_ESC); return; }
-    static int rows[2 * LIST_MAX]; int list[LIST_MAX], sel_row, n = pick_filtered(d, list);
+    if (x < d->list.x || x >= d->list.x + d->list.bar_w || y < d->list.y || r >= d->list.rows) {
+      pick_key(d, KEY_ESC);
+      return;
+    }
+    static int rows[2 * LIST_MAX];
+    int list[LIST_MAX], sel_row, n = pick_filtered(d, list);
     int nr = pick_rows(d, list, n, rows, &sel_row), code = d->list.top + r < nr ? rows[d->list.top + r] : -1;
-    if (code < 0) return;                                        /* a heading is not an entry */
-    if (code == d->mtx.psel) pick_key(d, KEY_ENTER);             /* the picked one again: choose it */
+    if (code < 0) return;                            /* a heading is not an entry */
+    if (code == d->mtx.psel) pick_key(d, KEY_ENTER); /* the picked one again: choose it */
     else d->mtx.psel = code;
     return;
   }
@@ -328,30 +414,53 @@ void tab_matrix_tap(Desk *d, int x, int y) {
   if (r >= d->list.rows) return;
   int i = d->list.top + r, cell = x < d->mtx.dst_x[r] ? 0 : x < d->mtx.bar_x - d->list.cw ? 1 : 2;
   if (i >= row_count(d)) return;
-  if (i >= s->nroutes) {                                          /* "+ ADD": picked, then a second tap adds the route */
-    if (i == d->mtx.row) tab_matrix_key(d, KEY_ENTER, 0); else { d->mtx.row = i; stop_entry(d); }
+  if (i >= s->nroutes) { /* "+ ADD": picked, then a second tap adds the route */
+    if (i == d->mtx.row) tab_matrix_key(d, KEY_ENTER, 0);
+    else {
+      d->mtx.row = i;
+      stop_entry(d);
+    }
     return;
   }
-  if (i == d->mtx.row && cell == d->mtx.cell && cell < 2 && d->mtx.mode == MTX_NORMAL) { tab_matrix_key(d, KEY_ENTER, 0); return; }
-  d->mtx.row = i; d->mtx.cell = cell; stop_entry(d);
-  if (d->list.bar_w && x >= d->mtx.bar_x) {                       /* the bar: a drag sideways sets the weight (desk_drag) */
-    d->drag.tab = TAB_MATRIX; d->drag.route = i; d->drag.addr = -1; d->drag.from = s->routes[i].w;
-    d->drag.w = d->list.bar_w; d->drag.span = 65535; d->drag.lo = -32768; d->drag.hi = 32767; d->drag.snap = 1; d->drag.curve = 3;
+  if (i == d->mtx.row && cell == d->mtx.cell && cell < 2 && d->mtx.mode == MTX_NORMAL) {
+    tab_matrix_key(d, KEY_ENTER, 0);
+    return;
+  }
+  d->mtx.row = i;
+  d->mtx.cell = cell;
+  stop_entry(d);
+  if (d->list.bar_w && x >= d->mtx.bar_x) { /* the bar: a drag sideways sets the weight (desk_drag) */
+    d->drag.tab = TAB_MATRIX;
+    d->drag.route = i;
+    d->drag.addr = -1;
+    d->drag.from = s->routes[i].w;
+    d->drag.w = d->list.bar_w;
+    d->drag.span = 65535;
+    d->drag.lo = -32768;
+    d->drag.hi = 32767;
+    d->drag.snap = 1;
+    d->drag.curve = 3;
   }
 }
 
 /* Typed characters: the pick list's filter, or a weight (digits and a leading minus) on the WEIGHT cell. */
 void tab_matrix_text(Desk *d, int ch) {
   if (d->mtx.mode == MTX_PICK_SRC || d->mtx.mode == MTX_PICK_DST) {
-    if (ch >= 32 && ch <= 126 && d->mtx.flen < (int)sizeof d->mtx.filter - 1) { d->mtx.filter[d->mtx.flen++] = (char)ch; d->mtx.filter[d->mtx.flen] = '\0'; d->mtx.psel = 0; }
+    if (ch >= 32 && ch <= 126 && d->mtx.flen < (int)sizeof d->mtx.filter - 1) {
+      d->mtx.filter[d->mtx.flen++] = (char)ch;
+      d->mtx.filter[d->mtx.flen] = '\0';
+      d->mtx.psel = 0;
+    }
     return;
   }
   if (d->mtx.row >= d->synth->nroutes || d->mtx.cell != 2) return;
   int minus = ch == '-' && d->mtx.in.len == 0;
   int number = (ch >= '0' && ch <= '9') || minus;
-  int more = d->mtx.mode == MTX_TYPE && (ch == '.' || ch == '%' || ch == 's' || ch == 't');   /* "12.5", "0.25st": only after a first digit */
+  int more = d->mtx.mode == MTX_TYPE &&
+             (ch == '.' || ch == '%' || ch == 's' || ch == 't'); /* "12.5", "0.25st": only after a first digit */
   if (number || more) {
     if (d->mtx.mode != MTX_TYPE) entry_clear(&d->mtx.in);
-    entry_add(&d->mtx.in, ch, 8); d->mtx.mode = MTX_TYPE;            /* 8 characters: "-0.25st" */
+    entry_add(&d->mtx.in, ch, 8);
+    d->mtx.mode = MTX_TYPE; /* 8 characters: "-0.25st" */
   }
 }

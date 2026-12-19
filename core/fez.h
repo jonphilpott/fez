@@ -12,28 +12,33 @@
 
 #include <stdint.h>
 #include "tables.h"
-#include "reg_names.h"           /* REG_DLYTIME etc: one constant per register name */
+#include "reg_names.h" /* REG_DLYTIME etc: one constant per register name */
 #include "vm.h"
 #include "audio.h"
 
-#define FEZ_PI       3.14159265358979323846   /* M_PI is not in strict C99 */
-#define OSC_QUEUE    256       /* OSC output messages that can wait to be sent */
-#define NUM_REGS     640       /* the register file: addresses 0..639 */
-#define NUM_PULSERS  4
-#define FEZ_RING 16                  /* recent rows each device keeps for its picture (see ca.hist, tm.hist) */
-#define NUM_SLEW     4          /* slew generators: CV0..CV3 smoothed into SLO0..SLO3 */
-#define PRATE_MIN    10         /* pulser rates, pulses per minute: the slowest (slower events: a block that acts by chance) */
-#define PRATE_MAX    600        /* ... and the fastest, ten a second */
-#define MAX_ROUTES   16         /* modulation matrix size */
-#define BUF_Q_SIZE   64         /* events waiting for the audio side; extra events are dropped */
-#define GATE_Q_SIZE  16
-#define NUM_SOURCES  37         /* matrix sources, 0 (none) to 36 (SWELL); test_core checks it against SRC_TABLE */
-#define KB_MAX_HELD  16         /* keys the keyboard device tracks at once */
+#define FEZ_PI      3.14159265358979323846 /* M_PI is not in strict C99 */
+#define OSC_QUEUE   256                    /* OSC output messages that can wait to be sent */
+#define NUM_REGS    640                    /* the register file: addresses 0..639 */
+#define NUM_PULSERS 4
+#define FEZ_RING    16  /* recent rows each device keeps for its picture (see ca.hist, tm.hist) */
+#define NUM_SLEW    4   /* slew generators: CV0..CV3 smoothed into SLO0..SLO3 */
+#define PRATE_MIN   10  /* pulser rates, pulses per minute: the slowest (slower events: a block that acts by chance) */
+#define PRATE_MAX   600 /* ... and the fastest, ten a second */
+#define MAX_ROUTES  16  /* modulation matrix size */
+#define BUF_Q_SIZE  64  /* events waiting for the audio side; extra events are dropped */
+#define GATE_Q_SIZE 16
+#define NUM_SOURCES 37 /* matrix sources, 0 (none) to 36 (SWELL); test_core checks it against SRC_TABLE */
+#define KB_MAX_HELD 16 /* keys the keyboard device tracks at once */
 
 /* Events the control side hands to the audio side. */
-enum { EV_CLEAR, EV_TRIG, EV_STOP, EV_REC, EV_MODE };          /* EV_MODE: the head takes up BWMODE again (see buf_set_mode) */
-typedef struct { int type; int mask; } BufEvent;                 /* mask: bit n is grain voice n */
-typedef struct { double atk, rel, v0; } GateEvent;               /* envelope fired: times in seconds, level it started from */
+enum { EV_CLEAR, EV_TRIG, EV_STOP, EV_REC, EV_MODE }; /* EV_MODE: the head takes up BWMODE again (see buf_set_mode) */
+typedef struct {
+  int type;
+  int mask;
+} BufEvent; /* mask: bit n is grain voice n */
+typedef struct {
+  double atk, rel, v0;
+} GateEvent; /* envelope fired: times in seconds, level it started from */
 
 enum { ENV_IDLE, ENV_ATT, ENV_REL };
 
@@ -42,81 +47,118 @@ enum { ENV_IDLE, ENV_ATT, ENV_REL };
    in its small, fast memory. The Daisy does (h7/Makefile sets FEZ_EXTERNAL_RINGS): its hot state in the chip's own RAM was
    about 6 points of CPU faster than all of it in the external SDRAM.
    Everywhere else the rings are simply the last field of FezSynth, so each synth has its own and nothing else changes. */
-typedef struct { float dly[DLY_SAMPLES]; float buf[BUF_SAMPLES]; } FezRings;
+typedef struct {
+  float dly[DLY_SAMPLES];
+  float buf[BUF_SAMPLES];
+} FezRings;
 #ifdef FEZ_EXTERNAL_RINGS
-extern FezRings fez_rings;        /* defined by the host program, in its big memory. One synth per program. */
+extern FezRings fez_rings; /* defined by the host program, in its big memory. One synth per program. */
 #endif
 
 typedef struct FezSynth {
   /* ---- registers ---- */
-  int16_t mem[NUM_REGS];          /* every public register lives here, one cell per address */
-  int16_t priv[NUM_BLOCKS][16];   /* P0..P15: private to each block */
-  uint16_t wr_count[NUM_REGS];    /* writes seen per address (wraps); lets the SCOPE log show write-only registers, which cannot be read back */
-  int16_t wr_last[NUM_REGS];      /* the value of the latest write to each address */
-  int8_t param_index[NUM_REGS];   /* address -> row of PARAM_TABLE, or -1 if the register is not a parameter */
-  int eff[NUM_REGS];              /* effective value of each parameter: register + modulation matrix. Voice reads these. */
-  int master_level;               /* the master volume: LEVEL reads this, not the register, so blocks cannot set it (CTRL and Vol +/- do) */
+  int16_t mem[NUM_REGS];        /* every public register lives here, one cell per address */
+  int16_t priv[NUM_BLOCKS][16]; /* P0..P15: private to each block */
+  uint16_t wr_count
+      [NUM_REGS]; /* writes seen per address (wraps); lets the SCOPE log show write-only registers, which cannot be read back */
+  int16_t wr_last[NUM_REGS];    /* the value of the latest write to each address */
+  int8_t param_index[NUM_REGS]; /* address -> row of PARAM_TABLE, or -1 if the register is not a parameter */
+  int eff[NUM_REGS];            /* effective value of each parameter: register + modulation matrix. Voice reads these. */
+  int master_level; /* the master volume: LEVEL reads this, not the register, so blocks cannot set it (CTRL and Vol +/- do) */
 
   /* ---- the VM and its random numbers ---- */
   Vm vm;
-  uint32_t rng;                   /* xorshift32 state, never 0 */
+  uint32_t rng; /* xorshift32 state, never 0 */
 
   /* ---- clock ---- */
-  struct { int on; double acc; unsigned long last_fire; } pulsers[NUM_PULSERS];   /* (the rate is the register PRATE0+i) acc: ms since last pulse; last_fire: tick_count when it last fired, 0 if never */
+  struct {
+    int on;
+    double acc;
+    unsigned long last_fire;
+  } pulsers
+      [NUM_PULSERS]; /* (the rate is the register PRATE0+i) acc: ms since last pulse; last_fire: tick_count when it last fired, 0 if never */
   /* Every block has one trigger. Anything can trigger a block during a tick: a pulser, the automaton, the Lorenz
      attractor, a key press, a pad, a MIDI CC, a write to RUN. On the next tick each triggered block runs once, however
      many things triggered it. Each source keeps its own set of blocks in a register (PBLK0..3, CABLK, LZBLK, KBBLK,
      PADBLK0..3): bit n of that register is block n. */
-  unsigned trig;                  /* bit n: block n is triggered and runs on the next tick (fez_trigger sets these) */
-  unsigned long block_last_run[NUM_BLOCKS];   /* tick_count when each block last ran from a trigger, 0 if never: for the screens' lights */
+  unsigned trig; /* bit n: block n is triggered and runs on the next tick (fez_trigger sets these) */
+  unsigned long block_last_run
+      [NUM_BLOCKS]; /* tick_count when each block last ran from a trigger, 0 if never: for the screens' lights */
   unsigned long tick_count;
 
   /* ---- OSC output ---- */
   /* Writes to OSC0..OSC15 waiting to be sent. The core makes no OS calls (and blocks run on the audio thread), so a write
      only joins this queue; the host takes messages out with fez_osc_pop. A ring: `head` is the oldest, `count` how many. */
-  struct { struct { uint8_t n; int16_t value; } q[OSC_QUEUE]; int head, count; } osc_out;
+  struct {
+    struct {
+      uint8_t n;
+      int16_t value;
+    } q[OSC_QUEUE];
+    int head, count;
+  } osc_out;
 
   /* ---- modulation matrix ---- */
   RouteDef routes[MAX_ROUTES];
   int nroutes;
 
   /* ---- slow modulators ---- */
-  double slew[NUM_SLEW];          /* CV0..CV3 smoothed by their slew time (the SLO registers hold the rounded value) */
-  double lfo_phase;               /* cycles, 0..1 */
-  int lfo_val;                    /* -32767..32767 */
-  struct { double v; int phase; double atk, rel; } env;   /* control-rate envelope: a modulation source only */
+  double slew[NUM_SLEW]; /* CV0..CV3 smoothed by their slew time (the SLO registers hold the rounded value) */
+  double lfo_phase;      /* cycles, 0..1 */
+  int lfo_val;           /* -32767..32767 */
+  struct {
+    double v;
+    int phase;
+    double atk, rel;
+  } env; /* control-rate envelope: a modulation source only */
 
   /* ---- devices ---- */
-  struct { int rule, row, tap; unsigned gen; int hist[FEZ_RING]; } ca;   /* cellular automaton: 16 cells in a ring. gen counts generations run; hist keeps the last FEZ_RING rows (generation g is hist[g % FEZ_RING]), so a screen can draw every step, even several within one frame, or a step that changed nothing */
-  struct { double x, y, z; int rho; } lz;    /* (its speed is the register LZRATE, a matrix destination) */     /* Lorenz attractor */
-  int sq_cur, sq_count;           /* step sequencer position, number of clocks so far */
-  struct { int bits; unsigned steps; int hist[FEZ_RING]; } tm;   /* Turing machine: the 16-bit ring (only the low TMLEN bits are used). steps and hist: the same record as ca.gen and ca.hist */
+  struct {
+    int rule, row, tap;
+    unsigned gen;
+    int hist[FEZ_RING];
+  } ca; /* cellular automaton: 16 cells in a ring. gen counts generations run; hist keeps the last FEZ_RING rows (generation g is hist[g % FEZ_RING]), so a screen can draw every step, even several within one frame, or a step that changed nothing */
+  struct {
+    double x, y, z;
+    int rho;
+  } lz; /* (its speed is the register LZRATE, a matrix destination) */ /* Lorenz attractor */
+  int sq_cur, sq_count;                                                /* step sequencer position, number of clocks so far */
+  struct {
+    int bits;
+    unsigned steps;
+    int hist[FEZ_RING];
+  } tm; /* Turing machine: the 16-bit ring (only the low TMLEN bits are used). steps and hist: the same record as ca.gen and ca.hist */
   int kb_held[KB_MAX_HELD], kb_n; /* keyboard device: MIDI notes held, oldest first; the newest one sounds */
   int gate_hold;                  /* 1 while a keyboard key is down: the envelope (control and audio) stays open */
-  int fx_clear;                   /* set by a patch load: the audio side empties the delay, spring and compressor at its next tick */
-  struct { double pos, rec; int state; } bw;              /* write head of the buffer device, as the registers see it */
-  int grn_next;                   /* next grain voice for a pulser aimed at GRN (round robin) */
+  int fx_clear; /* set by a patch load: the audio side empties the delay, spring and compressor at its next tick */
+  struct {
+    double pos, rec;
+    int state;
+  } bw;         /* write head of the buffer device, as the registers see it */
+  int grn_next; /* next grain voice for a pulser aimed at GRN (round robin) */
 
   /* ---- queues to the audio side (ring buffers) ---- */
-  BufEvent buf_q[BUF_Q_SIZE];   int buf_q_head, buf_q_count;
-  GateEvent gate_q[GATE_Q_SIZE]; int gate_q_head, gate_q_count;
+  BufEvent buf_q[BUF_Q_SIZE];
+  int buf_q_head, buf_q_count;
+  GateEvent gate_q[GATE_Q_SIZE];
+  int gate_q_head, gate_q_count;
 
   /* ---- audio side ---- */
   Audio audio;
 #ifndef FEZ_EXTERNAL_RINGS
-  FezRings rings;                 /* the delay's and the buffer's sound memory (see FezRings above) */
+  FezRings rings; /* the delay's and the buffer's sound memory (see FezRings above) */
 #endif
 } FezSynth;
 
 /* ---- lifecycle ---- */
-void fez_init(FezSynth *s, uint32_t seed);              /* zero everything, set the random seed, load patch 0 */
-void fez_default_registers(int16_t mem[NUM_REGS]);      /* the register values every patch starts from (mem must be zeroed first) */
-void fez_clear_buffer(FezSynth *s);                     /* empty the buffer device's recording (queues the event for the audio side) */
-void fez_load_blank(FezSynth *s);                       /* an empty patch: defaults, no code, pulsers off */
-void fez_load_patch(FezSynth *s, int index);            /* replace the whole machine state with an example patch */
+void fez_init(FezSynth *s, uint32_t seed); /* zero everything, set the random seed, load patch 0 */
+void fez_default_registers(
+    int16_t mem[NUM_REGS]);                  /* the register values every patch starts from (mem must be zeroed first) */
+void fez_clear_buffer(FezSynth *s);          /* empty the buffer device's recording (queues the event for the audio side) */
+void fez_load_blank(FezSynth *s);            /* an empty patch: defaults, no code, pulsers off */
+void fez_load_patch(FezSynth *s, int index); /* replace the whole machine state with an example patch */
 
 /* ---- registers: what a UI, MIDI input or test uses. Bad addresses read as 0 and writes are ignored. ---- */
-int  fez_reg_read(FezSynth *s, int addr);
+int fez_reg_read(FezSynth *s, int addr);
 void fez_reg_write(FezSynth *s, int addr, int value);
 /* Set modulation pot n (0..15) to value (0..32767). The pots are read only to code, so this is how a knob or a MIDI controller
    moves one: the host calls it, the matrix reads it (sources MP0..MP15). Out-of-range arguments are clamped. */
@@ -146,55 +188,58 @@ void fez_set_route(FezSynth *s, int src, int dst, int w, unsigned *fault);
 void fez_remove_route(FezSynth *s, int i);
 
 /* ---- time ---- */
-void fez_tick(FezSynth *s, double dt_ms);               /* advance the control side by dt_ms milliseconds */
+void fez_tick(FezSynth *s, double dt_ms); /* advance the control side by dt_ms milliseconds */
 
 /* ---- sound ----
    fez_render_stereo writes `frames` left/right pairs (-1..1) at FEZ_SAMPLE_RATE (48 kHz); fez_render writes the mono mix of the same. Runs the control side itself, one tick every
    5 ms of audio, so the app only has to call this from its audio callback. Registers may be written between calls
    (from the same thread, or with the audio device locked). */
-void fez_render(FezSynth *s, float *out, int frames);         /* mono: (left + right) / 2, `frames` floats */
-void fez_render_stereo(FezSynth *s, float *out, int frames);  /* interleaved left, right: 2 * `frames` floats */
+void fez_render(FezSynth *s, float *out, int frames);        /* mono: (left + right) / 2, `frames` floats */
+void fez_render_stereo(FezSynth *s, float *out, int frames); /* interleaved left, right: 2 * `frames` floats */
 
 /* ---- queues the audio side drains ---- */
-int  fez_pop_buf_event(FezSynth *s, BufEvent *out);     /* 1 if an event was returned */
-int  fez_pop_gate_event(FezSynth *s, GateEvent *out);
+int fez_pop_buf_event(FezSynth *s, BufEvent *out); /* 1 if an event was returned */
+int fez_pop_gate_event(FezSynth *s, GateEvent *out);
 
 /* ---- internals shared between core files (not for apps) ---- */
-int  fez_read(FezSynth *s, int addr, int block, unsigned *fault);
+int fez_read(FezSynth *s, int addr, int block, unsigned *fault);
 void fez_write(FezSynth *s, int addr, int value, int block, unsigned *fault);
-int  fez_source_index(const char *name);                /* a matrix source's number from its name (any case), or -1 */
-int fez_modulated_now(const FezSynth *s, int addr);   /* one register plus its routes, worked out now (eff is a tick old) */
+int fez_source_index(const char *name);             /* a matrix source's number from its name (any case), or -1 */
+int fez_modulated_now(const FezSynth *s, int addr); /* one register plus its routes, worked out now (eff is a tick old) */
 void fez_compute_eff(FezSynth *s);
-int  fez_matrix_source(const FezSynth *s, int src);     /* a matrix source's current value, -32768..32767 */
+int fez_matrix_source(const FezSynth *s, int src); /* a matrix source's current value, -32768..32767 */
 void fez_fire_gate(FezSynth *s);
 
 /* ---- the keyboard device (also where MIDI will land) ---- Notes are MIDI numbers 0..127. */
-void fez_note_on(FezSynth *s, int note);                /* PITCH and KBNOTE take the note, the envelope fires and is held open, the blocks in KBBLK are triggered */
-void fez_note_off(FezSynth *s, int note);               /* the newest key up returns to the key before it; the last key up lets the envelope fall */
-void fez_all_notes_off(FezSynth *s);                    /* every key up (window lost focus, patch loaded) */
-int  fez_ca_read(const FezSynth *s, int addr);
+void fez_note_on(
+    FezSynth *s,
+    int note); /* PITCH and KBNOTE take the note, the envelope fires and is held open, the blocks in KBBLK are triggered */
+void fez_note_off(FezSynth *s,
+                  int note); /* the newest key up returns to the key before it; the last key up lets the envelope fall */
+void fez_all_notes_off(FezSynth *s); /* every key up (window lost focus, patch loaded) */
+int fez_ca_read(const FezSynth *s, int addr);
 void fez_ca_write(FezSynth *s, int addr, int v, unsigned *fault);
-int  fez_lz_read(const FezSynth *s, int addr);
+int fez_lz_read(const FezSynth *s, int addr);
 void fez_lz_write(FezSynth *s, int addr, int v, unsigned *fault);
 void fez_lz_advance(FezSynth *s, double dt_ms);
 void fez_seq_clock(FezSynth *s);
 void fez_tm_step(FezSynth *s);
-int  fez_amp_read(const FezSynth *s);                    /* how loud the output is, before the master level, 0..32767 */
-int  fez_noise_read(const FezSynth *s);                  /* the white noise generator's latest sample, -32768..32767 */
-int  fez_tm_out(const FezSynth *s);                      /* the Turing machine's output, 0..32767 */
+int fez_amp_read(const FezSynth *s);   /* how loud the output is, before the master level, 0..32767 */
+int fez_noise_read(const FezSynth *s); /* the white noise generator's latest sample, -32768..32767 */
+int fez_tm_out(const FezSynth *s);     /* the Turing machine's output, 0..32767 */
 /* A scale number is 0xGI: G picks a group (0 the major scale's modes, 1 the rest), I a scale in it. Any number works:
    past the end of a group or of the groups it wraps round (see scale_of in devices.c). */
-int  fez_scale_mask(int scale);                          /* 12 bits: bit k set = k semitones above the root is in the scale */
+int fez_scale_mask(int scale); /* 12 bits: bit k set = k semitones above the root is in the scale */
 const char *fez_scale_name(int scale);
-int  fez_scale_degree(int scale, int k);                 /* degree k (any integer) of the scale, 8.8 pitch above the root */
-int  fez_scale_step(int scale, int dir);                 /* the next (+1) or previous (-1) scale, skipping numbers that wrap */
-int  fez_colour_degree(int col, int k);                  /* degree k (any integer) of the colour (0..15), 8.8 pitch above the root */
-int  fez_quantise(int pitch, int scale, int root);       /* snap a pitch (8.8 semitones) to a scale over a root */
+int fez_scale_degree(int scale, int k); /* degree k (any integer) of the scale, 8.8 pitch above the root */
+int fez_scale_step(int scale, int dir); /* the next (+1) or previous (-1) scale, skipping numbers that wrap */
+int fez_colour_degree(int col, int k);  /* degree k (any integer) of the colour (0..15), 8.8 pitch above the root */
+int fez_quantise(int pitch, int scale, int root); /* snap a pitch (8.8 semitones) to a scale over a root */
 void fez_push_buf_event(FezSynth *s, int type, int mask);
-int  fez_clamp(int x, int lo, int hi);
-int  fez_round(double x);                               /* round half up (C round() differs for -0.5) */
-int  fez_floor_div(int a, int b);                       /* a / b rounded toward minus infinity (C's / rounds toward zero) */
-int  fez_is_trigger_set(int addr);                      /* 1 for a trigger source's set of blocks (PBLK0, CABLK, ...: TRIG_SOURCE_TABLE) */
-int  fez_i16(int x);                                    /* wrap into -32768..32767, as a 16-bit register would */
+int fez_clamp(int x, int lo, int hi);
+int fez_round(double x);          /* round half up (C round() differs for -0.5) */
+int fez_floor_div(int a, int b);  /* a / b rounded toward minus infinity (C's / rounds toward zero) */
+int fez_is_trigger_set(int addr); /* 1 for a trigger source's set of blocks (PBLK0, CABLK, ...: TRIG_SOURCE_TABLE) */
+int fez_i16(int x);               /* wrap into -32768..32767, as a 16-bit register would */
 
 #endif

@@ -26,13 +26,13 @@
 #include <stdio.h>
 #include <string.h>
 
-#define NSTEPS 8
-#define STEP0  REG_SQ0           /* the first step register; SQ1.. follow */
-#define PITCH_MIN 6144           /* the range the steps accept: note 24 to note 102 */
-#define PITCH_MAX 26112
-#define DISPLAY_LOW  36          /* the bars span notes 36 to 84 */
+#define NSTEPS       8
+#define STEP0        REG_SQ0 /* the first step register; SQ1.. follow */
+#define PITCH_MIN    6144    /* the range the steps accept: note 24 to note 102 */
+#define PITCH_MAX    26112
+#define DISPLAY_LOW  36 /* the bars span notes 36 to 84 */
 #define DISPLAY_SPAN 48
-enum { H_BOX, H_BAR, H_ROW };    /* the places remembered for each step */
+enum { H_BOX, H_BAR, H_ROW }; /* the places remembered for each step */
 
 static void cancel_entry(Desk *d) { entry_clear(&d->seq.in); }
 
@@ -40,7 +40,8 @@ static void cancel_entry(Desk *d) { entry_clear(&d->seq.in); }
 
 /* The pulsers clocking the sequencer, as "P0 120 BPM" (one) or "P0 P1" (several), or "none". */
 static void clocked_by(const FezSynth *s, char *out, size_t cap) {
-  size_t l = 0; int n = 0;
+  size_t l = 0;
+  int n = 0;
   for (int p = 0; p < NUM_PULSERS; p++) n += ((s->mem[REG_SQPUL] >> p) & 1) && s->pulsers[p].on;
   out[0] = '\0';
   for (int p = 0; p < NUM_PULSERS; p++) {
@@ -51,7 +52,10 @@ static void clocked_by(const FezSynth *s, char *out, size_t cap) {
   if (!l) snprintf(out, cap, "none");
 }
 
-static Hit hit_of(UiRect r) { Hit h = { r.x, r.y, r.w, r.h }; return h; }
+static Hit hit_of(UiRect r) {
+  Hit h = {r.x, r.y, r.w, r.h};
+  return h;
+}
 
 /* Is there room under the page for another row? A short screen shows the rows that fit, from the top. */
 static int room(const UiPage *p) { return p->y + p->pitch <= p->bottom; }
@@ -62,10 +66,15 @@ void tab_seq_draw(Desk *d, View *v) {
   UiPage p;
   char buf[48], by[32];
   ui_begin_view(&p, v);
-  { static const char *const L[] = { ">8", "LENGTH", "SENDS", "CLOCK" }; ui_fit_labels(&p, L, 4); }
+  {
+    static const char *const L[] = {">8", "LENGTH", "SENDS", "CLOCK"};
+    ui_fit_labels(&p, L, 4);
+  }
   memset(d->seq.step, 0, sizeof d->seq.step);
-  memset(&d->seq.len, 0, sizeof d->seq.len); memset(&d->seq.pitch, 0, sizeof d->seq.pitch);
-  memset(&d->seq.gate, 0, sizeof d->seq.gate); memset(&d->seq.restart, 0, sizeof d->seq.restart);
+  memset(&d->seq.len, 0, sizeof d->seq.len);
+  memset(&d->seq.pitch, 0, sizeof d->seq.pitch);
+  memset(&d->seq.gate, 0, sizeof d->seq.gate);
+  memset(&d->seq.restart, 0, sizeof d->seq.restart);
   /* 1) the headings and the gap between the groups only if every row still fits (11 rows, two headings, a gap) */
   int space = p.bottom - p.y, heads = 13 * p.pitch <= space, gaps = heads && 13 * p.pitch + p.ch <= space;
   /* 2) one row per step */
@@ -78,11 +87,12 @@ void tab_seq_draw(Desk *d, View *v) {
     else regview_fmt_note(note, sizeof note, value);
     UiRect r = ui_row(&p, label, note, sel ? UI_SEL : i >= len ? UI_OFF : UI_PLAIN);
     UiRect box = ui_checkbox(&p, r.x, r, on && i < len);
-    UiRect bar = { box.x + box.w + p.cw, r.y, r.x + r.w - (box.x + box.w + p.cw), r.h };
+    UiRect bar = {box.x + box.w + p.cw, r.y, r.x + r.w - (box.x + box.w + p.cw), r.h};
     double fr = (value / 256.0 - DISPLAY_LOW) / DISPLAY_SPAN;
     ui_bar(&p, bar, fr < 0 ? 0 : fr > 1 ? 1 : fr, UI_NO_NOW, 0);
-    d->seq.step[i][H_BOX] = hit_of(box); d->seq.step[i][H_BAR] = hit_of(bar);
-    d->seq.step[i][H_ROW] = (Hit){ p.x, r.y, p.w, r.h };
+    d->seq.step[i][H_BOX] = hit_of(box);
+    d->seq.step[i][H_BAR] = hit_of(bar);
+    d->seq.step[i][H_ROW] = (Hit){p.x, r.y, p.w, r.h};
   }
   /* 3) the sequencer's own settings */
   if (gaps) ui_gap(&p);
@@ -95,10 +105,11 @@ void tab_seq_draw(Desk *d, View *v) {
   }
   /* What a clock sends: one selector, PITCH and GATE, either or both chosen (neither: blocks read SQOUT themselves). */
   if (room(&p)) {
-    static const char *const SENDS[] = { "PITCH", "GATE" };
+    static const char *const SENDS[] = {"PITCH", "GATE"};
     UiRect r = ui_row(&p, "SENDS", drv & 3 ? NULL : "SQOUT", d->seq.sel == SEQ_SENDS ? UI_SEL : UI_PLAIN);
     ui_selector(&p, r, SENDS, 2, (unsigned)(drv & 3));
-    if (d->seq.sel == SEQ_SENDS) ui_cursor(&p, ui_selector_cell(&p, r, 2, d->seq.sends));   /* which one Left/Right and Space are on */
+    if (d->seq.sel == SEQ_SENDS)
+      ui_cursor(&p, ui_selector_cell(&p, r, 2, d->seq.sends)); /* which one Left/Right and Space are on */
     d->seq.pitch = hit_of(ui_selector_cell(&p, r, 2, 0));
     d->seq.gate = hit_of(ui_selector_cell(&p, r, 2, 1));
   }
@@ -106,9 +117,9 @@ void tab_seq_draw(Desk *d, View *v) {
   if (room(&p)) {
     clocked_by(s, by, sizeof by);
     char *bpm = strstr(by, " BPM");
-    if (bpm && (int)strlen(by) * p.cw > p.value_w) *bpm = '\0';            /* a narrow value column (the handheld): "P0 120" */
+    if (bpm && (int)strlen(by) * p.cw > p.value_w) *bpm = '\0'; /* a narrow value column (the handheld): "P0 120" */
     UiRect r = ui_row(&p, "CLOCK", by, d->seq.sel == SEQ_CLOCK ? UI_SEL : UI_PLAIN);
-    UiRect b = { r.x, r.y, 9 * p.cw, r.h };
+    UiRect b = {r.x, r.y, 9 * p.cw, r.h};
     ui_button(&p, b, "RESTART", 0);
     if (d->seq.sel == SEQ_CLOCK) ui_cursor(&p, b);
     d->seq.restart = hit_of(b);
@@ -125,9 +136,14 @@ void tab_seq_draw(Desk *d, View *v) {
 
 /* ---------------------------------------------------------------- a finger */
 
-static int in_hit(const Hit *h, int x, int y) { return h->w > 0 && x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h; }
+static int in_hit(const Hit *h, int x, int y) {
+  return h->w > 0 && x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h;
+}
 
-static void restart(Desk *d) { d->synth->sq_cur = NSTEPS - 1; desk_say(d, "RESTARTED"); }   /* the next clock lands on step 1 */
+static void restart(Desk *d) {
+  d->synth->sq_cur = NSTEPS - 1;
+  desk_say(d, "RESTARTED");
+} /* the next clock lands on step 1 */
 
 void tab_seq_tap(Desk *d, int x, int y) {
   FezSynth *s = d->synth;
@@ -135,21 +151,44 @@ void tab_seq_tap(Desk *d, int x, int y) {
   for (int i = 0; i < NSTEPS; i++) {
     if (!in_hit(&d->seq.step[i][H_ROW], x, y)) continue;
     d->seq.sel = i;
-    if (in_hit(&d->seq.step[i][H_BOX], x, y)) {                       /* the box: on or off (a step past the loop's end has none) */
+    if (in_hit(&d->seq.step[i][H_BOX], x, y)) { /* the box: on or off (a step past the loop's end has none) */
       if (i < fez_clamp(s->mem[REG_SQLEN], 1, NSTEPS)) s->mem[REG_SQEN] ^= (int16_t)(1 << i);
-    } else if (in_hit(&d->seq.step[i][H_BAR], x, y)) {                /* the bar: a drag sideways moves the note (desk_drag) */
-      d->drag.tab = TAB_SEQ; d->drag.addr = STEP0 + i; d->drag.route = -1; d->drag.from = s->mem[STEP0 + i];
-      d->drag.w = d->seq.step[i][H_BAR].w; d->drag.span = DISPLAY_SPAN * 256; d->drag.lo = PITCH_MIN; d->drag.hi = PITCH_MAX; d->drag.snap = 256;
+    } else if (in_hit(&d->seq.step[i][H_BAR], x, y)) { /* the bar: a drag sideways moves the note (desk_drag) */
+      d->drag.tab = TAB_SEQ;
+      d->drag.addr = STEP0 + i;
+      d->drag.route = -1;
+      d->drag.from = s->mem[STEP0 + i];
+      d->drag.w = d->seq.step[i][H_BAR].w;
+      d->drag.span = DISPLAY_SPAN * 256;
+      d->drag.lo = PITCH_MIN;
+      d->drag.hi = PITCH_MAX;
+      d->drag.snap = 256;
     }
     return;
   }
-  if (in_hit(&d->seq.len, x, y)) {                                    /* LENGTH: a drag, 1 to 8 steps across the whole bar */
-    d->drag.tab = TAB_SEQ; d->drag.addr = REG_SQLEN; d->drag.route = -1; d->drag.from = s->mem[REG_SQLEN];
-    d->drag.w = d->seq.len.w; d->drag.span = NSTEPS - 1; d->drag.lo = 1; d->drag.hi = NSTEPS; d->drag.snap = 1;
+  if (in_hit(&d->seq.len, x, y)) { /* LENGTH: a drag, 1 to 8 steps across the whole bar */
+    d->drag.tab = TAB_SEQ;
+    d->drag.addr = REG_SQLEN;
+    d->drag.route = -1;
+    d->drag.from = s->mem[REG_SQLEN];
+    d->drag.w = d->seq.len.w;
+    d->drag.span = NSTEPS - 1;
+    d->drag.lo = 1;
+    d->drag.hi = NSTEPS;
+    d->drag.snap = 1;
     d->seq.sel = SEQ_LENGTH;
-  } else if (in_hit(&d->seq.pitch, x, y)) { s->mem[REG_SQDRV] ^= 1; d->seq.sel = SEQ_SENDS; d->seq.sends = 0; }
-  else if (in_hit(&d->seq.gate, x, y)) { s->mem[REG_SQDRV] ^= 2; d->seq.sel = SEQ_SENDS; d->seq.sends = 1; }
-  else if (in_hit(&d->seq.restart, x, y)) { restart(d); d->seq.sel = SEQ_CLOCK; }
+  } else if (in_hit(&d->seq.pitch, x, y)) {
+    s->mem[REG_SQDRV] ^= 1;
+    d->seq.sel = SEQ_SENDS;
+    d->seq.sends = 0;
+  } else if (in_hit(&d->seq.gate, x, y)) {
+    s->mem[REG_SQDRV] ^= 2;
+    d->seq.sel = SEQ_SENDS;
+    d->seq.sends = 1;
+  } else if (in_hit(&d->seq.restart, x, y)) {
+    restart(d);
+    d->seq.sel = SEQ_CLOCK;
+  }
 }
 
 /* ---------------------------------------------------------------- keys */
@@ -160,7 +199,7 @@ void tab_seq_tap(Desk *d, int x, int y) {
 static void nudge_step(Desk *d, int dir, int snap) {
   int i = d->seq.sel, v = d->synth->mem[STEP0 + i];
   if (snap) {
-    int semis = v / 256, rest = v % 256;                       /* whole semitones, and how far past them (never negative: v >= 0) */
+    int semis = v / 256, rest = v % 256; /* whole semitones, and how far past them (never negative: v >= 0) */
     v = dir > 0 ? (semis + 1) * 256 : (rest ? semis : semis - 1) * 256;
   } else v += dir * FINE_STEP;
   d->synth->mem[STEP0 + i] = (int16_t)fez_clamp(v, PITCH_MIN, PITCH_MAX);
@@ -168,8 +207,9 @@ static void nudge_step(Desk *d, int dir, int snap) {
 
 static void commit_entry(Desk *d) {
   int i = d->seq.sel, pitch;
-  int cur_octave = d->synth->mem[STEP0 + i] / 3072 - 1;       /* 3072 = an octave in 8.8 semitones; C4 = 15360 -> octave 4 */
-  if (vm_parse_note(d->seq.in.buf, cur_octave, &pitch) == 1) d->synth->mem[STEP0 + i] = (int16_t)fez_clamp(pitch, PITCH_MIN, PITCH_MAX);
+  int cur_octave = d->synth->mem[STEP0 + i] / 3072 - 1; /* 3072 = an octave in 8.8 semitones; C4 = 15360 -> octave 4 */
+  if (vm_parse_note(d->seq.in.buf, cur_octave, &pitch) == 1)
+    d->synth->mem[STEP0 + i] = (int16_t)fez_clamp(pitch, PITCH_MIN, PITCH_MAX);
   else desk_say(d, "NOT A NOTE (try c#3)");
   cancel_entry(d);
 }
@@ -177,48 +217,59 @@ static void commit_entry(Desk *d) {
 void tab_seq_key(Desk *d, int key, int mods) {
   FezSynth *s = d->synth;
   switch (key) {
-    case KEY_UP:    cancel_entry(d); d->seq.sel = (d->seq.sel + SEQ_ROWS - 1) % SEQ_ROWS; break;   /* the eight steps, then LENGTH, SENDS and CLOCK */
-    case KEY_DOWN:  cancel_entry(d); d->seq.sel = (d->seq.sel + 1) % SEQ_ROWS; break;
-    case KEY_LEFT: case KEY_RIGHT: {
-      int dir = key == KEY_RIGHT ? 1 : -1;
-      cancel_entry(d);
-      if (d->seq.sel < NSTEPS) nudge_step(d, dir, mods & MOD_SHIFT);                 /* Shift: snap to a note */
-      else if (d->seq.sel == SEQ_LENGTH) s->mem[REG_SQLEN] = (int16_t)fez_clamp(s->mem[REG_SQLEN] + dir, 1, NSTEPS);
-      else if (d->seq.sel == SEQ_SENDS) d->seq.sends = dir > 0;                      /* Right: GATE, Left: PITCH */
-      break;
-    }
-    case KEY_ENTER:
-      if (d->seq.in.editing) commit_entry(d);
-      else if (d->seq.sel == SEQ_CLOCK) restart(d);
-      else fez_seq_clock(s);
-      break;
-    case KEY_ESC: cancel_entry(d); break;
-    case KEY_BACKSPACE:
-      entry_backspace(&d->seq.in);
-      break;
-    default: break;
+  case KEY_UP:
+    cancel_entry(d);
+    d->seq.sel = (d->seq.sel + SEQ_ROWS - 1) % SEQ_ROWS;
+    break; /* the eight steps, then LENGTH, SENDS and CLOCK */
+  case KEY_DOWN:
+    cancel_entry(d);
+    d->seq.sel = (d->seq.sel + 1) % SEQ_ROWS;
+    break;
+  case KEY_LEFT:
+  case KEY_RIGHT: {
+    int dir = key == KEY_RIGHT ? 1 : -1;
+    cancel_entry(d);
+    if (d->seq.sel < NSTEPS) nudge_step(d, dir, mods & MOD_SHIFT); /* Shift: snap to a note */
+    else if (d->seq.sel == SEQ_LENGTH) s->mem[REG_SQLEN] = (int16_t)fez_clamp(s->mem[REG_SQLEN] + dir, 1, NSTEPS);
+    else if (d->seq.sel == SEQ_SENDS) d->seq.sends = dir > 0; /* Right: GATE, Left: PITCH */
+    break;
+  }
+  case KEY_ENTER:
+    if (d->seq.in.editing) commit_entry(d);
+    else if (d->seq.sel == SEQ_CLOCK) restart(d);
+    else fez_seq_clock(s);
+    break;
+  case KEY_ESC: cancel_entry(d); break;
+  case KEY_BACKSPACE: entry_backspace(&d->seq.in); break;
+  default: break;
   }
 }
 
 void tab_seq_text(Desk *d, int ch) {
   FezSynth *s = d->synth;
-  if (d->seq.in.editing) {                                        /* while typing a note, letters belong to the note */
-    if (isalnum(ch) || ch == '#' || ch == '-') entry_add(&d->seq.in, ch, 5);   /* 5 characters: a note such as "Bb-1" */
+  if (d->seq.in.editing) { /* while typing a note, letters belong to the note */
+    if (isalnum(ch) || ch == '#' || ch == '-') entry_add(&d->seq.in, ch, 5); /* 5 characters: a note such as "Bb-1" */
     return;
   }
   int lower = tolower(ch);
-  if (lower >= 'a' && lower <= 'g' && d->seq.sel < NSTEPS) { entry_clear(&d->seq.in); entry_add(&d->seq.in, lower, 5); return; }
+  if (lower >= 'a' && lower <= 'g' && d->seq.sel < NSTEPS) {
+    entry_clear(&d->seq.in);
+    entry_add(&d->seq.in, lower, 5);
+    return;
+  }
   switch (lower) {
-    case ' ':
-      if (d->seq.sel < NSTEPS) s->mem[REG_SQEN] ^= (int16_t)(1 << d->seq.sel);
-      else if (d->seq.sel == SEQ_SENDS) s->mem[REG_SQDRV] ^= (int16_t)(1 << d->seq.sends);
-      else if (d->seq.sel == SEQ_CLOCK) restart(d);
-      break;
-    case '+': case '=': s->mem[REG_SQLEN] = (int16_t)fez_clamp(s->mem[REG_SQLEN] + 1, 1, NSTEPS); break;
-    case '-': case '_': s->mem[REG_SQLEN] = (int16_t)fez_clamp(s->mem[REG_SQLEN] - 1, 1, NSTEPS); break;
-    case 'p': s->mem[REG_SQDRV] ^= 1; break;
-    case 't': s->mem[REG_SQDRV] ^= 2; break;
-    case 'r': restart(d); break;
-    default: break;
+  case ' ':
+    if (d->seq.sel < NSTEPS) s->mem[REG_SQEN] ^= (int16_t)(1 << d->seq.sel);
+    else if (d->seq.sel == SEQ_SENDS) s->mem[REG_SQDRV] ^= (int16_t)(1 << d->seq.sends);
+    else if (d->seq.sel == SEQ_CLOCK) restart(d);
+    break;
+  case '+':
+  case '=': s->mem[REG_SQLEN] = (int16_t)fez_clamp(s->mem[REG_SQLEN] + 1, 1, NSTEPS); break;
+  case '-':
+  case '_': s->mem[REG_SQLEN] = (int16_t)fez_clamp(s->mem[REG_SQLEN] - 1, 1, NSTEPS); break;
+  case 'p': s->mem[REG_SQDRV] ^= 1; break;
+  case 't': s->mem[REG_SQDRV] ^= 2; break;
+  case 'r': restart(d); break;
+  default: break;
   }
 }

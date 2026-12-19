@@ -19,7 +19,7 @@ double dly_sec(double v);          /* delay time: 0 to 12 s, linear */
 double dly_lp_hz(double v);        /* delay feedback lowpass: 300 Hz to 12 kHz */
 double dly_fb(double v);           /* delay feedback: 0 to 1.0 (JS capped it at 0.85; the C core allows 100 percent) */
 double spring_fb(double v);        /* spring feedback: 0.3 to 1.0 (JS capped it at 0.76) */
-int    cx_shape(int v);         /* complex oscillator wave: 0 triangle, 1 square, 2 saw */
-int    md_shape(int v);         /* modulation oscillator wave: 0 sine, 1 triangle, 2 square, 3 saw */
+int cx_shape(int v);               /* complex oscillator wave: 0 triangle, 1 square, 2 saw */
+int md_shape(int v);               /* modulation oscillator wave: 0 sine, 1 triangle, 2 square, 3 saw */
 
 #endif

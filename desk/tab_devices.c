@@ -36,37 +36,60 @@
 #include <string.h>
 
 static const Setting CA_SETTINGS[] = {
-  { "RULE", REG_CARULE, 0, 255, 1, 16 }, { "TAP", REG_CATAP, 0, 15, 1, 4 }, { "BLOCKS", REG_CABLK, -32768, 32767, 0, 0 } };   /* a set of blocks: Enter opens the pop-up */
+    {"RULE",   REG_CARULE, 0,      255,   1, 16},
+    {"TAP",    REG_CATAP,  0,      15,    1, 4 },
+    {"BLOCKS", REG_CABLK,  -32768, 32767, 0, 0 }
+}; /* a set of blocks: Enter opens the pop-up */
 static const Setting LZ_SETTINGS[] = {
-  { "RATE", REG_LZRATE, 0, 32767, 512, 4096 }, { "RHO", REG_LZRHO, 0, 32767, 512, 4096 }, { "BLOCKS", REG_LZBLK, -32768, 32767, 0, 0 } };
+    {"RATE",   REG_LZRATE, 0,      32767, 512, 4096},
+    {"RHO",    REG_LZRHO,  0,      32767, 512, 4096},
+    {"BLOCKS", REG_LZBLK,  -32768, 32767, 0,   0   }
+};
 static const Setting QT_SETTINGS[] = {
-  { "ON", REG_QON, 0, 1, 1, 1 }, { "QSCALE", REG_QSCALE, 0, 255, 1, 1 }, { "ROOT", REG_QROOT, 0, 32767, 256, 1792 } };   /* ROOT: a semitone, or a fifth with Shift */
+    {"ON",     REG_QON,    0, 1,     1,   1   },
+    {"QSCALE", REG_QSCALE, 0, 255,   1,   1   },
+    {"ROOT",   REG_QROOT,  0, 32767, 256, 1792}
+}; /* ROOT: a semitone, or a fifth with Shift */
 static const Setting TM_SETTINGS[] = {
-  { "CHANCE", REG_TMCHANCE, 0, 32767, 512, 4096 }, { "LEN", REG_TMLEN, 2, 16, 1, 4 }, { "PULSERS", REG_TMPUL, 0, 15, 1, 1 } };
-static const char *const DEVICE_NAMES[DEV_COUNT] = { [DEV_CELLULAR] = "CELLULAR", [DEV_LORENZ] = "LORENZ", [DEV_QUANTISER] = "QUANTISER", [DEV_TURING] = "TURING", [DEV_KEYS] = "KEYS", [DEV_STICK] = "LEFT STICK" };
+    {"CHANCE",  REG_TMCHANCE, 0, 32767, 512, 4096},
+    {"LEN",     REG_TMLEN,    2, 16,    1,   4   },
+    {"PULSERS", REG_TMPUL,    0, 15,    1,   1   }
+};
+static const char *const DEVICE_NAMES[DEV_COUNT] = {
+    [DEV_CELLULAR] = "CELLULAR", [DEV_LORENZ] = "LORENZ", [DEV_QUANTISER] = "QUANTISER",
+    [DEV_TURING] = "TURING",     [DEV_KEYS] = "KEYS",     [DEV_STICK] = "LEFT STICK"};
 
 static const Setting KB_SETTINGS[] = {
-  { "OCTAVE", REG_KBOCT, 0, 8, 1, 1 },                                                 /* the rows are in the order the KEYS page draws them (tab_play.c) */
-  { "TYPE", REG_KBTYPE, 0, 1, 1, 1 }, { "COLOUR", REG_KBCOL, 0, 15, 1, 4 },            /* chromatic, or the white keys play a colour */
-  { "ROOT", REG_KBROOT, 0, 32767, 256, 1792 },                                         /* the colour's first step: a semitone, or a fifth with Shift */
-  { "MODE", REG_KBMODE, 0, 2, 1, 1 }, { "SWELL", REG_KBSWELL, 50, 4000, 50, 500 },     /* play notes, pitch only, or swell LPG by time held */
-  { "BLOCKS", REG_KBBLK, -32768, 32767, 0, 0 } };
+    {"OCTAVE", REG_KBOCT,   0,      8,     1,   1   }, /* the rows are in the order the KEYS page draws them (tab_play.c) */
+    {"TYPE",   REG_KBTYPE,  0,      1,     1,   1   },
+    {"COLOUR", REG_KBCOL,   0,      15,    1,   4   }, /* chromatic, or the white keys play a colour */
+    {"ROOT",   REG_KBROOT,  0,      32767, 256, 1792}, /* the colour's first step: a semitone, or a fifth with Shift */
+    {"MODE",   REG_KBMODE,  0,      2,     1,   1   },
+    {"SWELL",  REG_KBSWELL, 50,     4000,  50,  500 }, /* play notes, pitch only, or swell LPG by time held */
+    {"BLOCKS", REG_KBBLK,   -32768, 32767, 0,   0   }
+};
 static const Setting STK_SETTINGS[] = {
-  { "TYPE", REG_STKTYPE, 0, 1, 1, 1 }, { "SCALE", REG_STKSCALE, 0, 255, 1, 4 },     /* SCALE: a scale number, or 0..15 for colours (see setting_hi) */
-  { "ROOT", REG_STKROOT, 0, 32767, 256, 1792 }, { "MODE", REG_STKMODE, 0, 1, 1, 1 },     /* ROOT: a semitone, or a fifth with Shift */
-  { "SWELL", REG_STKSWELL, 50, 4000, 50, 500 } };                                       /* the D-pad's swell time, in ms */
+    {"TYPE",  REG_STKTYPE,  0,  1,     1,   1   },
+    {"SCALE", REG_STKSCALE, 0,  255,   1,   4   }, /* SCALE: a scale number, or 0..15 for colours (see setting_hi) */
+    {"ROOT",  REG_STKROOT,  0,  32767, 256, 1792},
+    {"MODE",  REG_STKMODE,  0,  1,     1,   1   }, /* ROOT: a semitone, or a fifth with Shift */
+    {"SWELL", REG_STKSWELL, 50, 4000,  50,  500 }
+}; /* the D-pad's swell time, in ms */
 
 const Setting *settings_of(int sub, int *n) {
-  static const Setting *const TABLE[DEV_COUNT] = { [DEV_CELLULAR] = CA_SETTINGS, [DEV_LORENZ] = LZ_SETTINGS, [DEV_QUANTISER] = QT_SETTINGS, [DEV_TURING] = TM_SETTINGS, [DEV_KEYS] = KB_SETTINGS, [DEV_STICK] = STK_SETTINGS };
+  static const Setting *const TABLE[DEV_COUNT] = {
+      [DEV_CELLULAR] = CA_SETTINGS, [DEV_LORENZ] = LZ_SETTINGS, [DEV_QUANTISER] = QT_SETTINGS,
+      [DEV_TURING] = TM_SETTINGS,   [DEV_KEYS] = KB_SETTINGS,   [DEV_STICK] = STK_SETTINGS};
   /* counted from the tables themselves, so adding a setting to a table cannot leave a stale number here */
-  static const int COUNT[DEV_COUNT] = { [DEV_CELLULAR] = (int)(sizeof CA_SETTINGS / sizeof CA_SETTINGS[0]),
-    [DEV_LORENZ] = (int)(sizeof LZ_SETTINGS / sizeof LZ_SETTINGS[0]), [DEV_QUANTISER] = (int)(sizeof QT_SETTINGS / sizeof QT_SETTINGS[0]),
-    [DEV_TURING] = (int)(sizeof TM_SETTINGS / sizeof TM_SETTINGS[0]), [DEV_KEYS] = (int)(sizeof KB_SETTINGS / sizeof KB_SETTINGS[0]),
-    [DEV_STICK] = (int)(sizeof STK_SETTINGS / sizeof STK_SETTINGS[0]) };
+  static const int COUNT[DEV_COUNT] = {[DEV_CELLULAR] = (int)(sizeof CA_SETTINGS / sizeof CA_SETTINGS[0]),
+                                       [DEV_LORENZ] = (int)(sizeof LZ_SETTINGS / sizeof LZ_SETTINGS[0]),
+                                       [DEV_QUANTISER] = (int)(sizeof QT_SETTINGS / sizeof QT_SETTINGS[0]),
+                                       [DEV_TURING] = (int)(sizeof TM_SETTINGS / sizeof TM_SETTINGS[0]),
+                                       [DEV_KEYS] = (int)(sizeof KB_SETTINGS / sizeof KB_SETTINGS[0]),
+                                       [DEV_STICK] = (int)(sizeof STK_SETTINGS / sizeof STK_SETTINGS[0])};
   *n = COUNT[sub];
   return TABLE[sub];
 }
-
 
 /* ---------------------------------------------------------------- recording (once a frame) */
 
@@ -74,7 +97,10 @@ const Setting *settings_of(int sub, int *n) {
    step): a dead row, or one the rule leaves alone, still scrolls the picture when stepped. */
 static void push_history(uint16_t *hist, int *n, uint16_t row, int always) {
   if (!always && *n > 0 && hist[*n - 1] == row) return;
-  if (*n == CA_HIST) { memmove(hist, hist + 1, (CA_HIST - 1) * sizeof row); (*n)--; }
+  if (*n == CA_HIST) {
+    memmove(hist, hist + 1, (CA_HIST - 1) * sizeof row);
+    (*n)--;
+  }
   hist[(*n)++] = row;
 }
 
@@ -96,9 +122,14 @@ void devices_watch(Desk *d) {
   d->dev.lz_head = (d->dev.lz_head + 1) % LZ_HIST;
   if (d->dev.lz_n < LZ_HIST) d->dev.lz_n++;
   /* the keyboard's trace: the note held this frame, or -1. Shifting 480 bytes a frame is nothing. */
-  if (d->dev.kb_n == KB_HIST) { memmove(d->dev.kb_hist, d->dev.kb_hist + 1, KB_HIST - 1); d->dev.kb_n--; }
-  int swelling = d->keys.swell > 0;                                /* swell mode plays no notes (KBGATE stays 0): trace PITCH while it sounds */
-  d->dev.kb_hist[d->dev.kb_n++] = (int8_t)(s->mem[REG_KBGATE] ? s->mem[REG_KBNOTE] / 256 : swelling ? (s->mem[REG_PITCH] + 128) / 256 : -1);
+  if (d->dev.kb_n == KB_HIST) {
+    memmove(d->dev.kb_hist, d->dev.kb_hist + 1, KB_HIST - 1);
+    d->dev.kb_n--;
+  }
+  int swelling = d->keys.swell > 0; /* swell mode plays no notes (KBGATE stays 0): trace PITCH while it sounds */
+  d->dev.kb_hist[d->dev.kb_n++] = (int8_t)(s->mem[REG_KBGATE] ? s->mem[REG_KBNOTE] / 256
+                                           : swelling         ? (s->mem[REG_PITCH] + 128) / 256
+                                                              : -1);
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -117,7 +148,7 @@ static void value_text(const Desk *d, int addr, int val, char *out, size_t n) {
   else if (addr == REG_LZRHO) snprintf(out, n, "%.1f", lz_rho(val));
   else if (addr == REG_QSCALE) snprintf(out, n, "%s", fez_scale_name(val));
   else if (addr == REG_QROOT) regview_fmt_note(out, n, val);
-  else if (addr == REG_TMCHANCE) {                                   /* how random it is (see setting_extra): 0 at both ends */
+  else if (addr == REG_TMCHANCE) { /* how random it is (see setting_extra): 0 at both ends */
     int rnd = (int)(100.0 - abs(val - 16384) * 100.0 / 16384 + 0.5);
     if (rnd <= 0) snprintf(out, n, "%s", val < 16384 ? "locked" : "lock x2");
     else snprintf(out, n, "%d%%", rnd);
@@ -126,7 +157,8 @@ static void value_text(const Desk *d, int addr, int val, char *out, size_t n) {
 }
 
 static const char *setting_help(int addr) {
-  for (int i = 0; i < NAME_COUNT; i++) if (NAME_TABLE[i].addr == addr) return regview_help(NAME_TABLE[i].name);
+  for (int i = 0; i < NAME_COUNT; i++)
+    if (NAME_TABLE[i].addr == addr) return regview_help(NAME_TABLE[i].name);
   return "";
 }
 
@@ -134,8 +166,9 @@ static const char *setting_help(int addr) {
    four blocks for the Turing machine's pulser mask, otherwise a bar (with a tick where modulation has put the value now).
    Records where the row and its control are, for a finger. */
 static void setting_row(Desk *d, UiPage *p, int sub, int i) {
-  static const char *const PULSER_LABELS[NUM_PULSERS] = { "P0", "P1", "P2", "P3" };
-  int n; const Setting *st = settings_of(sub, &n);
+  static const char *const PULSER_LABELS[NUM_PULSERS] = {"P0", "P1", "P2", "P3"};
+  int n;
+  const Setting *st = settings_of(sub, &n);
   const Setting *t = &st[i];
   FezSynth *s = d->synth;
   int a = t->addr, val = fez_reg_read(s, a), sel = i == d->dev.sel[sub], top = p->y;
@@ -145,7 +178,10 @@ static void setting_row(Desk *d, UiPage *p, int sub, int i) {
   if (typing) snprintf(text, sizeof text, "%s_", d->dev.in.buf);
   else if (!fez_is_trigger_set(a) && !nchoice && a != REG_TMPUL) value_text(d, a, val, text, sizeof text);
   UiRect r = ui_row(p, t->name, text, sel ? UI_SEL : UI_PLAIN);
-  d->dev.band[i].x = p->label_x; d->dev.band[i].y = top; d->dev.band[i].w = p->x + p->w - p->label_x; d->dev.band[i].h = p->pitch;
+  d->dev.band[i].x = p->label_x;
+  d->dev.band[i].y = top;
+  d->dev.band[i].w = p->x + p->w - p->label_x;
+  d->dev.band[i].h = p->pitch;
   if (fez_is_trigger_set(a)) {
     ui_block_set(p, r.x, r.y, r.h, (unsigned)val & 0xffff);
     r.w = ui_block_set_w(p);
@@ -158,7 +194,10 @@ static void setting_row(Desk *d, UiPage *p, int sub, int i) {
     if (s->param_index[a] >= 0 && a != REG_GATE && s->eff[a] != s->mem[a]) now = (s->eff[a] - t->lo) / hi;
     ui_bar(p, r, (val - t->lo) / hi, now, 0);
   }
-  d->dev.ctl[i].x = r.x; d->dev.ctl[i].y = r.y; d->dev.ctl[i].w = r.w; d->dev.ctl[i].h = r.h;
+  d->dev.ctl[i].x = r.x;
+  d->dev.ctl[i].y = r.y;
+  d->dev.ctl[i].w = r.w;
+  d->dev.ctl[i].h = r.h;
 }
 
 /* A row that does something when touched: a button at the start of the control column, noted for a finger. */
@@ -166,7 +205,10 @@ static void button_row(Desk *d, UiPage *p, const char *label) {
   UiRect r = ui_row(p, NULL, NULL, UI_PLAIN);
   r.w = ((int)strlen(label) + 3) * p->cw;
   ui_button(p, r, label, 0);
-  d->dev.button.x = r.x; d->dev.button.y = r.y; d->dev.button.w = r.w; d->dev.button.h = r.h;
+  d->dev.button.x = r.x;
+  d->dev.button.y = r.y;
+  d->dev.button.w = r.w;
+  d->dev.button.h = r.h;
 }
 
 /* A row that only shows something: a meter (bipolar for X, Y and Z) with its number, or just words. */
@@ -178,9 +220,9 @@ static void meter_row(UiPage *p, const char *label, double value, int bipolar, c
 /* ---- the layout: a picture, and where the rows go */
 
 typedef struct {
-  UiRect pic;            /* the picture's place (h 0: none: there is no room) */
-  UiPage rows;           /* where the rows go: beside the picture, or the page itself below it */
-  int headings;          /* draw the group headings (rows are laid out for them) */
+  UiRect pic;   /* the picture's place (h 0: none: there is no room) */
+  UiPage rows;  /* where the rows go: beside the picture, or the page itself below it */
+  int headings; /* draw the group headings (rows are laid out for them) */
 } Split;
 
 /* Share what is left of the page. nrows rows and nheads headings (with their gaps) must fit; the picture gets the rest,
@@ -194,7 +236,10 @@ static Split split_page(Desk *d, UiPage *p, int nrows, int nheads, int max_h, in
     int side = avail, right = p->x + p->w + p->cw;
     if (side > max_h) side = max_h;
     if (p->w - side - 2 * p->cw >= 40 * p->cw && side >= 6 * p->ch) {
-      sp.pic.x = p->x; sp.pic.y = p->y; sp.pic.w = side; sp.pic.h = side;
+      sp.pic.x = p->x;
+      sp.pic.y = p->y;
+      sp.pic.w = side;
+      sp.pic.h = side;
       int x0 = p->x + side + 2 * p->cw;
       ui_begin(&sp.rows, d, x0, p->y, right - x0, avail);
       sp.headings = nrows * p->pitch + (nheads - 1) * p->pitch + (nheads - 2) * p->ch <= avail;
@@ -202,14 +247,17 @@ static Split split_page(Desk *d, UiPage *p, int nrows, int nheads, int max_h, in
     }
   }
   /* on top: the heading for the picture (if headings), the picture, the rows */
-  for (sp.headings = !d->handheld; ; sp.headings = 0) {
+  for (sp.headings = !d->handheld;; sp.headings = 0) {
     int rows_h = nrows * p->pitch + (sp.headings ? nheads * p->pitch + (nheads - 1) * p->ch : 0);
     int pic_h = avail - rows_h - 2 * p->s;
     if (pic_h > max_h) pic_h = max_h;
     if (pic_h >= 3 * p->ch || !sp.headings) {
       if (pic_h < 3 * p->ch) pic_h = 0;
       if (sp.headings && pic_group) { ui_group(p, pic_group, NULL); }
-      sp.pic.x = p->x; sp.pic.y = p->y; sp.pic.w = p->w; sp.pic.h = pic_h;
+      sp.pic.x = p->x;
+      sp.pic.y = p->y;
+      sp.pic.w = p->w;
+      sp.pic.h = pic_h;
       p->y += pic_h ? pic_h + 2 * p->s : 0;
       if (sp.headings && pic_h) ui_gap(p);
       sp.rows = *p;
@@ -242,15 +290,20 @@ static int bit_col(int c, int bit0_left) { return bit0_left ? c : 15 - c; }
 /* A row of 16 bits over time, newest generation at the bottom, centred in the area. A live cell is a filled square, a dead
    one an outline (columns past live_mask are left blank), the newest row has a small tick at its left, and mark_col (if
    not negative) has an outline round its whole column. */
-static void draw_history(Desk *d, UiPage *p, UiRect area, const uint16_t *hist, int n, int live_mask, int mark_col, int bit0_left) {
+static void draw_history(Desk *d, UiPage *p, UiRect area, const uint16_t *hist, int n, int live_mask, int mark_col,
+                         int bit0_left) {
   int s = p->s, pad = 2 * s;
   /* the biggest cell that shows 16 generations; in a short area where that is tiny, bigger cells showing 8 */
   int cs_w = (area.w - 2 * pad - 4 * s) / 16, cs_h = (area.h - 2 * pad) / 16, cs = cs_w < cs_h ? cs_w : cs_h;
-  if (cs < 6 * s) { int alt = (area.h - 2 * pad) / 8; if (alt > cs_w) alt = cs_w; if (alt > cs) cs = alt; }
+  if (cs < 6 * s) {
+    int alt = (area.h - 2 * pad) / 8;
+    if (alt > cs_w) alt = cs_w;
+    if (alt > cs) cs = alt;
+  }
   if (cs < 2) return;
   int rows = (area.h - 2 * pad) / cs;
   if (rows > CA_HIST) rows = CA_HIST;
-  UiRect pn = { area.x + (area.w - (16 * cs + 2 * pad + 4 * s)) / 2, area.y, 16 * cs + 2 * pad + 4 * s, rows * cs + 2 * pad };
+  UiRect pn = {area.x + (area.w - (16 * cs + 2 * pad + 4 * s)) / 2, area.y, 16 * cs + 2 * pad + 4 * s, rows * cs + 2 * pad};
   ui_panel(p, pn);
   int x0 = pn.x + pad + 4 * s, y0 = pn.y + pad;
   for (int r = 0; r < rows && r < n; r++) {
@@ -263,8 +316,11 @@ static void draw_history(Desk *d, UiPage *p, UiRect area, const uint16_t *hist, 
       else gfx_fill(p->cv, x + cs / 2, y + cs / 2, s, s, gfx_colour(COL_LINE));
     }
   }
-  if (n > 0) gfx_fill(p->cv, pn.x + s, y0 + (rows - 1) * cs + cs / 2 - s, 2 * s, 2 * s, gfx_colour(COL_FG));   /* the newest row's tick */
-  if (mark_col >= 0) gfx_square_frame(p->cv, x0 + bit_col(mark_col, bit0_left) * cs, y0 - s, cs, rows * cs + 2 * s, gfx_colour(COL_FG));
+  if (n > 0)
+    gfx_fill(p->cv, pn.x + s, y0 + (rows - 1) * cs + cs / 2 - s, 2 * s, 2 * s,
+             gfx_colour(COL_FG)); /* the newest row's tick */
+  if (mark_col >= 0)
+    gfx_square_frame(p->cv, x0 + bit_col(mark_col, bit0_left) * cs, y0 - s, cs, rows * cs + 2 * s, gfx_colour(COL_FG));
   (void)d;
 }
 
@@ -272,9 +328,13 @@ static void draw_history(Desk *d, UiPage *p, UiRect area, const uint16_t *hist, 
    the dim line colour, and the present as a dot of ink. */
 static void draw_attractor(Desk *d, UiPage *p, UiRect area) {
   int s = p->s, side = area.w < area.h ? area.w : area.h;
-  UiRect pn = { area.x + (area.w - side) / 2, area.y, side, side };
-  if (area.w > 2 * area.h) { pn.w = area.w; pn.x = area.x; }                 /* a wide, short area: the whole width */
-  pn.h = area.h; if (pn.w == side) pn.h = side;
+  UiRect pn = {area.x + (area.w - side) / 2, area.y, side, side};
+  if (area.w > 2 * area.h) {
+    pn.w = area.w;
+    pn.x = area.x;
+  } /* a wide, short area: the whole width */
+  pn.h = area.h;
+  if (pn.w == side) pn.h = side;
   ui_panel(p, pn);
   int x0 = pn.x + 2 * s, y0 = pn.y + 2 * s, w = pn.w - 4 * s, h = pn.h - 4 * s;
   gfx_fill(p->cv, x0 + w / 2, y0, s, h, gfx_colour(COL_LINE));
@@ -282,12 +342,14 @@ static void draw_attractor(Desk *d, UiPage *p, UiRect area) {
   int px = 0, py = 0;
   for (int k = 0; k < d->dev.lz_n; k++) {
     int i = (d->dev.lz_head - d->dev.lz_n + k + LZ_HIST) % LZ_HIST;
-    int x = x0 + (int)((d->dev.lz_x[i] + 32768) / 65536.0 * (w - 1)), y = y0 + h - 1 - (int)((d->dev.lz_z[i] + 32768) / 65536.0 * (h - 1));
-    double age = (double)k / d->dev.lz_n;                                       /* 0 the oldest point, 1 the newest */
-    if (k > 0) gfx_line(p->cv, px, py, x, y, gfx_shade(0.08 + 0.92 * age * age));   /* the old trace fades towards the glass */
-    px = x; py = y;
+    int x = x0 + (int)((d->dev.lz_x[i] + 32768) / 65536.0 * (w - 1)),
+        y = y0 + h - 1 - (int)((d->dev.lz_z[i] + 32768) / 65536.0 * (h - 1));
+    double age = (double)k / d->dev.lz_n;                                         /* 0 the oldest point, 1 the newest */
+    if (k > 0) gfx_line(p->cv, px, py, x, y, gfx_shade(0.08 + 0.92 * age * age)); /* the old trace fades towards the glass */
+    px = x;
+    py = y;
   }
-  if (d->dev.lz_n) {                                                           /* the present, kept inside the box when the trace touches its edge */
+  if (d->dev.lz_n) { /* the present, kept inside the box when the trace touches its edge */
     int dx = px - s < x0 ? x0 : px - s > x0 + w - 3 * s ? x0 + w - 3 * s : px - s;
     int dy = py - s < y0 ? y0 : py - s > y0 + h - 3 * s ? y0 + h - 3 * s : py - s;
     gfx_fill(p->cv, dx, dy, 3 * s, 3 * s, gfx_colour(COL_FG));
@@ -298,23 +360,29 @@ static void draw_attractor(Desk *d, UiPage *p, UiRect area) {
    an inset outline, and the note the voice is playing now (after quantising) a square, both in the ground colour on a lit
    key and the ink on a dark one, so they read on either. */
 static void draw_keyboard(UiPage *p, UiRect area, int mask, int root_pc, int heard_pc) {
-  static const int WHITE[7] = { 0, 2, 4, 5, 7, 9, 11 }, BLACK_AFTER[5] = { 0, 1, 3, 4, 5 }, BLACK_PC[5] = { 1, 3, 6, 8, 10 };
-  static const char *const LABEL[7] = { "C", "D", "E", "F", "G", "A", "B" };
+  static const int WHITE[7] = {0, 2, 4, 5, 7, 9, 11}, BLACK_AFTER[5] = {0, 1, 3, 4, 5}, BLACK_PC[5] = {1, 3, 6, 8, 10};
+  static const char *const LABEL[7] = {"C", "D", "E", "F", "G", "A", "B"};
   int s = p->s, pad = 2 * s;
   UiRect pn = area;
   ui_panel(p, pn);
-  int kw = (pn.w - 2 * pad) / 7, x0 = pn.x + (pn.w - 7 * kw) / 2, y0 = pn.y + pad, h = pn.h - 2 * pad, bw = kw * 6 / 10, bh = h * 6 / 10;
+  int kw = (pn.w - 2 * pad) / 7, x0 = pn.x + (pn.w - 7 * kw) / 2, y0 = pn.y + pad, h = pn.h - 2 * pad, bw = kw * 6 / 10,
+      bh = h * 6 / 10;
   for (int i = 0; i < 7; i++) {
     int lit = (mask >> ((WHITE[i] - root_pc + 12) % 12)) & 1, x = x0 + i * kw, mark = lit ? COL_BG : COL_FG;
     if (lit) gfx_fill(p->cv, x + s, y0, kw - 2 * s, h, gfx_colour(COL_FG));
-    else { gfx_fill(p->cv, x + s, y0, kw - 2 * s, h, gfx_colour(COL_BG)); gfx_square_frame(p->cv, x + s, y0, kw - 2 * s, h, gfx_colour(COL_LINE)); }
+    else {
+      gfx_fill(p->cv, x + s, y0, kw - 2 * s, h, gfx_colour(COL_BG));
+      gfx_square_frame(p->cv, x + s, y0, kw - 2 * s, h, gfx_colour(COL_LINE));
+    }
     if (WHITE[i] == root_pc) gfx_square_frame(p->cv, x + 3 * s, y0 + 2 * s, kw - 6 * s, h - 4 * s, gfx_colour(mark));
     gfx_text(p->cv, x + (kw - GFX_CELL_W * s) / 2, y0 + h - 10 * s, LABEL[i], s, gfx_colour(lit ? COL_BG : COL_DIM));
     if (WHITE[i] == heard_pc) gfx_fill(p->cv, x + kw / 2 - 2 * s, y0 + h - 18 * s, 4 * s, 4 * s, gfx_colour(mark));
   }
   for (int i = 0; i < 5; i++) {
-    int lit = (mask >> ((BLACK_PC[i] - root_pc + 12) % 12)) & 1, x = x0 + (BLACK_AFTER[i] + 1) * kw - bw / 2, mark = lit ? COL_BG : COL_FG;
-    gfx_fill(p->cv, x - s, y0, bw + 2 * s, bh + s, gfx_colour(COL_BG));            /* a ring of ground, so a dark key stands out from a lit white one */
+    int lit = (mask >> ((BLACK_PC[i] - root_pc + 12) % 12)) & 1, x = x0 + (BLACK_AFTER[i] + 1) * kw - bw / 2,
+        mark = lit ? COL_BG : COL_FG;
+    gfx_fill(p->cv, x - s, y0, bw + 2 * s, bh + s,
+             gfx_colour(COL_BG)); /* a ring of ground, so a dark key stands out from a lit white one */
     if (lit) gfx_fill(p->cv, x, y0, bw, bh, gfx_colour(COL_FG));
     else gfx_square_frame(p->cv, x, y0, bw, bh, gfx_colour(COL_LINE));
     if (BLACK_PC[i] == root_pc) gfx_square_frame(p->cv, x + 2 * s, y0 + 2 * s, bw - 4 * s, bh - 4 * s, gfx_colour(mark));
@@ -334,13 +402,13 @@ static void draw_rule_legend(UiPage *p, int rule, int x, int y, int w, int h) {
   if (cs > h / 5) cs = h / 5;
   if (cs < 3) return;
   for (int k = 0; k < 8; k++) {
-    int pat = 7 - k;                                                   /* 111 first, as in the textbooks */
+    int pat = 7 - k; /* 111 first, as in the textbooks */
     int px = x + (k % 4) * 4 * cs, py = y + (k / 4) * 3 * cs;
-    for (int c = 0; c < 3; c++) {                                      /* the pattern: left, centre, right */
+    for (int c = 0; c < 3; c++) { /* the pattern: left, centre, right */
       gfx_square_frame(p->cv, px + c * cs, py, cs, cs, gfx_colour(COL_LINE));
       if ((pat >> (2 - c)) & 1) gfx_fill(p->cv, px + c * cs + 1, py + 1, cs - 2, cs - 2, gfx_colour(COL_FG));
     }
-    gfx_square_frame(p->cv, px + cs, py + cs, cs, cs, gfx_colour(COL_LINE));   /* the answer, under the centre cell */
+    gfx_square_frame(p->cv, px + cs, py + cs, cs, cs, gfx_colour(COL_LINE)); /* the answer, under the centre cell */
     if ((rule >> pat) & 1) gfx_fill(p->cv, px + cs + 1, py + cs + 1, cs - 2, cs - 2, gfx_colour(COL_FG));
   }
 }
@@ -348,7 +416,7 @@ static void draw_rule_legend(UiPage *p, int rule, int x, int y, int w, int h) {
 /* ---- the pages */
 
 static void draw_lorenz(Desk *d, UiPage *p) {
-  static const char *const LABELS[] = { "RATE", "RHO", "BLOCKS", "X", "Y", "Z" };
+  static const char *const LABELS[] = {"RATE", "RHO", "BLOCKS", "X", "Y", "Z"};
   FezSynth *s = d->synth;
   Split sp = split_page(d, p, 7, 3, 16 * p->ch, 1, "ATTRACTOR");
   if (sp.pic.h) draw_attractor(d, p, sp.pic);
@@ -360,35 +428,42 @@ static void draw_lorenz(Desk *d, UiPage *p) {
   button_row(d, r, "RESTART");
   setting_row(d, r, DEV_LORENZ, 2);
   heading(r, sp.headings, "OUTPUTS", 1);
-  static const char *const AXIS[3] = { "X", "Y", "Z" };
+  static const char *const AXIS[3] = {"X", "Y", "Z"};
   for (int a = 0; a < 3; a++) {
     int val = fez_reg_read(s, REG_LZX + a);
-    char buf[16]; snprintf(buf, sizeof buf, "%d", val);
+    char buf[16];
+    snprintf(buf, sizeof buf, "%d", val);
     meter_row(r, AXIS[a], val / 32768.0, 1, buf);
   }
 }
 
 static void draw_cellular(Desk *d, UiPage *p) {
-  static const char *const LABELS[] = { "RULE", "BITS", "TAP", "BLOCKS", "ALIVE", "TAP CELL" };
-  static const char *const BIT_LABELS[8] = { "7", "6", "5", "4", "3", "2", "1", "0" };
+  static const char *const LABELS[] = {"RULE", "BITS", "TAP", "BLOCKS", "ALIVE", "TAP CELL"};
+  static const char *const BIT_LABELS[8] = {"7", "6", "5", "4", "3", "2", "1", "0"};
   FezSynth *s = d->synth;
   Split sp = split_page(d, p, 7, 3, 16 * p->ch, 1, "AUTOMATON");
-  if (sp.pic.h) draw_history(d, p, sp.pic, d->dev.ca_hist, d->dev.ca_n, 0xFFFF, s->ca.tap, 1);   /* the watched column is outlined; cell 0 at the left */
+  if (sp.pic.h)
+    draw_history(d, p, sp.pic, d->dev.ca_hist, d->dev.ca_n, 0xFFFF, s->ca.tap,
+                 1); /* the watched column is outlined; cell 0 at the left */
   UiPage *r = &sp.rows;
   fit(r, LABELS, 6, 8);
   heading(r, sp.headings, "CELLULAR", 0);
-  setting_row(d, r, DEV_CELLULAR, 0);                                   /* RULE */
-  {                                                                     /* its eight bits, 7 down to 0, lit where the rule says 1 */
+  setting_row(d, r, DEV_CELLULAR, 0); /* RULE */
+  {                                   /* its eight bits, 7 down to 0, lit where the rule says 1 */
     UiRect b = ui_row(r, "BITS", NULL, UI_PLAIN);
     unsigned lit = 0;
-    for (int k = 0; k < 8; k++) if ((s->ca.rule >> (7 - k)) & 1) lit |= 1u << k;
+    for (int k = 0; k < 8; k++)
+      if ((s->ca.rule >> (7 - k)) & 1) lit |= 1u << k;
     b.w = ui_blocks_width(r, 8, BIT_LABELS);
     ui_blocks(r, b, 8, BIT_LABELS, lit, -1);
-    d->dev.rule_bits.x = b.x; d->dev.rule_bits.y = b.y; d->dev.rule_bits.w = b.w; d->dev.rule_bits.h = b.h;
+    d->dev.rule_bits.x = b.x;
+    d->dev.rule_bits.y = b.y;
+    d->dev.rule_bits.w = b.w;
+    d->dev.rule_bits.h = b.h;
   }
-  setting_row(d, r, DEV_CELLULAR, 1);                                   /* TAP */
+  setting_row(d, r, DEV_CELLULAR, 1); /* TAP */
   button_row(d, r, "STEP");
-  setting_row(d, r, DEV_CELLULAR, 2);                                   /* BLOCKS */
+  setting_row(d, r, DEV_CELLULAR, 2); /* BLOCKS */
   heading(r, sp.headings, "OUTPUTS", 1);
   int alive = fez_reg_read(s, REG_CACOUNT);
   char buf[24];
@@ -406,11 +481,13 @@ static void draw_cellular(Desk *d, UiPage *p) {
 }
 
 static void draw_turing(Desk *d, UiPage *p) {
-  static const char *const LABELS[] = { "CHANCE", "LEN", "PULSERS", "BITS", "OUT" };
+  static const char *const LABELS[] = {"CHANCE", "LEN", "PULSERS", "BITS", "OUT"};
   FezSynth *s = d->synth;
   Split sp = split_page(d, p, 5, 3, 16 * p->ch, 1, "REGISTER");
   int len = s->mem[REG_TMLEN] < 2 ? 2 : s->mem[REG_TMLEN] > 16 ? 16 : s->mem[REG_TMLEN];
-  if (sp.pic.h) draw_history(d, p, sp.pic, d->dev.tm_hist, d->dev.tm_n, (1 << len) - 1, -1, 0);   /* bits past the loop length are blank; bit 0 at the right */
+  if (sp.pic.h)
+    draw_history(d, p, sp.pic, d->dev.tm_hist, d->dev.tm_n, (1 << len) - 1, -1,
+                 0); /* bits past the loop length are blank; bit 0 at the right */
   UiPage *r = &sp.rows;
   fit(r, LABELS, 5, 8);
   heading(r, sp.headings, "TURING", 0);
@@ -425,21 +502,23 @@ static void draw_turing(Desk *d, UiPage *p) {
 }
 
 static void draw_quantiser(Desk *d, UiPage *p) {
-  static const char *const LABELS[] = { "ON", "QSCALE", "ROOT", "PITCH", "OUTPUT" };
+  static const char *const LABELS[] = {"ON", "QSCALE", "ROOT", "PITCH", "OUTPUT"};
   FezSynth *s = d->synth;
   /* the piano is always on top and never taller than 7 rows: the rows stay right under it */
   Split sp = split_page(d, p, 5, 3, 7 * p->ch, 0, "KEYBOARD");
-  int root_pc = ((s->mem[REG_QROOT] + 128) / 256) % 12, heard = s->mem[REG_QON] ? ((s->eff[REG_PITCH] + 128) / 256) % 12 : -1;
+  int root_pc = ((s->mem[REG_QROOT] + 128) / 256) % 12,
+      heard = s->mem[REG_QON] ? ((s->eff[REG_PITCH] + 128) / 256) % 12 : -1;
   if (sp.pic.h) draw_keyboard(p, sp.pic, fez_scale_mask(s->mem[REG_QSCALE]), root_pc, heard);
   UiPage *r = &sp.rows;
-  fit(r, LABELS, 5, d->handheld ? 12 : 16);                             /* the value column holds a scale name */
+  fit(r, LABELS, 5, d->handheld ? 12 : 16); /* the value column holds a scale name */
   heading(r, sp.headings, "QUANTISER", 0);
   for (int i = 0; i < 3; i++) setting_row(d, r, DEV_QUANTISER, i);
   heading(r, sp.headings, "NOTES", 1);
   char name[16];
   regview_fmt_note(name, sizeof name, s->mem[REG_PITCH]);
   ui_text(r, ui_row(r, "PITCH", NULL, UI_PLAIN), name);
-  if (s->mem[REG_QON]) regview_fmt_note(name, sizeof name, s->eff[REG_PITCH]); else snprintf(name, sizeof name, "off");
+  if (s->mem[REG_QON]) regview_fmt_note(name, sizeof name, s->eff[REG_PITCH]);
+  else snprintf(name, sizeof name, "off");
   UiRect hr = ui_row(r, "OUTPUT", NULL, s->mem[REG_QON] ? UI_PLAIN : UI_OFF);
   ui_text(r, hr, name);
 }
@@ -447,27 +526,30 @@ static void draw_quantiser(Desk *d, UiPage *p) {
 const char *desk_device_name(int page) { return DEVICE_NAMES[page]; }
 
 /* The DEVICES tab turns through its first four pages; KEYS and STICK are tabs of their own (see the end of this file). */
-static void turn_page(Desk *d, int step) {                                                /* step +1 or -1, wrapping */
+static void turn_page(Desk *d, int step) { /* step +1 or -1, wrapping */
   d->dev.sub = (d->dev.sub + step + DEV_PAGES) % DEV_PAGES;
 }
 
 /* The help of the selected setting goes on the status line. */
 static void page_help(Desk *d, View *v, int sub) {
-  int n; const Setting *st = settings_of(sub, &n);
+  int n;
+  const Setting *st = settings_of(sub, &n);
   desk_page_help(v, setting_help(st[d->dev.sel[sub]].addr));
 }
 
 void tab_devices_draw(Desk *d, View *v) {
   UiPage p;
   ui_begin_view(&p, v);
-  memset(d->dev.band, 0, sizeof d->dev.band); memset(d->dev.ctl, 0, sizeof d->dev.ctl);
-  memset(&d->dev.button, 0, sizeof d->dev.button); memset(&d->dev.rule_bits, 0, sizeof d->dev.rule_bits);
+  memset(d->dev.band, 0, sizeof d->dev.band);
+  memset(d->dev.ctl, 0, sizeof d->dev.ctl);
+  memset(&d->dev.button, 0, sizeof d->dev.button);
+  memset(&d->dev.rule_bits, 0, sizeof d->dev.rule_bits);
   ui_sub_tabs(&p, DEVICE_NAMES, DEV_PAGES, d->dev.sub, &d->dev.tabs);
   switch (d->dev.sub) {
-    case DEV_LORENZ:    draw_lorenz(d, &p); break;
-    case DEV_CELLULAR:  draw_cellular(d, &p); break;
-    case DEV_TURING:    draw_turing(d, &p); break;
-    default:            draw_quantiser(d, &p); break;
+  case DEV_LORENZ: draw_lorenz(d, &p); break;
+  case DEV_CELLULAR: draw_cellular(d, &p); break;
+  case DEV_TURING: draw_turing(d, &p); break;
+  default: draw_quantiser(d, &p); break;
   }
   page_help(d, v, d->dev.sub);
 }
@@ -479,12 +561,11 @@ static void stick_draw(Desk *d, View *v) {
 }
 
 static void page_draw(Desk *d, View *v, int sub) {
-  if (sub == DEV_KEYS) tab_play_draw_keys(d, v);        /* KEYS is drawn with the toolkit, in tab_play.c */
+  if (sub == DEV_KEYS) tab_play_draw_keys(d, v); /* KEYS is drawn with the toolkit, in tab_play.c */
   else if (sub == DEV_STICK) stick_draw(d, v);
 }
 
 /* ---------------------------------------------------------------- keys */
-
 
 static void stop_entry(Desk *d) { entry_clear(&d->dev.in); }
 
@@ -503,96 +584,140 @@ static void action(Desk *d, int sub) {
   if (sub == DEV_CELLULAR) fez_reg_write(d->synth, REG_CASTEP, 1);
   else if (sub == DEV_QUANTISER) fez_reg_write(d->synth, REG_QON, !fez_reg_read(d->synth, REG_QON));
   else if (sub == DEV_TURING) fez_reg_write(d->synth, REG_TMSTEP, 1);
-  else if (sub == DEV_KEYS) desk_all_notes_off(d);                              /* a stuck note, or just tidying up */
-  else if (sub == DEV_STICK) { tab_devices_stick_release(d); fez_reg_write(d->synth, REG_STKMODE, !fez_reg_read(d->synth, REG_STKMODE)); }   /* play or swell */
-  else fez_reg_write(d->synth, REG_LZSEED, rand() & 0x7fff);                         /* ponytail: libc rand, not the synth's generator: a UI gesture needs no replay */
+  else if (sub == DEV_KEYS) desk_all_notes_off(d); /* a stuck note, or just tidying up */
+  else if (sub == DEV_STICK) {
+    tab_devices_stick_release(d);
+    fez_reg_write(d->synth, REG_STKMODE, !fez_reg_read(d->synth, REG_STKMODE));
+  } /* play or swell */
+  else
+    fez_reg_write(d->synth, REG_LZSEED,
+                  rand() & 0x7fff); /* ponytail: libc rand, not the synth's generator: a UI gesture needs no replay */
 }
 
 static void page_key(Desk *d, int sub, int key, int mods) {
-  int n; const Setting *st = settings_of(sub, &n);
+  int n;
+  const Setting *st = settings_of(sub, &n);
   int *sel = &d->dev.sel[sub];
   switch (key) {
-    case KEY_UP:   *sel = (*sel + n - 1) % n; stop_entry(d); break;
-    case KEY_DOWN: *sel = (*sel + 1) % n; stop_entry(d); break;
-    case KEY_LEFT: case KEY_RIGHT: {
-      const Setting *t = &st[*sel];
-      if (fez_is_trigger_set(t->addr)) break;                    /* a set of blocks is not a number to step: Enter opens its pop-up */
-      int dir = key == KEY_RIGHT ? 1 : -1, v = fez_reg_read(d->synth, t->addr);
-      if (is_scale_row(d, t)) fez_reg_write(d->synth, t->addr, fez_scale_step(v, dir));
-      else fez_reg_write(d->synth, t->addr, fez_clamp(v + dir * regview_step(t->step, t->coarse, desk_step_size(mods)), t->lo, setting_hi(d, t)));
-      if (t->addr == REG_STKTYPE && fez_reg_read(d->synth, REG_STKTYPE)) fez_reg_write(d->synth, REG_STKSCALE, fez_reg_read(d->synth, REG_STKSCALE) & 15);   /* on to colours: there are 16 */
+  case KEY_UP:
+    *sel = (*sel + n - 1) % n;
+    stop_entry(d);
+    break;
+  case KEY_DOWN:
+    *sel = (*sel + 1) % n;
+    stop_entry(d);
+    break;
+  case KEY_LEFT:
+  case KEY_RIGHT: {
+    const Setting *t = &st[*sel];
+    if (fez_is_trigger_set(t->addr)) break; /* a set of blocks is not a number to step: Enter opens its pop-up */
+    int dir = key == KEY_RIGHT ? 1 : -1, v = fez_reg_read(d->synth, t->addr);
+    if (is_scale_row(d, t)) fez_reg_write(d->synth, t->addr, fez_scale_step(v, dir));
+    else
+      fez_reg_write(d->synth, t->addr,
+                    fez_clamp(v + dir * regview_step(t->step, t->coarse, desk_step_size(mods)), t->lo, setting_hi(d, t)));
+    if (t->addr == REG_STKTYPE && fez_reg_read(d->synth, REG_STKTYPE))
+      fez_reg_write(d->synth, REG_STKSCALE, fez_reg_read(d->synth, REG_STKSCALE) & 15); /* on to colours: there are 16 */
+    stop_entry(d);
+    break;
+  }
+  case KEY_ENTER:
+    if (d->dev.in.editing) {
+      int raw = entry_number(&d->dev.in, st[*sel].lo, setting_hi(d, &st[*sel]));
+      if (regview_has_setting_units(d->synth, st[*sel].addr) &&
+          !regview_parse_setting(d->synth, st[*sel].addr, d->dev.in.buf, &raw))
+        desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
+      else fez_reg_write(d->synth, st[*sel].addr, fez_clamp(raw, st[*sel].lo, setting_hi(d, &st[*sel])));
       stop_entry(d);
-      break;
-    }
-    case KEY_ENTER:
-      if (d->dev.in.editing) {
-        int raw = entry_number(&d->dev.in, st[*sel].lo, setting_hi(d, &st[*sel]));
-        if (regview_has_setting_units(d->synth, st[*sel].addr) && !regview_parse_setting(d->synth, st[*sel].addr, d->dev.in.buf, &raw)) desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
-        else fez_reg_write(d->synth, st[*sel].addr, fez_clamp(raw, st[*sel].lo, setting_hi(d, &st[*sel])));
-        stop_entry(d);
-      }
-      else if (fez_is_trigger_set(st[*sel].addr)) trigpick_open_source(d, st[*sel].addr);   /* which blocks the device triggers */
-      else action(d, sub);
-      break;
-    case KEY_ESC: stop_entry(d); break;
-    case KEY_BACKSPACE:
-      entry_backspace(&d->dev.in);
-      break;
-    default: break;
+    } else if (fez_is_trigger_set(st[*sel].addr))
+      trigpick_open_source(d, st[*sel].addr); /* which blocks the device triggers */
+    else action(d, sub);
+    break;
+  case KEY_ESC: stop_entry(d); break;
+  case KEY_BACKSPACE: entry_backspace(&d->dev.in); break;
+  default: break;
   }
 }
 
 static void page_text(Desk *d, int sub, int ch) {
-  if (sub == DEV_KEYS && ch != ' ') return;            /* on the KEYS tab the letters and digits are notes (played from key events), not typing */
-  int n; const Setting *st = settings_of(sub, &n);
-  if ((ch >= '0' && ch <= '9') || (ch == '.' && d->dev.in.len > 0 && regview_has_setting_units(d->synth, st[d->dev.sel[sub]].addr))) {
-    entry_add(&d->dev.in, ch, 7);                                   /* 7 characters: 32767, or a decimal such as 0.25 */
-  } else if (ch == ' ') { if (!d->dev.in.editing) action(d, sub); }
-  else if (sub == DEV_CELLULAR && (ch == 'n' || ch == 'N')) fez_reg_write(d->synth, REG_CAROW, rand() & 0xffff);
+  if (sub == DEV_KEYS && ch != ' ')
+    return; /* on the KEYS tab the letters and digits are notes (played from key events), not typing */
+  int n;
+  const Setting *st = settings_of(sub, &n);
+  if ((ch >= '0' && ch <= '9') ||
+      (ch == '.' && d->dev.in.len > 0 && regview_has_setting_units(d->synth, st[d->dev.sel[sub]].addr))) {
+    entry_add(&d->dev.in, ch, 7); /* 7 characters: 32767, or a decimal such as 0.25 */
+  } else if (ch == ' ') {
+    if (!d->dev.in.editing) action(d, sub);
+  } else if (sub == DEV_CELLULAR && (ch == 'n' || ch == 'N')) fez_reg_write(d->synth, REG_CAROW, rand() & 0xffff);
   else if (sub == DEV_CELLULAR && (ch == 'c' || ch == 'C')) fez_reg_write(d->synth, REG_CAROW, 1 << 8);
   else if (sub == DEV_LORENZ && (ch == 'r' || ch == 'R')) action(d, sub);
-  else if (sub == DEV_TURING && (ch == 'n' || ch == 'N')) fez_reg_write(d->synth, REG_TMBITS, (int16_t)(rand() & ((1 << fez_reg_read(d->synth, REG_TMLEN)) - 1)));   /* only the bits the loop uses. ponytail: libc rand, as above */
+  else if (sub == DEV_TURING && (ch == 'n' || ch == 'N'))
+    fez_reg_write(d->synth, REG_TMBITS,
+                  (int16_t)(rand() & ((1 << fez_reg_read(d->synth, REG_TMLEN)) -
+                                      1))); /* only the bits the loop uses. ponytail: libc rand, as above */
 }
 
 /* ---------------------------------------------------------------- the tabs
 
    DEVICES turns through its four pages ([ ] or Tab); KEYS and STICKS are one page each, drawn and driven by the same code. */
 void tab_devices_key(Desk *d, int key, int mods) {
-  if (key == KEY_TAB) { turn_page(d, mods & MOD_SHIFT ? -1 : 1); stop_entry(d); return; }
+  if (key == KEY_TAB) {
+    turn_page(d, mods & MOD_SHIFT ? -1 : 1);
+    stop_entry(d);
+    return;
+  }
   page_key(d, d->dev.sub, key, mods);
 }
 void tab_devices_text(Desk *d, int ch) {
-  if (ch == '[' || ch == ']') { turn_page(d, ch == ']' ? 1 : -1); stop_entry(d); return; }
+  if (ch == '[' || ch == ']') {
+    turn_page(d, ch == ']' ? 1 : -1);
+    stop_entry(d);
+    return;
+  }
   page_text(d, d->dev.sub, ch);
 }
-void tab_keys_draw(Desk *d, View *v)            { page_draw(d, v, DEV_KEYS); }
-void tab_keys_key(Desk *d, int key, int mods)   { page_key(d, DEV_KEYS, key, mods); }
-void tab_keys_text(Desk *d, int ch)             { page_text(d, DEV_KEYS, ch); }
-void tab_sticks_draw(Desk *d, View *v)          { page_draw(d, v, DEV_STICK); }
+void tab_keys_draw(Desk *d, View *v) { page_draw(d, v, DEV_KEYS); }
+void tab_keys_key(Desk *d, int key, int mods) { page_key(d, DEV_KEYS, key, mods); }
+void tab_keys_text(Desk *d, int ch) { page_text(d, DEV_KEYS, ch); }
+void tab_sticks_draw(Desk *d, View *v) { page_draw(d, v, DEV_STICK); }
 void tab_sticks_key(Desk *d, int key, int mods) { page_key(d, DEV_STICK, key, mods); }
-void tab_sticks_text(Desk *d, int ch)           { page_text(d, DEV_STICK, ch); }
+void tab_sticks_text(Desk *d, int ch) { page_text(d, DEV_STICK, ch); }
 
 /* ---------------------------------------------------------------- a finger */
 
-static int hit_in(const Hit *h, int x, int y) { return h->w > 0 && x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h; }
+static int hit_in(const Hit *h, int x, int y) {
+  return h->w > 0 && x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h;
+}
 
 /* A finger: on a page name, that page; on a row, select it; then by what the row has: a bar starts a drag of its register
    (desk_drag), one choice of a switch makes it, a cell of the Turing machine's pulser mask or of the rule's bits flips it,
    a set of blocks opens its pop-up on a second tap, and RESTART or STEP does it. */
 void tab_devices_tap(Desk *d, int x, int y) {
   int sub = d->dev.sub, tab = ui_sub_tab_at(&d->dev.tabs, x, y);
-  if (tab >= 0) { d->dev.sub = tab; stop_entry(d); return; }
-  if (hit_in(&d->dev.button, x, y)) { action(d, sub); return; }
+  if (tab >= 0) {
+    d->dev.sub = tab;
+    stop_entry(d);
+    return;
+  }
+  if (hit_in(&d->dev.button, x, y)) {
+    action(d, sub);
+    return;
+  }
   UiPage p;
-  ui_begin(&p, d, 0, 0, 0, 0);                                  /* for the toolkit's cell geometry */
+  ui_begin(&p, d, 0, 0, 0, 0); /* for the toolkit's cell geometry */
   if (hit_in(&d->dev.rule_bits, x, y)) {
     int bit = 0;
-    UiRect r = { d->dev.rule_bits.x, d->dev.rule_bits.y, d->dev.rule_bits.w, d->dev.rule_bits.h };
-    for (int k = 0; k < 8; k++) { UiRect c = ui_block_cell(&p, r, 8, NULL, k); if (x >= c.x && x < c.x + c.w) bit = 7 - k; }
+    UiRect r = {d->dev.rule_bits.x, d->dev.rule_bits.y, d->dev.rule_bits.w, d->dev.rule_bits.h};
+    for (int k = 0; k < 8; k++) {
+      UiRect c = ui_block_cell(&p, r, 8, NULL, k);
+      if (x >= c.x && x < c.x + c.w) bit = 7 - k;
+    }
     fez_reg_write(d->synth, REG_CARULE, fez_reg_read(d->synth, REG_CARULE) ^ (1 << bit));
     return;
   }
-  int n; const Setting *st = settings_of(sub, &n);
+  int n;
+  const Setting *st = settings_of(sub, &n);
   for (int i = 0; i < n && i < 8; i++) {
     const Hit *b = &d->dev.band[i], *c = &d->dev.ctl[i];
     if (!hit_in(b, x, y)) continue;
@@ -601,16 +726,30 @@ void tab_devices_tap(Desk *d, int x, int y) {
     int nchoice = regview_choices(a, &names);
     d->dev.sel[sub] = i;
     stop_entry(d);
-    if (fez_is_trigger_set(a)) { if (again) trigpick_open_source(d, a); }
-    else if (nchoice) {
-      UiRect r = { c->x, c->y, c->w, c->h };
-      for (int k = 0; k < nchoice; k++) { UiRect cell = ui_selector_cell(&p, r, nchoice, k); if (x >= cell.x && x < cell.x + cell.w) regview_choose(d->synth, a, k); }
+    if (fez_is_trigger_set(a)) {
+      if (again) trigpick_open_source(d, a);
+    } else if (nchoice) {
+      UiRect r = {c->x, c->y, c->w, c->h};
+      for (int k = 0; k < nchoice; k++) {
+        UiRect cell = ui_selector_cell(&p, r, nchoice, k);
+        if (x >= cell.x && x < cell.x + cell.w) regview_choose(d->synth, a, k);
+      }
     } else if (a == REG_TMPUL) {
-      UiRect r = { c->x, c->y, c->w, c->h };
-      for (int k = 0; k < NUM_PULSERS; k++) { UiRect cell = ui_block_cell(&p, r, NUM_PULSERS, NULL, k); if (x >= cell.x && x < cell.x + cell.w) fez_reg_write(d->synth, a, fez_reg_read(d->synth, a) ^ (1 << k)); }
+      UiRect r = {c->x, c->y, c->w, c->h};
+      for (int k = 0; k < NUM_PULSERS; k++) {
+        UiRect cell = ui_block_cell(&p, r, NUM_PULSERS, NULL, k);
+        if (x >= cell.x && x < cell.x + cell.w) fez_reg_write(d->synth, a, fez_reg_read(d->synth, a) ^ (1 << k));
+      }
     } else if (c->w > 0 && x >= c->x) {
-      d->drag.tab = TAB_DEVICES; d->drag.addr = a; d->drag.route = -1; d->drag.from = fez_reg_read(d->synth, a);
-      d->drag.w = c->w; d->drag.span = st[i].hi - st[i].lo; d->drag.lo = st[i].lo; d->drag.hi = st[i].hi; d->drag.snap = 1;
+      d->drag.tab = TAB_DEVICES;
+      d->drag.addr = a;
+      d->drag.route = -1;
+      d->drag.from = fez_reg_read(d->synth, a);
+      d->drag.w = c->w;
+      d->drag.span = st[i].hi - st[i].lo;
+      d->drag.lo = st[i].lo;
+      d->drag.hi = st[i].hi;
+      d->drag.snap = 1;
     }
     return;
   }

@@ -5,14 +5,15 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <strings.h>          /* strcasecmp: POSIX, and glibc hides it from <string.h> under -std=c99 */
+#include <strings.h> /* strcasecmp: POSIX, and glibc hides it from <string.h> under -std=c99 */
 #include <sys/stat.h>
 
 int userpatch_name_char_ok(int ch) { return isalnum(ch) || ch == ' ' || ch == '-' || ch == '_' || ch == '.'; }
 
 static int path_for(char *out, size_t cap, const char *dir, const char *name) {
-  if (!dir[0] || !name[0] || name[0] == '.') return -1;                    /* no folder, no name, or a hidden file */
-  for (const char *c = name; *c; c++) if (!userpatch_name_char_ok((unsigned char)*c)) return -1;
+  if (!dir[0] || !name[0] || name[0] == '.') return -1; /* no folder, no name, or a hidden file */
+  for (const char *c = name; *c; c++)
+    if (!userpatch_name_char_ok((unsigned char)*c)) return -1;
   return snprintf(out, cap, "%s%s.fez", dir, name) < (int)cap ? 0 : -1;
 }
 
@@ -26,7 +27,8 @@ int userpatch_list(const char *dir, char names[][PATCH_NAME_MAX], int max) {
   while (n < max && (e = readdir(d))) {
     size_t len = strlen(e->d_name);
     if (len < 5 || strcmp(e->d_name + len - 4, ".fez") != 0 || len - 4 >= PATCH_NAME_MAX || e->d_name[0] == '.') continue;
-    memcpy(names[n], e->d_name, len - 4); names[n][len - 4] = '\0';
+    memcpy(names[n], e->d_name, len - 4);
+    names[n][len - 4] = '\0';
     n++;
   }
   closedir(d);
@@ -35,7 +37,8 @@ int userpatch_list(const char *dir, char names[][PATCH_NAME_MAX], int max) {
 }
 
 int userpatch_exists(const char *dir, const char *name) {
-  char path[600]; struct stat st;
+  char path[600];
+  struct stat st;
   return path_for(path, sizeof path, dir, name) == 0 && stat(path, &st) == 0;
 }
 
@@ -50,7 +53,7 @@ int userpatch_read_path(const char *path, char *buf, size_t cap) {
   FILE *f = fopen(path, "rb");
   if (!f) return -1;
   size_t n = fread(buf, 1, cap - 1, f);
-  int too_big = !feof(f);                                                  /* more left than fits: refuse rather than load half */
+  int too_big = !feof(f); /* more left than fits: refuse rather than load half */
   fclose(f);
   if (too_big) return -1;
   buf[n] = '\0';
@@ -67,11 +70,18 @@ int userpatch_write(const char *dir, const char *name, const char *text) {
   size_t len = strlen(text);
   int ok = fwrite(text, 1, len, f) == len;
   ok = fclose(f) == 0 && ok;
-  if (!ok) { remove(tmp); return -1; }      /* the write failed: leave the old copy alone */
+  if (!ok) {
+    remove(tmp);
+    return -1;
+  } /* the write failed: leave the old copy alone */
 #ifdef _WIN32
-  remove(path);                    /* Windows' rename will not replace an existing file. ponytail: a crash between the two calls loses the old copy; MoveFileEx would be atomic */
+  remove(
+      path); /* Windows' rename will not replace an existing file. ponytail: a crash between the two calls loses the old copy; MoveFileEx would be atomic */
 #endif
-  if (rename(tmp, path) != 0) { remove(tmp); return -1; }
+  if (rename(tmp, path) != 0) {
+    remove(tmp);
+    return -1;
+  }
   return 0;
 }
 

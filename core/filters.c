@@ -1,7 +1,7 @@
 /* See filters.h. Only the coefficient functions live here: they run once a chunk, not once a sample. The per-sample
    steps are inline functions in filters.h, so each costs a few instructions instead of a function call. */
 #include "filters.h"
-#include "rate.h"           /* FEZ_SAMPLE_RATE */
+#include "rate.h" /* FEZ_SAMPLE_RATE */
 #include <math.h>
 
 /* Keep cutoffs below about 0.45 of the sample rate, where the maths for tan() and exp() stays well behaved. */
@@ -37,7 +37,7 @@ void ladder_coef(LadderCoef *c, double hz, double resonance) {
   c->G = g / (1.0 + g);
   c->g1 = 1.0 / (1.0 + g);
   c->k = 4.1 * (resonance < 0 ? 0 : resonance > 1 ? 1 : resonance);
-  c->G2 = c->G * c->G;                                   /* the powers of G that ladder_run needs, here once a chunk ... */
+  c->G2 = c->G * c->G; /* the powers of G that ladder_run needs, here once a chunk ... */
   c->G3 = c->G2 * c->G;
-  c->inv = 1.0 / (1.0 + c->k * c->G2 * c->G2);           /* ... and the loop's divide as a reciprocal (a divide costs ~40 cycles) */
+  c->inv = 1.0 / (1.0 + c->k * c->G2 * c->G2); /* ... and the loop's divide as a reciprocal (a divide costs ~40 cycles) */
 }

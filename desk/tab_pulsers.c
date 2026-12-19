@@ -30,22 +30,25 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RATE_MIN 10
-#define RATE_MAX 600
-#define FIRE_LIGHT_TICKS 40          /* a glow lasts 40 ticks of 5 ms: 200 ms, as in the trigger pop-up */
+#define RATE_MIN         10
+#define RATE_MAX         600
+#define FIRE_LIGHT_TICKS 40 /* a glow lasts 40 ticks of 5 ms: 200 ms, as in the trigger pop-up */
 
 /* The three kinds of line, and the cells in a pulser's line. */
 enum { K_PULSER, K_CLOCK, K_BLOCK };
 enum { C_RUN, C_RATE };
-#define FIRST_CLOCK NUM_PULSERS                      /* the first clock's line: after the four pulsers' */
-#define NUM_CLOCKS 3
-#define FIRST_BLOCK (NUM_PULSERS + NUM_CLOCKS)       /* the first block line */
+#define FIRST_CLOCK NUM_PULSERS /* the first clock's line: after the four pulsers' */
+#define NUM_CLOCKS  3
+#define FIRST_BLOCK (NUM_PULSERS + NUM_CLOCKS) /* the first block line */
 
-static const char *const CLOCK_NAMES[NUM_CLOCKS] = { "SEQ", "TM", "GRN" };
-static const char *const PULSER_NAMES[NUM_PULSERS] = { "P0", "P1", "P2", "P3" };
+static const char *const CLOCK_NAMES[NUM_CLOCKS] = {"SEQ", "TM", "GRN"};
+static const char *const PULSER_NAMES[NUM_PULSERS] = {"P0", "P1", "P2", "P3"};
 
 static int kind_of(int line) { return line < FIRST_CLOCK ? K_PULSER : line < FIRST_BLOCK ? K_CLOCK : K_BLOCK; }
-static int cells_in(int line) { int k = kind_of(line); return k == K_PULSER ? 2 : k == K_CLOCK ? NUM_PULSERS : NUM_BLOCKS; }
+static int cells_in(int line) {
+  int k = kind_of(line);
+  return k == K_PULSER ? 2 : k == K_CLOCK ? NUM_PULSERS : NUM_BLOCKS;
+}
 
 /* The mask register of clock c (SEQ, TM or GRN): bit p is set when pulser p clocks it. */
 static int clock_reg(int c) { return c == 0 ? REG_SQPUL : c == 1 ? REG_TMPUL : REG_GRPUL; }
@@ -56,11 +59,13 @@ static int cur_pulser(const Desk *d) {
   return k == K_PULSER ? d->pul.row : k == K_CLOCK ? d->pul.field : d->pul.row - FIRST_BLOCK;
 }
 
-static void set_rate(Desk *d, int p, int rate) { fez_reg_write(d->synth, REG_PRATE0 + p, rate); }   /* the register clamps to RATE_MIN..RATE_MAX */
+static void set_rate(Desk *d, int p, int rate) {
+  fez_reg_write(d->synth, REG_PRATE0 + p, rate);
+} /* the register clamps to RATE_MIN..RATE_MAX */
 
 /* How brightly pulser p glows, 0..1: 1 as it fires, fading to 0 over FIRE_LIGHT_TICKS. */
 static double fire_light(const FezSynth *s, int p) {
-  unsigned long since = s->tick_count - s->pulsers[p].last_fire;      /* ticks since it fired (last_fire 0 = never) */
+  unsigned long since = s->tick_count - s->pulsers[p].last_fire; /* ticks since it fired (last_fire 0 = never) */
   return s->pulsers[p].last_fire && since < FIRE_LIGHT_TICKS ? 1.0 - (double)since / FIRE_LIGHT_TICKS : 0.0;
 }
 
@@ -70,15 +75,20 @@ static double fire_light(const FezSynth *s, int p) {
 static const char *cell_help(const Desk *d) {
   static char buf[80];
   int p = cur_pulser(d), line = d->pul.row, field = d->pul.field;
-  if (d->pul.adjusting) return desk_buttons(d) ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right, Enter when done";
+  if (d->pul.adjusting)
+    return desk_buttons(d) ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right, Enter when done";
   switch (kind_of(line)) {
-    case K_PULSER: snprintf(buf, sizeof buf, field == C_RUN ? "Start or stop pulser %d" : "Pulses per minute, %d to %d", field == C_RUN ? p : RATE_MIN, RATE_MAX); break;
-    case K_CLOCK: {
-      static const char *const DOES[NUM_CLOCKS] = { "steps the sequencer", "steps the Turing machine", "starts a grain from the buffer" };
-      snprintf(buf, sizeof buf, "P%d %s", p, DOES[line - FIRST_CLOCK]);
-      break;
-    }
-    default:       snprintf(buf, sizeof buf, "P%d triggers block %X each time it fires", p, field); break;
+  case K_PULSER:
+    snprintf(buf, sizeof buf, field == C_RUN ? "Start or stop pulser %d" : "Pulses per minute, %d to %d",
+             field == C_RUN ? p : RATE_MIN, RATE_MAX);
+    break;
+  case K_CLOCK: {
+    static const char *const DOES[NUM_CLOCKS] = {"steps the sequencer", "steps the Turing machine",
+                                                 "starts a grain from the buffer"};
+    snprintf(buf, sizeof buf, "P%d %s", p, DOES[line - FIRST_CLOCK]);
+    break;
+  }
+  default: snprintf(buf, sizeof buf, "P%d triggers block %X each time it fires", p, field); break;
   }
   return buf;
 }
@@ -110,14 +120,17 @@ static void draw_line(Desk *d, UiPage *p, int line, int heads) {
     if (sel && d->pul.in.editing) snprintf(value, sizeof value, "%.10s_", d->pul.in.buf);
     else if (sel && d->pul.adjusting) snprintf(value, sizeof value, "<%d>", rate);
     else snprintf(value, sizeof value, "%d BPM", rate);
-    UiRect r = ui_row(p, label, value, (sel ? UI_SEL : UI_PLAIN) | (fire_light(s, pl) > 0.5 ? UI_FLASH : 0));   /* the label flashes as the pulser fires */
+    UiRect r = ui_row(p, label, value,
+                      (sel ? UI_SEL : UI_PLAIN) |
+                          (fire_light(s, pl) > 0.5 ? UI_FLASH : 0)); /* the label flashes as the pulser fires */
     UiRect box = ui_checkbox(p, r.x, r, on);
-    UiRect bar = { box.x + box.w + p->cw, r.y, r.x + r.w - (box.x + box.w + p->cw), r.h };
+    UiRect bar = {box.x + box.w + p->cw, r.y, r.x + r.w - (box.x + box.w + p->cw), r.h};
     ui_bar(p, bar, (double)(rate - RATE_MIN) / (RATE_MAX - RATE_MIN), UI_NO_NOW, 0);
     if (sel) ui_cursor(p, field == C_RUN ? box : bar);
-    d->pul.line[line].cell[C_RUN] = (Hit){ box.x, box.y, box.w, box.h };
-    d->pul.line[line].cell[C_RATE] = (Hit){ bar.x, bar.y, bar.w, bar.h };
-    d->pul.line[line].y = r.y; d->pul.line[line].h = r.h;
+    d->pul.line[line].cell[C_RUN] = (Hit){box.x, box.y, box.w, box.h};
+    d->pul.line[line].cell[C_RATE] = (Hit){bar.x, bar.y, bar.w, bar.h};
+    d->pul.line[line].y = r.y;
+    d->pul.line[line].h = r.h;
     return;
   }
   /* a clock's four cells, or a pulser's sixteen: the row's control and value columns together are the strip of cells */
@@ -127,14 +140,17 @@ static void draw_line(Desk *d, UiPage *p, int line, int heads) {
   else snprintf(label, sizeof label, heads ? "P%d" : "P%d BLK", pl);
   UiRect r = ui_row(p, label, NULL, (sel ? UI_SEL : UI_PLAIN) | (k == K_BLOCK && fire_light(s, pl) > 0.5 ? UI_FLASH : 0));
   r.w = p->x + p->w - r.x;
-  unsigned on = k == K_CLOCK ? (unsigned)s->mem[clock_reg(line - FIRST_CLOCK)] & 0xf : (unsigned)s->mem[REG_PBLK0 + pl] & 0xffff;
+  unsigned on =
+      k == K_CLOCK ? (unsigned)s->mem[clock_reg(line - FIRST_CLOCK)] & 0xf : (unsigned)s->mem[REG_PBLK0 + pl] & 0xffff;
   ui_blocks(p, r, n, labels, on, sel ? field : -1);
-  if (k == K_BLOCK && fire_light(s, pl) > 0.5) ui_block_marks(p, r, n, on, 0, on);   /* a dot on each block the pulser has just run */
+  if (k == K_BLOCK && fire_light(s, pl) > 0.5)
+    ui_block_marks(p, r, n, on, 0, on); /* a dot on each block the pulser has just run */
   for (int i = 0; i < n; i++) {
     UiRect c = ui_block_cell(p, r, n, labels, i);
-    d->pul.line[line].cell[i] = (Hit){ c.x, c.y, c.w, c.h };
+    d->pul.line[line].cell[i] = (Hit){c.x, c.y, c.w, c.h};
   }
-  d->pul.line[line].y = r.y; d->pul.line[line].h = r.h;
+  d->pul.line[line].y = r.y;
+  d->pul.line[line].h = r.h;
 }
 
 void tab_pulsers_draw(Desk *d, View *v) {
@@ -146,8 +162,11 @@ void tab_pulsers_draw(Desk *d, View *v) {
         headings (a block line's label then says BLK, so it is not mistaken for a pulser's). */
   int space = p.bottom - p.y, lines_h = PUL_LINES * p.pitch;
   int heads = lines_h + 3 * p.pitch <= space, gaps = lines_h + 3 * p.pitch + 2 * p.ch <= space;
-  { static const char *const L[] = { "P0 BLK", "SEQ", "TM", "GRN" }, *const L2[] = { "P0", "SEQ", "TM", "GRN" };
-    if (heads) ui_fit_labels(&p, L2, 4); else ui_fit_labels(&p, L, 4); }              /* short labels: no wide empty margin at the left */
+  {
+    static const char *const L[] = {"P0 BLK", "SEQ", "TM", "GRN"}, *const L2[] = {"P0", "SEQ", "TM", "GRN"};
+    if (heads) ui_fit_labels(&p, L2, 4);
+    else ui_fit_labels(&p, L, 4);
+  } /* short labels: no wide empty margin at the left */
   /* 2) the first line shown: all of them if they fit, else the first from which the cursor's line still fits */
   int first = 0;
   for (; first < d->pul.row; first++) {
@@ -163,7 +182,10 @@ void tab_pulsers_draw(Desk *d, View *v) {
     const char *g = group_at(l, note, sizeof note, d);
     int need = p.pitch + (heads && g ? p.pitch + (gaps && l > first ? p.ch : 0) : 0);
     if (p.y + need > p.bottom) break;
-    if (heads && g) { if (gaps && l > first) ui_gap(&p); ui_group(&p, g, note[0] ? note : NULL); }
+    if (heads && g) {
+      if (gaps && l > first) ui_gap(&p);
+      ui_group(&p, g, note[0] ? note : NULL);
+    }
     draw_line(d, &p, l, heads);
   }
   d->pul.nline = PUL_LINES;
@@ -175,9 +197,11 @@ void tab_pulsers_draw(Desk *d, View *v) {
 static void toggle_field(Desk *d) {
   FezSynth *s = d->synth;
   int line = d->pul.row, field = d->pul.field, k = kind_of(line);
-  if (k == K_PULSER) s->pulsers[line].on = !s->pulsers[line].on;                  /* RUN, and the rate bar: Space starts or stops it */
+  if (k == K_PULSER) s->pulsers[line].on = !s->pulsers[line].on; /* RUN, and the rate bar: Space starts or stops it */
   else if (k == K_CLOCK) s->mem[clock_reg(line - FIRST_CLOCK)] ^= (int16_t)(1 << field);
-  else s->mem[REG_PBLK0 + line - FIRST_BLOCK] = (int16_t)fez_i16(s->mem[REG_PBLK0 + line - FIRST_BLOCK] ^ (1 << field));   /* block 15 is the sign bit: fez_i16 keeps it */
+  else
+    s->mem[REG_PBLK0 + line - FIRST_BLOCK] = (int16_t)fez_i16(s->mem[REG_PBLK0 + line - FIRST_BLOCK] ^
+                                                              (1 << field)); /* block 15 is the sign bit: fez_i16 keeps it */
 }
 
 static void step_rate(Desk *d, int dir, int coarse) {
@@ -185,13 +209,21 @@ static void step_rate(Desk *d, int dir, int coarse) {
   set_rate(d, p, d->synth->mem[REG_PRATE0 + p] + dir * (coarse ? 40 : 5));
 }
 
-static void stop_entry(Desk *d) { entry_clear(&d->pul.in); d->pul.adjusting = 0; }
+static void stop_entry(Desk *d) {
+  entry_clear(&d->pul.in);
+  d->pul.adjusting = 0;
+}
 
 /* Tab/Shift+Tab: through every cell of every line, round to the other end. */
 static void move_field(Desk *d, int dir) {
   int f = d->pul.field + dir;
-  if (f >= cells_in(d->pul.row)) { d->pul.row = (d->pul.row + 1) % PUL_LINES; f = 0; }
-  else if (f < 0) { d->pul.row = (d->pul.row + PUL_LINES - 1) % PUL_LINES; f = cells_in(d->pul.row) - 1; }
+  if (f >= cells_in(d->pul.row)) {
+    d->pul.row = (d->pul.row + 1) % PUL_LINES;
+    f = 0;
+  } else if (f < 0) {
+    d->pul.row = (d->pul.row + PUL_LINES - 1) % PUL_LINES;
+    f = cells_in(d->pul.row) - 1;
+  }
   d->pul.field = f;
   stop_entry(d);
 }
@@ -214,36 +246,44 @@ static void move_row(Desk *d, int dir) {
 
 void tab_pulsers_key(Desk *d, int key, int mods) {
   switch (key) {
-    case KEY_UP:    move_row(d, -1); break;
-    case KEY_DOWN:  move_row(d, 1); break;
-    case KEY_LEFT: case KEY_RIGHT: {
-      int dir = key == KEY_RIGHT ? 1 : -1;
-      if (d->pul.adjusting) step_rate(d, dir, mods & MOD_SHIFT);       /* only while the rate is being adjusted */
-      else move_along(d, dir);
-      break;
-    }
-    case KEY_TAB: move_field(d, mods & MOD_SHIFT ? -1 : 1); break;
-    case KEY_ENTER:
-      if (d->pul.in.editing) { set_rate(d, cur_pulser(d), entry_number(&d->pul.in, 0, 32767)); stop_entry(d); }                 /* store a typed rate */
-      else if (kind_of(d->pul.row) == K_PULSER && d->pul.field == C_RATE) {                                    /* start or stop adjusting the rate */
-        d->pul.adjusting = !d->pul.adjusting;
-        desk_say(d, d->pul.adjusting ? (desk_buttons(d) ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right change, Enter when done") : "RATE SET");
-      } else toggle_field(d);
-      break;
-    case KEY_ESC: stop_entry(d); break;
-    case KEY_BACKSPACE:
-      entry_backspace(&d->pul.in);
-      break;
-    default: break;
+  case KEY_UP: move_row(d, -1); break;
+  case KEY_DOWN: move_row(d, 1); break;
+  case KEY_LEFT:
+  case KEY_RIGHT: {
+    int dir = key == KEY_RIGHT ? 1 : -1;
+    if (d->pul.adjusting) step_rate(d, dir, mods & MOD_SHIFT); /* only while the rate is being adjusted */
+    else move_along(d, dir);
+    break;
+  }
+  case KEY_TAB: move_field(d, mods & MOD_SHIFT ? -1 : 1); break;
+  case KEY_ENTER:
+    if (d->pul.in.editing) {
+      set_rate(d, cur_pulser(d), entry_number(&d->pul.in, 0, 32767));
+      stop_entry(d);
+    }                                                                     /* store a typed rate */
+    else if (kind_of(d->pul.row) == K_PULSER && d->pul.field == C_RATE) { /* start or stop adjusting the rate */
+      d->pul.adjusting = !d->pul.adjusting;
+      desk_say(d, d->pul.adjusting ? (desk_buttons(d) ? "ADJUSTING: Left/Right, A when done"
+                                                      : "ADJUSTING: Left/Right change, Enter when done")
+                                   : "RATE SET");
+    } else toggle_field(d);
+    break;
+  case KEY_ESC: stop_entry(d); break;
+  case KEY_BACKSPACE: entry_backspace(&d->pul.in); break;
+  default: break;
   }
 }
 
 void tab_pulsers_text(Desk *d, int ch) {
-  if (ch >= '0' && ch <= '9') {                               /* typing a number goes to the rate of the cursor's pulser, wherever the cursor is */
-    if (!d->pul.in.editing) { d->pul.row = cur_pulser(d); d->pul.field = C_RATE; }
-    entry_add(&d->pul.in, ch, 3); d->pul.adjusting = 0;      /* 3 characters: rates run 10..600 */
+  if (ch >= '0' && ch <= '9') { /* typing a number goes to the rate of the cursor's pulser, wherever the cursor is */
+    if (!d->pul.in.editing) {
+      d->pul.row = cur_pulser(d);
+      d->pul.field = C_RATE;
+    }
+    entry_add(&d->pul.in, ch, 3);
+    d->pul.adjusting = 0; /* 3 characters: rates run 10..600 */
   } else if (ch == ' ') {
-    if (d->pul.in.editing) return;                               /* the space key does not end an entry; Enter does */
+    if (d->pul.in.editing) return; /* the space key does not end an entry; Enter does */
     toggle_field(d);
   } else if (ch == '+' || ch == '=') step_rate(d, 1, 0);
   else if (ch == '-' || ch == '_') step_rate(d, -1, 0);
@@ -262,11 +302,24 @@ void tab_pulsers_tap(Desk *d, int x, int y) {
     d->pul.row = l;
     int n = d->pul.line[l].n, i = 0;
     while (i < n && !(x >= row[i].x && x < row[i].x + row[i].w)) i++;
-    if (i >= n) { d->pul.field = d->pul.field < n ? d->pul.field : n - 1; return; }
+    if (i >= n) {
+      d->pul.field = d->pul.field < n ? d->pul.field : n - 1;
+      return;
+    }
     d->pul.field = i;
-    if (kind_of(l) != K_PULSER || i == C_RUN) { toggle_field(d); return; }
-    d->drag.tab = TAB_PULSERS; d->drag.addr = REG_PRATE0 + l; d->drag.route = -1; d->drag.from = d->synth->mem[REG_PRATE0 + l];
-    d->drag.w = row[C_RATE].w; d->drag.span = RATE_MAX - RATE_MIN; d->drag.lo = RATE_MIN; d->drag.hi = RATE_MAX; d->drag.snap = 1;
+    if (kind_of(l) != K_PULSER || i == C_RUN) {
+      toggle_field(d);
+      return;
+    }
+    d->drag.tab = TAB_PULSERS;
+    d->drag.addr = REG_PRATE0 + l;
+    d->drag.route = -1;
+    d->drag.from = d->synth->mem[REG_PRATE0 + l];
+    d->drag.w = row[C_RATE].w;
+    d->drag.span = RATE_MAX - RATE_MIN;
+    d->drag.lo = RATE_MIN;
+    d->drag.hi = RATE_MAX;
+    d->drag.snap = 1;
     return;
   }
 }

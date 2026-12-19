@@ -19,12 +19,13 @@
 #include <string.h>
 #include <ctype.h>
 
-
 /* A parameter's value in its units. MDPITCH reads as an interval while MDTRACK is on, which only the synth knows. */
 static void fmt_value(Desk *d, char *buf, size_t n, int a, int v) {
   if (a == REG_MDPITCH && d->synth->mem[REG_MDTRACK] >= 16384) regview_fmt_interval(buf, n, v);
-  else if (regview_fmt_device(buf, n, d->synth, a, v)) { }      /* buffer voices: as the BUFFER page shows them, all eight alike */
-  else regview_fmt_param(buf, n, a, v);
+  else if (regview_fmt_device(buf, n, d->synth, a, v)) {
+  } /* buffer voices: as the BUFFER page shows them, all eight alike */
+  else
+    regview_fmt_param(buf, n, a, v);
 }
 
 /* A register's value as the CTRL list shows it: in units where it has them (unless CTRL is set to raw), else the number.
@@ -32,8 +33,10 @@ static void fmt_value(Desk *d, char *buf, size_t n, int a, int v) {
 void ctrl_value_text(Desk *d, char *buf, size_t n, int a, int v) {
   char tmp[16];
   int par = d->synth->param_index[a] >= 0 && a != REG_GATE;
-  int units = (par || regview_fmt_device(tmp, sizeof tmp, d->synth, a, v)) && !d->ctl_raw;   /* buffer voices and slew times are not parameters, but have units too */
-  if (units) fmt_value(d, buf, n, a, v); else snprintf(buf, n, "%d", v);
+  int units = (par || regview_fmt_device(tmp, sizeof tmp, d->synth, a, v)) &&
+              !d->ctl_raw; /* buffer voices and slew times are not parameters, but have units too */
+  if (units) fmt_value(d, buf, n, a, v);
+  else snprintf(buf, n, "%d", v);
 }
 
 /* Typed characters build the entry: digits (and a leading minus, for signed registers). A register that shows units (and
@@ -43,35 +46,38 @@ static void type_char(Desk *d, int ch) {
   ValueList *l = &d->vl;
   int a = d->regs[d->crow[l->sel]].addr, units = !d->ctl_raw && regview_has_units(d->synth, a);
   if (units && (isalnum((unsigned char)ch) || ch == '.' || ch == '%' || ch == '#' || ch == '/' || ch == '+' || ch == '-'))
-    entry_add(&l->in, ch, 9);   /* C#-1-12, A4+12, 1.5s */
+    entry_add(&l->in, ch, 9); /* C#-1-12, A4+12, 1.5s */
   else if ((ch >= '0' && ch <= '9') || (ch == '-' && l->in.len == 0)) entry_add(&l->in, ch, 6);
 }
-
 
 /* ---------------------------------------------------------------- the rows: registers under group headings */
 
 /* The headings come from REG_GROUPS (core/regview.c), which the manual's generator reads too. LEVEL is lifted out of the voice
    group into its own MASTER heading at the top, because the volume is the setting everyone reaches for first. */
-#define GROUPS REG_GROUPS
-#define NGROUPS REG_GROUP_COUNT
-#define HEAD_MASTER NGROUPS                     /* heading number of MASTER (it is not in the table) */
+#define GROUPS      REG_GROUPS
+#define NGROUPS     REG_GROUP_COUNT
+#define HEAD_MASTER NGROUPS /* heading number of MASTER (it is not in the table) */
 
 /* Row kinds, in d->crow: a value >= 0 is an index into d->regs; a heading is stored as -(heading number + 1). */
 static int is_heading(const Desk *d, int row) { return d->crow[row] < 0; }
 static const char *heading_name(int h) { return h == HEAD_MASTER ? "MASTER" : GROUPS[h].name; }
-const char *ctrl_heading_name(int h) { return heading_name(h); }   /* for other screens that list registers the same way (the handheld editor's palette) */
+const char *ctrl_heading_name(int h) {
+  return heading_name(h);
+} /* for other screens that list registers the same way (the handheld editor's palette) */
 
 void ctrl_build_rows(Desk *d) {
   int n = 0, g = 0, level = -1;
-  for (int i = 0; i < d->nregs; i++) if (d->regs[i].addr == REG_LEVEL) level = i;
+  for (int i = 0; i < d->nregs; i++)
+    if (d->regs[i].addr == REG_LEVEL) level = i;
   d->crow[n++] = -(HEAD_MASTER + 1);
   if (level >= 0) d->crow[n++] = level;
   for (int i = 0; i < d->nregs && n < MAX_LIST + 32 - 1; i++) {
-    while (g < NGROUPS && d->regs[i].addr >= GROUPS[g].first) d->crow[n++] = -(g++ + 1);   /* a heading before the group's first register */
+    while (g < NGROUPS && d->regs[i].addr >= GROUPS[g].first)
+      d->crow[n++] = -(g++ + 1); /* a heading before the group's first register */
     if (i != level) d->crow[n++] = i;
   }
   d->ncrow = n;
-  d->vl.sel = 1;                                                    /* the first real row (row 0 is the MASTER heading): LEVEL */
+  d->vl.sel = 1; /* the first real row (row 0 is the MASTER heading): LEVEL */
 }
 
 /* Up/Down: one row (wrapping), or ten with Shift (stopping at the ends). Headings are never selected: the selection steps
@@ -84,8 +90,14 @@ static void move_selection(Desk *d, int dir, int mods) {
   else sel = (sel + dir + n) % n;
   while (is_heading(d, sel)) {
     sel += dir;
-    if (mods & MOD_SHIFT) { if (sel < 0 || sel >= n) { sel = fez_clamp(sel, 0, n - 1); dir = -dir; } }   /* Shift stops at an end: turn round */
-    else sel = (sel + n) % n;                                                                       /* a plain step wraps */
+    if (mods & MOD_SHIFT) {
+      if (sel < 0 || sel >= n) {
+        sel = fez_clamp(sel, 0, n - 1);
+        dir = -dir;
+      }
+    } /* Shift stops at an end: turn round */
+    else
+      sel = (sel + n) % n; /* a plain step wraps */
   }
   l->sel = sel;
 }
@@ -105,17 +117,15 @@ enum { CK_BAR, CK_METER, CK_SELECT, CK_BLOCKS, CK_BUTTON };
 
 static int ctrl_kind(const RegEntry *e) {
   const char *const *names;
-  if (e->wo) return CK_BUTTON;                                          /* write-only: a button that pokes a 1 */
-  if (fez_is_trigger_set(e->addr)) return CK_BLOCKS;                    /* a set of blocks: sixteen cells */
-  if (locked(e)) return CK_METER;                                       /* read only: a meter (LEVEL is read-only to blocks, not to you) */
-  if (regview_choices(e->addr, &names)) return CK_SELECT;               /* a switch with named choices */
+  if (e->wo) return CK_BUTTON;                            /* write-only: a button that pokes a 1 */
+  if (fez_is_trigger_set(e->addr)) return CK_BLOCKS;      /* a set of blocks: sixteen cells */
+  if (locked(e)) return CK_METER;                         /* read only: a meter (LEVEL is read-only to blocks, not to you) */
+  if (regview_choices(e->addr, &names)) return CK_SELECT; /* a switch with named choices */
   return CK_BAR;
 }
 
 /* A register's value as a position on its bar or meter: 0..1, or -1..1 for a signed register. */
-static double bar_position(const RegEntry *e, int v) {
-  return e->is_signed ? v / 32768.0 : v / 32767.0;
-}
+static double bar_position(const RegEntry *e, int v) { return e->is_signed ? v / 32768.0 : v / 32767.0; }
 
 /* The pots (MP0..MP15) are signed though the list does not say so. */
 static int bipolar(const RegEntry *e) { return e->is_signed || (e->addr >= REG_MP0 && e->addr <= REG_MP15); }
@@ -170,7 +180,7 @@ static void draw_register(Desk *d, UiPage *p, const RegEntry *e, int sel) {
     const char *const *names;
     int n = regview_choices(a, &names);
     ui_selector(p, r, names, n, 1u << regview_choice_of(a, base));
-  } else if (kind == CK_BLOCKS) {                                           /* the set as a small glyph, where a bar would start */
+  } else if (kind == CK_BLOCKS) { /* the set as a small glyph, where a bar would start */
     if (!typing) ui_block_set(p, r.x, r.y, r.h, (unsigned)base & 0xffff);
   } else {
     r.w = BUTTON_COLS * p->cw;
@@ -206,8 +216,14 @@ void tab_ctrl_draw(Desk *d, View *v) {
   }
   /* 3) the scroll bar, and what a finger needs: where the first row is, how tall rows are, where the controls are */
   ui_scrollbar(&p, p.x + p.w + p.cw, first_y, vis * p.pitch, l->top, vis, n);
-  d->list.tab = TAB_CTRL; d->list.x = p.ctl_x; d->list.y = first_y; d->list.rh = p.pitch; d->list.cw = p.cw;
-  d->list.top = l->top; d->list.rows = shown; d->list.bar_w = p.ctl_w;
+  d->list.tab = TAB_CTRL;
+  d->list.x = p.ctl_x;
+  d->list.y = first_y;
+  d->list.rh = p.pitch;
+  d->list.cw = p.cw;
+  d->list.top = l->top;
+  d->list.rows = shown;
+  d->list.bar_w = p.ctl_w;
   /* 4) the selected register's help goes on the status line */
   desk_page_help(v, regview_help(d->regs[d->crow[l->sel]].name));
 }
@@ -234,14 +250,21 @@ void tab_ctrl_tap(Desk *d, int x, int y) {
   int a = e->addr, kind = ctrl_kind(e);
   if (kind == CK_BAR) {
     int hi = 32767, lo = e->is_signed ? -32768 : 0;
-    d->drag.tab = TAB_CTRL; d->drag.addr = a; d->drag.route = -1; d->drag.from = regview_read(d->synth, a);
-    d->drag.w = d->list.bar_w; d->drag.span = hi - lo; d->drag.lo = lo; d->drag.hi = hi; d->drag.snap = 1;
+    d->drag.tab = TAB_CTRL;
+    d->drag.addr = a;
+    d->drag.route = -1;
+    d->drag.from = regview_read(d->synth, a);
+    d->drag.w = d->list.bar_w;
+    d->drag.span = hi - lo;
+    d->drag.lo = lo;
+    d->drag.hi = hi;
+    d->drag.snap = 1;
   } else if (kind == CK_SELECT) {
     const char *const *names;
     int n = regview_choices(a, &names);
     UiPage p;
     ui_begin(&p, d, 0, 0, 0, 0);
-    UiRect whole = { d->list.x, 0, d->list.bar_w, 1 };
+    UiRect whole = {d->list.x, 0, d->list.bar_w, 1};
     for (int c = 0; c < n; c++) {
       UiRect cell = ui_selector_cell(&p, whole, n, c);
       if (x >= cell.x && x < cell.x + cell.w) regview_choose(d->synth, a, c);
@@ -260,12 +283,16 @@ static void step(Desk *d, int dir, int size) {
   int a = e->addr;
   entry_clear(&l->in);
   if (locked(e) || e->wo) return;
-  if (fez_is_trigger_set(a)) { desk_say(d, "ENTER CHOOSES ITS BLOCKS"); return; }   /* a set of blocks is not a number to step: -1 would be every block */
-  if (is_param(d->synth, a) && !d->ctl_raw) regview_pstep(d->synth, a, dir, size);     /* a musical step */
-  else {                                                                              /* raw: always 1 (256 coarse); a plain-number switch (BWMODE) stays among its choices */
-    const char *const *names;
+  if (fez_is_trigger_set(a)) {
+    desk_say(d, "ENTER CHOOSES ITS BLOCKS");
+    return;
+  } /* a set of blocks is not a number to step: -1 would be every block */
+  if (is_param(d->synth, a) && !d->ctl_raw) regview_pstep(d->synth, a, dir, size); /* a musical step */
+  else { /* raw: always 1 (256 coarse); a plain-number switch (BWMODE) stays among its choices */ const char *const *names;
     int n = regview_choices(a, &names);
-    regview_write(d->synth, a, fez_clamp(regview_read(d->synth, a) + dir * (size == STEP_COARSE ? 256 : 1), n ? 0 : -32768, n ? n - 1 : 32767));
+    regview_write(
+        d->synth, a,
+        fez_clamp(regview_read(d->synth, a) + dir * (size == STEP_COARSE ? 256 : 1), n ? 0 : -32768, n ? n - 1 : 32767));
   }
 }
 
@@ -274,26 +301,30 @@ void tab_ctrl_key(Desk *d, int key, int mods) {
   const RegEntry *e = &d->regs[d->crow[l->sel]];
   int a = e->addr;
   switch (key) {
-    case KEY_UP:   move_selection(d, -1, mods); break;
-    case KEY_DOWN: move_selection(d, 1, mods); break;
-    case KEY_TAB:  d->ctl_raw = !d->ctl_raw; break;
-    case KEY_LEFT: case KEY_RIGHT: step(d, key == KEY_RIGHT ? 1 : -1, desk_step_size(mods)); break;
-    case KEY_ENTER:
-      if (l->in.editing) {
-        if (locked(e)) desk_say(d, "READ ONLY");
-        else if (!d->ctl_raw && regview_has_units(d->synth, a)) {            /* what the value column shows: "50" is 50% on a percent row */
-          int raw;
-          if (regview_parse_param(d->synth, a, l->in.buf, &raw)) regview_write(d->synth, a, raw);
-          else desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
-        } else regview_write(d->synth, a, entry_number(&l->in, -32768, 32767));
-        entry_clear(&l->in);
-      } else if (e->wo) regview_write(d->synth, a, 1);          /* a write-only register: Enter pokes a 1 (fires it) */
-      else if (fez_is_trigger_set(a)) trigpick_open_source(d, a);   /* a set of blocks: the trigger pop-up */
-      break;
-    case KEY_ESC: entry_clear(&l->in); break;
-    case KEY_BACKSPACE: entry_backspace(&l->in); break;
-    default: break;
+  case KEY_UP: move_selection(d, -1, mods); break;
+  case KEY_DOWN: move_selection(d, 1, mods); break;
+  case KEY_TAB: d->ctl_raw = !d->ctl_raw; break;
+  case KEY_LEFT:
+  case KEY_RIGHT: step(d, key == KEY_RIGHT ? 1 : -1, desk_step_size(mods)); break;
+  case KEY_ENTER:
+    if (l->in.editing) {
+      if (locked(e)) desk_say(d, "READ ONLY");
+      else if (!d->ctl_raw &&
+               regview_has_units(d->synth, a)) { /* what the value column shows: "50" is 50% on a percent row */
+        int raw;
+        if (regview_parse_param(d->synth, a, l->in.buf, &raw)) regview_write(d->synth, a, raw);
+        else desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
+      } else regview_write(d->synth, a, entry_number(&l->in, -32768, 32767));
+      entry_clear(&l->in);
+    } else if (e->wo) regview_write(d->synth, a, 1);            /* a write-only register: Enter pokes a 1 (fires it) */
+    else if (fez_is_trigger_set(a)) trigpick_open_source(d, a); /* a set of blocks: the trigger pop-up */
+    break;
+  case KEY_ESC: entry_clear(&l->in); break;
+  case KEY_BACKSPACE: entry_backspace(&l->in); break;
+  default: break;
   }
 }
 
-void tab_ctrl_text(Desk *d, int ch) { if (d->crow[d->vl.sel] >= 0) type_char(d, ch); }
+void tab_ctrl_text(Desk *d, int ch) {
+  if (d->crow[d->vl.sel] >= 0) type_char(d, ch);
+}

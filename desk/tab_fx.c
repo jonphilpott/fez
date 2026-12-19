@@ -39,40 +39,40 @@ typedef struct {
   const char *const *names; /* FXK_SEL: the two choices, off first */
 } FxItem;
 
-static const char *const FREEZE_NAMES[] = { "off", "FROZEN" };
-static const char *const TYPE_NAMES[] = { "SPRING", "FEZVERB" };
+static const char *const FREEZE_NAMES[] = {"off", "FROZEN"};
+static const char *const TYPE_NAMES[] = {"SPRING", "FEZVERB"};
 
 static const FxItem DELAY_ITEMS[] = {
-  { "TIME",     REG_DLYTIME, FXK_BAR, 128, 2731, 0, NULL, NULL },
-  { "FEEDBACK", REG_DLYFB,   FXK_BAR, 512, 4096, 0, NULL, NULL },
-  { "DAMPING",  REG_DLYLP,   FXK_BAR, 512, 4096, 0, NULL, NULL },
-  { "WOBBLE",   REG_DLYWOB,  FXK_BAR, 512, 4096, 0, NULL, NULL },
-  { "NOISE",    REG_DLYNZ,   FXK_BAR, 512, 4096, 0, NULL, NULL },
-  { "MIX",      REG_DLYMIX,  FXK_BAR, 512, 4096, 0, NULL, NULL },
-  { "INPUT",    REG_DLYIN,   FXK_BAR, 512, 4096, 0, NULL, NULL },
-  { "FREEZE",   REG_DLYFRZ,  FXK_SEL, 0, 0, 0, NULL, FREEZE_NAMES },
+    {"TIME",     REG_DLYTIME, FXK_BAR, 128, 2731, 0, NULL, NULL        },
+    {"FEEDBACK", REG_DLYFB,   FXK_BAR, 512, 4096, 0, NULL, NULL        },
+    {"DAMPING",  REG_DLYLP,   FXK_BAR, 512, 4096, 0, NULL, NULL        },
+    {"WOBBLE",   REG_DLYWOB,  FXK_BAR, 512, 4096, 0, NULL, NULL        },
+    {"NOISE",    REG_DLYNZ,   FXK_BAR, 512, 4096, 0, NULL, NULL        },
+    {"MIX",      REG_DLYMIX,  FXK_BAR, 512, 4096, 0, NULL, NULL        },
+    {"INPUT",    REG_DLYIN,   FXK_BAR, 512, 4096, 0, NULL, NULL        },
+    {"FREEZE",   REG_DLYFRZ,  FXK_SEL, 0,   0,    0, NULL, FREEZE_NAMES},
 };
 static const FxItem SPRING_ITEMS[] = {
-  { "TYPE",  REG_SPRTYPE, FXK_SEL, 0, 0, 0, NULL, TYPE_NAMES },
-  { "MIX",   REG_SPRMIX,  FXK_BAR, 512, 4096, 0, NULL, NULL },
-  { "DECAY", REG_SPRDEC,  FXK_BAR, 512, 4096, 0, NULL, NULL },
-  { "TONE",  REG_SPRTONE, FXK_BAR, 512, 4096, 0, NULL, NULL },
-  { "WIDTH", REG_SPRWID,  FXK_BAR, 512, 4096, 0, NULL, NULL },
+    {"TYPE",  REG_SPRTYPE, FXK_SEL, 0,   0,    0, NULL, TYPE_NAMES},
+    {"MIX",   REG_SPRMIX,  FXK_BAR, 512, 4096, 0, NULL, NULL      },
+    {"DECAY", REG_SPRDEC,  FXK_BAR, 512, 4096, 0, NULL, NULL      },
+    {"TONE",  REG_SPRTONE, FXK_BAR, 512, 4096, 0, NULL, NULL      },
+    {"WIDTH", REG_SPRWID,  FXK_BAR, 512, 4096, 0, NULL, NULL      },
 };
 static const FxItem LEVEL_ITEMS[] = {
-  { "LEVEL", REG_LEVEL, FXK_BAR,   512, 4096, 0, NULL, NULL },
-  { "OUT",   -1,        FXK_METER, 0, 0, FXM_OUT,  "The output's recent peak level (read only)", NULL },
-  { "AMP",   REG_AMP,   FXK_METER, 0, 0, FXM_AMP,  NULL, NULL },
-  { "COMP",  -1,        FXK_METER, 0, 0, FXM_COMP, "How far the compressor turns the sound down (read only)", NULL },
+    {"LEVEL", REG_LEVEL, FXK_BAR,   512, 4096, 0,        NULL,                                                      NULL},
+    {"OUT",   -1,        FXK_METER, 0,   0,    FXM_OUT,  "The output's recent peak level (read only)",              NULL},
+    {"AMP",   REG_AMP,   FXK_METER, 0,   0,    FXM_AMP,  NULL,                                                      NULL},
+    {"COMP",  -1,        FXK_METER, 0,   0,    FXM_COMP, "How far the compressor turns the sound down (read only)", NULL},
 };
 
-static const char *const PAGE_NAMES[FX_PAGES] = { "DELAY", "SPRING", "LEVEL" };
+static const char *const PAGE_NAMES[FX_PAGES] = {"DELAY", "SPRING", "LEVEL"};
 
 static const FxItem *items_of(int sub, int *n) {
   switch (sub) {
-    case FX_DELAY:  *n = (int)(sizeof DELAY_ITEMS / sizeof DELAY_ITEMS[0]);   return DELAY_ITEMS;
-    case FX_SPRING: *n = (int)(sizeof SPRING_ITEMS / sizeof SPRING_ITEMS[0]); return SPRING_ITEMS;
-    default:        *n = (int)(sizeof LEVEL_ITEMS / sizeof LEVEL_ITEMS[0]);   return LEVEL_ITEMS;
+  case FX_DELAY: *n = (int)(sizeof DELAY_ITEMS / sizeof DELAY_ITEMS[0]); return DELAY_ITEMS;
+  case FX_SPRING: *n = (int)(sizeof SPRING_ITEMS / sizeof SPRING_ITEMS[0]); return SPRING_ITEMS;
+  default: *n = (int)(sizeof LEVEL_ITEMS / sizeof LEVEL_ITEMS[0]); return LEVEL_ITEMS;
   }
 }
 
@@ -89,9 +89,9 @@ static double comp_reduction(const Desk *d) {
 /* A meter row's reading, 0..1. */
 static double meter_value(const Desk *d, int meter) {
   switch (meter) {
-    case FXM_OUT: return d->peak > 1 ? 1 : d->peak;
-    case FXM_AMP: return fez_reg_read(d->synth, REG_AMP) / 32767.0;
-    default:      return comp_reduction(d);
+  case FXM_OUT: return d->peak > 1 ? 1 : d->peak;
+  case FXM_AMP: return fez_reg_read(d->synth, REG_AMP) / 32767.0;
+  default: return comp_reduction(d);
   }
 }
 
@@ -99,11 +99,10 @@ static double meter_value(const Desk *d, int meter) {
 static void value_text(const Desk *d, const FxItem *it, char *out, size_t n) {
   if (it->kind == FXK_METER) {
     if (it->meter == FXM_COMP) {
-      double red = comp_reduction(d);                          /* the gain is 1 - red; in decibels that is 20 log10 of it (below 0) */
+      double red = comp_reduction(d); /* the gain is 1 - red; in decibels that is 20 log10 of it (below 0) */
       if (red < 0.0005) snprintf(out, n, "0.0 dB");
       else snprintf(out, n, "%.1f dB", 20.0 * log10(1.0 - red));
-    }
-    else snprintf(out, n, "%d%%", (int)(meter_value(d, it->meter) * 100 + 0.5));
+    } else snprintf(out, n, "%d%%", (int)(meter_value(d, it->meter) * 100 + 0.5));
   } else regview_fmt_param(out, n, it->addr, regview_pget(d->synth, it->addr));
 }
 
@@ -128,7 +127,10 @@ static void draw_tape(Desk *d, UiPage *p, UiRect pn, int frozen) {
   /* 1) the loop span: from the read head forward to the write head, wrapping round the end of the ring */
   int wx = (int)((double)a->dly_w / DLY_SAMPLES * (w - 1)), rx = (int)(a->dly_rp / DLY_SAMPLES * (w - 1));
   if (rx <= wx) gfx_fill(p->cv, x0 + rx, y0, wx - rx + 1, h, gfx_colour(COL_LINE));
-  else { gfx_fill(p->cv, x0 + rx, y0, w - rx, h, gfx_colour(COL_LINE)); gfx_fill(p->cv, x0, y0, wx + 1, h, gfx_colour(COL_LINE)); }
+  else {
+    gfx_fill(p->cv, x0 + rx, y0, w - rx, h, gfx_colour(COL_LINE));
+    gfx_fill(p->cv, x0, y0, wx + 1, h, gfx_colour(COL_LINE));
+  }
   /* 2) the audio: each column shows the smallest and largest sample among the ring samples that fall in it */
   gfx_fill(p->cv, x0, mid, w, 1, gfx_colour(COL_DIM));
   desk_wave(d, p->cv, a->dly, DLY_SAMPLES, x0, mid, w, h);
@@ -146,17 +148,27 @@ static void draw_item(Desk *d, UiPage *p, int sub, int i, const FxItem *it) {
   if (typing) snprintf(text, sizeof text, "%s_", d->fx.in.buf);
   UiRect r = ui_row(p, it->label, it->kind == FXK_SEL ? NULL : text, sel ? UI_SEL : UI_PLAIN);
   FxRow *row = &d->fx.row[i];
-  row->y = r.y; row->h = r.h; row->x = r.x; row->w = r.w; row->addr = it->addr; row->kind = it->kind;
+  row->y = r.y;
+  row->h = r.h;
+  row->x = r.x;
+  row->w = r.w;
+  row->addr = it->addr;
+  row->kind = it->kind;
   if (it->kind == FXK_BAR) {
     int a = it->addr;
     double now = UI_NO_NOW;
     /* where modulation has put the value now (not LEVEL: it is not in the register file, so eff means nothing there) */
-    if (a != REG_LEVEL && d->synth->param_index[a] >= 0 && d->synth->eff[a] != d->synth->mem[a]) now = d->synth->eff[a] / 32767.0;
+    if (a != REG_LEVEL && d->synth->param_index[a] >= 0 && d->synth->eff[a] != d->synth->mem[a])
+      now = d->synth->eff[a] / 32767.0;
     ui_bar(p, r, regview_pget(d->synth, a) / 32767.0, now, 0);
   } else if (it->kind == FXK_SEL) {
     int on = regview_pget(d->synth, it->addr) >= 16384;
     ui_selector(p, r, it->names, 2, 1u << on);
-    for (int c = 0; c < 2; c++) { UiRect cell = ui_selector_cell(p, r, 2, c); row->cx[c] = cell.x; row->cw[c] = cell.w; }
+    for (int c = 0; c < 2; c++) {
+      UiRect cell = ui_selector_cell(p, r, 2, c);
+      row->cx[c] = cell.x;
+      row->cw[c] = cell.w;
+    }
   } else ui_meter(p, r, meter_value(d, it->meter), UI_NO_NOW, 0);
 }
 
@@ -165,7 +177,7 @@ static void draw_item(Desk *d, UiPage *p, int sub, int i, const FxItem *it) {
 static void draw_items(Desk *d, UiPage *p, int sub, const FxItem *items, int first, int count) {
   int room = (p->bottom - p->y) / p->pitch;
   if (room < 1) room = 1;
-  int skip = d->fx.sel[sub] - first - room + 1;                 /* how many rows must go for the selected one to fit */
+  int skip = d->fx.sel[sub] - first - room + 1; /* how many rows must go for the selected one to fit */
   if (skip < 0) skip = 0;
   if (skip > count - 1) skip = count - 1;
   for (int i = first + skip; i < first + count; i++) draw_item(d, p, sub, i, &items[i]);
@@ -179,7 +191,8 @@ static void draw_sub_tabs(Desk *d, UiPage *p) { ui_sub_tabs(p, PAGE_NAMES, FX_PA
    no setting is ever the one to go. The handheld has neither heading: the sub-tab already names the page, and the FREEZE
    row already says when it is frozen, so the two rows go to the picture. */
 static void draw_delay(Desk *d, UiPage *p) {
-  int n; const FxItem *items = items_of(FX_DELAY, &n);
+  int n;
+  const FxItem *items = items_of(FX_DELAY, &n);
   int frozen = d->synth->eff[REG_DLYFRZ] >= 16384;
   /* 1) what the rest of the page needs: the DELAY heading and a gap (desktop only), every row, and the air under the panel */
   int need = (d->handheld ? 0 : p->pitch + p->ch) + n * p->pitch + 2 * p->s;
@@ -200,13 +213,15 @@ static void draw_delay(Desk *d, UiPage *p) {
 }
 
 static void draw_spring(Desk *d, UiPage *p) {
-  int n; const FxItem *items = items_of(FX_SPRING, &n);
+  int n;
+  const FxItem *items = items_of(FX_SPRING, &n);
   ui_group(p, d->synth->mem[REG_SPRTYPE] >= 16384 ? "FEZVERB" : "SPRING", NULL);
   draw_items(d, p, FX_SPRING, items, 0, n);
 }
 
 static void draw_level(Desk *d, UiPage *p) {
-  int n; const FxItem *items = items_of(FX_LEVEL, &n);
+  int n;
+  const FxItem *items = items_of(FX_LEVEL, &n);
   ui_group(p, "OUTPUT", NULL);
   draw_items(d, p, FX_LEVEL, items, 0, 1);
   ui_gap(p);
@@ -217,10 +232,11 @@ static void draw_level(Desk *d, UiPage *p) {
 void tab_fx_draw(Desk *d, View *v) {
   UiPage p;
   ui_begin_view(&p, v);
-  int n; const FxItem *items = items_of(d->fx.sub, &n);
+  int n;
+  const FxItem *items = items_of(d->fx.sub, &n);
   if (d->fx.sel[d->fx.sub] >= n) d->fx.sel[d->fx.sub] = n - 1;
   d->fx.nrow = n;
-  memset(d->fx.row, 0, sizeof d->fx.row);                       /* rows drawn below say where they are; the rest stay unfindable */
+  memset(d->fx.row, 0, sizeof d->fx.row); /* rows drawn below say where they are; the rest stay unfindable */
   draw_sub_tabs(d, &p);
   if (d->fx.sub == FX_DELAY) draw_delay(d, &p);
   else if (d->fx.sub == FX_SPRING) draw_spring(d, &p);
@@ -230,7 +246,7 @@ void tab_fx_draw(Desk *d, View *v) {
 
 /* ---------------------------------------------------------------- keys */
 
-static void turn_page(Desk *d, int step) {                     /* step +1 or -1, wrapping */
+static void turn_page(Desk *d, int step) { /* step +1 or -1, wrapping */
   d->fx.sub = (d->fx.sub + step + FX_PAGES) % FX_PAGES;
   entry_clear(&d->fx.in);
 }
@@ -243,46 +259,61 @@ static void action(Desk *d) {
 }
 
 void tab_fx_key(Desk *d, int key, int mods) {
-  int n; const FxItem *items = items_of(d->fx.sub, &n);
+  int n;
+  const FxItem *items = items_of(d->fx.sub, &n);
   int *sel = &d->fx.sel[d->fx.sub];
   const FxItem *it = &items[*sel];
   switch (key) {
-    case KEY_TAB:  turn_page(d, mods & MOD_SHIFT ? -1 : 1); break;
-    case KEY_UP:   *sel = (*sel + n - 1) % n; entry_clear(&d->fx.in); break;
-    case KEY_DOWN: *sel = (*sel + 1) % n; entry_clear(&d->fx.in); break;
-    case KEY_LEFT: case KEY_RIGHT: {
-      int dir = key == KEY_RIGHT ? 1 : -1;
-      entry_clear(&d->fx.in);
-      if (it->kind == FXK_SEL) fez_reg_write(d->synth, it->addr, dir > 0 ? 32767 : 0);     /* right: the second choice, left: the first */
-      else if (it->kind == FXK_BAR) {
-        int v = regview_pget(d->synth, it->addr);
-        regview_write(d->synth, it->addr, fez_clamp(v + dir * regview_step(it->step, it->coarse, desk_step_size(mods)), 0, 32767));
-      }
-      break;
+  case KEY_TAB: turn_page(d, mods & MOD_SHIFT ? -1 : 1); break;
+  case KEY_UP:
+    *sel = (*sel + n - 1) % n;
+    entry_clear(&d->fx.in);
+    break;
+  case KEY_DOWN:
+    *sel = (*sel + 1) % n;
+    entry_clear(&d->fx.in);
+    break;
+  case KEY_LEFT:
+  case KEY_RIGHT: {
+    int dir = key == KEY_RIGHT ? 1 : -1;
+    entry_clear(&d->fx.in);
+    if (it->kind == FXK_SEL)
+      fez_reg_write(d->synth, it->addr, dir > 0 ? 32767 : 0); /* right: the second choice, left: the first */
+    else if (it->kind == FXK_BAR) {
+      int v = regview_pget(d->synth, it->addr);
+      regview_write(d->synth, it->addr,
+                    fez_clamp(v + dir * regview_step(it->step, it->coarse, desk_step_size(mods)), 0, 32767));
     }
-    case KEY_ENTER:
-      if (d->fx.in.editing) {
-        if (it->kind == FXK_BAR) {                                      /* typed in the units shown: "50" is 50%, "1.5s" a second and a half */
-          int raw;
-          if (regview_has_units(d->synth, it->addr) && regview_parse_param(d->synth, it->addr, d->fx.in.buf, &raw)) regview_write(d->synth, it->addr, raw);
-          else if (regview_has_units(d->synth, it->addr)) desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
-          else regview_write(d->synth, it->addr, entry_number(&d->fx.in, 0, 32767));
-        }
-        entry_clear(&d->fx.in);
+    break;
+  }
+  case KEY_ENTER:
+    if (d->fx.in.editing) {
+      if (it->kind == FXK_BAR) { /* typed in the units shown: "50" is 50%, "1.5s" a second and a half */
+        int raw;
+        if (regview_has_units(d->synth, it->addr) && regview_parse_param(d->synth, it->addr, d->fx.in.buf, &raw))
+          regview_write(d->synth, it->addr, raw);
+        else if (regview_has_units(d->synth, it->addr)) desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
+        else regview_write(d->synth, it->addr, entry_number(&d->fx.in, 0, 32767));
       }
-      else action(d);
-      break;
-    case KEY_ESC: entry_clear(&d->fx.in); break;
-    case KEY_BACKSPACE: entry_backspace(&d->fx.in); break;
-    default: break;
+      entry_clear(&d->fx.in);
+    } else action(d);
+    break;
+  case KEY_ESC: entry_clear(&d->fx.in); break;
+  case KEY_BACKSPACE: entry_backspace(&d->fx.in); break;
+  default: break;
   }
 }
 
 void tab_fx_text(Desk *d, int ch) {
-  int n; const FxItem *items = items_of(d->fx.sub, &n);
-  if (ch == '[' || ch == ']') { turn_page(d, ch == ']' ? 1 : -1); return; }
+  int n;
+  const FxItem *items = items_of(d->fx.sub, &n);
+  if (ch == '[' || ch == ']') {
+    turn_page(d, ch == ']' ? 1 : -1);
+    return;
+  }
   int bar = items[d->fx.sel[d->fx.sub]].kind == FXK_BAR;
-  if (bar && ((ch >= '0' && ch <= '9') || ((ch == '.' || ch == '%' || isalpha(ch)) && d->fx.in.editing))) entry_add(&d->fx.in, ch, 8);   /* a number, then its unit: "1.5s", "200ms", "2k" */
+  if (bar && ((ch >= '0' && ch <= '9') || ((ch == '.' || ch == '%' || isalpha(ch)) && d->fx.in.editing)))
+    entry_add(&d->fx.in, ch, 8); /* a number, then its unit: "1.5s", "200ms", "2k" */
   else if (ch == ' ' && !d->fx.in.editing) action(d);
 }
 
@@ -292,7 +323,11 @@ void tab_fx_text(Desk *d, int ch) {
    choice of a selector, make that choice. */
 void tab_fx_tap(Desk *d, int x, int y) {
   int tab = ui_sub_tab_at(&d->fx.tabs, x, y);
-  if (tab >= 0) { d->fx.sub = tab; entry_clear(&d->fx.in); return; }
+  if (tab >= 0) {
+    d->fx.sub = tab;
+    entry_clear(&d->fx.in);
+    return;
+  }
   if (y >= d->fx.tabs.y && y < d->fx.tabs.y + d->fx.tabs.h) return;
   for (int i = 0; i < d->fx.nrow; i++) {
     const FxRow *row = &d->fx.row[i];
@@ -300,10 +335,18 @@ void tab_fx_tap(Desk *d, int x, int y) {
     d->fx.sel[d->fx.sub] = i;
     entry_clear(&d->fx.in);
     if (row->kind == FXK_BAR) {
-      d->drag.tab = TAB_FX; d->drag.addr = row->addr; d->drag.route = -1; d->drag.from = regview_pget(d->synth, row->addr);
-      d->drag.w = row->w; d->drag.span = 32767; d->drag.lo = 0; d->drag.hi = 32767; d->drag.snap = 1;
+      d->drag.tab = TAB_FX;
+      d->drag.addr = row->addr;
+      d->drag.route = -1;
+      d->drag.from = regview_pget(d->synth, row->addr);
+      d->drag.w = row->w;
+      d->drag.span = 32767;
+      d->drag.lo = 0;
+      d->drag.hi = 32767;
+      d->drag.snap = 1;
     } else if (row->kind == FXK_SEL) {
-      for (int c = 0; c < 2; c++) if (x >= row->cx[c] && x < row->cx[c] + row->cw[c]) fez_reg_write(d->synth, row->addr, c ? 32767 : 0);
+      for (int c = 0; c < 2; c++)
+        if (x >= row->cx[c] && x < row->cx[c] + row->cw[c]) fez_reg_write(d->synth, row->addr, c ? 32767 : 0);
     }
     return;
   }

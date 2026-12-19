@@ -21,8 +21,12 @@ static void fresh(void) {
   play_stick_init(&stick);
 }
 static int reg(int addr) { return fez_reg_read(&s, addr); }
-static void keys_ticks(int n, double ms) { for (int i = 0; i < n; i++) play_keys_tick(&keys, &s, ms); }
-static void stick_ticks(int n, double ms) { for (int i = 0; i < n; i++) play_stick_tick(&stick, &s, ms); }
+static void keys_ticks(int n, double ms) {
+  for (int i = 0; i < n; i++) play_keys_tick(&keys, &s, ms);
+}
+static void stick_ticks(int n, double ms) {
+  for (int i = 0; i < n; i++) play_stick_tick(&stick, &s, ms);
+}
 /* the stick pushed `amount` (of 32767) at `deg` degrees clockwise from straight up */
 static void push(double deg, double amount) {
   double a = deg * 3.14159265358979323846 / 180;
@@ -42,7 +46,8 @@ static void test_keys(void) {
   play_key(&keys, &s, 'e', 16, 0);
   CHECK(reg(REG_KBNOTE) == C3 && reg(REG_KBGATE) == 1, "letting go of it returns to the key before");
   fez_reg_write(&s, REG_KBOCT, 5);
-  CHECK(play_key(&keys, &s, 'z', 0, 0) == 1 && reg(REG_KBGATE) == 0 && s.kb_n == 0, "a key up finds its note even after KBOCT changed");
+  CHECK(play_key(&keys, &s, 'z', 0, 0) == 1 && reg(REG_KBGATE) == 0 && s.kb_n == 0,
+        "a key up finds its note even after KBOCT changed");
   CHECK(play_key(&keys, &s, 'z', 0, 0) == 0, "a key up for a key that is not down is not taken");
   CHECK(play_key(&keys, &s, 'a', -1, 1) == 0, "a key that is not on the keyboard is not taken");
 
@@ -60,7 +65,8 @@ static void test_keys(void) {
   fez_reg_write(&s, REG_KBMODE, 1);
   fez_reg_write(&s, REG_KBSWELL, 1000);
   play_key(&keys, &s, 'c', 4, 1);
-  CHECK(reg(REG_PITCH) == C3 + 4 * 256 && reg(REG_KBGATE) == 0 && reg(REG_LPG) == 0, "swell: PITCH moves, no note, the gate still shut");
+  CHECK(reg(REG_PITCH) == C3 + 4 * 256 && reg(REG_KBGATE) == 0 && reg(REG_LPG) == 0,
+        "swell: PITCH moves, no note, the gate still shut");
   keys_ticks(25, 20);
   CHECK(abs(reg(REG_LPG) - 16384) < 400, "half the swell time: half open");
   keys_ticks(30, 20);
@@ -77,15 +83,18 @@ static void test_keys(void) {
   /* 4) colour: the white keys are the colour's degrees above KBROOT, the black keys are silent */
   fresh();
   fez_reg_write(&s, REG_KBTYPE, 1);
-  CHECK(play_key(&keys, &s, 's', 1, 1) == 1 && s.kb_n == 0 && reg(REG_PITCH) == C4, "a black key is taken but plays nothing");
+  CHECK(play_key(&keys, &s, 's', 1, 1) == 1 && s.kb_n == 0 && reg(REG_PITCH) == C4,
+        "a black key is taken but plays nothing");
   play_key(&keys, &s, 'z', 0, 1);
   CHECK(reg(REG_PITCH) == reg(REG_KBROOT) && reg(REG_KBGATE) == 1, "the bottom white key is the root");
   play_key(&keys, &s, 'x', 2, 1);
-  CHECK(reg(REG_PITCH) == reg(REG_KBROOT) + fez_colour_degree(reg(REG_KBCOL), 1), "the next white key is the next degree, exactly");
+  CHECK(reg(REG_PITCH) == reg(REG_KBROOT) + fez_colour_degree(reg(REG_KBCOL), 1),
+        "the next white key is the next degree, exactly");
 
   /* 5) all off */
   play_keys_off(&keys, &s);
-  CHECK(s.kb_n == 0 && reg(REG_KBGATE) == 0 && !play_key_held(&keys, 'z') && !play_key_held(&keys, 'x'), "all off lets go of every key");
+  CHECK(s.kb_n == 0 && reg(REG_KBGATE) == 0 && !play_key_held(&keys, 'z') && !play_key_held(&keys, 'x'),
+        "all off lets go of every key");
 }
 
 static void test_stick(void) {
@@ -116,7 +125,8 @@ static void test_stick(void) {
   /* 3) swell: the direction is PITCH, the distance is LPG */
   fez_reg_write(&s, REG_STKMODE, 1);
   push(90, 32767);
-  CHECK(reg(REG_PITCH) == play_stick_pitch(&s, 2) && reg(REG_LPG) == 32767 && reg(REG_KBGATE) == 0, "swell: full push, gate open, no note");
+  CHECK(reg(REG_PITCH) == play_stick_pitch(&s, 2) && reg(REG_LPG) == 32767 && reg(REG_KBGATE) == 0,
+        "swell: full push, gate open, no note");
   push(90, 4096 + (32767 - 4096) / 2);
   CHECK(abs(reg(REG_LPG) - 16384) < 4, "half way past the dead zone: half open");
   play_stick_release(&stick, &s);
@@ -134,25 +144,30 @@ static void test_stick(void) {
   play_stick_release(&stick, &s);
 
   /* 5) the D-pad: a full push each way; in swell mode the time held opens the gate */
-  play_dpad_bit(&stick, DPAD_RIGHT, 1); play_dpad(&stick, &s);
+  play_dpad_bit(&stick, DPAD_RIGHT, 1);
+  play_dpad(&stick, &s);
   CHECK(stick.dir == 2 && reg(REG_KBGATE) == 1, "D-pad right plays degree 2");
-  play_dpad_bit(&stick, DPAD_UP, 1); play_dpad(&stick, &s);
+  play_dpad_bit(&stick, DPAD_UP, 1);
+  play_dpad(&stick, &s);
   CHECK(stick.dir == 1, "up and right together: the diagonal, degree 1");
   play_stick_release(&stick, &s);
   fez_reg_write(&s, REG_STKMODE, 1);
   fez_reg_write(&s, REG_STKSWELL, 1000);
-  play_dpad_bit(&stick, DPAD_DOWN, 1); play_dpad(&stick, &s);
+  play_dpad_bit(&stick, DPAD_DOWN, 1);
+  play_dpad(&stick, &s);
   CHECK(reg(REG_PITCH) == play_stick_pitch(&s, 4) && reg(REG_LPG) == 0, "D-pad swell: the note at once, the gate shut");
   stick_ticks(50, 20);
   CHECK(reg(REG_LPG) == 32767, "held for the swell time: open");
-  play_dpad_bit(&stick, DPAD_DOWN, 0); play_dpad(&stick, &s);
+  play_dpad_bit(&stick, DPAD_DOWN, 0);
+  play_dpad(&stick, &s);
   stick_ticks(50, 20);
   CHECK(reg(REG_LPG) == 0, "let go for the same time: shut");
   play_stick_release(&stick, &s);
 
   /* 6) colours: the degrees of a just-intoned colour */
   fez_reg_write(&s, REG_STKTYPE, 1);
-  CHECK(play_stick_pitch(&s, 3) == reg(REG_STKROOT) + fez_colour_degree(reg(REG_STKSCALE), 3), "STKTYPE 1: the colour's degrees");
+  CHECK(play_stick_pitch(&s, 3) == reg(REG_STKROOT) + fez_colour_degree(reg(REG_STKSCALE), 3),
+        "STKTYPE 1: the colour's degrees");
 }
 
 /* A long run of random gestures and mode changes on both players. After each, LPG must be in range and the keyboard device
@@ -160,31 +175,56 @@ static void test_stick(void) {
    back to the centre first or released where it is (as leaving the STICKS tab does). Then nothing may hang: no key down, KBGATE 0, and once any swell
    has had time to close, LPG 0. */
 static uint32_t rng = 2026;
-static int rnd(int n) { rng ^= rng << 13; rng ^= rng >> 17; rng ^= rng << 5; return (int)(rng % (unsigned)n); }
+static int rnd(int n) {
+  rng ^= rng << 13;
+  rng ^= rng >> 17;
+  rng ^= rng << 5;
+  return (int)(rng % (unsigned)n);
+}
 
 static void test_play_random(void) {
   fresh();
   int bad_state = 0, hung = 0, open_gate = 0;
   for (int step = 0; step < 20000; step++) {
     int op = rnd(100);
-    if (op < 35) { int k = rnd(26); play_key(&keys, &s, 'a' + k, k < 24 ? k : -1, rnd(2)); }
-    else if (op < 55) push(rnd(360), rnd(32768));
-    else if (op < 65) { play_dpad_bit(&stick, 1 << rnd(4), rnd(2)); play_dpad(&stick, &s); }
-    else if (op < 85) { double ms = 1 + rnd(40); play_keys_tick(&keys, &s, ms); play_stick_tick(&stick, &s, ms); }
-    else if (op < 89) fez_reg_write(&s, REG_KBMODE, rnd(3));
-    else if (op < 91) { fez_reg_write(&s, REG_KBTYPE, rnd(2)); fez_reg_write(&s, REG_KBCOL, rnd(16)); }
-    else if (op < 94) fez_reg_write(&s, REG_STKMODE, rnd(2));
-    else if (op < 96) { fez_reg_write(&s, REG_STKTYPE, rnd(2)); fez_reg_write(&s, REG_STKSCALE, rnd(16)); }
-    else if (op < 98) { fez_reg_write(&s, REG_KBSWELL, 50 + rnd(400)); fez_reg_write(&s, REG_STKSWELL, 50 + rnd(400)); }
-    else fez_reg_write(&s, REG_KBOCT, rnd(8));
+    if (op < 35) {
+      int k = rnd(26);
+      play_key(&keys, &s, 'a' + k, k < 24 ? k : -1, rnd(2));
+    } else if (op < 55) push(rnd(360), rnd(32768));
+    else if (op < 65) {
+      play_dpad_bit(&stick, 1 << rnd(4), rnd(2));
+      play_dpad(&stick, &s);
+    } else if (op < 85) {
+      double ms = 1 + rnd(40);
+      play_keys_tick(&keys, &s, ms);
+      play_stick_tick(&stick, &s, ms);
+    } else if (op < 89) fez_reg_write(&s, REG_KBMODE, rnd(3));
+    else if (op < 91) {
+      fez_reg_write(&s, REG_KBTYPE, rnd(2));
+      fez_reg_write(&s, REG_KBCOL, rnd(16));
+    } else if (op < 94) fez_reg_write(&s, REG_STKMODE, rnd(2));
+    else if (op < 96) {
+      fez_reg_write(&s, REG_STKTYPE, rnd(2));
+      fez_reg_write(&s, REG_STKSCALE, rnd(16));
+    } else if (op < 98) {
+      fez_reg_write(&s, REG_KBSWELL, 50 + rnd(400));
+      fez_reg_write(&s, REG_STKSWELL, 50 + rnd(400));
+    } else fez_reg_write(&s, REG_KBOCT, rnd(8));
     if (reg(REG_LPG) < 0 || reg(REG_LPG) > 32767 || reg(REG_KBGATE) != (s.kb_n > 0)) bad_state++;
 
-    if (step % 250 == 249) {                                          /* let go of everything */
+    if (step % 250 == 249) { /* let go of everything */
       for (int k = 0; k < 26; k++) play_key(&keys, &s, 'a' + k, 0, 0);
-      if (rnd(2)) { push(0, 0); play_dpad_bit(&stick, 15, 0); play_dpad(&stick, &s); }   /* the stick back to the centre first, */
-      play_stick_release(&stick, &s);                                 /* or let go mid-gesture, as leaving the STICKS tab does */
+      if (rnd(2)) {
+        push(0, 0);
+        play_dpad_bit(&stick, 15, 0);
+        play_dpad(&stick, &s);
+      }                               /* the stick back to the centre first, */
+      play_stick_release(&stick, &s); /* or let go mid-gesture, as leaving the STICKS tab does */
       if (s.kb_n != 0 || reg(REG_KBGATE) != 0) hung++;
-      for (int t = 0; t < 30; t++) { play_keys_tick(&keys, &s, 20); play_stick_tick(&stick, &s, 20); }   /* 600 ms: longer than any swell here */
+      for (int t = 0; t < 30; t++) {
+        play_keys_tick(&keys, &s, 20);
+        play_stick_tick(&stick, &s, 20);
+      } /* 600 ms: longer than any swell here */
       if (reg(REG_LPG) != 0 || keys.swell != 0) open_gate++;
     }
   }

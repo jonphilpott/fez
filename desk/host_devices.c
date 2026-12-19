@@ -5,7 +5,7 @@
 #include "midi.h"
 #include "osc.h"
 
-static char setup_path[440];                  /* ~/FEZ/setup.txt ("" if there is no home folder) */
+static char setup_path[440]; /* ~/FEZ/setup.txt ("" if there is no home folder) */
 
 static void setup_save(void) {
   if (!setup_path[0]) return;
@@ -19,7 +19,7 @@ static void setup_save(void) {
 static void setup_load(void) {
   char text[2048] = "";
   FILE *f = setup_path[0] ? fopen(setup_path, "rb") : NULL;
-  if (!f) return;                                                              /* first run: the defaults stand */
+  if (!f) return; /* first run: the defaults stand */
   size_t n = fread(text, 1, sizeof text - 1, f);
   text[n] = '\0';
   fclose(f);
@@ -33,7 +33,8 @@ static void osc_start(void) {
   desk.osc_out_state = 0;
   if (desk.setup.osc_out_port) {
     desk.osc_out_state = osc_out_open(desk.setup.osc_out_host, desk.setup.osc_out_port) == 0 ? 1 : -1;
-    if (desk.osc_out_state < 0) fprintf(stderr, "osc: cannot send to %s:%d\n", desk.setup.osc_out_host, desk.setup.osc_out_port);
+    if (desk.osc_out_state < 0)
+      fprintf(stderr, "osc: cannot send to %s:%d\n", desk.setup.osc_out_host, desk.setup.osc_out_port);
   }
   osc_close();
   desk.osc_state = 0;
@@ -46,7 +47,7 @@ static void osc_start(void) {
 static void setup_scan(Desk *d) {
   /* Called by a locked key handler. The next queued event needs the new list immediately. */
   audio_unlock();
-  int n = SDL_GetNumAudioDevices(0);                                           /* 0: outputs (1 would be inputs) */
+  int n = SDL_GetNumAudioDevices(0); /* 0: outputs (1 would be inputs) */
   d->n_audio = 0;
   for (int i = 0; i < n && d->n_audio < SETUP_DEVS; i++) {
     const char *name = SDL_GetAudioDeviceName(i, 0);
@@ -83,8 +84,10 @@ static void apply_devices(void) {
     } else desk_say(&desk, r ? "THAT OUTPUT IS NOT THERE: USING THE DEFAULT" : "OUTPUT CHANGED");
   }
   if (changes & (1u << SETUP_MIDI)) {
-    if (!desk.setup.midi[0]) { midi_close(); desk_say(&desk, "MIDI OFF"); }
-    else desk_say(&desk, midi_open(desk.setup.midi) == 0 ? "LISTENING TO MIDI" : "CANNOT OPEN THAT MIDI INPUT");
+    if (!desk.setup.midi[0]) {
+      midi_close();
+      desk_say(&desk, "MIDI OFF");
+    } else desk_say(&desk, midi_open(desk.setup.midi) == 0 ? "LISTENING TO MIDI" : "CANNOT OPEN THAT MIDI INPUT");
   }
   if (changes & (1u << SETUP_OSC)) osc_start();
   setup_save();

@@ -13,13 +13,14 @@
 /* ---------------------------------------------------------------- the ring (macOS, Windows) */
 #if defined(__APPLE__) || defined(_WIN32)
 
-#define RING 4096                               /* bytes: far more than arrive in 16 ms (a busy controller sends a few hundred a second) */
+#define RING 4096 /* bytes: far more than arrive in 16 ms (a busy controller sends a few hundred a second) */
 static unsigned char ring[RING];
-static SDL_atomic_t head, tail;                 /* head: bytes written so far (the callback); tail: bytes read (the main loop) */
+static SDL_atomic_t head, tail; /* head: bytes written so far (the callback); tail: bytes read (the main loop) */
 
 static void ring_put(const unsigned char *b, int n) {
   int h = SDL_AtomicGet(&head), t = SDL_AtomicGet(&tail);
-  for (int i = 0; i < n && h - t < RING; i++, h++) ring[h & (RING - 1)] = b[i];   /* full: the rest is dropped (never in practice) */
+  for (int i = 0; i < n && h - t < RING; i++, h++)
+    ring[h & (RING - 1)] = b[i]; /* full: the rest is dropped (never in practice) */
   SDL_AtomicSet(&head, h);
 }
 
@@ -41,7 +42,7 @@ static int ring_take(unsigned char *buf, int max) {
 
 static MIDIClientRef client;
 static MIDIPortRef port;
-static MIDIEndpointRef source;                  /* the one we listen to, or 0 */
+static MIDIEndpointRef source; /* the one we listen to, or 0 */
 
 static void source_name(MIDIEndpointRef e, char *out, int cap) {
   CFStringRef s = NULL;
@@ -54,17 +55,21 @@ static void source_name(MIDIEndpointRef e, char *out, int cap) {
 
 /* Called by CoreMIDI on its own thread with a list of packets; each packet holds whole messages. */
 static void read_proc(const MIDIPacketList *list, void *port_ref, void *source_ref) {
-  (void)port_ref; (void)source_ref;
+  (void)port_ref;
+  (void)source_ref;
   const MIDIPacket *p = &list->packet[0];
   for (unsigned i = 0; i < list->numPackets; i++) {
     ring_put(p->data, p->length);
-    p = MIDIPacketNext(p);                      /* packets have different lengths: this finds the next one */
+    p = MIDIPacketNext(p); /* packets have different lengths: this finds the next one */
   }
 }
 
 int midi_list(char names[][SETUP_NAME], int max) {
   int n = (int)MIDIGetNumberOfSources(), k = 0;
-  for (int i = 0; i < n && k < max; i++) { source_name(MIDIGetSource((ItemCount)i), names[k], SETUP_NAME); if (names[k][0]) k++; }
+  for (int i = 0; i < n && k < max; i++) {
+    source_name(MIDIGetSource((ItemCount)i), names[k], SETUP_NAME);
+    if (names[k][0]) k++;
+  }
   return k;
 }
 
@@ -74,15 +79,22 @@ int midi_open(const char *name) {
   if (!port && MIDIInputPortCreate(client, CFSTR("FEZ in"), read_proc, NULL, &port) != noErr) return -1;
   int n = (int)MIDIGetNumberOfSources();
   for (int i = 0; i < n; i++) {
-    char got[SETUP_NAME]; MIDIEndpointRef e = MIDIGetSource((ItemCount)i);
+    char got[SETUP_NAME];
+    MIDIEndpointRef e = MIDIGetSource((ItemCount)i);
     source_name(e, got, sizeof got);
-    if (!strcmp(got, name) && MIDIPortConnectSource(port, e, NULL) == noErr) { source = e; return 0; }
+    if (!strcmp(got, name) && MIDIPortConnectSource(port, e, NULL) == noErr) {
+      source = e;
+      return 0;
+    }
   }
   return -1;
 }
 
 void midi_close(void) {
-  if (source) { MIDIPortDisconnectSource(port, source); source = 0; }
+  if (source) {
+    MIDIPortDisconnectSource(port, source);
+    source = 0;
+  }
 }
 
 int midi_read(unsigned char *buf, int max) { return ring_take(buf, max); }
@@ -98,10 +110,12 @@ int midi_read(unsigned char *buf, int max) { return ring_take(buf, max); }
 static HMIDIIN in;
 
 static void CALLBACK in_proc(HMIDIIN h, UINT msg, DWORD_PTR user, DWORD_PTR p1, DWORD_PTR p2) {
-  (void)h; (void)user; (void)p2;
-  if (msg != MIM_DATA) return;                  /* sysex and the open/close notices are not used */
-  unsigned char b[3] = { (unsigned char)(p1 & 0xFF), (unsigned char)((p1 >> 8) & 0xFF), (unsigned char)((p1 >> 16) & 0xFF) };
-  int type = b[0] & 0xF0, n = b[0] >= 0xF8 ? 1 : type == 0xC0 || type == 0xD0 ? 2 : 3;   /* how many bytes the message has */
+  (void)h;
+  (void)user;
+  (void)p2;
+  if (msg != MIM_DATA) return; /* sysex and the open/close notices are not used */
+  unsigned char b[3] = {(unsigned char)(p1 & 0xFF), (unsigned char)((p1 >> 8) & 0xFF), (unsigned char)((p1 >> 16) & 0xFF)};
+  int type = b[0] & 0xF0, n = b[0] >= 0xF8 ? 1 : type == 0xC0 || type == 0xD0 ? 2 : 3; /* how many bytes the message has */
   ring_put(b, n);
 }
 
@@ -109,7 +123,8 @@ int midi_list(char names[][SETUP_NAME], int max) {
   int n = (int)midiInGetNumDevs(), k = 0;
   for (int i = 0; i < n && k < max; i++) {
     MIDIINCAPSA caps;
-    if (midiInGetDevCapsA((UINT)i, &caps, sizeof caps) == MMSYSERR_NOERROR) snprintf(names[k++], SETUP_NAME, "%s", caps.szPname);
+    if (midiInGetDevCapsA((UINT)i, &caps, sizeof caps) == MMSYSERR_NOERROR)
+      snprintf(names[k++], SETUP_NAME, "%s", caps.szPname);
   }
   return k;
 }
@@ -120,7 +135,10 @@ int midi_open(const char *name) {
   for (int i = 0; i < n; i++) {
     MIDIINCAPSA caps;
     if (midiInGetDevCapsA((UINT)i, &caps, sizeof caps) != MMSYSERR_NOERROR || strcmp(caps.szPname, name)) continue;
-    if (midiInOpen(&in, (UINT)i, (DWORD_PTR)in_proc, 0, CALLBACK_FUNCTION) != MMSYSERR_NOERROR) { in = NULL; return -1; }
+    if (midiInOpen(&in, (UINT)i, (DWORD_PTR)in_proc, 0, CALLBACK_FUNCTION) != MMSYSERR_NOERROR) {
+      in = NULL;
+      return -1;
+    }
     midiInStart(in);
     return 0;
   }
@@ -128,7 +146,11 @@ int midi_open(const char *name) {
 }
 
 void midi_close(void) {
-  if (in) { midiInStop(in); midiInClose(in); in = NULL; }
+  if (in) {
+    midiInStop(in);
+    midiInClose(in);
+    in = NULL;
+  }
 }
 
 int midi_read(unsigned char *buf, int max) { return ring_take(buf, max); }
@@ -186,7 +208,10 @@ int midi_open(const char *name) {
 }
 
 void midi_close(void) {
-  if (fd >= 0) { close(fd); fd = -1; }
+  if (fd >= 0) {
+    close(fd);
+    fd = -1;
+  }
 }
 
 int midi_read(unsigned char *buf, int max) {
@@ -197,8 +222,19 @@ int midi_read(unsigned char *buf, int max) {
 
 #else
 /* ---------------------------------------------------------------- anywhere else: no MIDI */
-int midi_list(char names[][SETUP_NAME], int max) { (void)names; (void)max; return 0; }
-int midi_open(const char *name) { (void)name; return -1; }
+int midi_list(char names[][SETUP_NAME], int max) {
+  (void)names;
+  (void)max;
+  return 0;
+}
+int midi_open(const char *name) {
+  (void)name;
+  return -1;
+}
 void midi_close(void) {}
-int midi_read(unsigned char *buf, int max) { (void)buf; (void)max; return 0; }
+int midi_read(unsigned char *buf, int max) {
+  (void)buf;
+  (void)max;
+  return 0;
+}
 #endif

@@ -20,11 +20,13 @@
    Up to 128 keys, each named by a number the caller picks (the desktop uses the key's lower-case ASCII code), so a key up
    always finds the key down it belongs to. What a key plays is set by the registers KBMODE (play, swell, pitch only),
    KBTYPE (chromatic, or the degrees of colour KBCOL above KBROOT), KBOCT and KBSWELL. */
-enum { PLAY_PITCH_ONLY = 1000 };   /* key_note for a key down in pitch-only mode: positive (so not a swell key) but above any note + 1 */
+enum {
+  PLAY_PITCH_ONLY = 1000
+}; /* key_note for a key down in pitch-only mode: positive (so not a swell key) but above any note + 1 */
 typedef struct {
-  int key_note[128];      /* the note each key started, plus one (0: the key is up; negative: held in swell mode;
+  int key_note[128]; /* the note each key started, plus one (0: the key is up; negative: held in swell mode;
                              PLAY_PITCH_ONLY: held in pitch-only mode, with no note to let go of) */
-  double swell;           /* swell mode: how far LPG is open, 0..1 */
+  double swell;      /* swell mode: how far LPG is open, 0..1 */
 } PlayKeys;
 
 void play_keys_init(PlayKeys *k);
@@ -33,10 +35,10 @@ void play_keys_init(PlayKeys *k);
    clamped to the MIDI range (in colour mode it climbs on up the degrees). A key up ignores it.
    Returns 1 if the key was taken: every key down is (a silent black key in colour mode too), and a key up only if that
    key was down. */
-int  play_key(PlayKeys *k, FezSynth *s, int key, int semitone, int down);
-void play_keys_off(PlayKeys *k, FezSynth *s);              /* let go of every key (and every note the synth holds) */
-void play_keys_tick(PlayKeys *k, FezSynth *s, double dt_ms);   /* every frame: move a swell on by dt_ms */
-int  play_key_held(const PlayKeys *k, int key);            /* 1 while that key is down (to draw it lit) */
+int play_key(PlayKeys *k, FezSynth *s, int key, int semitone, int down);
+void play_keys_off(PlayKeys *k, FezSynth *s);                /* let go of every key (and every note the synth holds) */
+void play_keys_tick(PlayKeys *k, FezSynth *s, double dt_ms); /* every frame: move a swell on by dt_ms */
+int play_key_held(const PlayKeys *k, int key);               /* 1 while that key is down (to draw it lit) */
 
 /* ---- a stick that plays a scale ----
    The stick's direction picks a degree: up is degree 0 and each 45 degrees clockwise is the next, so the eight directions
@@ -47,24 +49,24 @@ int  play_key_held(const PlayKeys *k, int key);            /* 1 while that key i
             open by hand), so a note swells in and fades as the stick returns.
    A D-pad plays too: its eight directions (diagonals included) are the stick pushed all the way that way. It cannot say
    how far it is pushed, so for a swell the time held stands in for the distance (STKSWELL ms to open, the same to close). */
-enum { DPAD_UP = 1, DPAD_RIGHT = 2, DPAD_DOWN = 4, DPAD_LEFT = 8 };   /* the D-pad's directions, as bits */
+enum { DPAD_UP = 1, DPAD_RIGHT = 2, DPAD_DOWN = 4, DPAD_LEFT = 8 }; /* the D-pad's directions, as bits */
 typedef struct {
-  int x, y;               /* where the stick is, -32767..32767 each, up and right positive (also what a D-pad stands for) */
-  int dir;                /* the direction held (0 up, clockwise to 7) or -1 */
-  int note;               /* the key (MIDI note) held down, or -1 */
-  int pitch;              /* the exact pitch sounding (8.8; a colour's just notes fall between keys) */
-  int swell;              /* 1 when LPG is ours: letting go puts it back to 0 */
-  int dpad;               /* the D-pad directions held (DPAD_UP ...) */
-  double dpad_level;      /* how far a D-pad swell has opened LPG, 0..1 */
+  int x, y;          /* where the stick is, -32767..32767 each, up and right positive (also what a D-pad stands for) */
+  int dir;           /* the direction held (0 up, clockwise to 7) or -1 */
+  int note;          /* the key (MIDI note) held down, or -1 */
+  int pitch;         /* the exact pitch sounding (8.8; a colour's just notes fall between keys) */
+  int swell;         /* 1 when LPG is ours: letting go puts it back to 0 */
+  int dpad;          /* the D-pad directions held (DPAD_UP ...) */
+  double dpad_level; /* how far a D-pad swell has opened LPG, 0..1 */
 } PlayStick;
 
 void play_stick_init(PlayStick *p);
-void play_stick(PlayStick *p, FezSynth *s, int x, int y);   /* the stick moved: x right, y up, -32767..32767 */
-void play_dpad_bit(PlayStick *p, int bit, int down);        /* a D-pad direction went down or up: only noted (see play_dpad) */
-void play_dpad(PlayStick *p, FezSynth *s);                  /* play the D-pad directions held now */
-void play_stick_tick(PlayStick *p, FezSynth *s, double dt_ms);   /* every frame while the stick plays: move a D-pad swell on */
-void play_stick_release(PlayStick *p, FezSynth *s);         /* let go of the stick's note and LPG, and forget the D-pad */
-int  play_stick_active(const PlayStick *p);                 /* 1 if anything is held or ours (a release would do something) */
-int  play_stick_pitch(FezSynth *s, int dir);                /* the pitch (8.8) of direction dir: STKROOT plus that degree */
+void play_stick(PlayStick *p, FezSynth *s, int x, int y); /* the stick moved: x right, y up, -32767..32767 */
+void play_dpad_bit(PlayStick *p, int bit, int down);      /* a D-pad direction went down or up: only noted (see play_dpad) */
+void play_dpad(PlayStick *p, FezSynth *s);                /* play the D-pad directions held now */
+void play_stick_tick(PlayStick *p, FezSynth *s, double dt_ms); /* every frame while the stick plays: move a D-pad swell on */
+void play_stick_release(PlayStick *p, FezSynth *s);            /* let go of the stick's note and LPG, and forget the D-pad */
+int play_stick_active(const PlayStick *p);  /* 1 if anything is held or ours (a release would do something) */
+int play_stick_pitch(FezSynth *s, int dir); /* the pitch (8.8) of direction dir: STKROOT plus that degree */
 
 #endif

@@ -15,10 +15,10 @@
 #ifndef FEZ_FILTERS_H
 #define FEZ_FILTERS_H
 
-#include "fastmath.h"                                    /* fez_tanh */
-#include "rate.h"                                        /* FEZ_SAMPLE_RATE */
+#include "fastmath.h" /* fez_tanh */
+#include "rate.h"     /* FEZ_SAMPLE_RATE */
 
-#define FEZ_PI 3.14159265358979323846                    /* the one pi of the core */
+#define FEZ_PI 3.14159265358979323846 /* the one pi of the core */
 
 /* x held to lo..hi (fez_clamp's twin for doubles).
    fmax and fmin rather than comparisons: the Daisy's processor has an instruction for each, while a compare makes it wait
@@ -38,8 +38,10 @@ static inline double flush_denormal(double x) { return fabs(x) < 1e-20 ? 0.0 : x
 #endif
 
 /* ---- one-pole lowpass ---- */
-typedef struct { double y; } OnePole;
-double onepole_coef(double hz);                          /* a in y += a * (x - y) */
+typedef struct {
+  double y;
+} OnePole;
+double onepole_coef(double hz); /* a in y += a * (x - y) */
 static inline double onepole_run(OnePole *f, double a, double x) {
   f->y += a * (x - f->y);
   f->y = flush_denormal(f->y);
@@ -58,8 +60,12 @@ static inline double dc_block(OnePole *f, double x) { return x - onepole_run(f, 
 /* ---- state-variable filter ---- */
 /* In float, not double: plenty for a filter at audio rates, and the Daisy's processor does float arithmetic in about half
    the time (16 of these run every sample). */
-typedef struct { float ic1, ic2; } Svf;                  /* the two integrator states */
-typedef struct { float a1, a2, a3, k; } SvfCoef;         /* k = 1/Q: damping */
+typedef struct {
+  float ic1, ic2;
+} Svf; /* the two integrator states */
+typedef struct {
+  float a1, a2, a3, k;
+} SvfCoef; /* k = 1/Q: damping */
 void svf_coef(SvfCoef *c, double hz, double q);
 
 /* One step of the filter. Returns the lowpass output; *bp gets the bandpass. */
@@ -73,7 +79,10 @@ static inline float svf_step(Svf *f, const SvfCoef *c, float x, float *bp) {
   return v2;
 }
 
-static inline double svf_lowpass(Svf *f, const SvfCoef *c, double x) { float bp; return svf_step(f, c, (float)x, &bp); }
+static inline double svf_lowpass(Svf *f, const SvfCoef *c, double x) {
+  float bp;
+  return svf_step(f, c, (float)x, &bp);
+}
 
 /* An allpass passes every frequency at full level but shifts the phase around its centre. Lowpass + highpass
    - k*bandpass ... which simplifies to x - 2k*bandpass. */
@@ -84,8 +93,12 @@ static inline double svf_allpass(Svf *f, const SvfCoef *c, double x) {
 }
 
 /* ---- Moog-style ladder ---- */
-typedef struct { double s[4]; } Ladder;                  /* one state per pole */
-typedef struct { double G, g1, k, G2, G3, inv; } LadderCoef;   /* G2, G3 and inv = 1 / (1 + k G^4): worked out once per chunk, not per sample */
+typedef struct {
+  double s[4];
+} Ladder; /* one state per pole */
+typedef struct {
+  double G, g1, k, G2, G3, inv;
+} LadderCoef; /* G2, G3 and inv = 1 / (1 + k G^4): worked out once per chunk, not per sample */
 /* resonance 0..1 maps to feedback 0..4.1. Feedback 4 is where the loop would sustain by itself, so the top of
    the range self-oscillates; the input saturation keeps the level bounded. */
 void ladder_coef(LadderCoef *c, double hz, double resonance);
@@ -102,9 +115,9 @@ static inline double ladder_run(Ladder *f, const LadderCoef *c, double x) {
   double rest = c->G3 * b1 + c->G2 * b2 + G * b3 + b4;
   /* solve u = x - k * y4 for the stage input u, where y4 = G^4 u + rest; the divide by 1 + k G^4 is a multiply by c->inv */
   double u = (x - c->k * rest) * c->inv;
-  u = fez_tanh(u);                                   /* saturation: keeps resonance bounded and adds a little warmth */
+  u = fez_tanh(u); /* saturation: keeps resonance bounded and adds a little warmth */
   double in = u;
-  for (int i = 0; i < 4; i++) {                      /* run the four stages and update their states */
+  for (int i = 0; i < 4; i++) { /* run the four stages and update their states */
     double v = (in - f->s[i]) * G;
     double y = v + f->s[i];
     f->s[i] = flush_denormal(y + v);

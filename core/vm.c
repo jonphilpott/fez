@@ -2,7 +2,7 @@
 #include "vm.h"
 #include "tables.h"
 #include "fez.h"
-#include "words.h"      /* the stack pictures, for "needs 2" in vm_fault_text */
+#include "words.h" /* the stack pictures, for "needs 2" in vm_fault_text */
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -10,11 +10,10 @@
 #include <string.h>
 
 const char *const OP_NAMES[OP_COUNT] = {
-  "DUP", "DROP", "SWAP", "OVER", "ROT", "+", "-", "*", "F*", "/", "*/", "NEG", "ABS", "MIN",
-  "MAX", "MOD", "AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<", "@", "!",
-  "L", "JMP", "JZ", "JNZ", "SKIP", "EXIT", "YIELD", "TRIG", "ROUTE", "RND", "ST", "HZ",
-  "COLOUR", "?", "SCALE", "P", "INC", "DEC", "BSET", "BCLR", "BFLP", "DJNZ", "STEP", "EUCLID", "LERP"
-};
+    "DUP",    "DROP", "SWAP",  "OVER", "ROT", "+",   "-",    "*",    "F*",    "/",    "*/",    "NEG",    "ABS", "MIN",
+    "MAX",    "MOD",  "AND",   "OR",   "XOR", "NOT", "SHL",  "SHR",  "ROL",   "ROR",  "=",     "<",      ">",   "U<",
+    "@",      "!",    "L",     "JMP",  "JZ",  "JNZ", "SKIP", "EXIT", "YIELD", "TRIG", "ROUTE", "RND",    "ST",  "HZ",
+    "COLOUR", "?",    "SCALE", "P",    "INC", "DEC", "BSET", "BCLR", "BFLP",  "DJNZ", "STEP",  "EUCLID", "LERP"};
 
 /* ---------------------------------------------------------------- small integer helpers */
 
@@ -36,15 +35,15 @@ static int shr15(int x) { return fez_floor_div(x, 32768); }
    interpolation). Everything is in Q16 fixed point (65536 = 1.0). */
 int hz_to_pitch(int t) {
   if (t < 1) return 0;
-  int e = 0;                                          /* 1) top bit position: floor(log2(t)) */
+  int e = 0; /* 1) top bit position: floor(log2(t)) */
   while ((t >> (e + 1)) > 0) e++;
-  int m = e >= 16 ? t >> (e - 16) : t << (16 - e);    /* 2) mantissa scaled to 65536..131071 */
-  int i = (m - 65536) >> 8, f = (m - 65536) & 255;    /* 3) table index and interpolation fraction */
+  int m = e >= 16 ? t >> (e - 16) : t << (16 - e); /* 2) mantissa scaled to 65536..131071 */
+  int i = (m - 65536) >> 8, f = (m - 65536) & 255; /* 3) table index and interpolation fraction */
   int lg = e * 65536 + HZ_TAB[i] + (((HZ_TAB[i + 1] - HZ_TAB[i]) * f) >> 8);
   /* 4) pitch = 69*256 + 3072 * (lg - log2(4400)); the product needs 64 bits, and we round to nearest */
   long long x = 3072LL * (lg - HZ_K) + 32768;
   long long q = x / 65536;
-  if (x % 65536 != 0 && x < 0) q--;                   /* floor, not truncate */
+  if (x % 65536 != 0 && x < 0) q--; /* floor, not truncate */
   long long p = 17664 + q;
   return p < 0 ? 0 : p > 32767 ? 32767 : (int)p;
 }
@@ -59,7 +58,8 @@ static long digits(const char *p, int base) {
   for (; *p; p++) {
     int d;
     if (*p >= '0' && *p <= '9') d = *p - '0';
-    else if (base == 16 && toupper((unsigned char)*p) >= 'A' && toupper((unsigned char)*p) <= 'F') d = toupper((unsigned char)*p) - 'A' + 10;
+    else if (base == 16 && toupper((unsigned char)*p) >= 'A' && toupper((unsigned char)*p) <= 'F')
+      d = toupper((unsigned char)*p) - 'A' + 10;
     else return -1;
     if (d >= base) return -1;
     n = n * base + d;
@@ -68,8 +68,14 @@ static long digits(const char *p, int base) {
   return n;
 }
 
-static void put_lit(Slot *s, int v) { s->is_op = 0; s->value = (int16_t)v; }
-static void put_op(Slot *s, int op) { s->is_op = 1; s->value = (int16_t)op; }
+static void put_lit(Slot *s, int v) {
+  s->is_op = 0;
+  s->value = (int16_t)v;
+}
+static void put_op(Slot *s, int op) {
+  s->is_op = 1;
+  s->value = (int16_t)op;
+}
 
 /* A note name: a letter A to G, then an optional # (sharp) or lower-case b (flat), then the octave, which may be negative
    (C4 = middle C = 15360; C-1 is the lowest). If the octave is left off, default_octave is used, or the text is not a
@@ -77,12 +83,17 @@ static void put_op(Slot *s, int op) { s->is_op = 1; s->value = (int16_t)op; }
    name, or -1 if it is one but outside MIDI notes 0 to 127. The one note reader: the compiler, the editor's colours and
    the sequencer's typed notes all use it, so they always agree. */
 int vm_parse_note(const char *t, int default_octave, int *pitch) {
-  static const int PITCH_CLASS[7] = { 9, 11, 0, 2, 4, 5, 7 };         /* A B C D E F G, in semitones above C */
+  static const int PITCH_CLASS[7] = {9, 11, 0, 2, 4, 5, 7}; /* A B C D E F G, in semitones above C */
   int c = toupper((unsigned char)t[0]);
   if (c < 'A' || c > 'G') return 0;
   int pc = PITCH_CLASS[c - 'A'], i = 1;
-  if (t[i] == '#') { pc++; i++; }
-  else if (t[i] == 'b') { pc--; i++; }
+  if (t[i] == '#') {
+    pc++;
+    i++;
+  } else if (t[i] == 'b') {
+    pc--;
+    i++;
+  }
   int octave = default_octave;
   if (t[i]) {
     int neg = t[i] == '-', digits = 0, v = 0;
@@ -101,14 +112,20 @@ int vm_parse_note(const char *t, int default_octave, int *pitch) {
    The checks run in this order: operations, a minus sign (an error), decimal, hex, fraction, note name,
    register name. Each token gives exactly one slot. */
 static int parse_token(const char *t, Slot *out, char *err, size_t errsz) {
-  char u[64];                                         /* upper-case copy for case-insensitive matching */
+  char u[64]; /* upper-case copy for case-insensitive matching */
   size_t len = strlen(t);
-  if (len >= sizeof u) { snprintf(err, errsz, "unknown token: %.60s", t); return -1; }
+  if (len >= sizeof u) {
+    snprintf(err, errsz, "unknown token: %.60s", t);
+    return -1;
+  }
   for (size_t k = 0; k <= len; k++) u[k] = (char)toupper((unsigned char)t[k]);
 
   /* 1) operations */
   for (int op = 0; op < OP_COUNT; op++)
-    if (strcmp(u, OP_NAMES[op]) == 0) { put_op(&out[0], op); return 1; }
+    if (strcmp(u, OP_NAMES[op]) == 0) {
+      put_op(&out[0], op);
+      return 1;
+    }
 
   /* 2) a minus sign is not part of a number. A "-5" that quietly became two slots (5, then NEG) would hide one of them from
      anyone counting slots or using SKIP, so every token is exactly one number or one operation and the sign is a word of its
@@ -121,7 +138,10 @@ static int parse_token(const char *t, Slot *out, char *err, size_t errsz) {
   {
     long n = digits(t, 10);
     if (n >= 0) {
-      if (n > 32767) { snprintf(err, errsz, "literal out of range: %.60s", t); return -1; }
+      if (n > 32767) {
+        snprintf(err, errsz, "literal out of range: %.60s", t);
+        return -1;
+      }
       put_lit(&out[0], (int)n);
       return 1;
     }
@@ -130,26 +150,38 @@ static int parse_token(const char *t, Slot *out, char *err, size_t errsz) {
   if (t[0] == '0' && (t[1] == 'x' || t[1] == 'X')) {
     long n = digits(t + 2, 16);
     if (n >= 0) {
-      if (n > 32767) { snprintf(err, errsz, "literal out of range: %.60s", t); return -1; }
+      if (n > 32767) {
+        snprintf(err, errsz, "literal out of range: %.60s", t);
+        return -1;
+      }
       put_lit(&out[0], (int)n);
       return 1;
     }
   }
   /* 5) fraction of full scale: .5 is 16384 (value * 32768, clamped to 0..32767) */
   if (t[0] == '.' && digits(t + 1, 10) >= 0) {
-    double r = floor(strtod(t, NULL) * 32768.0 + 0.5);          /* round half up, like fez_round */
+    double r = floor(strtod(t, NULL) * 32768.0 + 0.5); /* round half up, like fez_round */
     put_lit(&out[0], r < 0 ? 0 : r > 32767 ? 32767 : (int)r);
     return 1;
   }
   /* 6) note name (C4 = 15360), see vm_parse_note */
   {
     int pitch, r = vm_parse_note(t, NOTE_NEEDS_OCTAVE, &pitch);
-    if (r < 0) { snprintf(err, errsz, "note out of range: %.60s", t); return -1; }
-    if (r > 0) { put_lit(&out[0], pitch); return 1; }
+    if (r < 0) {
+      snprintf(err, errsz, "note out of range: %.60s", t);
+      return -1;
+    }
+    if (r > 0) {
+      put_lit(&out[0], pitch);
+      return 1;
+    }
   }
   /* 7) register or other name from the name table */
   for (int k = 0; k < NAME_COUNT; k++)
-    if (strcmp(u, NAME_TABLE[k].name) == 0) { put_lit(&out[0], NAME_TABLE[k].addr); return 1; }
+    if (strcmp(u, NAME_TABLE[k].name) == 0) {
+      put_lit(&out[0], NAME_TABLE[k].addr);
+      return 1;
+    }
 
   snprintf(err, errsz, "unknown token: %.60s", t);
   return -1;
@@ -162,37 +194,74 @@ void vm_compile(Compiled *c, const char *src, int max_slots) {
   c->err_pos = -1;
   for (int i = 0; i < 16; i++) c->labels[i] = -1;
   char err[128] = "";
-  int line = 1, total = 0;                            /* total counts every slot, even past the array */
-  int over_pos = -1;                                  /* where the token that took the program past max_slots starts */
+  int line = 1, total = 0; /* total counts every slot, even past the array */
+  int over_pos = -1;       /* where the token that took the program past max_slots starts */
   const char *p = src;
   while (*p && !err[0]) {
-    if (*p == '\n') { line++; p++; continue; }
-    if (*p == '\\') { while (*p && *p != '\n') p++; continue; }       /* comment */
-    if (isspace((unsigned char)*p)) { p++; continue; }
-    int tstart = (int)(p - src);                                      /* where this token starts, kept for error highlighting */
-    char tok[128]; size_t n = 0;                                      /* collect one token */
-    while (*p && !isspace((unsigned char)*p) && *p != '\\') { if (n < sizeof tok - 1) tok[n++] = *p; p++; }
+    if (*p == '\n') {
+      line++;
+      p++;
+      continue;
+    }
+    if (*p == '\\') {
+      while (*p && *p != '\n') p++;
+      continue;
+    } /* comment */
+    if (isspace((unsigned char)*p)) {
+      p++;
+      continue;
+    }
+    int tstart = (int)(p - src); /* where this token starts, kept for error highlighting */
+    char tok[128];
+    size_t n = 0; /* collect one token */
+    while (*p && !isspace((unsigned char)*p) && *p != '\\') {
+      if (n < sizeof tok - 1) tok[n++] = *p;
+      p++;
+    }
     tok[n] = '\0';
     Slot slot;
     char msg[96];
-    if (parse_token(tok, &slot, msg, sizeof msg) < 0) { snprintf(err, sizeof err, "line %d: %s", line, msg); c->err_pos = tstart; break; }
-    if (total < BLOCK_SLOTS) { c->slots[total] = slot; c->pos[total] = (uint16_t)tstart; }
+    if (parse_token(tok, &slot, msg, sizeof msg) < 0) {
+      snprintf(err, sizeof err, "line %d: %s", line, msg);
+      c->err_pos = tstart;
+      break;
+    }
+    if (total < BLOCK_SLOTS) {
+      c->slots[total] = slot;
+      c->pos[total] = (uint16_t)tstart;
+    }
     if (total == max_slots && over_pos < 0) over_pos = tstart;
     total++;
   }
   c->count = total;
   if (!err[0] && total <= BLOCK_SLOTS) {
-    for (int i = 0; i < total; i++) {                 /* find labels: "n L" marks the slot after the L */
+    for (int i = 0; i < total; i++) { /* find labels: "n L" marks the slot after the L */
       if (!c->slots[i].is_op || c->slots[i].value != OP_LABEL) continue;
-      if (i == 0 || c->slots[i - 1].is_op) { snprintf(err, sizeof err, "L needs a number before it"); c->err_pos = c->pos[i]; break; }
+      if (i == 0 || c->slots[i - 1].is_op) {
+        snprintf(err, sizeof err, "L needs a number before it");
+        c->err_pos = c->pos[i];
+        break;
+      }
       int n = c->slots[i - 1].value;
-      if (n > 15) { snprintf(err, sizeof err, "label must be 0 to 15"); c->err_pos = c->pos[i - 1]; break; }
-      if (c->labels[n] >= 0) { snprintf(err, sizeof err, "duplicate label %d", n); c->err_pos = c->pos[i - 1]; break; }
+      if (n > 15) {
+        snprintf(err, sizeof err, "label must be 0 to 15");
+        c->err_pos = c->pos[i - 1];
+        break;
+      }
+      if (c->labels[n] >= 0) {
+        snprintf(err, sizeof err, "duplicate label %d", n);
+        c->err_pos = c->pos[i - 1];
+        break;
+      }
       c->labels[n] = (int16_t)(i + 1);
     }
   }
-  if (!err[0] && total > max_slots) { snprintf(err, sizeof err, "too long: %d of %d slots", total, max_slots); c->err_pos = over_pos; }
-  snprintf(c->err, sizeof c->err, "%.*s", (int)sizeof c->err - 1, err);   /* err is the bigger buffer: cut on purpose (%.*s tells gcc so) */
+  if (!err[0] && total > max_slots) {
+    snprintf(err, sizeof err, "too long: %d of %d slots", total, max_slots);
+    c->err_pos = over_pos;
+  }
+  snprintf(c->err, sizeof c->err, "%.*s", (int)sizeof c->err - 1,
+           err); /* err is the bigger buffer: cut on purpose (%.*s tells gcc so) */
   c->ok = err[0] == '\0';
 }
 
@@ -201,147 +270,365 @@ void vm_compile(Compiled *c, const char *src, int max_slots) {
 enum { EXEC_END = 0, EXEC_EXIT = 1, EXEC_YIELD = 2, EXEC_HALT = -1 };
 
 /* Stop the run, recording why. Used inside exec() only. */
-#define HALT(bit) do { *vm->fault |= (bit); NOTE_FAULT(1); NOTE_WHY(1, bit); return EXEC_HALT; } while (0)
+#define HALT(bit)                                                                                                           \
+  do {                                                                                                                      \
+    *vm->fault |= (bit);                                                                                                    \
+    NOTE_FAULT(1);                                                                                                          \
+    NOTE_WHY(1, bit);                                                                                                       \
+    return EXEC_HALT;                                                                                                       \
+  } while (0)
 /* Remember what went wrong (see FaultWhy in vm.h): the operation, the stack depth when it started, and the value it was given.
    Uses `op`, `sp0` and `a` from exec(). */
-#define NOTE_WHY(force, fbit) do { if (vm->cur && ((force) || vm->cur->why.bit == 0)) { \
-    FaultWhy w_ = { (fbit), op, sp0, a }; vm->cur->why = w_; } } while (0)
+#define NOTE_WHY(force, fbit)                                                                                               \
+  do {                                                                                                                      \
+    if (vm->cur && ((force) || vm->cur->why.bit == 0)) {                                                                    \
+      FaultWhy w_ = {(fbit), op, sp0, a};                                                                                   \
+      vm->cur->why = w_;                                                                                                    \
+    }                                                                                                                       \
+  } while (0)
 /* Remember which slot caused a fault, for an editor to highlight. `force` is for a halt, which replaces an earlier note
    left by a fault that did not stop the block. Uses `here` from exec(). */
-#define NOTE_FAULT(force) do { if (vm->cur && (force || vm->cur->fault_slot < 0)) vm->cur->fault_slot = here; } while (0)
+#define NOTE_FAULT(force)                                                                                                   \
+  do {                                                                                                                      \
+    if (vm->cur && (force || vm->cur->fault_slot < 0)) vm->cur->fault_slot = here;                                          \
+  } while (0)
 /* Pop into a variable, or halt on underflow. */
-#define POP(var) do { if (vm->sp == 0) HALT(FAULT_UNDER); (var) = vm->stack[--vm->sp]; } while (0)
+#define POP(var)                                                                                                            \
+  do {                                                                                                                      \
+    if (vm->sp == 0) HALT(FAULT_UNDER);                                                                                     \
+    (var) = vm->stack[--vm->sp];                                                                                            \
+  } while (0)
 /* Push a value, or halt on overflow. */
-#define PUSH(val) do { if (vm->sp >= STACK_DEPTH) HALT(FAULT_OVER); vm->stack[vm->sp++] = (val); } while (0)
+#define PUSH(val)                                                                                                           \
+  do {                                                                                                                      \
+    if (vm->sp >= STACK_DEPTH) HALT(FAULT_OVER);                                                                            \
+    vm->stack[vm->sp++] = (val);                                                                                            \
+  } while (0)
 
 /* Run one compiled program from slot `ip`. Returns EXEC_END, EXEC_EXIT, EXEC_YIELD or EXEC_HALT. */
 static int exec(Vm *vm, const Compiled *c, int ip, int b) {
   while (ip < c->count) {
-    int here = ip;                                    /* the slot being run, for NOTE_FAULT */
-    unsigned f0 = *vm->fault;                         /* to tell whether this instruction added a fault */
-    int op = -1, sp0 = vm->sp;                        /* for NOTE_WHY: the operation (-1: a number) and the stack depth before it */
-    int a = 0, x, d;                                  /* a = top of stack, x = next, d = third */
+    int here = ip;             /* the slot being run, for NOTE_FAULT */
+    unsigned f0 = *vm->fault;  /* to tell whether this instruction added a fault */
+    int op = -1, sp0 = vm->sp; /* for NOTE_WHY: the operation (-1: a number) and the stack depth before it */
+    int a = 0, x, d;           /* a = top of stack, x = next, d = third */
     if (++vm->steps > STEP_CAP) HALT(FAULT_CAP);
     Slot s = c->slots[ip++];
-    if (!s.is_op) { PUSH(s.value); continue; }
+    if (!s.is_op) {
+      PUSH(s.value);
+      continue;
+    }
     op = s.value;
     switch (s.value) {
-      case OP_DUP:  POP(a); PUSH(a); PUSH(a); break;
-      case OP_DROP: POP(a); break;
-      case OP_SWAP: POP(a); POP(x); PUSH(a); PUSH(x); break;
-      case OP_OVER: POP(a); POP(x); PUSH(x); PUSH(a); PUSH(x); break;
-      case OP_SELECT: POP(a); POP(x); POP(d); PUSH(a == 0 ? d : x); break;   /* ( d x flag -- d if 0, else x ) */
-      case OP_ROT:  POP(a); POP(x); POP(d); PUSH(x); PUSH(a); PUSH(d); break;
-      case OP_ADD:  POP(a); POP(x); PUSH(sat(x + a)); break;
-      case OP_SUB:  POP(a); POP(x); PUSH(sat(x - a)); break;
-      case OP_MUL:  POP(a); POP(x); PUSH(sat(x * a)); break;                 /* whole numbers, sticking at the ends like + and - */
-      case OP_FMUL: POP(a); POP(x); PUSH(sat(shr15(x * a))); break;          /* fractions: 32768 is 1.0 (what the sound wants) */
-      case OP_LERP:                                  /* ( start end fraction -- value ) */
-        POP(a); POP(x); POP(d);
-        /* Keep the full distance (up to 65535) until after scaling. Even 65535 * 32767 fits in an int. */
-        PUSH(a <= 0 ? d : a == 32767 ? x : d + shr15((x - d) * a));
-        break;
-      case OP_DIV:  POP(a); POP(x); if (a == 0) { *vm->fault |= FAULT_DIV0; PUSH(0); } else PUSH(sat(x / a)); break;
-      case OP_MULDIV: POP(d); POP(a); POP(x);
-        if (d == 0) { *vm->fault |= FAULT_DIV0; PUSH(0); } else PUSH(sat((x * a) / d)); break;
-      case OP_MOD:  POP(a); POP(x);
-        if (a == 0) { *vm->fault |= FAULT_DIV0; PUSH(0); } else PUSH(a > 0 ? floor_mod(x, a) : x % a); break;
-      case OP_NEG:  POP(a); PUSH(sat(-a)); break;
-      case OP_ABS:  POP(a); PUSH(sat(a < 0 ? -a : a)); break;
-      case OP_MIN:  POP(a); POP(x); PUSH(a < x ? a : x); break;
-      case OP_MAX:  POP(a); POP(x); PUSH(a > x ? a : x); break;
-      case OP_AND:  POP(a); POP(x); PUSH(fez_i16(x & a)); break;
-      case OP_OR:   POP(a); POP(x); PUSH(fez_i16(x | a)); break;
-      case OP_XOR:  POP(a); POP(x); PUSH(fez_i16(x ^ a)); break;
-      case OP_NOT:  POP(a); PUSH(fez_i16(~a)); break;
-      case OP_SHL:  POP(a); POP(x); PUSH(sat(x * (1 << (a & 15)))); break;
-      case OP_SHR:  POP(a); POP(x); PUSH(fez_i16((x & 0xffff) >> (a & 15))); break;   /* logical shift on 16 bits */
-      /* Rotate: the bits that fall off one end come back in at the other. Done on the unsigned 16 bits; n is taken mod 16,
+    case OP_DUP:
+      POP(a);
+      PUSH(a);
+      PUSH(a);
+      break;
+    case OP_DROP: POP(a); break;
+    case OP_SWAP:
+      POP(a);
+      POP(x);
+      PUSH(a);
+      PUSH(x);
+      break;
+    case OP_OVER:
+      POP(a);
+      POP(x);
+      PUSH(x);
+      PUSH(a);
+      PUSH(x);
+      break;
+    case OP_SELECT:
+      POP(a);
+      POP(x);
+      POP(d);
+      PUSH(a == 0 ? d : x);
+      break; /* ( d x flag -- d if 0, else x ) */
+    case OP_ROT:
+      POP(a);
+      POP(x);
+      POP(d);
+      PUSH(x);
+      PUSH(a);
+      PUSH(d);
+      break;
+    case OP_ADD:
+      POP(a);
+      POP(x);
+      PUSH(sat(x + a));
+      break;
+    case OP_SUB:
+      POP(a);
+      POP(x);
+      PUSH(sat(x - a));
+      break;
+    case OP_MUL:
+      POP(a);
+      POP(x);
+      PUSH(sat(x * a));
+      break; /* whole numbers, sticking at the ends like + and - */
+    case OP_FMUL:
+      POP(a);
+      POP(x);
+      PUSH(sat(shr15(x * a)));
+      break;      /* fractions: 32768 is 1.0 (what the sound wants) */
+    case OP_LERP: /* ( start end fraction -- value ) */
+      POP(a);
+      POP(x);
+      POP(d);
+      /* Keep the full distance (up to 65535) until after scaling. Even 65535 * 32767 fits in an int. */
+      PUSH(a <= 0 ? d : a == 32767 ? x : d + shr15((x - d) * a));
+      break;
+    case OP_DIV:
+      POP(a);
+      POP(x);
+      if (a == 0) {
+        *vm->fault |= FAULT_DIV0;
+        PUSH(0);
+      } else PUSH(sat(x / a));
+      break;
+    case OP_MULDIV:
+      POP(d);
+      POP(a);
+      POP(x);
+      if (d == 0) {
+        *vm->fault |= FAULT_DIV0;
+        PUSH(0);
+      } else PUSH(sat((x * a) / d));
+      break;
+    case OP_MOD:
+      POP(a);
+      POP(x);
+      if (a == 0) {
+        *vm->fault |= FAULT_DIV0;
+        PUSH(0);
+      } else PUSH(a > 0 ? floor_mod(x, a) : x % a);
+      break;
+    case OP_NEG:
+      POP(a);
+      PUSH(sat(-a));
+      break;
+    case OP_ABS:
+      POP(a);
+      PUSH(sat(a < 0 ? -a : a));
+      break;
+    case OP_MIN:
+      POP(a);
+      POP(x);
+      PUSH(a < x ? a : x);
+      break;
+    case OP_MAX:
+      POP(a);
+      POP(x);
+      PUSH(a > x ? a : x);
+      break;
+    case OP_AND:
+      POP(a);
+      POP(x);
+      PUSH(fez_i16(x & a));
+      break;
+    case OP_OR:
+      POP(a);
+      POP(x);
+      PUSH(fez_i16(x | a));
+      break;
+    case OP_XOR:
+      POP(a);
+      POP(x);
+      PUSH(fez_i16(x ^ a));
+      break;
+    case OP_NOT:
+      POP(a);
+      PUSH(fez_i16(~a));
+      break;
+    case OP_SHL:
+      POP(a);
+      POP(x);
+      PUSH(sat(x * (1 << (a & 15))));
+      break;
+    case OP_SHR:
+      POP(a);
+      POP(x);
+      PUSH(fez_i16((x & 0xffff) >> (a & 15)));
+      break; /* logical shift on 16 bits */
+    /* Rotate: the bits that fall off one end come back in at the other. Done on the unsigned 16 bits; n is taken mod 16,
          and n = 0 is handled apart because shifting a 16-bit value by 16 would be wrong. */
-      case OP_ROL:  { POP(a); POP(x); unsigned u = (unsigned)x & 0xffff, n = (unsigned)a & 15; PUSH(fez_i16(n ? (u << n) | (u >> (16 - n)) : u)); break; }
-      case OP_ROR:  { POP(a); POP(x); unsigned u = (unsigned)x & 0xffff, n = (unsigned)a & 15; PUSH(fez_i16(n ? (u >> n) | (u << (16 - n)) : u)); break; }
-      case OP_EQ:   POP(a); POP(x); PUSH(x == a); break;
-      case OP_LT:   POP(a); POP(x); PUSH(x < a); break;
-      case OP_GT:   POP(a); POP(x); PUSH(x > a); break;
-      case OP_ULT:  POP(a); POP(x); PUSH((x & 0xffff) < (a & 0xffff)); break;
-      case OP_FETCH: POP(a); PUSH(vm->host.read(vm->host.ctx, a, b, vm->fault)); break;
-      case OP_STORE: POP(a); POP(x); vm->host.write(vm->host.ctx, a, x, b, vm->fault); break;
-      case OP_LABEL: POP(a); break;                   /* a label marker only consumes its number */
-      case OP_JMP:  POP(a); if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL); ip = c->labels[a]; break;
-      case OP_JZ:   POP(a); POP(x);
-        if (x == 0) { if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL); ip = c->labels[a]; } break;
-      case OP_JNZ:  POP(a); POP(x);
-        if (x != 0) { if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL); ip = c->labels[a]; } break;
-      case OP_SKIP: POP(a); if (a == 0) ip++; break;
-      case OP_EXIT: return EXEC_EXIT;
-      case OP_YIELD: vm->yield_ip = ip; return EXEC_YIELD;
-      case OP_TRIG: POP(a); if (a >= 0 && a < 4) vm->pending |= 1u << a; else *vm->fault |= FAULT_ADDR; break;
-      case OP_ROUTE: POP(a); POP(x); POP(d); vm->host.route(vm->host.ctx, d, x, a, vm->fault); break;
-      case OP_ST:   POP(a); PUSH(sat(a * 256)); break;
-      case OP_HZ:   POP(a); PUSH(hz_to_pitch(a)); break;
-      case OP_COLOUR: {                               /* ( index colour -- pitch above the root, 8.8 semitones ) */
-        POP(a); POP(x);
-        PUSH(sat(fez_colour_degree(floor_mod(a, 16), x)));
-        break;
-      }
-      case OP_P:      /* ( percent -- flag ): 1 that many times in a hundred. Exactly "100 RND percent <": one random number */
-        POP(a); PUSH((int)floor(vm->host.rnd(vm->host.ctx) * 100) < a); break;
-      case OP_SCALE: {                                /* ( index scale -- pitch above the root, 8.8 semitones ) */
-        POP(a); POP(x);
-        PUSH(sat(fez_scale_degree(a, x)));                       /* any scale number: fez_scale_degree wraps it */
-        break;
-      }
-      case OP_INC:                                    /* ( addr -- ): the same as "addr @ 1 + addr !", one word */
-      case OP_DEC: {                                  /* ( addr -- ): the same as "addr @ 1 - addr !" */
-        POP(a);
-        x = vm->host.read(vm->host.ctx, a, b, vm->fault);
-        if (*vm->fault == f0) vm->host.write(vm->host.ctx, a, sat(x + (op == OP_INC ? 1 : -1)), b, vm->fault);   /* no write if the read failed */
-        break;
-      }
-      case OP_STEP: {                                /* ( addr length -- index ) */
-        POP(x); POP(a);
-        if (x <= 0) { PUSH(0); break; }
-        int index = vm->host.read(vm->host.ctx, a, b, vm->fault);
-        if (*vm->fault != f0) { PUSH(0); break; }
-        index = floor_mod(index, x);                  /* the length may have changed since the last run */
-        vm->host.write(vm->host.ctx, a, index + 1 == x ? 0 : index + 1, b, vm->fault);
-        PUSH(index);
-        break;
-      }
-      case OP_EUCLID:                                /* ( index hits length -- flag ) */
-        POP(a); POP(x); POP(d);
-        /* Advance by hits each step around a ring of size length. A wrap lands in the first
-           hits positions. Counting step zero as a wrap puts the first hit on the downbeat. */
-        PUSH(a > 0 && x > 0 && (x >= a || floor_mod(d * x, a) < x));
-        break;
-      case OP_DJNZ: {                                 /* ( addr n -- ): DEC the register, then jump to label n while it is above 0 */
-        POP(a); POP(d);                               /* a = the label, d = the register's address */
-        x = vm->host.read(vm->host.ctx, d, b, vm->fault);
-        if (*vm->fault != f0) break;                  /* a failed read: no write and no jump */
-        vm->host.write(vm->host.ctx, d, sat(x - 1), b, vm->fault);
-        x = vm->host.read(vm->host.ctx, d, b, vm->fault);   /* read it back: the register's own limits may have changed it */
-        if (*vm->fault == f0 && x > 0) { if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL); ip = c->labels[a]; }
-        break;
-      }
-      case OP_BSET:                                   /* ( n addr -- ): set, clear or flip bit n of a register */
-      case OP_BCLR:
-      case OP_BFLP: {
-        POP(a); POP(d);
-        unsigned bit = 1u << (d & 15);                /* only the low four bits of n count, as in SHL */
-        x = vm->host.read(vm->host.ctx, a, b, vm->fault);
-        if (*vm->fault != f0) break;                  /* no write if the read failed */
-        unsigned u = (unsigned)x & 0xffff;            /* work on the 16 bits as they are, with no sign */
-        u = op == OP_BSET ? u | bit : op == OP_BCLR ? u & ~bit : u ^ bit;     /* ~bit is every bit except ours */
-        vm->host.write(vm->host.ctx, a, fez_i16(u), b, vm->fault);            /* back to signed, so bit 15 survives */
-        break;
-      }
-      case OP_RND:  POP(a); PUSH(a > 0 ? (int)floor(vm->host.rnd(vm->host.ctx) * a) : 0); break;
-      default: break;
+    case OP_ROL: {
+      POP(a);
+      POP(x);
+      unsigned u = (unsigned)x & 0xffff, n = (unsigned)a & 15;
+      PUSH(fez_i16(n ? (u << n) | (u >> (16 - n)) : u));
+      break;
     }
-    if (*vm->fault != f0) {                           /* a fault that did not stop the block (divide by zero, bad address) */
+    case OP_ROR: {
+      POP(a);
+      POP(x);
+      unsigned u = (unsigned)x & 0xffff, n = (unsigned)a & 15;
+      PUSH(fez_i16(n ? (u >> n) | (u << (16 - n)) : u));
+      break;
+    }
+    case OP_EQ:
+      POP(a);
+      POP(x);
+      PUSH(x == a);
+      break;
+    case OP_LT:
+      POP(a);
+      POP(x);
+      PUSH(x < a);
+      break;
+    case OP_GT:
+      POP(a);
+      POP(x);
+      PUSH(x > a);
+      break;
+    case OP_ULT:
+      POP(a);
+      POP(x);
+      PUSH((x & 0xffff) < (a & 0xffff));
+      break;
+    case OP_FETCH:
+      POP(a);
+      PUSH(vm->host.read(vm->host.ctx, a, b, vm->fault));
+      break;
+    case OP_STORE:
+      POP(a);
+      POP(x);
+      vm->host.write(vm->host.ctx, a, x, b, vm->fault);
+      break;
+    case OP_LABEL: POP(a); break; /* a label marker only consumes its number */
+    case OP_JMP:
+      POP(a);
+      if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL);
+      ip = c->labels[a];
+      break;
+    case OP_JZ:
+      POP(a);
+      POP(x);
+      if (x == 0) {
+        if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL);
+        ip = c->labels[a];
+      }
+      break;
+    case OP_JNZ:
+      POP(a);
+      POP(x);
+      if (x != 0) {
+        if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL);
+        ip = c->labels[a];
+      }
+      break;
+    case OP_SKIP:
+      POP(a);
+      if (a == 0) ip++;
+      break;
+    case OP_EXIT: return EXEC_EXIT;
+    case OP_YIELD: vm->yield_ip = ip; return EXEC_YIELD;
+    case OP_TRIG:
+      POP(a);
+      if (a >= 0 && a < 4) vm->pending |= 1u << a;
+      else *vm->fault |= FAULT_ADDR;
+      break;
+    case OP_ROUTE:
+      POP(a);
+      POP(x);
+      POP(d);
+      vm->host.route(vm->host.ctx, d, x, a, vm->fault);
+      break;
+    case OP_ST:
+      POP(a);
+      PUSH(sat(a * 256));
+      break;
+    case OP_HZ:
+      POP(a);
+      PUSH(hz_to_pitch(a));
+      break;
+    case OP_COLOUR: { /* ( index colour -- pitch above the root, 8.8 semitones ) */
+      POP(a);
+      POP(x);
+      PUSH(sat(fez_colour_degree(floor_mod(a, 16), x)));
+      break;
+    }
+    case OP_P: /* ( percent -- flag ): 1 that many times in a hundred. Exactly "100 RND percent <": one random number */
+      POP(a);
+      PUSH((int)floor(vm->host.rnd(vm->host.ctx) * 100) < a);
+      break;
+    case OP_SCALE: { /* ( index scale -- pitch above the root, 8.8 semitones ) */
+      POP(a);
+      POP(x);
+      PUSH(sat(fez_scale_degree(a, x))); /* any scale number: fez_scale_degree wraps it */
+      break;
+    }
+    case OP_INC:   /* ( addr -- ): the same as "addr @ 1 + addr !", one word */
+    case OP_DEC: { /* ( addr -- ): the same as "addr @ 1 - addr !" */
+      POP(a);
+      x = vm->host.read(vm->host.ctx, a, b, vm->fault);
+      if (*vm->fault == f0)
+        vm->host.write(vm->host.ctx, a, sat(x + (op == OP_INC ? 1 : -1)), b, vm->fault); /* no write if the read failed */
+      break;
+    }
+    case OP_STEP: { /* ( addr length -- index ) */
+      POP(x);
+      POP(a);
+      if (x <= 0) {
+        PUSH(0);
+        break;
+      }
+      int index = vm->host.read(vm->host.ctx, a, b, vm->fault);
+      if (*vm->fault != f0) {
+        PUSH(0);
+        break;
+      }
+      index = floor_mod(index, x); /* the length may have changed since the last run */
+      vm->host.write(vm->host.ctx, a, index + 1 == x ? 0 : index + 1, b, vm->fault);
+      PUSH(index);
+      break;
+    }
+    case OP_EUCLID: /* ( index hits length -- flag ) */
+      POP(a);
+      POP(x);
+      POP(d);
+      /* Advance by hits each step around a ring of size length. A wrap lands in the first
+           hits positions. Counting step zero as a wrap puts the first hit on the downbeat. */
+      PUSH(a > 0 && x > 0 && (x >= a || floor_mod(d * x, a) < x));
+      break;
+    case OP_DJNZ: { /* ( addr n -- ): DEC the register, then jump to label n while it is above 0 */
+      POP(a);
+      POP(d); /* a = the label, d = the register's address */
+      x = vm->host.read(vm->host.ctx, d, b, vm->fault);
+      if (*vm->fault != f0) break; /* a failed read: no write and no jump */
+      vm->host.write(vm->host.ctx, d, sat(x - 1), b, vm->fault);
+      x = vm->host.read(vm->host.ctx, d, b, vm->fault); /* read it back: the register's own limits may have changed it */
+      if (*vm->fault == f0 && x > 0) {
+        if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL);
+        ip = c->labels[a];
+      }
+      break;
+    }
+    case OP_BSET: /* ( n addr -- ): set, clear or flip bit n of a register */
+    case OP_BCLR:
+    case OP_BFLP: {
+      POP(a);
+      POP(d);
+      unsigned bit = 1u << (d & 15); /* only the low four bits of n count, as in SHL */
+      x = vm->host.read(vm->host.ctx, a, b, vm->fault);
+      if (*vm->fault != f0) break;                                      /* no write if the read failed */
+      unsigned u = (unsigned)x & 0xffff;                                /* work on the 16 bits as they are, with no sign */
+      u = op == OP_BSET ? u | bit : op == OP_BCLR ? u & ~bit : u ^ bit; /* ~bit is every bit except ours */
+      vm->host.write(vm->host.ctx, a, fez_i16(u), b, vm->fault);        /* back to signed, so bit 15 survives */
+      break;
+    }
+    case OP_RND:
+      POP(a);
+      PUSH(a > 0 ? (int)floor(vm->host.rnd(vm->host.ctx) * a) : 0);
+      break;
+    default: break;
+    }
+    if (*vm->fault != f0) { /* a fault that did not stop the block (divide by zero, bad address) */
       unsigned added = *vm->fault & ~f0;
       NOTE_FAULT(0);
-      NOTE_WHY(0, added & (~added + 1));              /* the lowest new bit: x & -x, written for unsigned */
+      NOTE_WHY(0, added & (~added + 1)); /* the lowest new bit: x & -x, written for unsigned */
     }
   }
   return EXEC_END;
@@ -357,16 +644,30 @@ void vm_set_block(Vm *vm, int b, const char *src) {
   Block *blk = &vm->blocks[b];
   strncpy(blk->src, src, BLOCK_SRC_MAX - 1);
   blk->src[BLOCK_SRC_MAX - 1] = '\0';
-  vm_compile(&blk->c, blk->src, BLOCK_SLOTS);      /* compile what was kept, so the code that runs is the code a save writes */
-  blk->halted = 0; blk->resume = -1; blk->fault = 0; blk->fault_slot = -1; blk->peak = 0; blk->runs = 0;   /* new code counts from 0 */
+  vm_compile(&blk->c, blk->src, BLOCK_SLOTS); /* compile what was kept, so the code that runs is the code a save writes */
+  blk->halted = 0;
+  blk->resume = -1;
+  blk->fault = 0;
+  blk->fault_slot = -1;
+  blk->peak = 0;
+  blk->runs = 0; /* new code counts from 0 */
   memset(&blk->why, 0, sizeof blk->why);
 }
 
 const char *vm_fault_name(unsigned fault) {
-  static const struct { unsigned bit; const char *name; } names[] = {
-    { FAULT_UNDER, "stack underflow" }, { FAULT_OVER, "stack overflow" }, { FAULT_DIV0, "divide by zero" },
-    { FAULT_ADDR, "bad address" }, { FAULT_LABEL, "bad label" }, { FAULT_CAP, "step cap" } };
-  for (unsigned i = 0; i < sizeof names / sizeof *names; i++) if (fault & names[i].bit) return names[i].name;
+  static const struct {
+    unsigned bit;
+    const char *name;
+  } names[] = {
+      {FAULT_UNDER, "stack underflow"},
+      {FAULT_OVER,  "stack overflow" },
+      {FAULT_DIV0,  "divide by zero" },
+      {FAULT_ADDR,  "bad address"    },
+      {FAULT_LABEL, "bad label"      },
+      {FAULT_CAP,   "step cap"       }
+  };
+  for (unsigned i = 0; i < sizeof names / sizeof *names; i++)
+    if (fault & names[i].bit) return names[i].name;
   return "";
 }
 
@@ -376,12 +677,19 @@ void vm_run_block(Vm *vm, int b) {
   if (blk->halted || !blk->c.ok || blk->c.count == 0) return;
   vm->fault = &blk->fault;
   vm->cur = blk;
-  vm->steps = 0; vm->sp = 0;
+  vm->steps = 0;
+  vm->sp = 0;
   int ip = 0;
-  if (blk->resume >= 0) { ip = blk->resume; blk->resume = -1; }
+  if (blk->resume >= 0) {
+    ip = blk->resume;
+    blk->resume = -1;
+  }
   int r = exec(vm, &blk->c, ip, b);
   if (r == EXEC_YIELD) blk->resume = vm->yield_ip;
-  else if (r == EXEC_HALT) { blk->halted = 1; blk->resume = -1; }
+  else if (r == EXEC_HALT) {
+    blk->halted = 1;
+    blk->resume = -1;
+  }
   blk->steps = vm->steps;
   if (vm->steps > blk->peak) blk->peak = vm->steps;
   /* CTR: count this run, rolling over from 32767 to 0, so "CTR @ 4 MOD" never sticks. The & keeps the low 15 bits.
@@ -395,13 +703,18 @@ static int takes(int op) {
   const char *p = strchr(WORD_TABLE[op].stack, '('), *end = strstr(WORD_TABLE[op].stack, "--");
   int n = 0;
   if (!p || !end) return 0;
-  for (p++; p < end; p++) if (!isspace((unsigned char)*p) && (p[-1] == '(' || isspace((unsigned char)p[-1]))) n++;
+  for (p++; p < end; p++)
+    if (!isspace((unsigned char)*p) && (p[-1] == '(' || isspace((unsigned char)p[-1]))) n++;
   return n;
 }
 
 /* A register's name, or its number if it has none. */
 static void reg_text(int addr, char *out, int cap) {
-  for (int i = 0; i < NAME_COUNT; i++) if (NAME_TABLE[i].addr == addr) { snprintf(out, (size_t)cap, "%s", NAME_TABLE[i].name); return; }
+  for (int i = 0; i < NAME_COUNT; i++)
+    if (NAME_TABLE[i].addr == addr) {
+      snprintf(out, (size_t)cap, "%s", NAME_TABLE[i].name);
+      return;
+    }
   snprintf(out, (size_t)cap, "%d", addr);
 }
 
@@ -415,19 +728,21 @@ void vm_fault_text(const Block *blk, char *out, int cap) {
   if (!w->bit) return;
   reg_text(w->arg, reg, sizeof reg);
   switch (w->bit) {
-    case FAULT_UNDER: snprintf(body, sizeof body, "%s needs %d, stack had %d", name, w->op >= 0 ? takes(w->op) : 0, w->had); break;
-    case FAULT_OVER:  snprintf(body, sizeof body, "%s: stack full (%d deep)", name, STACK_DEPTH); break;
-    case FAULT_DIV0:  snprintf(body, sizeof body, "%s by zero (gave 0)", name); break;
-    case FAULT_LABEL: snprintf(body, sizeof body, "%s to label %d: no such label", name, w->arg); break;
-    case FAULT_CAP:   snprintf(body, sizeof body, "over %d steps: a loop that never ends?", STEP_CAP); break;
-    case FAULT_ADDR:
-      if (w->op == OP_FETCH)      snprintf(body, sizeof body, "@ from %s: cannot be read", reg);
-      else if (w->op == OP_STORE) snprintf(body, sizeof body, "! to %s: cannot be written", reg);
-      else if (w->op == OP_TRIG)  snprintf(body, sizeof body, "TRIG %d: pulsers are 0 to 3", w->arg);
-      else if (w->op == OP_ROUTE) snprintf(body, sizeof body, "ROUTE: bad source or destination, or matrix full");
-      else snprintf(body, sizeof body, "%s: bad address", name);
-      break;
-    default: snprintf(body, sizeof body, "%s", vm_fault_name(w->bit)); break;
+  case FAULT_UNDER:
+    snprintf(body, sizeof body, "%s needs %d, stack had %d", name, w->op >= 0 ? takes(w->op) : 0, w->had);
+    break;
+  case FAULT_OVER: snprintf(body, sizeof body, "%s: stack full (%d deep)", name, STACK_DEPTH); break;
+  case FAULT_DIV0: snprintf(body, sizeof body, "%s by zero (gave 0)", name); break;
+  case FAULT_LABEL: snprintf(body, sizeof body, "%s to label %d: no such label", name, w->arg); break;
+  case FAULT_CAP: snprintf(body, sizeof body, "over %d steps: a loop that never ends?", STEP_CAP); break;
+  case FAULT_ADDR:
+    if (w->op == OP_FETCH) snprintf(body, sizeof body, "@ from %s: cannot be read", reg);
+    else if (w->op == OP_STORE) snprintf(body, sizeof body, "! to %s: cannot be written", reg);
+    else if (w->op == OP_TRIG) snprintf(body, sizeof body, "TRIG %d: pulsers are 0 to 3", w->arg);
+    else if (w->op == OP_ROUTE) snprintf(body, sizeof body, "ROUTE: bad source or destination, or matrix full");
+    else snprintf(body, sizeof body, "%s: bad address", name);
+    break;
+  default: snprintf(body, sizeof body, "%s", vm_fault_name(w->bit)); break;
   }
   snprintf(out, (size_t)cap, "%s", body);
 }

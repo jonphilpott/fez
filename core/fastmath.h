@@ -9,7 +9,7 @@
 #ifndef FEZ_FASTMATH_H
 #define FEZ_FASTMATH_H
 
-#include <math.h>   /* floor */
+#include <math.h> /* floor */
 
 /* sin(2 pi x), for any x: x is in cycles (turns), so x = 0.25 is the top of the wave.
    How:
@@ -22,9 +22,10 @@
       one add per term. Each fraction is a constant the compiler works out once: written as a multiply, not a divide,
       since a divide by a variable costs as much as the rest of the line. */
 static inline double fez_sin2pi(double x) {
-  float r = (float)(x - floor(x + 0.5));                                   /* 1 */
-  if (r > 0.25f) r = 0.5f - r; else if (r < -0.25f) r = -0.5f - r;         /* 2 */
-  float z = r * 6.28318531f, z2 = z * z;                                   /* 3 */
+  float r = (float)(x - floor(x + 0.5)); /* 1 */
+  if (r > 0.25f) r = 0.5f - r;
+  else if (r < -0.25f) r = -0.5f - r;    /* 2 */
+  float z = r * 6.28318531f, z2 = z * z; /* 3 */
   return z * (1 + z2 * (-1 / 6.f + z2 * (1 / 120.f + z2 * (-1 / 5040.f + z2 * (1 / 362880.f - z2 * (1 / 39916800.f))))));
 }
 

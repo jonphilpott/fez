@@ -7,34 +7,37 @@
 #define FEZ_GFX_H
 
 #include <stdint.h>
-#include "palette.h"   /* FEZ_INKS */
+#include "palette.h" /* FEZ_INKS */
 
-#define GFX_CELL_W 5            /* pixels per character across, at scale 1 */
-#define GFX_CELL_H 9            /* pixels per text row, at scale 1 */
+#define GFX_CELL_W 5 /* pixels per character across, at scale 1 */
+#define GFX_CELL_H 9 /* pixels per text row, at scale 1 */
 
 typedef struct {
-  uint32_t *px;                 /* w * h pixels, row by row */
+  uint32_t *px; /* w * h pixels, row by row */
   int w, h;
-  int clip_x0, clip_y0, clip_x1, clip_y1;   /* drawing outside this box is ignored (x1, y1 are exclusive) */
+  int clip_x0, clip_y0, clip_x1, clip_y1; /* drawing outside this box is ignored (x1, y1 are exclusive) */
 } Canvas;
 
-uint32_t gfx_colour(int palette_index);     /* a COL_ constant from palette.h as a pixel value, in the current ink */
-uint32_t gfx_shade(double level);          /* the current ink at a level: 0 the black background, 1 the full ink */
+uint32_t gfx_colour(int palette_index); /* a COL_ constant from palette.h as a pixel value, in the current ink */
+uint32_t gfx_shade(double level);       /* the current ink at a level: 0 the black background, 1 the full ink */
 
-
-void gfx_clip(Canvas *c, int x, int y, int w, int h);   /* limit drawing to a box (also kept inside the canvas) */
+void gfx_clip(Canvas *c, int x, int y, int w, int h); /* limit drawing to a box (also kept inside the canvas) */
 void gfx_unclip(Canvas *c);
 void gfx_fill(Canvas *c, int x, int y, int w, int h, uint32_t rgb);
-void gfx_dots(Canvas *c, int x, int y, int n, int dx, int dy, int s, uint32_t rgb);   /* n squares of side s, each (dx, dy) after the last */
-void gfx_checker(Canvas *c, int x, int y, int w, int h, int s, uint32_t rgb);         /* a box of squares of side s in a checker */
+void gfx_dots(Canvas *c, int x, int y, int n, int dx, int dy, int s,
+              uint32_t rgb); /* n squares of side s, each (dx, dy) after the last */
+void gfx_checker(Canvas *c, int x, int y, int w, int h, int s, uint32_t rgb); /* a box of squares of side s in a checker */
 /* Boxes have slightly rounded corners (see CORNER in gfx.c). The roundness is a level, 0 (square) to GFX_ROUND_MAX;
    gfx_round picks it from the box's size, so small cells only lose a pixel at each corner and big panels lose more. */
 #define GFX_ROUND_MAX 3
-int  gfx_round(int w, int h);
-void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb);        /* 1 pixel outline, corners rounded to suit its size */
-void gfx_square_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb);  /* square corners: for pictures of square things (cells, keys) */
-void gfx_box(Canvas *c, int x, int y, int w, int h, uint32_t fill, uint32_t edge);   /* a filled box with an outline, both rounded */
-void gfx_round_fill(Canvas *c, int x, int y, int w, int h, int level, uint32_t rgb);    /* level: at most what gfx_round gives */
+int gfx_round(int w, int h);
+void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb); /* 1 pixel outline, corners rounded to suit its size */
+void gfx_square_frame(Canvas *c, int x, int y, int w, int h,
+                      uint32_t rgb); /* square corners: for pictures of square things (cells, keys) */
+void gfx_box(Canvas *c, int x, int y, int w, int h, uint32_t fill,
+             uint32_t edge); /* a filled box with an outline, both rounded */
+void gfx_round_fill(Canvas *c, int x, int y, int w, int h, int level,
+                    uint32_t rgb); /* level: at most what gfx_round gives */
 void gfx_round_frame(Canvas *c, int x, int y, int w, int h, int level, uint32_t rgb);
 void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb);
 void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb);
@@ -45,7 +48,7 @@ void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb);
    final as it is drawn. */
 extern int gfx_mono;
 #define GFX_MONO_MODES FEZ_INKS
-#define GFX_MONO_NAMES FEZ_INK_NAMES   /* "white", "amber", "green" (palette.c) */
+#define GFX_MONO_NAMES FEZ_INK_NAMES /* "white", "amber", "green" (palette.c) */
 
 /* Phosphor glow (Setup.glow): run on the finished picture. Each pixel fades over a few frames instead
    of vanishing, so anything that moves leaves a short trail, and bright pixels bleed a little into their neighbours. */

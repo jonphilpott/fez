@@ -15,7 +15,7 @@
 /* Version 7 renumbered the scales: a scale number is now 0xGI, a group and a scale in it (see fez.h). Before, 0 to 7 were
    chromatic, major, natural minor, dorian, major pentatonic, minor pentatonic, blues and whole tone. This is where each
    went: major is ionian (0x00), natural minor aeolian (0x05), dorian 0x01, and the rest are group 1. */
-static const int OLD_SCALE[8] = { 0x10, 0x00, 0x05, 0x01, 0x11, 0x12, 0x13, 0x14 };
+static const int OLD_SCALE[8] = {0x10, 0x00, 0x05, 0x01, 0x11, 0x12, 0x13, 0x14};
 
 /* Old code sometimes has a number typed just before a word whose meaning changed ("4 SCALE", "1 CATRIG"). This finds each
    such pair and writes new text in place of both: new_text[k] for the number k, then new_word (or the word as it was, if
@@ -28,29 +28,42 @@ static void swap_number_before(char *src, const char *word, const char *new_word
   const char *p = src;
   while (*p) {
     /* 1) copy any spaces, then find the next token [p, e) and the one after it [n, ne) */
-    if (isspace((unsigned char)*p)) { if (o + 1 >= sizeof out) return; out[o++] = *p++; continue; }
-    const char *e = p; while (*e && !isspace((unsigned char)*e)) e++;
-    const char *n = e; while (*n && isspace((unsigned char)*n)) n++;
-    const char *ne = n; while (*ne && !isspace((unsigned char)*ne)) ne++;
+    if (isspace((unsigned char)*p)) {
+      if (o + 1 >= sizeof out) return;
+      out[o++] = *p++;
+      continue;
+    }
+    const char *e = p;
+    while (*e && !isspace((unsigned char)*e)) e++;
+    const char *n = e;
+    while (*n && isspace((unsigned char)*n)) n++;
+    const char *ne = n;
+    while (*ne && !isspace((unsigned char)*ne)) ne++;
     /* 2) is it a run of digits, then the word (any case)? */
     int digits = 1, is_word = (size_t)(ne - n) == wl;
-    for (const char *q = p; q < e; q++) if (!isdigit((unsigned char)*q)) digits = 0;
-    for (size_t k = 0; is_word && k < wl; k++) if (toupper((unsigned char)n[k]) != word[k]) is_word = 0;
-    if (!digits || e - p >= 6 || !is_word) {                     /* no: copy the token as it is */
+    for (const char *q = p; q < e; q++)
+      if (!isdigit((unsigned char)*q)) digits = 0;
+    for (size_t k = 0; is_word && k < wl; k++)
+      if (toupper((unsigned char)n[k]) != word[k]) is_word = 0;
+    if (!digits || e - p >= 6 || !is_word) { /* no: copy the token as it is */
       if (o + (size_t)(e - p) >= sizeof out) return;
-      memcpy(out + o, p, (size_t)(e - p)); o += (size_t)(e - p);
+      memcpy(out + o, p, (size_t)(e - p));
+      o += (size_t)(e - p);
       p = e;
       continue;
     }
     /* 3) yes: write the new number, the spaces between, and the new word */
     int k = atoi(p);
     k = wrap ? k % count : fez_clamp(k, 0, count - 1);
-    const char *w = new_word ? new_word : n;                     /* no new word: the old one, as it was typed ("scale" stays lower case) */
+    const char *w = new_word ? new_word : n; /* no new word: the old one, as it was typed ("scale" stays lower case) */
     size_t len = strlen(new_text[k]), between = (size_t)(n - e), wlen = new_word ? strlen(new_word) : wl;
     if (o + len + between + wlen >= sizeof out) return;
-    memcpy(out + o, new_text[k], len); o += len;
-    memcpy(out + o, e, between); o += between;
-    memcpy(out + o, w, wlen); o += wlen;
+    memcpy(out + o, new_text[k], len);
+    o += len;
+    memcpy(out + o, e, between);
+    o += between;
+    memcpy(out + o, w, wlen);
+    o += wlen;
     p = ne;
   }
   out[o] = '\0';
@@ -84,18 +97,28 @@ static void set_as_code(char out[24], int set) {
    What cannot carry over: a pulser fired by the automaton, the attractor or a key also clocked the sequencer, grains or
    Turing machine if its bit was in SQPUL, GRPUL or TMPUL; the new sets reach blocks only. Code that wrote BPn now fails
    to compile, and shows the error in the editor. Code that wrote a number to CATRIG, LZTRIG or KBPUL is rewritten. */
-typedef struct { int bp[NUM_BLOCKS], catrig, lztrig, kbpul; } OldTriggers;
+typedef struct {
+  int bp[NUM_BLOCKS], catrig, lztrig, kbpul;
+} OldTriggers;
 
 static void convert_triggers(FezSynth *s, const OldTriggers *old) {
   /* 1) each pulser's set */
-  int pblk[NUM_PULSERS] = { 0 };
+  int pblk[NUM_PULSERS] = {0};
   for (int b = 0; b < NUM_BLOCKS; b++)
-    for (int p = 0; p < NUM_PULSERS; p++) if ((old->bp[b] >> p) & 1) pblk[p] |= 1 << b;
-  for (int p = 0; p < NUM_PULSERS; p++) { s->mem[REG_PBLK0 + p] = (int16_t)fez_i16(pblk[p]); s->mem[REG_PADBLK0 + p] = (int16_t)fez_i16(pblk[p]); }
+    for (int p = 0; p < NUM_PULSERS; p++)
+      if ((old->bp[b] >> p) & 1) pblk[p] |= 1 << b;
+  for (int p = 0; p < NUM_PULSERS; p++) {
+    s->mem[REG_PBLK0 + p] = (int16_t)fez_i16(pblk[p]);
+    s->mem[REG_PADBLK0 + p] = (int16_t)fez_i16(pblk[p]);
+  }
   /* 2) a pulser number (4 for none) or a mask of pulsers, as the set of blocks it reached */
   int by_number[NUM_PULSERS + 1], by_mask[16];
   for (int p = 0; p <= NUM_PULSERS; p++) by_number[p] = p < NUM_PULSERS ? pblk[p] : 0;
-  for (int m = 0; m < 16; m++) { by_mask[m] = 0; for (int p = 0; p < NUM_PULSERS; p++) if ((m >> p) & 1) by_mask[m] |= pblk[p]; }
+  for (int m = 0; m < 16; m++) {
+    by_mask[m] = 0;
+    for (int p = 0; p < NUM_PULSERS; p++)
+      if ((m >> p) & 1) by_mask[m] |= pblk[p];
+  }
   s->mem[REG_CABLK] = (int16_t)fez_i16(by_number[fez_clamp(old->catrig, 0, NUM_PULSERS)]);
   s->mem[REG_LZBLK] = (int16_t)fez_i16(by_number[fez_clamp(old->lztrig, 0, NUM_PULSERS)]);
   s->mem[REG_KBBLK] = (int16_t)fez_i16(by_mask[fez_clamp(old->kbpul, 0, 15)]);
@@ -115,26 +138,36 @@ static void convert_triggers(FezSynth *s, const OldTriggers *old) {
 
 /* The register's name, or NULL if it has none. */
 static const char *name_of(int addr) {
-  for (int i = 0; i < NAME_COUNT; i++) if (NAME_TABLE[i].addr == addr) return NAME_TABLE[i].name;
+  for (int i = 0; i < NAME_COUNT; i++)
+    if (NAME_TABLE[i].addr == addr) return NAME_TABLE[i].name;
   return NULL;
 }
 
 /* A register by name (any case) or by decimal address. Returns the address, or -1. */
 static int addr_of(const char *word) {
-  if (isdigit((unsigned char)word[0])) { int a = atoi(word); return a >= 0 && a < NUM_REGS ? a : -1; }
+  if (isdigit((unsigned char)word[0])) {
+    int a = atoi(word);
+    return a >= 0 && a < NUM_REGS ? a : -1;
+  }
   for (int i = 0; i < NAME_COUNT; i++) {
     const char *n = NAME_TABLE[i].name, *w = word;
-    while (*n && *w && toupper((unsigned char)*n) == toupper((unsigned char)*w)) { n++; w++; }
+    while (*n && *w && toupper((unsigned char)*n) == toupper((unsigned char)*w)) {
+      n++;
+      w++;
+    }
     if (!*n && !*w) return NAME_TABLE[i].addr;
   }
   return -1;
 }
 
-
 /* ---------------------------------------------------------------- writing */
 
 /* A growing output buffer that never overruns: once it is full it only records that it overflowed. */
-typedef struct { char *p; size_t cap, n; int over; } Out;
+typedef struct {
+  char *p;
+  size_t cap, n;
+  int over;
+} Out;
 
 static void put(Out *o, const char *fmt, ...) {
   if (o->over) return;
@@ -142,12 +175,13 @@ static void put(Out *o, const char *fmt, ...) {
   va_start(ap, fmt);
   int k = vsnprintf(o->p + o->n, o->cap - o->n, fmt, ap);
   va_end(ap);
-  if (k < 0 || (size_t)k >= o->cap - o->n) o->over = 1; else o->n += (size_t)k;
+  if (k < 0 || (size_t)k >= o->cap - o->n) o->over = 1;
+  else o->n += (size_t)k;
 }
 
 /* Source text as "> " lines. Source may hold newlines; an empty line becomes a lone ">". */
 static void put_source(Out *o, const char *keyword, int index, const char *src) {
-  if (!src[0]) return;                                         /* empty blocks and words are not written */
+  if (!src[0]) return; /* empty blocks and words are not written */
   put(o, "%s %d\n", keyword, index);
   const char *line = src;
   for (;;) {
@@ -160,9 +194,9 @@ static void put_source(Out *o, const char *keyword, int index, const char *src) 
 }
 
 int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t cap) {
-  Out o = { out, cap, 0, 0 };
+  Out o = {out, cap, 0, 0};
   if (cap) out[0] = '\0';
-  int16_t def[NUM_REGS] = { 0 };
+  int16_t def[NUM_REGS] = {0};
   fez_default_registers(def);
 
   put(&o, "FEZ PATCH %d\n", PATCH_FILE_VERSION);
@@ -185,16 +219,17 @@ int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t 
     /* TMBITS is the one register whose value lives outside the register file (in s->tm), with its own default */
     int value = a == REG_TMBITS ? (int16_t)s->tm.bits : s->mem[a], dflt = a == REG_TMBITS ? 0x5ac3 : def[a];
     if (list[i].ro || list[i].wo || value == dflt) continue;
-    if (a >= REG_PRATE0 && a <= REG_PRATE3) continue;           /* the pulser lines above already hold the rates */
-    if (a >= REG_OSC0 && a <= REG_OSC15) continue;              /* OSC outputs are messages sent, not settings of the patch */
-    if (a == REG_LZRATE) continue;                              /* and the lz line below holds the Lorenz speed */
+    if (a >= REG_PRATE0 && a <= REG_PRATE3) continue; /* the pulser lines above already hold the rates */
+    if (a >= REG_OSC0 && a <= REG_OSC15) continue;    /* OSC outputs are messages sent, not settings of the patch */
+    if (a == REG_LZRATE) continue;                    /* and the lz line below holds the Lorenz speed */
     put(&o, "reg %s %d\n", list[i].name, value);
   }
   for (int i = 0; i < s->nroutes; i++) {
     const char *dst = name_of(s->routes[i].dst);
     put(&o, "route %s %s %d\n", SRC_TABLE[s->routes[i].src].name, dst ? dst : "?", s->routes[i].w);
   }
-  put(&o, "ca %d %d %d\n", s->ca.rule, s->ca.row, s->ca.tap);    /* the sets of blocks they trigger, CABLK and LZBLK, are reg lines */
+  put(&o, "ca %d %d %d\n", s->ca.rule, s->ca.row,
+      s->ca.tap); /* the sets of blocks they trigger, CABLK and LZBLK, are reg lines */
   put(&o, "lz %d %d\n", s->mem[REG_LZRATE], s->lz.rho);
   for (int i = 0; i < NUM_BLOCKS; i++) put_source(&o, "block", i, s->vm.blocks[i].src);
   return o.over ? -1 : (int)o.n;
@@ -203,9 +238,7 @@ int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t 
 /* ---------------------------------------------------------------- reading */
 
 /* Copy a line of text, cut to fit dst (cap is at least 1). Saying the cut in the format (%.*s) tells gcc it is meant. */
-static void copy_text(char *dst, size_t cap, const char *src) {
-  snprintf(dst, cap, "%.*s", (int)cap - 1, src);
-}
+static void copy_text(char *dst, size_t cap, const char *src) { snprintf(dst, cap, "%.*s", (int)cap - 1, src); }
 
 /* Remember the first problem only: the user fixes that one, then sees the next. */
 static void complain(char *err, size_t errcap, int *bad, int lineno, const char *msg, const char *detail) {
@@ -216,52 +249,75 @@ static void complain(char *err, size_t errcap, int *bad, int lineno, const char 
 int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, size_t errcap) {
   if (err && errcap) err[0] = '\0';
   if (strncmp(text, "FEZ PATCH ", 10) != 0) return -1;
-  if (atoi(text + 10) > PATCH_FILE_VERSION) return -1;         /* written by a newer program: do not guess */
+  if (atoi(text + 10) > PATCH_FILE_VERSION) return -1; /* written by a newer program: do not guess */
 
   /* 1) start from a blank patch: a file lists only what differs from it */
   fez_load_blank(s);
   int version = atoi(text + 10);
   /* A file lists only what differs from the defaults, so one written before version 3 left out a delay mix of 9000 and a
      spring mix of 8000 (the defaults then; both are 0 now). Put them back first; a line in the file still wins. */
-  if (version < 3) { fez_reg_write(s, REG_DLYMIX, 9000); fez_reg_write(s, REG_SPRMIX, 8000); }
-  if (version < 3) fez_reg_write(s, REG_SPRTONE, 0);              /* SPRTONE came in version 3: 0 is the spring they were made with */
-  if (version < 4) fez_reg_write(s, REG_FOLD, 12000);             /* FOLD's default was 12000 until version 4, so such a file left it out */
-  if (version < 5) { fez_reg_write(s, REG_DLYFB, 14000); fez_reg_write(s, REG_DLYLP, 24000); }   /* the delay's feedback and damping defaults until version 5 */
-  if (version < 7) { fez_reg_write(s, REG_QSCALE, 1); fez_reg_write(s, REG_STKSCALE, 1); }   /* both were major, 1, until version 7 (renumbered in step 4) */
+  if (version < 3) {
+    fez_reg_write(s, REG_DLYMIX, 9000);
+    fez_reg_write(s, REG_SPRMIX, 8000);
+  }
+  if (version < 3) fez_reg_write(s, REG_SPRTONE, 0); /* SPRTONE came in version 3: 0 is the spring they were made with */
+  if (version < 4)
+    fez_reg_write(s, REG_FOLD, 12000); /* FOLD's default was 12000 until version 4, so such a file left it out */
+  if (version < 5) {
+    fez_reg_write(s, REG_DLYFB, 14000);
+    fez_reg_write(s, REG_DLYLP, 24000);
+  } /* the delay's feedback and damping defaults until version 5 */
+  if (version < 7) {
+    fez_reg_write(s, REG_QSCALE, 1);
+    fez_reg_write(s, REG_STKSCALE, 1);
+  } /* both were major, 1, until version 7 (renumbered in step 4) */
   info->name[0] = info->desc[0] = info->listen[0] = '\0';
 
   /* 2) one line at a time */
   int bad = 0, lineno = 0;
-  int grains = 0;                                              /* looping grains to start again (the "grains" line) */
-  int fmrate = 8000;                                           /* FMRATE, which files before version 3 may hold (8000 was its default) */
-  int kind = 0, index = 0;                                     /* source being collected: 1 block, 2 an old word (ignored) */
-  OldTriggers old = { { 0 }, 4, 4, 0 };                        /* files before version 8: see convert_triggers (4 was "no pulser") */
+  int grains = 0;                   /* looping grains to start again (the "grains" line) */
+  int fmrate = 8000;                /* FMRATE, which files before version 3 may hold (8000 was its default) */
+  int kind = 0, index = 0;          /* source being collected: 1 block, 2 an old word (ignored) */
+  OldTriggers old = {{0}, 4, 4, 0}; /* files before version 8: see convert_triggers (4 was "no pulser") */
   char src[BLOCK_SRC_MAX];
   size_t srclen = 0;
-  const char *p = strchr(text, '\n');                          /* skip the header line */
+  const char *p = strchr(text, '\n'); /* skip the header line */
   p = p ? p + 1 : text + strlen(text);
   lineno = 1;
   while (*p) {
     char line[BLOCK_SRC_MAX + 16];
     size_t len = strcspn(p, "\n");
     if (len >= sizeof line) len = sizeof line - 1;
-    memcpy(line, p, len); line[len] = '\0';
-    if (len && line[len - 1] == '\r') line[len - 1] = '\0';    /* tolerate files saved with Windows line endings */
-    p += strcspn(p, "\n"); if (*p) p++;
+    memcpy(line, p, len);
+    line[len] = '\0';
+    if (len && line[len - 1] == '\r') line[len - 1] = '\0'; /* tolerate files saved with Windows line endings */
+    p += strcspn(p, "\n");
+    if (*p) p++;
     lineno++;
 
-    if (line[0] == '>') {                                      /* a line of source for the current block or word */
-      if (!kind) { complain(err, errcap, &bad, lineno, "source line outside a block:", line); continue; }
+    if (line[0] == '>') { /* a line of source for the current block or word */
+      if (!kind) {
+        complain(err, errcap, &bad, lineno, "source line outside a block:", line);
+        continue;
+      }
       const char *t = line[1] == ' ' ? line + 2 : line + 1;
       size_t tl = strlen(t);
-      if (kind == 2) continue;                                 /* an old word's source: dropped (see "word" below) */
-      if (srclen + tl + 2 >= BLOCK_SRC_MAX) { complain(err, errcap, &bad, lineno, "source too long in", "block"); continue; }
+      if (kind == 2) continue; /* an old word's source: dropped (see "word" below) */
+      if (srclen + tl + 2 >= BLOCK_SRC_MAX) {
+        complain(err, errcap, &bad, lineno, "source too long in", "block");
+        continue;
+      }
       if (srclen) src[srclen++] = '\n';
-      memcpy(src + srclen, t, tl); srclen += tl; src[srclen] = '\0';
+      memcpy(src + srclen, t, tl);
+      srclen += tl;
+      src[srclen] = '\0';
       continue;
     }
-    if (kind) {                                                /* any other line ends the source: store it */
-      if (kind == 1) { if (version < 7) renumber_scales(src); vm_set_block(&s->vm, index, src); }
+    if (kind) { /* any other line ends the source: store it */
+      if (kind == 1) {
+        if (version < 7) renumber_scales(src);
+        vm_set_block(&s->vm, index, src);
+      }
       kind = 0;
     }
     if (!line[0] || line[0] == '#') continue;
@@ -276,14 +332,18 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
     else if (!strcmp(word, "desc")) copy_text(info->desc, sizeof info->desc, rest);
     else if (!strcmp(word, "listen")) copy_text(info->listen, sizeof info->listen, rest);
     else if (!strcmp(word, "level") && sscanf(rest, "%d", &a) == 1) s->master_level = fez_clamp(a, 0, 32767);
-    else if (!strcmp(word, "cutoff")) { }                       /* files before 0.4.9 carry an unused "cutoff 0" line: read and ignored */
+    else if (!strcmp(word, "cutoff")) {
+    } /* files before 0.4.9 carry an unused "cutoff 0" line: read and ignored */
     else if (!strcmp(word, "pulser") && sscanf(rest, "%d on %d rate %d", &a, &b, &c) == 3 && a >= 0 && a < NUM_PULSERS) {
-      s->pulsers[a].on = b != 0; s->mem[REG_PRATE0 + a] = (int16_t)fez_clamp(c, PRATE_MIN, PRATE_MAX);
-    }
-    else if (!strcmp(word, "grains") && sscanf(rest, "%d", &a) == 1) grains = a & 255;
-    else if (!strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "FMRATE")) fmrate = a;   /* gone: see step 3 */
-    else if (version < 8 && !strcmp(word, "reg") && sscanf(rest, "BP%d %d", &b, &a) == 2 && b >= 0 && b < NUM_BLOCKS) old.bp[b] = a & 15;   /* gone: see step 6 */
-    else if (version < 8 && !strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "KBPUL")) old.kbpul = a & 15;
+      s->pulsers[a].on = b != 0;
+      s->mem[REG_PRATE0 + a] = (int16_t)fez_clamp(c, PRATE_MIN, PRATE_MAX);
+    } else if (!strcmp(word, "grains") && sscanf(rest, "%d", &a) == 1) grains = a & 255;
+    else if (!strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "FMRATE"))
+      fmrate = a; /* gone: see step 3 */
+    else if (version < 8 && !strcmp(word, "reg") && sscanf(rest, "BP%d %d", &b, &a) == 2 && b >= 0 && b < NUM_BLOCKS)
+      old.bp[b] = a & 15; /* gone: see step 6 */
+    else if (version < 8 && !strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "KBPUL"))
+      old.kbpul = a & 15;
     else if (!strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2) {
       int addr = addr_of(nm);
       if (addr < 0) complain(err, errcap, &bad, lineno, "unknown register", nm);
@@ -294,8 +354,7 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
         fez_write(s, addr, a, 0, &f);
         if (f) complain(err, errcap, &bad, lineno, "register cannot be written:", nm);
       }
-    }
-    else if (!strcmp(word, "route") && sscanf(rest, "%31s %31s %d", sn, nm, &b) == 3) {
+    } else if (!strcmp(word, "route") && sscanf(rest, "%31s %31s %d", sn, nm, &b) == 3) {
       /* Through fez_set_route, like the ROUTE word, so a file and code follow one rule: a repeated source and destination
          updates the first route's weight instead of adding a copy, and GATE (a switch, not a level) is refused. */
       int dst = addr_of(nm);
@@ -309,19 +368,28 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
        Before version 8 each line ended with the pulser it fired (see convert_triggers). */
     else if (!strcmp(word, "ca") && sscanf(rest, "%d %d %d", &a, &b, &c) == 3) {
       unsigned f = 0;
-      fez_ca_write(s, REG_CARULE, a & 255, &f); fez_ca_write(s, REG_CAROW, b, &f); fez_ca_write(s, REG_CATAP, c, &f);
+      fez_ca_write(s, REG_CARULE, a & 255, &f);
+      fez_ca_write(s, REG_CAROW, b, &f);
+      fez_ca_write(s, REG_CATAP, c, &f);
       if (version < 8 && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) old.catrig = d;
-    }
-    else if (!strcmp(word, "lz") && sscanf(rest, "%d %d", &a, &b) == 2) {
+    } else if (!strcmp(word, "lz") && sscanf(rest, "%d %d", &a, &b) == 2) {
       unsigned f = 0;
-      fez_lz_write(s, REG_LZRATE, a, &f); fez_lz_write(s, REG_LZRHO, b, &f);
+      fez_lz_write(s, REG_LZRATE, a, &f);
+      fez_lz_write(s, REG_LZRHO, b, &f);
       if (version < 8 && sscanf(rest, "%d %d %d", &a, &b, &c) == 3) old.lztrig = c;
-    }
-    else if (!strcmp(word, "block") && sscanf(rest, "%d", &e) == 1 && e >= 0 && e < NUM_BLOCKS) { kind = 1; index = e; src[0] = '\0'; srclen = 0; }
-    else if (!strcmp(word, "word")) kind = 2;                   /* words (W) were removed on 28 Nov 2026: an old file's word and its source are read and ignored */
+    } else if (!strcmp(word, "block") && sscanf(rest, "%d", &e) == 1 && e >= 0 && e < NUM_BLOCKS) {
+      kind = 1;
+      index = e;
+      src[0] = '\0';
+      srclen = 0;
+    } else if (!strcmp(word, "word"))
+      kind = 2; /* words (W) were removed on 28 Nov 2026: an old file's word and its source are read and ignored */
     else complain(err, errcap, &bad, lineno, "cannot read", line);
   }
-  if (kind == 1) { if (version < 7) renumber_scales(src); vm_set_block(&s->vm, index, src); }
+  if (kind == 1) {
+    if (version < 7) renumber_scales(src);
+    vm_set_block(&s->vm, index, src);
+  }
 
   /* 3) FMRATE, the mod oscillator's speed on its own log scale, is gone (version 3); MDPITCH tunes that oscillator now. An
         older file keeps the frequency it had, as a pitch (8.8 is MIDI note x 256; 69 is A at 440 Hz; below about 8 Hz the
@@ -343,7 +411,7 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
           on the curve the mod voice's VCA uses, x * sqrt(x) (pow15 in audio.c), so it records as loud as it did;
         - old 3, both voices, has no new number: it becomes 0, the voice after the gate, and the mod voice drops out. */
   if (version < 6) {
-    static const int NEW_SRC[4] = { 3, 0, 2, 0 };
+    static const int NEW_SRC[4] = {3, 0, 2, 0};
     int old = fez_clamp(s->mem[REG_BWSRC], 0, 3);
     fez_reg_write(s, REG_BWSRC, NEW_SRC[old]);
     if (old == 2) {
@@ -374,25 +442,33 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
   /* 8) state that follows from the registers */
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
   fez_compute_eff(s);
-  if (grains) fez_push_buf_event(s, EV_TRIG, grains);         /* after the load's own "empty the tape", so they restart on the new tape */
+  if (grains)
+    fez_push_buf_event(s, EV_TRIG, grains); /* after the load's own "empty the tape", so they restart on the new tape */
   return bad;
 }
 
 void patchfile_info(const char *text, PatchInfo *info) {
   info->name[0] = info->desc[0] = info->listen[0] = '\0';
-  static const struct { const char *key; size_t off, cap; } F[] = {
-    { "name ", offsetof(PatchInfo, name), PATCH_NAME_MAX }, { "desc ", offsetof(PatchInfo, desc), PATCH_TEXT_MAX },
-    { "listen ", offsetof(PatchInfo, listen), PATCH_TEXT_MAX } };
-  for (const char *p = text; *p; ) {
+  static const struct {
+    const char *key;
+    size_t off, cap;
+  } F[] = {
+      {"name ",   offsetof(PatchInfo, name),   PATCH_NAME_MAX},
+      {"desc ",   offsetof(PatchInfo, desc),   PATCH_TEXT_MAX},
+      {"listen ", offsetof(PatchInfo, listen), PATCH_TEXT_MAX}
+  };
+  for (const char *p = text; *p;) {
     size_t len = strcspn(p, "\n");
     for (int i = 0; i < 3; i++) {
       size_t kl = strlen(F[i].key);
       if (len >= kl && !strncmp(p, F[i].key, kl)) {
         size_t n = len - kl < F[i].cap - 1 ? len - kl : F[i].cap - 1;
-        memcpy((char *)info + F[i].off, p + kl, n); ((char *)info)[F[i].off + n] = '\0';
+        memcpy((char *)info + F[i].off, p + kl, n);
+        ((char *)info)[F[i].off + n] = '\0';
       }
     }
-    if (!strncmp(p, "block ", 6) || !strncmp(p, "word ", 5)) break;       /* the header ends where the code starts */
-    p += len; if (*p) p++;
+    if (!strncmp(p, "block ", 6) || !strncmp(p, "word ", 5)) break; /* the header ends where the code starts */
+    p += len;
+    if (*p) p++;
   }
 }

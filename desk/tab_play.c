@@ -29,7 +29,10 @@ double pad_light(const FezSynth *s, int n) {
    "+" when it triggers more ("B3+"), or "--" when it triggers none. */
 void desk_pad_label(const FezSynth *s, int n, char *out, size_t cap) {
   int set = s->mem[REG_PADBLK0 + n] & 0xffff, low = 0;
-  if (!set) { snprintf(out, cap, "--"); return; }
+  if (!set) {
+    snprintf(out, cap, "--");
+    return;
+  }
   while (!((set >> low) & 1)) low++;
   snprintf(out, cap, "B%X%s", low, set >> (low + 1) ? "+" : "");
 }
@@ -40,13 +43,15 @@ void desk_pad_label(const FezSynth *s, int n, char *out, size_t cap) {
 static void draw_trace(Desk *d, UiRect pn) {
   FezSynth *s = d->synth;
   int sc = d->scale, x0 = pn.x + 2 * sc, y0 = pn.y + 2 * sc, w = pn.w - 4 * sc, h = pn.h - 4 * sc;
-  int base = (fez_reg_read(s, REG_KBOCT) + 1) * 12;                 /* the bottom key's MIDI note */
-  int lo = base - 12 < 0 ? 0 : base - 12, span = 48;                  /* four octaves shown: one below the keys, the two the keys cover, one above */
-  for (int n = lo; n < lo + span; n++) {                              /* a line at every C, labelled */
+  int base = (fez_reg_read(s, REG_KBOCT) + 1) * 12; /* the bottom key's MIDI note */
+  int lo = base - 12 < 0 ? 0 : base - 12,
+      span = 48;                         /* four octaves shown: one below the keys, the two the keys cover, one above */
+  for (int n = lo; n < lo + span; n++) { /* a line at every C, labelled */
     if (n % 12) continue;
     int y = y0 + h - 1 - (n - lo) * (h - 1) / span;
     gfx_fill(&d->cv, x0, y, w, 1, gfx_colour(COL_LINE));
-    char lab[16]; snprintf(lab, sizeof lab, "C%d", n / 12 - 1);
+    char lab[16];
+    snprintf(lab, sizeof lab, "C%d", n / 12 - 1);
     gfx_text(&d->cv, x0 + 2 * sc, y - GFX_CELL_H * sc - sc, lab, sc, gfx_colour(COL_DIM));
   }
   int colw = w / KB_HIST + 1;
@@ -57,8 +62,12 @@ static void draw_trace(Desk *d, UiRect pn) {
     if (note >= lo + span) note = lo + span - 1;
     int x = x0 + w - 1 - (d->dev.kb_n - 1 - k) * (w - 1) / (KB_HIST - 1);
     int y = y0 + h - 1 - (note - lo) * (h - 1) / span;
-    int bx = x - colw + 1, bw = colw;                                 /* the bar reaches left of x; the oldest ones would poke out past the frame, so cut them at its edge */
-    if (bx < x0) { bw -= x0 - bx; bx = x0; }
+    int bx = x - colw + 1,
+        bw = colw; /* the bar reaches left of x; the oldest ones would poke out past the frame, so cut them at its edge */
+    if (bx < x0) {
+      bw -= x0 - bx;
+      bx = x0;
+    }
     gfx_fill(&d->cv, bx, y - sc, bw, 2 * sc, gfx_colour(COL_FG));
   }
   if (s->mem[REG_KBGATE]) gfx_frame(&d->cv, pn.x, pn.y, pn.w, pn.h, gfx_colour(COL_FG));
@@ -70,12 +79,13 @@ static void draw_trace(Desk *d, UiRect pn) {
    ROOT only mean something in the colour TYPE, so in the chromatic one they are dim. The picked row's help is on the status
    line. A tile too short for the trace leaves it out. */
 void tab_play_draw_keys(Desk *d, View *v) {
-  static const char *const TYPE_NAMES[] = { "CHROMATIC", "COLOUR" };
-  static const char *const MODE_NAMES[] = { "NOTES", "SWELL", "PITCH" };
+  static const char *const TYPE_NAMES[] = {"CHROMATIC", "COLOUR"};
+  static const char *const MODE_NAMES[] = {"NOTES", "SWELL", "PITCH"};
   FezSynth *s = d->synth;
   UiPage p;
   ui_begin_view(&p, v);
-  int n; const Setting *st = settings_of(DEV_KEYS, &n);
+  int n;
+  const Setting *st = settings_of(DEV_KEYS, &n);
   int sel = d->dev.sel[DEV_KEYS], colour = fez_reg_read(s, REG_KBTYPE), mode = fez_reg_read(s, REG_KBMODE);
   char buf[32];
 
@@ -101,13 +111,15 @@ void tab_play_draw_keys(Desk *d, View *v) {
     else if (a == REG_KBROOT) regview_fmt_note(buf, sizeof buf, val);
     else if (a == REG_KBSWELL) snprintf(buf, sizeof buf, "%d ms", val);
     UiRect r = ui_row(&p, st[i].name, buf[0] ? buf : NULL, state);
-    if (a == REG_KBTYPE || a == REG_KBMODE) r.w = p.x + p.w - r.x;   /* these rows show no value: the selector takes its column too, so the names fit */
+    if (a == REG_KBTYPE || a == REG_KBMODE)
+      r.w = p.x + p.w - r.x; /* these rows show no value: the selector takes its column too, so the names fit */
     if (a == REG_KBTYPE) ui_selector(&p, r, TYPE_NAMES, 2, 1u << (val ? 1 : 0));
     else if (a == REG_KBMODE) ui_selector(&p, r, MODE_NAMES, 3, 1u << (val < 0 ? 0 : val > 2 ? 2 : val));
-    else if (a == REG_KBBLK) ui_block_set(&p, r.x, r.y, r.h, (unsigned)val & 0xffff);   /* a set of blocks: the small glyph, where the control goes */
+    else if (a == REG_KBBLK)
+      ui_block_set(&p, r.x, r.y, r.h, (unsigned)val & 0xffff); /* a set of blocks: the small glyph, where the control goes */
     else ui_bar(&p, r, (double)(val - st[i].lo) / (st[i].hi - st[i].lo), UI_NO_NOW, 0);
   }
-  if (mode == 1) {                                                     /* in swell mode the keys play no notes: how far the swell has opened the gate */
+  if (mode == 1) { /* in swell mode the keys play no notes: how far the swell has opened the gate */
     UiRect r = ui_row(&p, "LPG", NULL, UI_PLAIN);
     ui_meter(&p, r, fez_reg_read(s, REG_LPG) / 32767.0, UI_NO_NOW, 0);
   }
@@ -120,13 +132,16 @@ void tab_play_draw_keys(Desk *d, View *v) {
     char lab[8], text[16];
     desk_pad_label(s, k, lab, sizeof lab);
     snprintf(text, sizeof text, "%c %s", toupper((unsigned char)KB_KEYS_PAD[k]), lab);
-    UiRect b = { r.x + k * (bw + gap), r.y, bw, r.h };
+    UiRect b = {r.x + k * (bw + gap), r.y, bw, r.h};
     ui_button(&p, b, text, pad_light(s, k) > 0.5);
   }
 
   /* 4) the picked setting's help, on the status line */
   for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == st[sel].addr) { desk_page_help(v, regview_help(NAME_TABLE[i].name)); break; }
+    if (NAME_TABLE[i].addr == st[sel].addr) {
+      desk_page_help(v, regview_help(NAME_TABLE[i].name));
+      break;
+    }
 }
 
 /* ---------------------------------------------------------------- the stick (handheld, or a gamepad on the desktop)
@@ -139,19 +154,20 @@ void tab_devices_stick_release(Desk *d) { play_stick_release(&d->stick, d->synth
 
 void desk_gamepad_dpad(Desk *d, int bit, int down) {
   play_dpad_bit(&d->stick, bit, down);
-  if (d->layouts[d->layout].tab[d->focus] != TAB_STICKS) return;   /* elsewhere it is only remembered (desk_tick lets go) */
+  if (d->layouts[d->layout].tab[d->focus] != TAB_STICKS) return; /* elsewhere it is only remembered (desk_tick lets go) */
   play_dpad(&d->stick, d->synth);
 }
 
 /* A gamepad's sticks, the handheld's or one plugged into a computer (SDL numbers the axes 0 left X, 1 left Y, 2 right X,
    3 right Y). Each direction is a modulation pot, MP0 to MP3, except that on the STICKS tab the left stick plays (above). */
-#define STICK_DEADZONE 4096           /* a stick at rest wanders a little: inside this the pot sits exactly at its centre */
+#define STICK_DEADZONE 4096 /* a stick at rest wanders a little: inside this the pot sits exactly at its centre */
 
 void desk_gamepad_axis(Desk *d, int axis, int raw) {
   if (axis < 0 || axis > 3) return;
-  int v = raw < -32767 ? -32767 : raw;               /* keep -v in range */
-  if (axis & 1) v = -v;                              /* SDL's Y is negative upwards; the pot should rise when you push up */
-  if (axis < 2 && d->layouts[d->layout].tab[d->focus] == TAB_STICKS) {   /* the STICKS tab in front: the left stick plays, and MP0/MP1 stay put */
+  int v = raw < -32767 ? -32767 : raw; /* keep -v in range */
+  if (axis & 1) v = -v;                /* SDL's Y is negative upwards; the pot should rise when you push up */
+  if (axis < 2 && d->layouts[d->layout].tab[d->focus] ==
+                      TAB_STICKS) { /* the STICKS tab in front: the left stick plays, and MP0/MP1 stay put */
     tab_devices_stick(d, axis == 0 ? v : d->stick.x, axis == 1 ? v : d->stick.y);
     return;
   }
@@ -173,77 +189,96 @@ void desk_gamepad_button(Desk *d, int button) {
    it, and a square marks where the stick is now (filled while a direction is held). */
 static void draw_circle(Desk *d, UiPage *p, int x0, int y0, int side) {
   FezSynth *s = d->synth;
-  int sc = d->scale, R = side / 2, cx = x0 + R, cy = y0 + R;       /* a circle: its box is square, side pixels each way */
-  int tr = R - p->ch;                                               /* the note names sit on a ring just inside the edge */
-  d->circle_x = cx; d->circle_y = cy; d->circle_r = R;              /* where a finger may play it (touch.c) */
-  UiRect box = { x0, y0, side, side };
+  int sc = d->scale, R = side / 2, cx = x0 + R, cy = y0 + R; /* a circle: its box is square, side pixels each way */
+  int tr = R - p->ch;                                        /* the note names sit on a ring just inside the edge */
+  d->circle_x = cx;
+  d->circle_y = cy;
+  d->circle_r = R; /* where a finger may play it (touch.c) */
+  UiRect box = {x0, y0, side, side};
   ui_panel_round(p, box);
   uint32_t edge = gfx_colour(d->stick.dir >= 0 ? COL_FG : COL_DIM);
-  for (int k = 0; k < 64; k++) {                                    /* the outline: 64 short straight lines make a smooth circle */
+  for (int k = 0; k < 64; k++) { /* the outline: 64 short straight lines make a smooth circle */
     double a0 = k * 2 * FEZ_PI / 64, a1 = (k + 1) * 2 * FEZ_PI / 64;
-    gfx_line(&d->cv, cx + (int)(sin(a0) * (R - 1)), cy - (int)(cos(a0) * (R - 1)), cx + (int)(sin(a1) * (R - 1)), cy - (int)(cos(a1) * (R - 1)), edge);
+    gfx_line(&d->cv, cx + (int)(sin(a0) * (R - 1)), cy - (int)(cos(a0) * (R - 1)), cx + (int)(sin(a1) * (R - 1)),
+             cy - (int)(cos(a1) * (R - 1)), edge);
   }
   for (int dir = 0; dir < 8; dir++) {
     double a = dir * 45.0 * FEZ_PI / 180.0;
     char name[8];
-    if (fez_reg_read(s, REG_STKTYPE)) snprintf(name, sizeof name, "%d", dir);   /* colours are just-intoned: a note name would need an offset, so show the degree */
+    if (fez_reg_read(s, REG_STKTYPE))
+      snprintf(name, sizeof name, "%d",
+               dir); /* colours are just-intoned: a note name would need an offset, so show the degree */
     else regview_fmt_note(name, sizeof name, play_stick_pitch(s, dir));
     int w = (int)strlen(name) * p->cw, tx = cx + (int)(sin(a) * tr) - w / 2, ty = cy - (int)(cos(a) * tr) - p->ch / 2;
     ui_glyphs(p, tx, ty, p->ch, name, dir == d->stick.dir ? UI_T_INVERT : UI_T_PLAIN);
-    if (dir == 0) { UiRect b = { tx - sc, ty - sc, w + 2 * sc, p->ch + 2 * sc }; ui_box(p, b); }   /* the root, by shape */
+    if (dir == 0) {
+      UiRect b = {tx - sc, ty - sc, w + 2 * sc, p->ch + 2 * sc};
+      ui_box(p, b);
+    } /* the root, by shape */
   }
-  int dx = cx + d->stick.x * tr / 2 / 32767, dy = cy - d->stick.y * tr / 2 / 32767;   /* the stick, at half the ring's size */
+  int dx = cx + d->stick.x * tr / 2 / 32767, dy = cy - d->stick.y * tr / 2 / 32767; /* the stick, at half the ring's size */
   gfx_line(&d->cv, cx, cy, dx, dy, gfx_colour(COL_LINE));
   if (d->stick.dir >= 0) gfx_fill(&d->cv, dx - sc, dy - sc, 3 * sc, 3 * sc, gfx_colour(COL_FG));
-  else { UiRect b = { dx - sc, dy - sc, 3 * sc, 3 * sc }; ui_box(p, b); }
+  else {
+    UiRect b = {dx - sc, dy - sc, 3 * sc, 3 * sc};
+    ui_box(p, b);
+  }
 }
 
 /* The STICKS page: the circle in a panel (beside the rows on a wide tile, above them otherwise), then a row for each of the STK
    settings in the order of STK_SETTINGS (tab_devices.c: Up/Down and Left/Right are its page_key), an LPG meter in swell mode,
    and the four face buttons as pads that light when a block in their set runs. The picked row's help is on the status line. */
 void tab_play_draw_stick(Desk *d, View *v) {
-  static const char *const TYPE_NAMES[] = { "SCALES", "COLOURS" };
-  static const char *const MODE_NAMES[] = { "PLAY", "SWELL" };
+  static const char *const TYPE_NAMES[] = {"SCALES", "COLOURS"};
+  static const char *const MODE_NAMES[] = {"PLAY", "SWELL"};
   FezSynth *s = d->synth;
   UiPage p;
   ui_begin_view(&p, v);
-  int n; const Setting *st = settings_of(DEV_STICK, &n);
+  int n;
+  const Setting *st = settings_of(DEV_STICK, &n);
   int sel = d->dev.sel[DEV_STICK], mode = fez_reg_read(s, REG_STKMODE), colours = fez_reg_read(s, REG_STKTYPE);
-  int rows = n + (mode == 1) + 1;                                       /* the settings, the LPG meter, the pads */
+  int rows = n + (mode == 1) + 1; /* the settings, the LPG meter, the pads */
   /* 1) the picture, and the page the rows go on */
   int avail = p.bottom - p.y, side;
   UiPage rp = p;
-  d->circle_r = 0;                                                      /* not on screen, unless drawn below */
-  if (v->w >= 2 * 30 * p.cw && avail > 6 * p.ch) {                      /* wide: the circle on the left, the rows beside it */
+  d->circle_r = 0;                                 /* not on screen, unless drawn below */
+  if (v->w >= 2 * 30 * p.cw && avail > 6 * p.ch) { /* wide: the circle on the left, the rows beside it */
     side = avail < v->w / 2 ? avail : v->w / 2;
     draw_circle(d, &p, p.x, p.y, side);
-    rp.x = p.x + side + p.cw; rp.w = p.w - side - p.cw;
+    rp.x = p.x + side + p.cw;
+    rp.w = p.w - side - p.cw;
     ui_columns(&rp, 8, 10);
-  } else {                                                              /* narrow: on top, as big as the rows leave room for */
+  } else { /* narrow: on top, as big as the rows leave room for */
     side = avail - rows * p.pitch - 2 * p.s;
     if (side > p.w) side = p.w;
-    if (side >= 4 * p.ch) { draw_circle(d, &p, p.x + (p.w - side) / 2, p.y, side); rp.y = p.y + side + 2 * p.s; }
+    if (side >= 4 * p.ch) {
+      draw_circle(d, &p, p.x + (p.w - side) / 2, p.y, side);
+      rp.y = p.y + side + 2 * p.s;
+    }
   }
   /* 2) one row per setting */
   for (int i = 0; i < n; i++) {
     int a = st[i].addr, val = fez_reg_read(s, a);
     char buf[32];
     buf[0] = '\0';
-    if (a == REG_STKSCALE) { if (colours) snprintf(buf, sizeof buf, "colour"); else snprintf(buf, sizeof buf, "%s", fez_scale_name(val)); }
-    else if (a == REG_STKROOT) regview_fmt_note(buf, sizeof buf, val);
+    if (a == REG_STKSCALE) {
+      if (colours) snprintf(buf, sizeof buf, "colour");
+      else snprintf(buf, sizeof buf, "%s", fez_scale_name(val));
+    } else if (a == REG_STKROOT) regview_fmt_note(buf, sizeof buf, val);
     else if (a == REG_STKSWELL) snprintf(buf, sizeof buf, "%d ms", val);
     UiRect r = ui_row(&rp, st[i].name, buf[0] ? buf : NULL, i == sel ? UI_SEL : UI_PLAIN);
-    if (a == REG_STKTYPE || a == REG_STKMODE) r.w = rp.x + rp.w - r.x;   /* these rows show no value: the selector takes its column too, so the names fit */
+    if (a == REG_STKTYPE || a == REG_STKMODE)
+      r.w = rp.x + rp.w - r.x; /* these rows show no value: the selector takes its column too, so the names fit */
     if (a == REG_STKTYPE) ui_selector(&rp, r, TYPE_NAMES, 2, 1u << (val ? 1 : 0));
     else if (a == REG_STKMODE) ui_selector(&rp, r, MODE_NAMES, 2, 1u << (val ? 1 : 0));
     else ui_bar(&rp, r, (double)(val - st[i].lo) / (st[i].hi - st[i].lo), UI_NO_NOW, 0);
   }
-  if (mode == 1) {                                                      /* swell: how far the swell has opened the gate */
+  if (mode == 1) { /* swell: how far the swell has opened the gate */
     UiRect r = ui_row(&rp, "LPG", NULL, UI_PLAIN);
     ui_meter(&rp, r, fez_reg_read(s, REG_LPG) / 32767.0, UI_NO_NOW, 0);
   }
   /* 3) the four face buttons press the pads: one each, with the block it triggers, lit for 200 ms after a block in its set runs */
-  static const char *const BUTTON[4] = { "A", "B", "X", "Y" };
+  static const char *const BUTTON[4] = {"A", "B", "X", "Y"};
   UiRect r = ui_row(&rp, "PADS", NULL, UI_PLAIN);
   r.w = rp.x + rp.w - r.x;
   int gap = 2 * p.s, bw = (r.w - 3 * gap) / 4;
@@ -251,12 +286,15 @@ void tab_play_draw_stick(Desk *d, View *v) {
     char lab[8], text[16];
     desk_pad_label(s, k, lab, sizeof lab);
     snprintf(text, sizeof text, "%s %s", BUTTON[k], lab);
-    UiRect b = { r.x + k * (bw + gap), r.y, bw, r.h };
+    UiRect b = {r.x + k * (bw + gap), r.y, bw, r.h};
     ui_button(&rp, b, text, pad_light(s, k) > 0.5);
   }
   /* 4) the picked setting's help, on the status line */
   for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == st[sel].addr) { desk_page_help(v, regview_help(NAME_TABLE[i].name)); break; }
+    if (NAME_TABLE[i].addr == st[sel].addr) {
+      desk_page_help(v, regview_help(NAME_TABLE[i].name));
+      break;
+    }
 }
 
 /* ---------------------------------------------------------------- PLAY (the desktop)
@@ -271,11 +309,11 @@ void tab_play_draw_stick(Desk *d, View *v) {
 void desk_draw_slider(Desk *d, Canvas *cv, int x, int y, int w, int h, int value, int lit, const char *label, int scale) {
   UiPage p;
   ui_begin_on(&p, d, cv, scale, x, y, w, h);
-  if (value < 0) value = 0;                                    /* a gamepad stick pushed down: the bottom */
-  int foot = p.ch + 3 * p.s;                                   /* the name sits under the travel */
-  UiRect r = { x, y, w, h - foot + 2 * p.s };
+  if (value < 0) value = 0;  /* a gamepad stick pushed down: the bottom */
+  int foot = p.ch + 3 * p.s; /* the name sits under the travel */
+  UiRect r = {x, y, w, h - foot + 2 * p.s};
   ui_vslider(&p, r, value / 32767.0, lit);
-  UiRect cap = { x, y + h - foot + p.s, w, foot - p.s };
+  UiRect cap = {x, y + h - foot + p.s, w, foot - p.s};
   ui_caption(&p, cap, label, 0);
 }
 
@@ -292,24 +330,26 @@ void tab_play_draw(Desk *d, View *v) {
 
   /* 1) the sliders: eight equal columns */
   ui_group(&p, "POTS", d->play_bank ? "MP8 to MP15  (Space: the other eight)" : "MP0 to MP7  (Space: the other eight)");
-  int below = 2 * p.pitch + p.ch + 3 * p.pitch + p.ch + 2 * p.pitch;     /* the names and keys, a gap, BLOCKS and its two rows, a gap, STATE and its row */
+  int below = 2 * p.pitch + p.ch + 3 * p.pitch + p.ch +
+              2 * p.pitch; /* the names and keys, a gap, BLOCKS and its two rows, a gap, STATE and its row */
   int sh = p.bottom - p.y - below;
   if (sh > 14 * p.ch) sh = 14 * p.ch;
   int colw = p.w / 8;
   if (sh >= 3 * p.ch) {
     for (int i = 0; i < 8; i++) {
-      int pot = d->play_bank * 8 + i, lit = d->play_moved == pot && d->play_moved_at && d->now_ms + 1 - d->play_moved_at < 300;
-      UiRect r = { p.x + i * colw + colw / 4, p.y, colw / 2, sh };
+      int pot = d->play_bank * 8 + i,
+          lit = d->play_moved == pot && d->play_moved_at && d->now_ms + 1 - d->play_moved_at < 300;
+      UiRect r = {p.x + i * colw + colw / 4, p.y, colw / 2, sh};
       ui_vslider(&p, r, fez_reg_read(s, REG_MP0 + pot) / 32767.0, lit);
     }
     p.y += sh + 2 * p.s;
   }
-  for (int k = 0; k < 2; k++) {                                          /* the pot's name, then its two keys */
+  for (int k = 0; k < 2; k++) { /* the pot's name, then its two keys */
     for (int i = 0; i < 8; i++) {
       char text[8];
       if (k == 0) snprintf(text, sizeof text, "MP%d", d->play_bank * 8 + i);
       else snprintf(text, sizeof text, "%c/%c", UP[i], DOWN[i]);
-      UiRect r = { p.x + i * colw, p.y, colw, p.pitch };
+      UiRect r = {p.x + i * colw, p.y, colw, p.pitch};
       ui_caption(&p, r, text, k);
     }
     p.y += p.pitch;
@@ -326,7 +366,7 @@ void tab_play_draw(Desk *d, View *v) {
       char text[12], key = PLAY_BLOCK_KEYS[b];
       snprintf(text, sizeof text, "B%X %c", b, toupper((unsigned char)key));
       p.ink = s->vm.blocks[b].src[0] ? COL_FG : COL_DIM;
-      UiRect cell = { r.x + k * colw + p.s, r.y, colw - 2 * p.s, r.h };
+      UiRect cell = {r.x + k * colw + p.s, r.y, colw - 2 * p.s, r.h};
       ui_button(&p, cell, text, light_since(s, s->block_last_run[b]) > 0.5);
     }
   }
@@ -337,9 +377,18 @@ void tab_play_draw(Desk *d, View *v) {
   ui_group(&p, "STATE", NULL);
   UiRect r = ui_take(&p, p.ctl_h);
   int gap = 2 * p.s, bw = (r.w - 2 * gap) / 3;
-  const struct { const char *label; int pressed; } STATE[3] = {
-    { "PULSERS  Ctrl+P", desk_pulsers_running(d) }, { "MUTE  Shift+Esc", d->muted }, { "GATE  Ctrl+G", 0 } };
-  for (int k = 0; k < 3; k++) { UiRect b = { r.x + k * (bw + gap), r.y, bw, r.h }; ui_button(&p, b, STATE[k].label, STATE[k].pressed); }
+  const struct {
+    const char *label;
+    int pressed;
+  } STATE[3] = {
+      {"PULSERS  Ctrl+P", desk_pulsers_running(d)},
+      {"MUTE  Shift+Esc", d->muted               },
+      {"GATE  Ctrl+G",    0                      }
+  };
+  for (int k = 0; k < 3; k++) {
+    UiRect b = {r.x + k * (bw + gap), r.y, bw, r.h};
+    ui_button(&p, b, STATE[k].label, STATE[k].pressed);
+  }
 
   /* 4) the status line: the pot a key moved last (or the bank's first) */
   static char help[64];
@@ -350,5 +399,11 @@ void tab_play_draw(Desk *d, View *v) {
 
 /* Every key the tab uses arrives through desk_pot_key, as physical keys; the typed text that follows is ignored here, so
    a letter never reaches anything else. Space is the one exception: it swaps the bank. */
-void tab_play_key(Desk *d, int key, int mods) { (void)d; (void)key; (void)mods; }
-void tab_play_text(Desk *d, int ch) { if (ch == ' ') d->play_bank = !d->play_bank; }   /* Space: the other eight pots */
+void tab_play_key(Desk *d, int key, int mods) {
+  (void)d;
+  (void)key;
+  (void)mods;
+}
+void tab_play_text(Desk *d, int ch) {
+  if (ch == ' ') d->play_bank = !d->play_bank;
+} /* Space: the other eight pots */

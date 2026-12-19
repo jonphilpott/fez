@@ -8,12 +8,26 @@
 
 #if defined(_WIN32)
 /* ponytail: no OSC on Windows yet (winsock needs WSAStartup and -lws2_32); add it when someone asks */
-int  osc_open(int port) { (void)port; return -1; }
+int osc_open(int port) {
+  (void)port;
+  return -1;
+}
 void osc_close(void) {}
-int  osc_read(unsigned char *buf, int max) { (void)buf; (void)max; return 0; }
-int  osc_out_open(const char *host, int port) { (void)host; (void)port; return -1; }
+int osc_read(unsigned char *buf, int max) {
+  (void)buf;
+  (void)max;
+  return 0;
+}
+int osc_out_open(const char *host, int port) {
+  (void)host;
+  (void)port;
+  return -1;
+}
 void osc_out_close(void) {}
-void osc_out_send(const unsigned char *buf, int len) { (void)buf; (void)len; }
+void osc_out_send(const unsigned char *buf, int len) {
+  (void)buf;
+  (void)len;
+}
 
 #else
 #include <arpa/inet.h>
@@ -37,15 +51,21 @@ int osc_open(int port) {
   a.sin_port = htons((unsigned short)port);
   a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
   /* 3) non-blocking, so osc_read never waits */
-  if (bind(sock, (struct sockaddr *)&a, sizeof a) < 0 || fcntl(sock, F_SETFL, O_NONBLOCK) < 0) { osc_close(); return -1; }
+  if (bind(sock, (struct sockaddr *)&a, sizeof a) < 0 || fcntl(sock, F_SETFL, O_NONBLOCK) < 0) {
+    osc_close();
+    return -1;
+  }
   return 0;
 }
 
-void osc_close(void) { if (sock >= 0) close(sock); sock = -1; }
+void osc_close(void) {
+  if (sock >= 0) close(sock);
+  sock = -1;
+}
 
 int osc_read(unsigned char *buf, int max) {
   if (sock < 0) return 0;
-  long n = recv(sock, buf, (size_t)max, 0);   /* -1 with EAGAIN when nothing waits: treated as none */
+  long n = recv(sock, buf, (size_t)max, 0); /* -1 with EAGAIN when nothing waits: treated as none */
   return n > 0 ? (int)n : 0;
 }
 
@@ -62,11 +82,17 @@ int osc_out_open(const char *host, int port) {
      that could stall the screen while the network is asked. */
   if (inet_pton(AF_INET, host, &out_to.sin_addr) != 1) return -1;
   out_sock = socket(AF_INET, SOCK_DGRAM, 0);
-  if (out_sock < 0 || fcntl(out_sock, F_SETFL, O_NONBLOCK) < 0) { osc_out_close(); return -1; }
+  if (out_sock < 0 || fcntl(out_sock, F_SETFL, O_NONBLOCK) < 0) {
+    osc_out_close();
+    return -1;
+  }
   return 0;
 }
 
-void osc_out_close(void) { if (out_sock >= 0) close(out_sock); out_sock = -1; }
+void osc_out_close(void) {
+  if (out_sock >= 0) close(out_sock);
+  out_sock = -1;
+}
 
 /* UDP is send-and-forget: if nobody listens, or the network is down, the packet is simply lost. So no error to report. */
 void osc_out_send(const unsigned char *buf, int len) {

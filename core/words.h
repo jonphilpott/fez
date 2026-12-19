@@ -4,9 +4,9 @@
 #define FEZ_WORDS_H
 
 typedef struct {
-  const char *name;    /* as typed (the same string as OP_NAMES) */
-  const char *stack;   /* the stack picture: what it takes and leaves, top of the stack on the right */
-  const char *text;    /* what it does, in a sentence or two: WORD_TEXT_MAX characters at most (tested), as the handheld's
+  const char *name;  /* as typed (the same string as OP_NAMES) */
+  const char *stack; /* the stack picture: what it takes and leaves, top of the stack on the right */
+  const char *text;  /* what it does, in a sentence or two: WORD_TEXT_MAX characters at most (tested), as the handheld's
                           status line slides a long one past slowly. The manual's language chapter has the long story. */
 } WordDef;
 

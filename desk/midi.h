@@ -4,11 +4,11 @@
 #ifndef FEZ_MIDI_H
 #define FEZ_MIDI_H
 
-#include "desk.h"           /* SETUP_NAME */
+#include "desk.h" /* SETUP_NAME */
 
-int  midi_list(char names[][SETUP_NAME], int max);   /* the inputs there are now; returns how many */
-int  midi_open(const char *name);                    /* listen to the input of that name (closing any other); 0 ok, -1 not found or failed */
+int midi_list(char names[][SETUP_NAME], int max); /* the inputs there are now; returns how many */
+int midi_open(const char *name); /* listen to the input of that name (closing any other); 0 ok, -1 not found or failed */
 void midi_close(void);
-int  midi_read(unsigned char *buf, int max);         /* the bytes that arrived since the last call; returns how many (0 if none) */
+int midi_read(unsigned char *buf, int max); /* the bytes that arrived since the last call; returns how many (0 if none) */
 
 #endif

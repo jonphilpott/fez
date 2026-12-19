@@ -8,44 +8,99 @@
 
 #include <stdint.h>
 
-#define BLOCK_SLOTS 128
-#define NUM_BLOCKS  16
-#define STACK_DEPTH 16
-#define BLOCK_SRC_MAX 1280   /* source text kept per block: 128 slots at up to 9 characters each, plus slack */
-#define STEP_CAP    512      /* a block may execute this many slots per run; stops endless loops */
+#define BLOCK_SLOTS   128
+#define NUM_BLOCKS    16
+#define STACK_DEPTH   16
+#define BLOCK_SRC_MAX 1280 /* source text kept per block: 128 slots at up to 9 characters each, plus slack */
+#define STEP_CAP      512  /* a block may execute this many slots per run; stops endless loops */
 
 /* Fault bits, OR-ed into a block's `fault` field. The value 8 (bit 3) is unused on purpose: saturation is not a fault. */
 enum {
-  FAULT_UNDER = 1,    /* stack underflow */
-  FAULT_OVER  = 2,    /* stack overflow */
-  FAULT_DIV0  = 4,    /* divide by zero */
-  FAULT_ADDR  = 16,   /* bad address */
-  FAULT_LABEL = 32,   /* jump to a label that does not exist */
-  FAULT_CAP   = 64    /* step cap reached */
+  FAULT_UNDER = 1,  /* stack underflow */
+  FAULT_OVER = 2,   /* stack overflow */
+  FAULT_DIV0 = 4,   /* divide by zero */
+  FAULT_ADDR = 16,  /* bad address */
+  FAULT_LABEL = 32, /* jump to a label that does not exist */
+  FAULT_CAP = 64    /* step cap reached */
 };
 
 /* Operations. The order here MUST match OP_NAMES in vm.c (the tests check the count and a few names). */
 enum {
-  OP_DUP, OP_DROP, OP_SWAP, OP_OVER, OP_ROT, OP_ADD, OP_SUB, OP_MUL, OP_FMUL, OP_DIV, OP_MULDIV, OP_NEG, OP_ABS, OP_MIN,
-  OP_MAX, OP_MOD, OP_AND, OP_OR, OP_XOR, OP_NOT, OP_SHL, OP_SHR, OP_ROL, OP_ROR, OP_EQ, OP_LT, OP_GT, OP_ULT, OP_FETCH, OP_STORE,
-  OP_LABEL, OP_JMP, OP_JZ, OP_JNZ, OP_SKIP, OP_EXIT, OP_YIELD, OP_TRIG, OP_ROUTE, OP_RND, OP_ST, OP_HZ,
-  OP_COLOUR, OP_SELECT, OP_SCALE, OP_P, OP_INC, OP_DEC, OP_BSET, OP_BCLR, OP_BFLP, OP_DJNZ,
-  OP_STEP, OP_EUCLID, OP_LERP, OP_COUNT
+  OP_DUP,
+  OP_DROP,
+  OP_SWAP,
+  OP_OVER,
+  OP_ROT,
+  OP_ADD,
+  OP_SUB,
+  OP_MUL,
+  OP_FMUL,
+  OP_DIV,
+  OP_MULDIV,
+  OP_NEG,
+  OP_ABS,
+  OP_MIN,
+  OP_MAX,
+  OP_MOD,
+  OP_AND,
+  OP_OR,
+  OP_XOR,
+  OP_NOT,
+  OP_SHL,
+  OP_SHR,
+  OP_ROL,
+  OP_ROR,
+  OP_EQ,
+  OP_LT,
+  OP_GT,
+  OP_ULT,
+  OP_FETCH,
+  OP_STORE,
+  OP_LABEL,
+  OP_JMP,
+  OP_JZ,
+  OP_JNZ,
+  OP_SKIP,
+  OP_EXIT,
+  OP_YIELD,
+  OP_TRIG,
+  OP_ROUTE,
+  OP_RND,
+  OP_ST,
+  OP_HZ,
+  OP_COLOUR,
+  OP_SELECT,
+  OP_SCALE,
+  OP_P,
+  OP_INC,
+  OP_DEC,
+  OP_BSET,
+  OP_BCLR,
+  OP_BFLP,
+  OP_DJNZ,
+  OP_STEP,
+  OP_EUCLID,
+  OP_LERP,
+  OP_COUNT
 };
-#define NOTE_NEEDS_OCTAVE (-100)    /* for vm_parse_note: the octave must be written */
-int vm_parse_note(const char *text, int default_octave, int *pitch);   /* 1 note (pitch set), 0 not a note, -1 out of range; see vm.c */
+#define NOTE_NEEDS_OCTAVE (-100) /* for vm_parse_note: the octave must be written */
+int vm_parse_note(const char *text, int default_octave,
+                  int *pitch); /* 1 note (pitch set), 0 not a note, -1 out of range; see vm.c */
 extern const char *const OP_NAMES[OP_COUNT];
 
-typedef struct { uint8_t is_op; int16_t value; } Slot;   /* is_op: value is an OP_ code; else a number */
+typedef struct {
+  uint8_t is_op;
+  int16_t value;
+} Slot; /* is_op: value is an OP_ code; else a number */
 
 typedef struct {
-  int ok;                          /* 1 if the source compiled */
-  char err[96];                    /* message if not (long tokens are cut short) */
-  int count;                       /* slots used */
-  int err_pos;                     /* byte offset in the source of the token that failed to compile, or -1 (an editor can highlight it) */
-  uint16_t pos[BLOCK_SLOTS];       /* byte offset in the source of the token each slot came from (every token is one slot) */
+  int ok;       /* 1 if the source compiled */
+  char err[96]; /* message if not (long tokens are cut short) */
+  int count;    /* slots used */
+  int err_pos;  /* byte offset in the source of the token that failed to compile, or -1 (an editor can highlight it) */
+  uint16_t pos[BLOCK_SLOTS]; /* byte offset in the source of the token each slot came from (every token is one slot) */
   Slot slots[BLOCK_SLOTS];
-  int16_t labels[16];              /* slot index just after "n L", or -1 if label n is not defined */
+  int16_t labels[16]; /* slot index just after "n L", or -1 if label n is not defined */
 } Compiled;
 
 /* Callbacks into the host (the synth). `fault` points at the running block's fault bits: set FAULT_ADDR there
@@ -55,38 +110,39 @@ typedef struct {
   int (*read)(void *ctx, int addr, int block, unsigned *fault);
   void (*write)(void *ctx, int addr, int value, int block, unsigned *fault);
   void (*route)(void *ctx, int src, int dst, int weight, unsigned *fault);
-  double (*rnd)(void *ctx);        /* uniform in [0, 1) */
+  double (*rnd)(void *ctx); /* uniform in [0, 1) */
 } VmHost;
 
 /* Why a block faulted, kept so an editor can say it in one line (vm_fault_text). Recorded with the fault; a halt replaces an
    earlier record left by a fault that did not stop the block, as fault_slot does. */
 typedef struct {
-  unsigned bit;                    /* the fault (one FAULT_ bit), or 0 if there has been none */
-  int op;                          /* the operation that faulted (OP_...), or -1 for a number being pushed */
-  int had;                         /* how many values were on the stack when it started */
-  int arg;                         /* the value it was given, where that is the problem: an address, a label, a pulser */
+  unsigned bit; /* the fault (one FAULT_ bit), or 0 if there has been none */
+  int op;       /* the operation that faulted (OP_...), or -1 for a number being pushed */
+  int had;      /* how many values were on the stack when it started */
+  int arg;      /* the value it was given, where that is the problem: an address, a label, a pulser */
 } FaultWhy;
 
 typedef struct {
-  char src[BLOCK_SRC_MAX];         /* the source text, kept so an editor can show it and a patch can be saved */
+  char src[BLOCK_SRC_MAX]; /* the source text, kept so an editor can show it and a patch can be saved */
   Compiled c;
-  int halted;                      /* a fault stopped it; it stays stopped until its source is set again */
-  int resume;                      /* slot index to continue from after YIELD, or -1 */
-  unsigned fault;                  /* all faults since the source was set */
-  int fault_slot;                  /* slot of this block's own code that caused the fault or -1. A halt overwrites it. */
-  FaultWhy why;                    /* what went wrong, in detail */
-  int steps, peak, runs;           /* slots in the last run, the most in any run, runs since the source was set (0..32767, rolls over: the register CTR) */
+  int halted;     /* a fault stopped it; it stays stopped until its source is set again */
+  int resume;     /* slot index to continue from after YIELD, or -1 */
+  unsigned fault; /* all faults since the source was set */
+  int fault_slot; /* slot of this block's own code that caused the fault or -1. A halt overwrites it. */
+  FaultWhy why;   /* what went wrong, in detail */
+  int steps, peak,
+      runs; /* slots in the last run, the most in any run, runs since the source was set (0..32767, rolls over: the register CTR) */
 } Block;
 
 typedef struct {
   VmHost host;
   Block blocks[NUM_BLOCKS];
-  unsigned pending;                /* pulsers fired by TRIG, bit n for pulser n; the synth reads and clears it */
+  unsigned pending; /* pulsers fired by TRIG, bit n for pulser n; the synth reads and clears it */
   /* state of the run in progress */
   int stack[STACK_DEPTH], sp;
   int steps, yield_ip;
   unsigned *fault;
-  Block *cur;                      /* the block being run, so exec() can say where a fault happened */
+  Block *cur; /* the block being run, so exec() can say where a fault happened */
 } Vm;
 
 void vm_compile(Compiled *c, const char *src, int max_slots);
@@ -94,8 +150,9 @@ void vm_init(Vm *vm, VmHost host);
 void vm_set_block(Vm *vm, int b, const char *src);
 void vm_run_block(Vm *vm, int b);
 
-const char *vm_fault_name(unsigned fault);   /* plain-English name of the first fault bit set, or "" */
-void vm_fault_text(const Block *blk, char *out, int cap);   /* one line on what went wrong, e.g. "! needs 2, stack had 1" ("" if nothing) */
-int hz_to_pitch(int tenths_of_hz);   /* the HZ word: 4400 gives A4 (15360 + 9*256 = 17664) */
+const char *vm_fault_name(unsigned fault); /* plain-English name of the first fault bit set, or "" */
+void vm_fault_text(const Block *blk, char *out,
+                   int cap);       /* one line on what went wrong, e.g. "! needs 2, stack had 1" ("" if nothing) */
+int hz_to_pitch(int tenths_of_hz); /* the HZ word: 4400 gives A4 (15360 + 9*256 = 17664) */
 
 #endif

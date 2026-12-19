@@ -14,13 +14,42 @@ enum { DECK_PLAY, DECK_EDIT, DECK_PAGES };
 
 /* What a control is. `arg` in TouchCtl says which one: the page, the slider (0..7), the pad (0..3), the screen (a TAB_
    number, or -1 for MENU), the screen's n-th action (-1: the note that there are none) or the handheld Button. */
-typedef enum { CTL_PAGE, CTL_SLIDER, CTL_PAD, CTL_GATE, CTL_MUTE, CTL_BANK, CTL_PULSERS, CTL_SCREEN, CTL_ACTION, CTL_BUTTON,
+typedef enum {
+  CTL_PAGE,
+  CTL_SLIDER,
+  CTL_PAD,
+  CTL_GATE,
+  CTL_MUTE,
+  CTL_BANK,
+  CTL_PULSERS,
+  CTL_SCREEN,
+  CTL_ACTION,
+  CTL_BUTTON,
   /* the editor's deck: arg is the word list, the word in it, the register group, the register, the octave (1..5), the
      semitone, the common number or the keypad key (0..9, KEY_RUB, KEY_PUT); TOKEN is 0 for @ and 1 for ! */
-  CTL_UNDO, CTL_LIST, CTL_WORD, CTL_GROUP, CTL_REG, CTL_OCTAVE, CTL_NOTE, CTL_PRESET, CTL_KEY, CTL_NUMBER, CTL_SHIFT,
-  CTL_NEWLINE, CTL_TOKEN, CTL_DROP, CTL_MENU,
-  CTL_QUIT, CTL_CIRCLE,
-  CTL_RUNS, CTL_TRIG, CTL_GO, CTL_DRAG, CTL_SAVE } CtlKind;   /* DROP: the PAGE button; MENU: the menu's n-th row; QUIT: 0 no, 1 yes, 2 the question;
+  CTL_UNDO,
+  CTL_LIST,
+  CTL_WORD,
+  CTL_GROUP,
+  CTL_REG,
+  CTL_OCTAVE,
+  CTL_NOTE,
+  CTL_PRESET,
+  CTL_KEY,
+  CTL_NUMBER,
+  CTL_SHIFT,
+  CTL_NEWLINE,
+  CTL_TOKEN,
+  CTL_DROP,
+  CTL_MENU,
+  CTL_QUIT,
+  CTL_CIRCLE,
+  CTL_RUNS,
+  CTL_TRIG,
+  CTL_GO,
+  CTL_DRAG,
+  CTL_SAVE
+} CtlKind; /* DROP: the PAGE button; MENU: the menu's n-th row; QUIT: 0 no, 1 yes, 2 the question;
                               RUNS: the editor's TRIGGERS button (it opens the trigger pop-up, a row of TRIG over itself);
                               TRIG: one cell of the trigger pop-up, shown on the deck (arg: the cell, see trigpick.c);
                               CIRCLE is not on the deck: the STICKS screen's circle (x, y its centre in the picture, w its radius);
@@ -28,33 +57,38 @@ typedef enum { CTL_PAGE, CTL_SLIDER, CTL_PAD, CTL_GATE, CTL_MUTE, CTL_BANK, CTL_
 enum { KEY_RUB = 10, KEY_PUT = 11 };
 enum { DROP_NONE, DROP_PAGES, DROP_MENU, DROP_QUIT };
 
-typedef struct { CtlKind kind; int arg, x, y, w, h; } TouchCtl;   /* x, y: from the deck's top left corner */
+typedef struct {
+  CtlKind kind;
+  int arg, x, y, w, h;
+} TouchCtl; /* x, y: from the deck's top left corner */
 
-#define TOUCH_CTLS   128       /* the most controls a deck page may have */
+#define TOUCH_CTLS    128 /* the most controls a deck page may have */
 #define TOUCH_FINGERS 10
 
 typedef struct {
-  int down;                    /* 1 while this finger is on the glass */
-  long long id;                /* the shell's number for it */
-  int has;                     /* 1: it landed on a control, `ctl`, and stays with it until it lifts */
+  int down;     /* 1 while this finger is on the glass */
+  long long id; /* the shell's number for it */
+  int has;      /* 1: it landed on a control, `ctl`, and stays with it until it lifts */
   TouchCtl ctl;
 } TouchFinger;
 
 typedef struct {
   Desk *d;
   Pad *pad;
-  Canvas cv;                   /* the deck's own rows of the picture */
-  int top;                     /* the picture row where the deck starts (the screen's height) */
-  int page, bank;              /* DECK_PLAY or DECK_EDIT; bank 0: sliders are MP0..7, bank 1: MP8..15 */
-  uint32_t *pixels; int w, h;  /* the whole picture */
-  int list, group, octave;     /* the editor's deck: the word list showing, the register group and the octave chosen */
-  int number, keyed;           /* the keypad: the number so far, and whether any key has made it (0: the display is empty) */
-  int drop;                    /* what is open over the EDIT deck: one of the DROP_ values */
+  Canvas cv;      /* the deck's own rows of the picture */
+  int top;        /* the picture row where the deck starts (the screen's height) */
+  int page, bank; /* DECK_PLAY or DECK_EDIT; bank 0: sliders are MP0..7, bank 1: MP8..15 */
+  uint32_t *pixels;
+  int w, h;                /* the whole picture */
+  int list, group, octave; /* the editor's deck: the word list showing, the register group and the octave chosen */
+  int number, keyed;       /* the keypad: the number so far, and whether any key has made it (0: the display is empty) */
+  int drop;                /* what is open over the EDIT deck: one of the DROP_ values */
   TouchFinger finger[TOUCH_FINGERS];
 } Touch;
 
 /* The size of the whole picture for a screen of screen_w x screen_h real pixels. */
-int touch_scale(int screen_w, int screen_h, int big);   /* how many whole times 600 fits in the short side, at least 1; big: one more if it fits */
+int touch_scale(int screen_w, int screen_h,
+                int big); /* how many whole times 600 fits in the short side, at least 1; big: one more if it fits */
 void touch_size(int screen_w, int screen_h, int big, int *w, int *h);
 /* The editor's own deck is showing: EDIT, on the editor, with no menu or palette open on the screen above. */
 int touch_coding(const Touch *t);
@@ -76,7 +110,7 @@ const char *touch_label(const Touch *t, const TouchCtl *c);
 void touch_down(Touch *t, long long id, int x, int y);
 void touch_move(Touch *t, long long id, int x, int y);
 void touch_up(Touch *t, long long id);
-void touch_release_all(Touch *t);          /* the window lost focus, or the deck changed: let go of everything */
+void touch_release_all(Touch *t); /* the window lost focus, or the deck changed: let go of everything */
 
 void touch_draw(Touch *t);
 
