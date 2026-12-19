@@ -128,8 +128,8 @@ void test_setup(void) {
   CHECK(!desk_pot_key(&d, '1', 0) && fez_reg_read(&s, REG_MP0) == 1000, "PLAY: elsewhere 1 moves no pot");
   d.layouts[d.layout].tab[d.focus] = TAB_PLAY;
   CHECK(desk_pot_key(&d, '1', 0) && fez_reg_read(&s, REG_MP0) == 1064, "PLAY: a tap of 1 raises MP0 by 64");
-  desk_pot_key(&d, '1', MOD_REPEAT); CHECK(fez_reg_read(&s, REG_MP0) == 1320, "PLAY: a held 1 steps by 256");
-  desk_pot_key(&d, '1', MOD_SHIFT);  CHECK(fez_reg_read(&s, REG_MP0) == 5416, "PLAY: Shift+1 steps by 4096");
+  desk_pot_key(&d, '1', MOD_REPEAT); CHECK(fez_reg_read(&s, REG_MP0) == 1192, "PLAY: a held 1 steps by 128");
+  desk_pot_key(&d, '1', MOD_SHIFT);  CHECK(fez_reg_read(&s, REG_MP0) == 5288, "PLAY: Shift+1 steps by 4096");
   for (int i = 0; i < 10; i++) desk_pot_key(&d, 'q', MOD_SHIFT);
   CHECK(fez_reg_read(&s, REG_MP0) == 0, "PLAY: Q lowers it and stops at 0");
   desk_pot_key(&d, 'i', 0); CHECK(fez_reg_read(&s, REG_MP7) == 0, "PLAY: I is MP7's down key");
@@ -138,7 +138,7 @@ void test_setup(void) {
   d.now_ms += 100; desk_pot_key(&d, 'w', 0); CHECK(fez_reg_read(&s, REG_MP1) == 32767 - 64, "PLAY: W after it is one tap, not a double");
   d.now_ms += 100; desk_pot_key(&d, 'w', 0); CHECK(fez_reg_read(&s, REG_MP1) == 0, "PLAY: a double tap of W sends it to the bottom");
   d.now_ms += 1000; desk_pot_key(&d, '2', 0); desk_pot_key(&d, '2', MOD_REPEAT);
-  CHECK(fez_reg_read(&s, REG_MP1) == 64 + 256, "PLAY: a held key's repeats are not a double tap");
+  CHECK(fez_reg_read(&s, REG_MP1) == 64 + 128, "PLAY: a held key's repeats are not a double tap");
   fez_set_pot(&s, 2, 0); d.now_ms += 1000; desk_pot_key(&d, '3', 0); d.now_ms += 500; desk_pot_key(&d, '3', 0);
   CHECK(fez_reg_read(&s, REG_MP2) == 128, "PLAY: two taps far apart are two steps");
   desk_text(&d, ' '); desk_pot_key(&d, '1', 0);

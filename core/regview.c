@@ -202,7 +202,7 @@ void regview_choose(FezSynth *s, int a, int c) {
 int regview_step(int normal, int coarse, int size) {
   if (size == STEP_COARSE) return coarse;
   if (normal < 64 || normal >= 32767) return normal;                           /* a count, or a whole-range flip (FREEZE, SPRING TYPE): every press is one step */
-  return size == STEP_HELD ? normal / 2 : normal / 8;                          /* 512: held 256, a tap 64 (about 23 ms of DLYTIME) */
+  return size == STEP_HELD ? normal / 4 : normal / 8;                          /* 512: held 128, a tap 64 (about 23 ms of DLYTIME); RATE 256: held 64, a tap 32 */
 }
 
 void regview_pstep(FezSynth *s, int a, int dir, int size) {
