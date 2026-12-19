@@ -117,6 +117,8 @@ void test_audio(void) {
     /* Measure the same point in a grain with each window and their halfway mix. */
     double level[3];
     c.v[0].len = 20;
+    c.v[0].flags = 0;
+    c.v[0].pos = 16000;                                        /* a grain well away from the write head (which is ducked) */
     for (int i = 0; i < 3; i++) {
       c.win = i * 0.5;
       buf_set_cfg(&e, &c);
@@ -127,6 +129,17 @@ void test_audio(void) {
     }
     CHECK(level[0] == 0.5 && level[2] > 0 && level[2] < 0.1, "rectangular fade and Hann window at 1 ms");
     CHECK(level[1] == (level[0] + level[2]) * 0.5, "the halfway grain window blends both endpoints");
+
+    /* A grain right at the write head is ducked: silent there, full level well away. */
+    c.win = 1;
+    c.v[0].pos = 0;
+    e.wp = 0;
+    buf_set_cfg(&e, &c);
+    buf_stop(&e, 1);
+    buf_trig(&e, 1);
+    for (int j = 0; j < 200; j++) buf_process(&e, 0);          /* same speed as the head: it stays beside it, window well open */
+    CHECK(e.vo[0].env < 0.01, "a grain beside the write head is ducked");
+    c.v[0].pos = 16000;
 
     /* Retriggering a playing grain fades it out over the declick time, then restarts it: no one-sample jump. */
     c.win = 1;

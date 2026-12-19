@@ -29,6 +29,8 @@ void buf_init(BufEngine *e, float *store) {
   e->k_lvl = 1 - exp(-1.0 / (0.01 * FEZ_SAMPLE_RATE));
   e->declick = fmax(8, floor(0.002 * FEZ_SAMPLE_RATE + 0.5));    /* grain edge fade: 2 ms */
   e->inv_declick = 1 / e->declick;
+  e->duck = e->declick;                                          /* quiet zone each side of the write head: 2 ms */
+  e->inv_duck = 1 / e->duck;
   buf_set_cfg(e, &e->c);
 }
 
@@ -182,6 +184,13 @@ static double read_voices(BufEngine *e) {
     } else if (o->on) {                                        /* grain: windowed one-shot, optionally looping */
       double w = grain_window(e, o);
       if (o->kill > 0) w *= o->kill * e->inv_declick;          /* retriggered: fading out, 1 down to 0 */
+      /* Near the write head the tape holds a seam: new sound on one side, old on the other. A grain reading across it would
+         click, whatever its window. So it fades out as it nears the head and back in as it leaves. A frozen tape has no seam. */
+      if (e->state != 0) {
+        float d = fabsf((float)o->pos - (float)e->wp);       /* float: much faster than double on the Daisy; whole samples fit exactly */
+        if (d > 0.5f * (float)e->len) d = (float)e->len - d;   /* the shorter way round the circle */
+        if (d < (float)e->duck) w *= d * (float)e->inv_duck;
+      }
       o->env = w;
       sum += read_at(e, o->pos) * w * o->lvl_s;
       o->pos = wrap(e, o->pos + e->ratio[k]);
