@@ -78,17 +78,27 @@ static double start_pos(const BufEngine *e, int k) {
   return wrap(e, e->c.v[k].flags & 1 ? e->wp - off : off);
 }
 
+/* Start voice i's grain from the beginning: length from GLEN, position from start_pos, window at 0. */
+static void grain_start(BufEngine *e, int i) {
+  BufVoice *o = &e->vo[i];
+  double t = floor(e->c.v[i].len * (double)FEZ_SAMPLE_RATE / 1000.0 + 0.5);
+  o->tot = o->rem = t < 8 ? 8 : t;
+  o->inv_tot = 1 / o->tot;
+  o->pos = start_pos(e, i);
+  o->kill = 0;
+  o->on = 1;
+}
+
 void buf_trig(BufEngine *e, int mask) {
   for (int i = 0; i < BUF_VOICES; i++) {
     if (!((mask >> i) & 1)) continue;
     e->asleep &= ~(1u << i);                                   /* wake it (see BufEngine.asleep) */
     BufVoice *o = &e->vo[i];
     if (e->c.v[i].len > 0) {                                   /* a grain: length in ms */
-      double t = floor(e->c.v[i].len * (double)FEZ_SAMPLE_RATE / 1000.0 + 0.5);
-      o->tot = o->rem = t < 8 ? 8 : t;
-      o->inv_tot = 1 / o->tot;
-      o->pos = start_pos(e, i);
-      o->on = 1;
+      /* A grain still playing is not cut off: jumping its window and position in one sample would click. It fades out
+         over the declick time (see read_voices) and only then restarts. A second trigger during the fade changes nothing. */
+      if (o->on) { if (o->kill == 0) o->kill = (int)e->declick; }
+      else grain_start(e, i);
     } else { o->pos = start_pos(e, i); o->started = 1; }       /* a continuous voice: restart the loop */
   }
 }
@@ -97,11 +107,11 @@ void buf_clear(BufEngine *e) {                                 /* empty the buff
   memset(e->buf, 0, BUF_SAMPLES * sizeof *e->buf);
   e->wp = 0;
   e->dc.y = 0;
-  for (int i = 0; i < BUF_VOICES; i++) { BufVoice *o = &e->vo[i]; o->on = 0; o->started = 0; o->env = 0; o->lvl_s = 0; }
+  for (int i = 0; i < BUF_VOICES; i++) { BufVoice *o = &e->vo[i]; o->on = 0; o->kill = 0; o->started = 0; o->env = 0; o->lvl_s = 0; }
 }
 
 void buf_stop(BufEngine *e, int mask) {
-  for (int i = 0; i < BUF_VOICES; i++) if ((mask >> i) & 1) e->vo[i].on = 0;
+  for (int i = 0; i < BUF_VOICES; i++) if ((mask >> i) & 1) { e->vo[i].on = 0; e->vo[i].kill = 0; }
 }
 
 /* Read with 4-point Hermite interpolation on the circular buffer: a smooth curve through four neighbouring
@@ -171,6 +181,7 @@ static double read_voices(BufEngine *e) {
       sum += read_at(e, p) * o->lvl_s;
     } else if (o->on) {                                        /* grain: windowed one-shot, optionally looping */
       double w = grain_window(e, o);
+      if (o->kill > 0) w *= o->kill * e->inv_declick;          /* retriggered: fading out, 1 down to 0 */
       o->env = w;
       sum += read_at(e, o->pos) * w * o->lvl_s;
       o->pos = wrap(e, o->pos + e->ratio[k]);
@@ -178,6 +189,7 @@ static double read_voices(BufEngine *e) {
         if (c->v[k].flags & 8) { o->rem = o->tot; o->pos = start_pos(e, k); }   /* LOOP: start over */
         else { o->on = 0; o->env = 0; }
       }
+      if (o->kill > 0 && (!o->on || --o->kill == 0)) grain_start(e, k);   /* fade done (or grain ended): the retrigger starts */
     } else o->env = 0;
   }
   return sum;

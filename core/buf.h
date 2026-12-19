@@ -25,6 +25,7 @@ typedef struct {
 
 typedef struct {
   int on, started;
+  int kill;                                   /* grain: samples left of a fade-out before a retrigger restarts it; 0 = none */
   double pos, rem, tot, lvl_s, off_s, env;   /* pos is always inside the buffer, 0..len (see buf_set_cfg) */
   double inv_tot;                             /* 1 / tot, worked out once per grain: a multiply each sample, not a divide */
 } BufVoice;

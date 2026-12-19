@@ -120,12 +120,26 @@ void test_audio(void) {
     for (int i = 0; i < 3; i++) {
       c.win = i * 0.5;
       buf_set_cfg(&e, &c);
+      buf_stop(&e, 1);                                         /* a grain still playing would fade out first, not restart */
       buf_trig(&e, 1);
       for (int j = 0; j <= FEZ_SAMPLE_RATE / 1000; j++) buf_process(&e, 0);
       level[i] = e.vo[0].env;
     }
     CHECK(level[0] == 0.5 && level[2] > 0 && level[2] < 0.1, "rectangular fade and Hann window at 1 ms");
     CHECK(level[1] == (level[0] + level[2]) * 0.5, "the halfway grain window blends both endpoints");
+
+    /* Retriggering a playing grain fades it out over the declick time, then restarts it: no one-sample jump. */
+    c.win = 1;
+    buf_set_cfg(&e, &c);
+    buf_stop(&e, 1);
+    buf_trig(&e, 1);
+    for (int j = 0; j < 500; j++) buf_process(&e, 0);
+    double before = e.vo[0].env, rem_before = e.vo[0].rem;
+    buf_trig(&e, 1);
+    buf_process(&e, 0);
+    CHECK(e.vo[0].rem < rem_before && fabs(e.vo[0].env - before) < 0.05, "a retrigger fades the playing grain, no jump");
+    for (int j = 0; j < (int)e.declick + 2; j++) buf_process(&e, 0);
+    CHECK(e.vo[0].on && e.vo[0].rem > e.vo[0].tot - e.declick - 4 && e.vo[0].kill == 0, "then the grain restarts from its start");
 
     buf_init(&e, store);
     c = e.c;
