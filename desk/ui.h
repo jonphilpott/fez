@@ -79,7 +79,7 @@ void ui_blocks(UiPage *p, UiRect r, int n, const char *const labels[], unsigned 
 void ui_block_dots(Canvas *cv, int scale, int x, int y, int h, unsigned set, int on_colour);   /* the 8x2 dots of a set, left at x, centred in h; off dots COL_LINE */
 void ui_block_set(UiPage *p, int x, int y, int h, unsigned set);   /* a set of blocks shown as a value: 8x2 small dots (the ink for on) */
 int  ui_block_set_w(const UiPage *p);                              /* how wide that is */
-void ui_block_marks(UiPage *p, UiRect r, int n, unsigned on, unsigned changed, unsigned fired);   /* the editor's marks on 0..F cells: a square top right, a dot bottom right */
+void ui_block_marks(UiPage *p, UiRect r, int n, unsigned on, unsigned changed, unsigned fired);   /* the editor's marks on 0..F cells: a square top right (changed), the ground pulsed (just ran) */
 UiRect ui_block_cell(const UiPage *p, UiRect r, int n, const char *const labels[], int i);   /* where cell i of a row of blocks is */
 int  ui_blocks_width(const UiPage *p, int n, const char *const labels[]);   /* how wide n cells are (cells widen for long labels) */
 UiRect ui_checkbox(UiPage *p, int x, UiRect row, int on);          /* a square box at x, centred in the row; returns where it went */

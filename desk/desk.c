@@ -458,18 +458,19 @@ static void draw_status(Desk *d) {
      slides if it is too long (1 s still, then along), and stays up until it has been seen to its end; help is cut to fit. */
   int mroom = right - cw - hx;
   int gap = d->handheld ? 0 : 2 * cw;                                        /* set the help apart from the head on the desktop */
-  if (!msg_on && d->page_help && mroom - gap > 0) {
+  const char *page_help = d->help_override ? d->help_override : d->page_help;   /* (the handheld's open palette: its word's help) */
+  if (!msg_on && page_help && mroom - gap > 0) {
     /* The page's help, too long for its room (a word's stack picture and sentence): it slides over and over like the hints, 2 s
        still at each end. The glow (phosphor) smears moving text, so with it on the slide steps are slower, to stay readable. */
-    if (strncmp(d->page_help, d->help_shown, sizeof d->help_shown - 1) != 0) { snprintf(d->help_shown, sizeof d->help_shown, "%s", d->page_help); d->help_since = d->now_ms; }
+    if (strncmp(page_help, d->help_shown, sizeof d->help_shown - 1) != 0) { snprintf(d->help_shown, sizeof d->help_shown, "%s", page_help); d->help_since = d->now_ms; }
     double step = d->setup.glow ? 160.0 : 80.0;
-    int extra = (int)strlen(d->page_help) * cw - cw + s - (mroom - gap), shift = 0;
+    int extra = (int)strlen(page_help) * cw - cw + s - (mroom - gap), shift = 0;
     if (extra > 0) {
       double period = 2000 + ((extra + cw - 1) / cw) * step + 2000;
       shift = slide(extra, cw, fmod(d->now_ms - d->help_since, period), 2000, step);
     }
     gfx_clip(cv, hx + gap, y1, mroom - gap, row);
-    gfx_text(cv, hx + gap - shift, y1 + 2 * s, d->page_help, s, gfx_colour(COL_DIM));
+    gfx_text(cv, hx + gap - shift, y1 + 2 * s, page_help, s, gfx_colour(COL_DIM));
     gfx_unclip(cv);
   }
   if (msg_on && mroom > 0) {

@@ -100,7 +100,13 @@ void test_pad(void) {
   tap(BTN_A); CHECK(pad.pick.open, "A in the editor opens the palette");
   tap(BTN_A); CHECK(!strcmp(d.ed.text[d.ed.blk], "DUP") && d.ed.cursor == 3, "A in the palette types the highlighted word, the cursor right after it");
   tap(BTN_Y); CHECK(d.ed.text[d.ed.blk][0] == '\0', "Y in the palette deletes the last word");
+  { tap(BTN_A); tap(BTN_RIGHT); pad_tick(&pad);                      /* DUP at the cursor, DROP highlighted */
+    const char *w = wordpick_list_word(&pad.pick, pad.pick.list, pad.pick.sel);
+    CHECK(d.help_override && strncmp(d.help_override, w, strlen(w)) == 0 && strcmp(w, "DUP") != 0,
+          "while the palette is open the status line's help is the highlighted word's, not the word at the cursor");
+    tap(BTN_Y); }
   tap(BTN_B); CHECK(!pad.pick.open, "B closes the palette");
+  pad_tick(&pad); CHECK(d.help_override == NULL, "closed, the status line shows the page's own help again");
 
   /* inserting keeps words apart wherever the cursor is: a number put in front of CASTEP must not give 12CASTEP */
   vm_set_block(&s.vm, d.ed.blk, "CASTEP"); desk_reload_editor(&d);

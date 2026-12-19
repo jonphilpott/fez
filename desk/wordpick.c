@@ -317,6 +317,8 @@ static void word_help(const WordPick *w, int list, int i, char *out, size_t n) {
   if (h[0]) snprintf(out, n, "%s: %s", s, h);
 }
 
+void wordpick_help(const WordPick *w, char *out, size_t n) { word_help(w, w->list, w->sel, out, n); }
+
 /* A small triangle, 5 pixels wide and 3 high (times the scale s), pointing up or down, its top-left corner at (x, y). */
 static void triangle(Canvas *cv, int x, int y, int up, int s, uint32_t col) {
   for (int r = 0; r < 3; r++) {

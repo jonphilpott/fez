@@ -632,6 +632,14 @@ void pad_button(Pad *p, Button b, int down) {
 
 void pad_tick(Pad *p) {
   p->d->hint_override = tab_hint(p);                        /* the status bar's button hints for whatever is on screen now */
+  /* While the palette is open in the editor, the status line's help is the highlighted word's, not the word at the
+     editor's cursor. Reference shows that help in its own box, so there the status line has none. */
+  p->d->help_override = NULL;
+  if (picking(p) && p->pick.reg < 0) {
+    if (p->pick.ref) p->pick_help[0] = '\0';
+    else wordpick_help(&p->pick, p->pick_help, sizeof p->pick_help);
+    p->d->help_override = p->pick_help;
+  }
   for (int b = 0; b < BTN_COUNT; b++)
     if (held(p, (Button)b) && repeatable(p, (Button)b) && p->d->now_ms >= p->repeat_at[b]) {
       p->repeating = 1; press(p, (Button)b); p->repeating = 0;            /* marked, so a held value steps faster than a tap */

@@ -57,6 +57,8 @@ void test_tables(void) {
   for (int i = 0; i < WORD_COUNT && i < OP_COUNT; i++) {
     CHECK(strcmp(WORD_TABLE[i].name, OP_NAMES[i]) == 0, "the word table runs in the same order as OP_NAMES");
     CHECK(WORD_TABLE[i].stack[0] == '(' && WORD_TABLE[i].text[0] != '\0', "every word has a stack picture and a description");
+    if (strlen(WORD_TABLE[i].text) > WORD_TEXT_MAX) printf("  %s: %d characters\n", WORD_TABLE[i].name, (int)strlen(WORD_TABLE[i].text));
+    CHECK(strlen(WORD_TABLE[i].text) <= WORD_TEXT_MAX, "every word's description is short enough for a status line (WORD_TEXT_MAX)");
   }
 }
 

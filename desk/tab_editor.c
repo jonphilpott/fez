@@ -686,7 +686,7 @@ void tab_editor_text(Desk *d, int ch) {
    The page is built from the toolkit (ui.c):
 
      BLOCKS ........................ 38/128 - changed       sixteen cells, the block being edited filled
-     [0][1][2]...[F]                                          a square top right: unapplied changes; a dot bottom right: it just ran
+     [0][1][2]...[F]                                          a square top right: unapplied changes; the cell's ground pulses: it just ran
       1  \ a comment                                         the code: line numbers and comments dim, register names underlined,
       2  1 PITCH !                                           the word under the cursor inverted, a word that will not compile boxed
      (!) the alert, when the block will not compile or halted
@@ -969,7 +969,7 @@ void tab_editor_draw(Desk *d, View *v) {
   unsigned changed = 0, fired = 0;
   for (int b = 0; b < NUM_BLOCKS; b++) {
     if (strcmp(e->text[b], d->synth->vm.blocks[b].src)) changed |= 1u << b;
-    if (e->flash_at[b] > 0 && d->now_ms - e->flash_at[b] < FLASH_MS) fired |= 1u << b;    /* it just ran: a dot for a quarter of a second */
+    if (e->flash_at[b] > 0 && d->now_ms - e->flash_at[b] < FLASH_MS) fired |= 1u << b;    /* it just ran: its cell pulses for a quarter of a second */
   }
   ui_blocks(&p, cells, NUM_BLOCKS, NULL, 1u << e->blk, -1);
   ui_block_marks(&p, cells, NUM_BLOCKS, 1u << e->blk, changed, fired);

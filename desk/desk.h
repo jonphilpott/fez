@@ -212,6 +212,7 @@ typedef struct Desk {
   int tablet;                    /* the handheld UI with a touch deck: unlike the Brick it has the help (F1) and setup (F2) pages */
   int typing;                    /* the tablet: a real keyboard was used last, so the editor and hints behave as on the desktop */
   const char *hint_override;     /* if set, the status bar shows this instead of the tab's own key hint (the handheld's button hints) */
+  const char *help_override;     /* if set, the status bar shows this instead of the page's help (the palette's highlighted word) */
   /* A finger on the tablet's screen (desk_tap) needs to know where things were last drawn: the focused tile's tab bar (each
      name's span; "<" and ">" count as the hidden tab next to them; the tablet has none), and the list on CTRL, PATCHES, SEQ,
      MATRIX or PULSERS (its top table; pul.grid_y holds its second). `drag` is a bar being dragged sideways (desk_drag): what it sets (a register, or route `route`'s weight when

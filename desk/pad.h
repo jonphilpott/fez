@@ -30,6 +30,7 @@ typedef struct Pad {
   int menu, msel, menu_top;            /* menu level (-1 closed, 0 main, 1 go to screen, 2 tab actions), the highlighted row, first row shown */
   int help, help_top;                  /* the button help page is open; its scroll */
   WordPick pick;                       /* the editor's palette of words (A in the editor, or the menu's Reference) */
+  char pick_help[512];                 /* the highlighted word's help, for the status line while the palette is open */
   int letter;                          /* the patch-name letter picker: index into the letters */
   int dpad_edits;                      /* the tablet (its STICKS circle plays): on STICKS the D-pad moves and changes the settings */
   int y_alone;                         /* Y is down and nothing else has been pressed since: letting go of it is a tap (a new line in the editor) */

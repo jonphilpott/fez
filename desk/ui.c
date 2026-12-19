@@ -352,8 +352,10 @@ void ui_block_set(UiPage *p, int x, int y, int h, unsigned set) { ui_block_dots(
 
 int ui_block_set_w(const UiPage *p) { return 23 * p->s; }                 /* 8 dots of 3 pixels, less the last gap */
 
+/* The labels of a row of sixteen blocks, when ui_blocks is given none. */
+static const char *const HEX[16] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F" };
+
 void ui_blocks(UiPage *p, UiRect r, int n, const char *const labels[], unsigned on, int cursor) {
-  static const char *const HEX[16] = { "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F" };
   int s = p->s;
   for (int i = 0; i < n; i++) {
     UiRect c = ui_block_cell(p, r, n, labels, i);
@@ -370,9 +372,14 @@ void ui_block_marks(UiPage *p, UiRect r, int n, unsigned on, unsigned changed, u
   int s = p->s;
   for (int i = 0; i < n; i++) {
     UiRect c = ui_block_cell(p, r, n, NULL, i);
-    int col = (on >> i) & 1 ? COL_BG : p->ink;                       /* marks show in the ground on a filled cell */
+    int lit = (on >> i) & 1, col = lit ? COL_BG : p->ink;           /* marks show in the ground on a filled cell */
+    /* Ran since the last frame: the cell's ground pulses to the line shade (from black, or from the ink on the filled
+       cell), and its label is drawn again over it. */
+    if ((fired >> i) & 1) {
+      gfx_fill(p->cv, c.x + s, c.y + s, c.w - 2 * s, c.h - 2 * s, ink(COL_LINE));
+      text_centred(p, c.x, c.y, c.w, c.h, HEX[i & 15], col);
+    }
     if ((changed >> i) & 1) gfx_fill(p->cv, c.x + c.w - 4 * s, c.y + 2 * s, 2 * s, 2 * s, ink(col));   /* changed, not applied */
-    if ((fired >> i) & 1) gfx_fill(p->cv, c.x + c.w - 3 * s, c.y + c.h - 3 * s, s, s, ink(col));       /* ran since the last frame */
   }
 }
 

@@ -52,6 +52,7 @@ void wordpick_open_value(WordPick *w, int addr);
 void wordpick_move(WordPick *w, WordMove m);
 void wordpick_insert(WordPick *w, const char *word);   /* put a word in at the cursor, or in place of the selected chip */
 const char *wordpick_hint(const WordPick *w);  /* the handheld's status bar hint while it is open */
+void wordpick_help(const WordPick *w, char *out, size_t n);   /* the highlighted word's help (the handheld's status line shows it) */
 void wordpick_draw(WordPick *w, int scale, int rows);   /* scale: text size; rows: rows of words shown */
 
 /* The lists, for the tablet deck's own word buttons. */
