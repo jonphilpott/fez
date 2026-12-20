@@ -191,7 +191,7 @@ void gfx_text(Canvas *c, int x, int y, const char *s, int scale, uint32_t rgb) {
       the picture being changed, so it does not feed back into the next frame's trail.
    The buffers are static and remade when the picture's size changes. drawbench (tools/drawbench.c) times it. */
 #define PERSIST       154
-#define HALO_STRENGTH 128 /* how much of the blurred halo is let through, of 256 (a dialled-back bloom) */
+#define HALO_STRENGTH 180 /* how much of the blurred halo is let through, of 256 (a dialled-back bloom) */
 #define HALO_SHRINK   2   /* the halo is worked out at 1/HALO_SHRINK size in each direction */
 
 #if HALO_SHRINK != 2

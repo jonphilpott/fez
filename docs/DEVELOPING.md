@@ -539,6 +539,10 @@ Use `--skip mac`, `--skip win` or `--skip brick` to omit a build. See `tools/rel
 2. Run `tools/release.sh VERSION --notes notes.md`. It bumps `VERSION`, runs the tests, rebuilds the manual, builds the
    Mac, Windows and Brick downloads, then asks once before it commits, tags, pushes and publishes. `--dry-run` shows what
    it would do. If a build fails, it puts `VERSION` and the manual back.
+3. To build on two machines, run step 2 on Linux: the Mac app is left out automatically. Then on the Mac run
+   `tools/release.sh VERSION --attach`. It checks out the tag, builds the downloads the release lacks (the Mac app),
+   uploads them to the existing GitHub release, and returns to your branch. A file already on the release is never
+   rebuilt; delete it from the release first to replace it.
 
 ### 6.13 Add a trigger source
 
