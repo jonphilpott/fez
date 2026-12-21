@@ -232,6 +232,12 @@ int fez_colour_degree(int col, int k) {
   return oct * 3072 + JUST88[j];
 }
 
+int fez_colour_mask(int col) {
+  int mask = 0;
+  for (int k = 0; k < 5; k++) mask |= 1 << (fez_round(fez_colour_degree(col, k) / 256.0) % 12);
+  return mask;
+}
+
 const char *fez_scale_name(int scale) { return scale_of(scale)->name; }
 
 int fez_quantise(int p, int scale, int root) {

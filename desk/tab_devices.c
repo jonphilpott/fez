@@ -189,6 +189,11 @@ static void setting_row(Desk *d, UiPage *p, int sub, int i) {
   else if (a == REG_TMPUL) {
     r.w = ui_blocks_width(p, NUM_PULSERS, PULSER_LABELS);
     ui_blocks(p, r, NUM_PULSERS, PULSER_LABELS, (unsigned)val, -1);
+  } else if (a == REG_QSCALE) {
+    /* the scale as its twelve semitones above the root: a cell is lit where the scale has a note. (Not draggable: most
+       numbers between 0 and 255 are not scales; Left and Right walk the list.) */
+    ui_semitones(p, r, (unsigned)fez_scale_mask(val));
+    r.w = 0;
   } else {
     double now = UI_NO_NOW, hi = t->hi - t->lo;
     if (s->param_index[a] >= 0 && a != REG_GATE && s->eff[a] != s->mem[a]) now = (s->eff[a] - t->lo) / hi;

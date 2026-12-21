@@ -215,6 +215,21 @@ static int switch_choices(int a) {
    device pages draw these as a row of buttons instead of a bar. The names match what regview_fmt_param prints. Two kinds:
    switches among the parameters (cut into bands of the 0..32767 range: switch_choices) and small plain numbers (BWMODE 0..2,
    BWSRC 0..3, QON 0..1), where the choice is the value itself. */
+int regview_range(int a, int *lo, int *hi) {
+  static const struct {
+    int addr, lo, hi;
+  } R[] = {{REG_CARULE, 0, 255}, {REG_CATAP, 0, 15},  {REG_KBOCT, 0, 8},    {REG_KBCOL, 0, 15},   {REG_KBSWELL, 50, 4000},
+           {REG_STKSCALE, 0, 255}, {REG_STKSWELL, 50, 4000}, {REG_QSCALE, 0, 255}, {REG_TMLEN, 2, 16},
+           {REG_SQPUL, 0, 15}, {REG_GRPUL, 0, 15}, {REG_TMPUL, 0, 15}};
+  for (size_t i = 0; i < sizeof R / sizeof R[0]; i++)
+    if (R[i].addr == a) {
+      *lo = R[i].lo;
+      *hi = R[i].hi;
+      return 1;
+    }
+  return 0;
+}
+
 int regview_choices(int a, const char *const **names) {
   static const char *const CX[3] = {"TRI", "SQR", "SAW"}, *const MD[4] = {"SIN", "TRI", "SQR", "SAW"};
   static const char *const OFFON[2] = {"off", "on"}, *const SPR[2] = {"SPRING", "FEZVERB"},

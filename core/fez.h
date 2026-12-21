@@ -233,6 +233,7 @@ int fez_scale_mask(int scale); /* 12 bits: bit k set = k semitones above the roo
 const char *fez_scale_name(int scale);
 int fez_scale_degree(int scale, int k); /* degree k (any integer) of the scale, 8.8 pitch above the root */
 int fez_scale_step(int scale, int dir); /* the next (+1) or previous (-1) scale, skipping numbers that wrap */
+int fez_colour_mask(int col);          /* the colour as 12 bits like fez_scale_mask, each note rounded to a semitone */
 int fez_colour_degree(int col, int k);  /* degree k (any integer) of the colour (0..15), 8.8 pitch above the root */
 int fez_quantise(int pitch, int scale, int root); /* snap a pitch (8.8 semitones) to a scale over a root */
 void fez_push_buf_event(FezSynth *s, int type, int mask);

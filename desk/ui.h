@@ -99,6 +99,8 @@ void ui_selector(UiPage *p, UiRect r, const char *const names[], int n,
 UiRect ui_selector_cell(const UiPage *p, UiRect r, int n, int i); /* where button i of a selector is */
 void ui_blocks(UiPage *p, UiRect r, int n, const char *const labels[], unsigned on,
                int cursor); /* n square cells (labels NULL: 0..F); cursor -1 for none */
+void ui_semitones(UiPage *p, UiRect r,
+                  unsigned mask); /* twelve cells, 0..11 semitones above the root, filled where bit k of mask is set */
 void ui_block_dots(Canvas *cv, int scale, int x, int y, int h, unsigned set,
                    int on_colour); /* the 8x2 dots of a set, left at x, centred in h; off dots COL_LINE */
 void ui_block_set(UiPage *p, int x, int y, int h,

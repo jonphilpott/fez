@@ -125,7 +125,11 @@ static int ctrl_kind(const RegEntry *e) {
 }
 
 /* A register's value as a position on its bar or meter: 0..1, or -1..1 for a signed register. */
-static double bar_position(const RegEntry *e, int v) { return e->is_signed ? v / 32768.0 : v / 32767.0; }
+static double bar_position(const RegEntry *e, int v) {
+  int lo, hi;
+  if (regview_range(e->addr, &lo, &hi)) return (double)(v - lo) / (hi - lo); /* a small register: the bar spans its own range */
+  return e->is_signed ? v / 32768.0 : v / 32767.0;
+}
 
 /* The pots (MP0..MP15) are signed though the list does not say so. */
 static int bipolar(const RegEntry *e) { return e->is_signed || (e->addr >= REG_MP0 && e->addr <= REG_MP15); }
@@ -250,6 +254,7 @@ void tab_ctrl_tap(Desk *d, int x, int y) {
   int a = e->addr, kind = ctrl_kind(e);
   if (kind == CK_BAR) {
     int hi = 32767, lo = e->is_signed ? -32768 : 0;
+    regview_range(a, &lo, &hi);
     d->drag.tab = TAB_CTRL;
     d->drag.addr = a;
     d->drag.route = -1;
@@ -287,7 +292,13 @@ static void step(Desk *d, int dir, int size) {
     desk_say(d, "ENTER CHOOSES ITS BLOCKS");
     return;
   } /* a set of blocks is not a number to step: -1 would be every block */
-  if (is_param(d->synth, a) && !d->ctl_raw) regview_pstep(d->synth, a, dir, size); /* a musical step */
+  int lo, hi;
+  if (a == REG_QSCALE || (a == REG_STKSCALE && !regview_read(d->synth, REG_STKTYPE))) { /* a scale number: walk the list */
+    regview_write(d->synth, a, fez_scale_step(regview_read(d->synth, a), dir));
+  } else if (regview_range(a, &lo, &hi)) { /* a small register: one a tap, a sixteenth of its range coarse, held in its range */
+    int by = size == STEP_COARSE ? fez_clamp((hi - lo) / 16, 1, hi - lo) : 1;
+    regview_write(d->synth, a, fez_clamp(regview_read(d->synth, a) + dir * by, lo, hi));
+  } else if (is_param(d->synth, a) && !d->ctl_raw) regview_pstep(d->synth, a, dir, size); /* a musical step */
   else { /* raw: always 1 (256 coarse); a plain-number switch (BWMODE) stays among its choices */ const char *const *names;
     int n = regview_choices(a, &names);
     regview_write(

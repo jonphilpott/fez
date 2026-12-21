@@ -78,6 +78,10 @@ int regview_choice_of(int addr, int value);
 void regview_choose(FezSynth *s, int addr, int choice);
 void regview_pstep(FezSynth *s, int addr, int dir, int size); /* size: STEP_TAP, STEP_HELD or STEP_COARSE */
 
+/* The range of a register whose values are few or odd (an octave 0..8, a colour 0..15, a scale number 0..255, a length 2..16):
+   0 if it has no special range (the bar then spans 0..32767). A bar for it spans lo..hi, so it fills when the register is full. */
+int regview_range(int addr, int *lo, int *hi);
+
 /* What a word in block source is, for colouring and completion. */
 enum { TOK_OTHER, TOK_OP, TOK_REG, TOK_NOTE, TOK_NUM };
 int regview_token_kind(const char *token);

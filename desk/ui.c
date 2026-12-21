@@ -389,6 +389,11 @@ void ui_blocks(UiPage *p, UiRect r, int n, const char *const labels[], unsigned 
   }
 }
 
+void ui_semitones(UiPage *p, UiRect r, unsigned mask) {
+  static const char *const LABELS[12] = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11"};
+  ui_blocks(p, r, 12, LABELS, mask, -1);
+}
+
 void ui_block_marks(UiPage *p, UiRect r, int n, unsigned on, unsigned changed, unsigned fired) {
   int s = p->s;
   for (int i = 0; i < n; i++) {

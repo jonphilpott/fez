@@ -117,6 +117,7 @@ void tab_play_draw_keys(Desk *d, View *v) {
     else if (a == REG_KBMODE) ui_selector(&p, r, MODE_NAMES, 3, 1u << (val < 0 ? 0 : val > 2 ? 2 : val));
     else if (a == REG_KBBLK)
       ui_block_set(&p, r.x, r.y, r.h, (unsigned)val & 0xffff); /* a set of blocks: the small glyph, where the control goes */
+    else if (a == REG_KBCOL) ui_semitones(&p, r, (unsigned)fez_colour_mask(val)); /* the colour's five notes */
     else ui_bar(&p, r, (double)(val - st[i].lo) / (st[i].hi - st[i].lo), UI_NO_NOW, 0);
   }
   if (mode == 1) { /* in swell mode the keys play no notes: how far the swell has opened the gate */
@@ -262,7 +263,7 @@ void tab_play_draw_stick(Desk *d, View *v) {
     char buf[32];
     buf[0] = '\0';
     if (a == REG_STKSCALE) {
-      if (colours) snprintf(buf, sizeof buf, "colour");
+      if (colours) snprintf(buf, sizeof buf, "#%d", val & 15);
       else snprintf(buf, sizeof buf, "%s", fez_scale_name(val));
     } else if (a == REG_STKROOT) regview_fmt_note(buf, sizeof buf, val);
     else if (a == REG_STKSWELL) snprintf(buf, sizeof buf, "%d ms", val);
@@ -271,7 +272,10 @@ void tab_play_draw_stick(Desk *d, View *v) {
       r.w = rp.x + rp.w - r.x; /* these rows show no value: the selector takes its column too, so the names fit */
     if (a == REG_STKTYPE) ui_selector(&rp, r, TYPE_NAMES, 2, 1u << (val ? 1 : 0));
     else if (a == REG_STKMODE) ui_selector(&rp, r, MODE_NAMES, 2, 1u << (val ? 1 : 0));
-    else ui_bar(&rp, r, (double)(val - st[i].lo) / (st[i].hi - st[i].lo), UI_NO_NOW, 0);
+    else if (a == REG_STKSCALE) {
+      /* the scale as its twelve semitones, filled where it has a note (colours are rounded to a semitone) */
+      ui_semitones(&rp, r, (unsigned)(colours ? fez_colour_mask(val & 15) : fez_scale_mask(val)));
+    } else ui_bar(&rp, r, (double)(val - st[i].lo) / (st[i].hi - st[i].lo), UI_NO_NOW, 0);
   }
   if (mode == 1) { /* swell: how far the swell has opened the gate */
     UiRect r = ui_row(&rp, "LPG", NULL, UI_PLAIN);
