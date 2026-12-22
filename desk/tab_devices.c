@@ -136,8 +136,8 @@ void devices_watch(Desk *d) {
 
 /* ---------------------------------------------------------------- the toolkit pages (LORENZ, CELLULAR, TURING, QUANTISER)
 
-   Each page is a picture and a few rows, drawn with the toolkit (ui.c). Wide desktop tiles put a square picture on the left
-   and the rows beside it; everything else (narrow tiles, the handheld, the tablet) puts the picture on top and the rows
+   Each page is a picture and a few rows, drawn with the toolkit (ui.c). Wide desktop tiles put the picture on the left
+   and the rows beside it, at a fixed width, so a bigger tile means a bigger picture; everything else (narrow tiles, the handheld, the tablet) puts the picture on top and the rows
    under it. The picture shrinks before any row is dropped, and where there is not even room for the group headings they
    go first, then the picture. Rows are the page's Settings (so the selection, the keys and the deck work as they always
    have) plus a few that only show something (outputs) or do something when touched (RESTART, STEP). */
@@ -230,28 +230,34 @@ typedef struct {
   int headings; /* draw the group headings (rows are laid out for them) */
 } Split;
 
-/* Share what is left of the page. nrows rows and nheads headings (with their gaps) must fit; the picture gets the rest,
-   up to max_h pixels. square: the picture is a square on the left when the tile is wide enough for it and 40 columns of
-   rows (never on the handheld). */
+#define ROWS_MIN_COLS 40 /* beside the picture, the rows need at least this many columns */
+#define ROWS_MAX_COLS 44 /* and never take more: a wider tile grows the picture instead */
+
+/* Share what is left of the page. nrows rows and nheads headings (with their gaps) must fit; the picture gets the rest.
+   square (never on the handheld): when the tile is wide enough for a square picture (up to max_h pixels) and
+   ROWS_MIN_COLS of rows, the picture goes on the left and takes all the width the rows leave, at the page's full height.
+   Otherwise it goes on top, up to max_h pixels, or half the page where that is more (square pages only). */
 static Split split_page(Desk *d, UiPage *p, int nrows, int nheads, int max_h, int square, const char *pic_group) {
   Split sp;
   memset(&sp, 0, sizeof sp);
   int avail = p->bottom - p->y;
   if (square && !d->handheld) {
-    int side = avail, right = p->x + p->w + p->cw;
-    if (side > max_h) side = max_h;
-    if (p->w - side - 2 * p->cw >= 40 * p->cw && side >= 6 * p->ch) {
+    int side = avail < max_h ? avail : max_h, right = p->x + p->w + p->cw, gap = 2 * p->cw;
+    if (p->w - side - gap >= ROWS_MIN_COLS * p->cw && side >= 6 * p->ch) {
+      int pic_w = p->w - ROWS_MAX_COLS * p->cw - gap;
+      if (pic_w < side) pic_w = side; /* not yet room for the widest rows: they take what the square leaves */
       sp.pic.x = p->x;
       sp.pic.y = p->y;
-      sp.pic.w = side;
-      sp.pic.h = side;
-      int x0 = p->x + side + 2 * p->cw;
+      sp.pic.w = pic_w; /* the picture centres itself in this */
+      sp.pic.h = avail;
+      int x0 = p->x + pic_w + gap;
       ui_begin(&sp.rows, d, x0, p->y, right - x0, avail);
       sp.headings = nrows * p->pitch + (nheads - 1) * p->pitch + (nheads - 2) * p->ch <= avail;
       return sp;
     }
   }
   /* on top: the heading for the picture (if headings), the picture, the rows */
+  if (square && !d->handheld && max_h < avail / 2) max_h = avail / 2;
   for (sp.headings = !d->handheld;; sp.headings = 0) {
     int rows_h = nrows * p->pitch + (sp.headings ? nheads * p->pitch + (nheads - 1) * p->ch : 0);
     int pic_h = avail - rows_h - 2 * p->s;
