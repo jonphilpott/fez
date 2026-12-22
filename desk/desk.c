@@ -23,7 +23,7 @@ typedef struct {
 
 static const TabDef TABS[TAB_COUNT] = {
     {"EDITOR",  "EDIT",  tab_editor_draw,  tab_editor_key,  tab_editor_text,
-     "Ctrl+Enter apply  Ctrl+R apply+run  Tab complete  F3 words"                                                                 },
+     "Ctrl+Enter apply  Ctrl+R apply+run  Ctrl+B triggers  F3 words"                                                              },
     {"PATCHES", "PATCH", tab_patches_draw, tab_patches_key, tab_patches_text, "Ctrl+S save  Ctrl+D delete  type to filter"        },
     {"CTRL",    "CTRL",  tab_ctrl_draw,    tab_ctrl_key,    tab_ctrl_text,    "Tab units/raw"                                     },
     {"DEVICES", "DEV",   tab_devices_draw, tab_devices_key, tab_devices_text, "Space step/reseed/freeze"                          },
