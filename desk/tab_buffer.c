@@ -125,37 +125,38 @@ static double voice_span(const FezSynth *s, int i) {
   return span < -1 ? -1 : span > 1 ? 1 : span;
 }
 
-/* The tape: a strip above the panel for each voice's number, then the panel with the waveform, a line for every voice that
-   has a level (solid while it plays, dim where it would start) and the write head (a thick line with a square on top;
+/* The tape: a panel with the waveform, a line for every voice that has a level (solid while it plays, dim where it would
+   start), each voice's number at the top of its line, and the write head (a thick line with a square on top;
    thin and dim when the head is frozen). */
 static void draw_tape_picture(Desk *d, UiPage *p, UiRect area) {
   FezSynth *s = d->synth;
   const BufEngine *b = &s->audio.buf;
   int sc = p->s, len = b->len > 0 ? b->len : 1;
-  UiRect pn = {area.x, area.y + p->ch, area.w, area.h - p->ch};
+  UiRect pn = area;
   char buf[8];
   ui_panel(p, pn);
   draw_wave(d, p, pn);
   int x0 = pn.x + 2 * sc, w = pn.w - 4 * sc, y0 = pn.y + 2 * sc, h = pn.h - 4 * sc;
+  int ly = y0 + p->ch, lh = h - p->ch; /* the voices' lines start under their numbers */
   for (int i = 0; i < BUF_VOICES; i++) {
     if (voice_value(s, 3, i) <= 0) continue;
     int active = voice_active(s, i), x = x0 + (int)(voice_place(s, i) * (w - 1)), cur = i == d->bf.voice;
-    gfx_fill(p->cv, x, y0, sc, h, gfx_colour(active ? COL_FG : COL_DIM));
+    gfx_fill(p->cv, x, ly, sc, lh, gfx_colour(active ? COL_FG : COL_DIM));
     snprintf(buf, sizeof buf, "%d", i);
     int tx = x - GFX_CELL_W * sc / 2;
-    if (cur) gfx_fill(p->cv, tx - sc, area.y, GFX_CELL_W * sc + sc, p->ch, gfx_colour(COL_FG));
-    gfx_text(p->cv, tx, area.y + sc, buf, sc, gfx_colour(cur ? COL_BG : active ? COL_FG : COL_DIM));
+    if (cur) gfx_fill(p->cv, tx - sc, y0, GFX_CELL_W * sc + sc, p->ch, gfx_colour(COL_FG));
+    gfx_text(p->cv, tx, y0 + sc, buf, sc, gfx_colour(cur ? COL_BG : active ? COL_FG : COL_DIM));
   }
   int hx = x0 + (int)((double)b->wp / len * (w - 1)); /* the write head */
   if (b->state != 0) {
     gfx_fill(p->cv, hx, y0, 2 * sc, h, gfx_colour(COL_FG));
     gfx_fill(p->cv, hx - sc, y0, 4 * sc, 3 * sc, gfx_colour(COL_FG));
   } else gfx_fill(p->cv, hx, y0, sc, h, gfx_colour(COL_DIM));
-  /* A tag in the panel's top right corner says what the head is doing, so it can be seen at a glance: REC (inverted) while it
+  /* A tag in the panel's bottom right corner (the voice numbers have the top) says what the head is doing, so it can be seen at a glance: REC (inverted) while it
      writes, ONE-SHOT for a recording that stops by itself, and a dim FROZEN when it is stopped. */
   const char *tag = b->state == 2 ? "REC ONE-SHOT" : b->state == 1 ? "REC" : "FROZEN";
   int tw = (int)strlen(tag) * p->cw + 4 * sc, th = p->ch + 2 * sc;
-  int tx = pn.x + pn.w - tw - 3 * sc, ty = pn.y + 3 * sc;
+  int tx = pn.x + pn.w - tw - 3 * sc, ty = pn.y + pn.h - th - 3 * sc;
   if (tw + 6 * sc < pn.w && th + 6 * sc < pn.h) {
     if (b->state != 0) gfx_round_fill(p->cv, tx, ty, tw, th, 2, gfx_colour(COL_FG));
     gfx_text(p->cv, tx + 2 * sc, ty + sc, tag, sc, gfx_colour(b->state != 0 ? COL_BG : COL_DIM));
@@ -198,21 +199,26 @@ static void draw_tape_page(Desk *d, View *v, UiPage *p) {
   ui_columns(p, d->handheld ? 9 : 10, 8);
   ui_fit_labels(p, LABELS, NTAPE);
   /* 1) the room: the rows first (as many as fit, leaving the picture at least 3 text rows and its number strip), then the
-        picture takes the rest, up to 14 text rows. The headings go when there is no room for them. */
+        picture takes the rest, up to 14 text rows, or on a desktop with the room the height it shares with FX DELAY
+        (ui_wave_height). The headings go when there is no room for them. */
   int headings = !d->handheld, avail = p->bottom - p->y;
-  int min_pic = 4 * p->ch; /* the number strip and 3 rows */
-  int vis = (avail - min_pic - (headings ? 2 * p->pitch : 0)) / p->pitch;
+  int min_pic = 4 * p->ch; /* the voice numbers and 3 rows */
+  int shared = ui_wave_height(p);
+  int gap = shared ? p->ch : 0; /* under the picture, as on FX DELAY, when the page is roomy */
+  int vis = (avail - min_pic - gap - (headings ? 2 * p->pitch : 0)) / p->pitch;
   if (headings && vis < 6) {
     headings = 0;
     vis = (avail - min_pic) / p->pitch;
   }
   vis = fez_clamp(vis, 1, NTAPE);
-  int pic_h = avail - vis * p->pitch - (headings ? 2 * p->pitch : 0) - 2 * p->s;
-  if (pic_h > 15 * p->ch) pic_h = 15 * p->ch;
+  int pic_h = avail - vis * p->pitch - gap - (headings ? 2 * p->pitch : 0) - 2 * p->s;
+  int max_h = shared ? shared : 15 * p->ch;
+  if (pic_h > max_h) pic_h = max_h;
   /* 2) the picture, then the rows around the selection */
   if (headings) ui_group(p, "TAPE", NULL);
   UiRect area = ui_take(p, pic_h);
   if (pic_h >= 2 * p->ch) draw_tape_picture(d, p, area);
+  if (gap) ui_gap(p);
   if (headings) ui_group(p, "WRITE HEAD", NULL);
   int top = fez_clamp(d->bf.set - vis / 2, 0, NTAPE - vis);
   for (int i = top; i < top + vis; i++) tape_row(d, p, i);

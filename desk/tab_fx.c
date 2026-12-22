@@ -186,29 +186,32 @@ static void draw_items(Desk *d, UiPage *p, int sub, const FxItem *items, int fir
 /* The page's tab bar: DELAY SPRING LEVEL, indented under the main bar, each name's span noted for a finger. */
 static void draw_sub_tabs(Desk *d, UiPage *p) { ui_sub_tabs(p, PAGE_NAMES, FX_PAGES, d->fx.sub, &d->fx.tabs); }
 
-/* DELAY: the tape picture in a panel, then the settings. The picture takes the height the rows leave (at most 6 text rows).
-   A short tile or a small screen shrinks it first. Without room for 2 text rows it is left out, with its BUFFER heading, so
+/* DELAY: the tape picture in a panel, then the settings. The picture takes the height the rows leave: at most 6 text rows,
+   or on a desktop with the room the height it shares with BUFFER TAPE (ui_wave_height).
+   A short tile or a small screen shrinks it first. Without room for 2 text rows it is left out, with its DELAY heading, so
    no setting is ever the one to go. The handheld has neither heading: the sub-tab already names the page, and the FREEZE
    row already says when it is frozen, so the two rows go to the picture. */
 static void draw_delay(Desk *d, UiPage *p) {
   int n;
   const FxItem *items = items_of(FX_DELAY, &n);
   int frozen = d->synth->eff[REG_DLYFRZ] >= 16384;
-  /* 1) what the rest of the page needs: the DELAY heading and a gap (desktop only), every row, and the air under the panel */
+  /* 1) what the rest of the page needs: the SETTINGS heading and a gap (desktop only), every row, and the air under the panel */
   int need = (d->handheld ? 0 : p->pitch + p->ch) + n * p->pitch + 2 * p->s;
   int heading = d->handheld ? 0 : p->pitch;
   int ph = p->bottom - p->y - heading - need;
-  if (ph > 6 * p->ch) ph = 6 * p->ch;
+  int shared = ui_wave_height(p); /* as tall as BUFFER's, where the page is big enough for that */
+  int max_h = shared ? shared : 6 * p->ch;
+  if (ph > max_h) ph = max_h;
   /* 2) the picture, if it fits */
   if (ph >= 2 * p->ch) {
-    if (!d->handheld) ui_group(p, "BUFFER", frozen ? "FROZEN" : "0 - 12.0 s");
+    if (!d->handheld) ui_group(p, "DELAY", frozen ? "FROZEN" : "0 - 12.0 s");
     UiRect pn = ui_take(p, ph);
     ui_panel(p, pn);
     draw_tape(d, p, pn, frozen);
     if (!d->handheld) ui_gap(p);
   }
   /* 3) the settings */
-  if (!d->handheld) ui_group(p, "DELAY", NULL);
+  if (!d->handheld) ui_group(p, "SETTINGS", NULL);
   draw_items(d, p, FX_DELAY, items, 0, n);
 }
 

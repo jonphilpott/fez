@@ -113,6 +113,11 @@ UiRect ui_block_cell(const UiPage *p, UiRect r, int n, const char *const labels[
                      int i); /* where cell i of a row of blocks is */
 int ui_blocks_width(const UiPage *p, int n,
                     const char *const labels[]);          /* how wide n cells are (cells widen for long labels) */
+/* The waveform panels of FX DELAY and BUFFER TAPE. On a desktop page with the room, both are this tall, so turning from
+   one tab to the other does not change their size. 0: no shared height (the handheld, or a short tile), and each page fits
+   its own. Call it before anything but the sub-tabs is drawn. */
+#define UI_WAVE_MAX_ROWS 20 /* text rows: a panel never grows past this */
+int ui_wave_height(const UiPage *p);
 UiRect ui_checkbox(UiPage *p, int x, UiRect row, int on); /* a square box at x, centred in the row; returns where it went */
 void ui_button(UiPage *p, UiRect r, const char *label, int pressed);
 void ui_vslider(UiPage *p, UiRect r, double value,

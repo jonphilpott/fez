@@ -410,6 +410,15 @@ void ui_block_marks(UiPage *p, UiRect r, int n, unsigned on, unsigned changed, u
   }
 }
 
+int ui_wave_height(const UiPage *p) {
+  if (p->d->handheld) return 0;
+  /* sized for the page with the most under its picture: TAPE, with BF_MAX_ROWS rows, two headings, the gap under the
+     panel and the air under that */
+  int h = p->bottom - p->y - (BF_MAX_ROWS + 2) * p->pitch - p->ch - 2 * p->s;
+  if (h > UI_WAVE_MAX_ROWS * p->ch) h = UI_WAVE_MAX_ROWS * p->ch;
+  return h >= 4 * p->ch ? h : 0;
+}
+
 UiRect ui_checkbox(UiPage *p, int x, UiRect row, int on) {
   int side = row.h - 2 * p->s, u = side / 9 < p->s ? p->s : side / 9; /* u: one pixel of the 9x9 drawing below */
   UiRect b = {x, row.y + (row.h - side) / 2, side, side};
