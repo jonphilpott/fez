@@ -39,7 +39,7 @@ typedef struct {
   const char *const *names; /* FXK_SEL: the two choices, off first */
 } FxItem;
 
-static const char *const FREEZE_NAMES[] = {"off", "FROZEN"};
+static const char *const FREEZE_NAMES[] = {"OFF", "ON"};
 static const char *const TYPE_NAMES[] = {"SPRING", "FEZVERB"};
 
 static const FxItem DELAY_ITEMS[] = {

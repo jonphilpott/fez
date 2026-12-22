@@ -122,8 +122,8 @@ void regview_fmt_param(char *o, size_t n, int a, int v) {
   case REG_DLYTIME: fmt_sec(o, n, dly_sec(v)); break;
   case REG_DLYFB: snprintf(o, n, "%.0f%%", floor(dly_fb(v) * 100 + 0.5)); break;
   case REG_DLYLP: fmt_hz(o, n, dly_lp_hz(v)); break;
-  case REG_DLYFRZ: snprintf(o, n, "%s", v >= 16384 ? "FROZEN" : "off"); break;
-  case REG_MDTRACK: snprintf(o, n, "%s", v >= 16384 ? "on" : "off"); break;
+  case REG_DLYFRZ: snprintf(o, n, "%s", v >= 16384 ? "ON" : "OFF"); break;
+  case REG_MDTRACK: snprintf(o, n, "%s", v >= 16384 ? "ON" : "OFF"); break;
   case REG_SPRTYPE: snprintf(o, n, "%s", v >= 16384 ? "FEZVERB" : "SPRING"); break;
   case REG_PRATE0:
   case REG_PRATE1:
@@ -232,8 +232,7 @@ int regview_range(int a, int *lo, int *hi) {
 
 int regview_choices(int a, const char *const **names) {
   static const char *const CX[3] = {"TRI", "SQR", "SAW"}, *const MD[4] = {"SIN", "TRI", "SQR", "SAW"};
-  static const char *const OFFON[2] = {"off", "on"}, *const SPR[2] = {"SPRING", "FEZVERB"},
-                           *const FRZ[2] = {"off", "FROZEN"};
+  static const char *const OFFON[2] = {"OFF", "ON"}, *const SPR[2] = {"SPRING", "FEZVERB"};
   static const char *const MODE[3] = {"HOLD", "RUN", "ONCE"},
                            *const SRC[4] = {
                                "GATE", "OSC", "MOD",
@@ -244,7 +243,7 @@ int regview_choices(int a, const char *const **names) {
   case REG_LFOWAVE: *names = MD; return 4;
   case REG_MDTRACK: *names = OFFON; return 2;
   case REG_SPRTYPE: *names = SPR; return 2;
-  case REG_DLYFRZ: *names = FRZ; return 2;
+  case REG_DLYFRZ: *names = OFFON; return 2;
   case REG_QON: *names = OFFON; return 2;
   case REG_BWMODE: *names = MODE; return 3;
   case REG_BWSRC: *names = SRC; return 4;

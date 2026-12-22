@@ -10,7 +10,7 @@
 /* The rows: one or two of each kind of control, in each state. */
 static void draw_rows(UiPage *p) {
   static const char *const WAVES[] = {"SIN", "TRI", "SAW", "SQR", "S&H"};
-  static const char *const FREEZE[] = {"off", "FROZEN"};
+  static const char *const FREEZE[] = {"OFF", "ON"};
   static const char *const CLOCKS[] = {"P0", "P1", "P2", "P3"};
   static const char *const BITS[] = {"7", "6", "5", "4", "3", "2", "1", "0"};
 

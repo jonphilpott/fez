@@ -712,7 +712,9 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
 
   /* Frozen means: the loop is a perfect copy of itself. No input, no hiss, no lowpass or DC blocker, feedback exactly 1, no soft clip
      (the soft clip is what makes ordinary echoes die away, so a frozen loop would fade without this). Each part below is
-     blended by frz rather than switched, so the change glides. */
+     blended by frz rather than switched, so the change glides.
+     That is only about what goes back onto the tape. What you HEAR still comes through the lowpass (lp), frozen or not:
+     the tape holds the hiss unfiltered, and without the lowpass it would leap out the moment you froze the loop. */
   double damped = d_out + (lp - d_out) * (1.0 - frz);
   double g = a->dly_fb_g + (1.0 - a->dly_fb_g) * frz;
   double loop = fez_tanh(damped * g) * (1.0 - frz) + damped * g * frz;
@@ -723,7 +725,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   /* DLYMIX is a true dry/wet crossfade: 0 is the dry sound alone, 1 is the loop alone, so with the loop's input
      closed (DLYIN 0) and MIX at full you hear only what the tape holds. The two gains are cos and sin of the same angle
      (an "equal power" crossfade), so halfway is not 3 dB quieter than either end, as a straight-line crossfade would be. */
-  double stage1 = dry * ramp_next(&a->dly_dry) + damped * ramp_next(&a->dly_wet);
+  double stage1 = dry * ramp_next(&a->dly_dry) + lp * ramp_next(&a->dly_wet);
 
   /* 2) SPRING, as a stereo pair. Each tank is a short loop with a chain of allpass filters, which delay low frequencies more
      than high ones, so each echo is a "chirp" like a real spring tank. Both tanks are fed by the delay stage's output, but

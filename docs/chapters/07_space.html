@@ -31,7 +31,7 @@
   <li><code>DLYLP</code>: a lowpass filter in the loop, 300 Hz to 12 kHz. Each trip round takes off more treble, so old sound fades to a murmur.</li>
   <li><code>DLYWOB</code>: wow and flutter, the slow and fast wavering of a tape's speed. It bends the pitch of the echoes a little.</li>
   <li><code>DLYNZ</code>: tape hiss, written into the loop. It adds a little more each trip.</li>
-  <li><code>DLYFRZ</code> at 16384 or higher repeats an exact copy indefinitely without input, hiss or filtering. Play over it.</li>
+  <li><code>DLYFRZ</code> at 16384 or higher repeats an exact copy indefinitely: no new input or hiss is written, and nothing fades. You still hear it through the <code>DLYLP</code> lowpass. Play over it.</li>
 </ul>
 
 <p>On FX → DELAY the thin line reads, the thick line writes and the shaded band shows the echo travelling around the 12-second tape.</p>

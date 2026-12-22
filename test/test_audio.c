@@ -8,9 +8,29 @@
 #include "regview.h"
 #include "scales.h"
 #include "buf.h"
+#include "reg_names.h"
 
 static FezSynth s;
 static float lr[2 * 4800];
+
+/* The treble (energy of the second difference) of a full-wet delay carrying nothing but its own tape hiss. */
+static double hiss_treble(int freeze) {
+  fez_init(&s, 1);
+  fez_reg_write(&s, REG_DLYMIX, 32767);
+  fez_reg_write(&s, REG_DLYNZ, 32767);
+  fez_reg_write(&s, REG_DLYLP, 16000);
+  for (int i = 0; i < 20; i++) fez_render_stereo(&s, lr, 4800); /* 2 s: the hiss is on the tape */
+  if (freeze) fez_reg_write(&s, REG_DLYFRZ, 32767);
+  double sum = 0;
+  for (int i = 0; i < 10; i++) {
+    fez_render_stereo(&s, lr, 4800);
+    for (int k = 2; k < 4800; k++) {
+      double d = lr[2 * k] - 2.0 * lr[2 * k - 2] + lr[2 * k - 4];
+      sum += d * d;
+    }
+  }
+  return sum;
+}
 
 /* Set up a plain voice into the spring only: no tape delay echo, the spring wet and its feedback as given. */
 static void spring_patch(int sprmix, int sprdec, int sprwid) {
@@ -429,6 +449,9 @@ void test_audio(void) {
   CHECK(gate_peak(0, 1, 12) < 0.001, "a fired envelope alone has faded to silence by the end of the test");
   CHECK(gate_peak_from(14000, 1, 12, 0) > gate_peak_from(14000, 0, 12, 0) * 1.3,
         "the envelope adds to LPG: a fired gate is louder than the level alone");
+
+  /* freezing must not uncover the hiss: the frozen loop is still heard through the echo lowpass */
+  CHECK(hiss_treble(1) < 2 * hiss_treble(0), "a frozen delay is no hissier than a running one");
 
   /* tape wobble: the read point moves by how far the tape strayed in one delay, so a short echo hardly wobbles and a long one does */
   double w_short = wobble_rms(0.02, 40), w_long = wobble_rms(3.0, 40);
