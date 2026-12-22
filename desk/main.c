@@ -483,7 +483,7 @@ int main(int argc, char **argv) {
     win_h = 600 * k;
   }
   Uint32 win_flags = SDL_WINDOW_RESIZABLE;
-#ifdef __linux__
+#if defined(__linux__) && !defined(__ANDROID__)
   SDL_Rect screen;
   if (start_fullscreen && SDL_GetDisplayBounds(0, &screen) == 0)
     /* --fullscreen on Linux: a borderless window exactly the size of the screen. (Asking SDL for full screen does nothing under X
@@ -491,7 +491,7 @@ int main(int argc, char **argv) {
     win = SDL_CreateWindow("FEZ", screen.x, screen.y, screen.w, screen.h, SDL_WINDOW_BORDERLESS);
 #else
   /* --fullscreen elsewhere: the system's own full screen, as Ctrl+F gives. A borderless window the size of the screen is not
-     enough on macOS: the menu bar and the Dock stay on top of it. */
+     enough on macOS (the menu bar and the Dock stay on top of it) or on Android (the navigation bar stays). */
   if (start_fullscreen) win_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 #endif
   if (!win) win = SDL_CreateWindow("FEZ", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, win_w, win_h, win_flags);
