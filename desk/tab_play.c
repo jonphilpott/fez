@@ -243,7 +243,11 @@ void tab_play_draw_stick(Desk *d, View *v) {
   int avail = p.bottom - p.y, side;
   UiPage rp = p;
   d->circle_r = 0;                                 /* not on screen, unless drawn below */
-  if (v->w >= 2 * 30 * p.cw && avail > 6 * p.ch) { /* wide: the circle on the left, the rows beside it */
+  int wide = v->w >= 2 * 30 * p.cw && avail > 6 * p.ch;
+  /* A handheld's square screen (720x720, drawn at 360x360) is wide enough by that count, but beside the circle the rows
+     are cramped and half the page is empty: there, side by side needs a screen clearly wider than it is tall. */
+  if (d->handheld && v->w * 3 < avail * 4) wide = 0;
+  if (wide) { /* the circle on the left, the rows beside it */
     side = avail < v->w / 2 ? avail : v->w / 2;
     draw_circle(d, &p, p.x, p.y, side);
     rp.x = p.x + side + p.cw;
