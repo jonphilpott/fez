@@ -188,10 +188,10 @@ static int goto_row(const Pad *p, int tab) {
 /* The MENU tab's rows. (The other tab, ACTIONS, lists what the current screen can do; see ACTIONS above.) */
 enum {
   MM_GOTO,
-  MM_NEW,
   MM_RECORD,
   MM_PULSERS,
   MM_SWAP,
+  MM_AUDIO,
   MM_SCREEN,
   MM_GLOW,
   MM_BACKDROP,
@@ -206,10 +206,14 @@ enum {
 static const char *main_label(const Pad *p, int row) {
   switch (row) {
   case MM_GOTO: return "Go to screen";
-  case MM_NEW: return "New blank patch";
   case MM_RECORD: return p->d->recording ? "Stop recording" : "Record to WAV";
   case MM_PULSERS: return desk_pulsers_running(p->d) ? "Pulsers: switch off" : "Pulsers: switch on";
   case MM_SWAP: return p->d->setup.pad_swap ? "[x] Swap A/B and X/Y" : "[ ] Swap A/B and X/Y";
+  case MM_AUDIO: {
+    static char b[32];
+    snprintf(b, sizeof b, "Audio buffer: %d", p->d->setup.audio_buf);
+    return b;
+  }
   case MM_SCREEN: {
     static char b[32];
     snprintf(b, sizeof b, "Screen: %s", GFX_MONO_NAMES[p->d->setup.mono]);
@@ -232,10 +236,12 @@ static const char *main_label(const Pad *p, int row) {
 }
 
 /* Some MENU tab rows are not on every machine. "Switch presses pad 3" is there only where the launch script found the slide
-   switch (KNULLI). "Swap A/B and X/Y" is not on the tablet: it is for a handheld's own buttons, and a tablet has none. */
+   switch (KNULLI). "Swap A/B and X/Y" is not on the tablet: it is for a handheld's own buttons, and a tablet has none. Nor is
+   "Audio buffer": the tablet sets it on its Setup page. */
 static int main_shown(const Pad *p, int mm) {
   if (mm == MM_SWITCH) return p->d->has_switch;
   if (mm == MM_SWAP) return !p->d->tablet;
+  if (mm == MM_AUDIO) return !p->d->tablet;
   if (mm == MM_TEXT) return p->d->tablet; /* the Brick's screen has one size; the desktop has Ctrl+= and F2 */
   return 1;
 }
@@ -341,12 +347,6 @@ static void menu_key(Pad *p, Button b) {
         p->menu = MENU_GOTO;
         p->msel = goto_row(p, cur_tab(p));
         break;
-      case MM_NEW:
-        d->layouts[d->layout].tab[d->focus] = TAB_PATCHES;
-        desk_patches_begin_new(d);
-        p->pick.open = 0;
-        p->menu = MENU_CLOSED;
-        break; /* shows the question on the Patches screen */
       case MM_RECORD:
         d->rec_toggle = 1;
         p->menu = MENU_CLOSED;
@@ -358,6 +358,10 @@ static void menu_key(Pad *p, Button b) {
       case MM_SWAP: /* a gamepad's button layout (see controller_to_button in main.c); the menu stays open */
         d->setup.pad_swap = !d->setup.pad_swap;
         if (d->setup_apply) d->setup_apply(d, SETUP_SAVE); /* main.c writes setup.txt */
+        break;
+      case MM_AUDIO: /* the next size up, then round to the smallest; the menu stays open. main.c reopens the output */
+        d->setup.audio_buf = d->setup.audio_buf >= AUDIO_BUF_MAX ? AUDIO_BUF_MIN : d->setup.audio_buf * 2;
+        if (d->setup_apply) d->setup_apply(d, SETUP_AUDIO);
         break;
       case MM_SCREEN: /* white, amber, green in turn; the menu stays open to see each */
         d->setup.mono = (d->setup.mono + 1) % GFX_MONO_MODES;
@@ -774,7 +778,6 @@ void pad_goto(Pad *p, int tab) {
    PAGE), "Button help" (it describes the Brick's buttons) and "Close". Choosing one goes through menu_key, so it does
    exactly what the handheld's menu does. */
 static int tablet_row(const Pad *p, int mm) {
-  if (mm == MM_NEW && cur_tab(p) == TAB_PATCHES) return 0; /* Patches has it among its own actions already */
   return mm != MM_GOTO && mm != MM_HELP && mm != MM_CLOSE && main_shown(p, mm);
 }
 

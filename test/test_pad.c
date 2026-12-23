@@ -427,12 +427,19 @@ void test_pad(void) {
   d.setup_apply = count_save;
   d.setup.pad_swap = 1;
   d.has_switch = 1;                          /* as on KNULLI: the Menu then has the switch row */
-  for (int i = 0; i < 4; i++) tap(BTN_DOWN); /* past Go to, New, Record, Pulsers: the swap checkbox */
+  for (int i = 0; i < 3; i++) tap(BTN_DOWN); /* past Go to, Record, Pulsers: the swap checkbox */
   tap(BTN_A);
   CHECK(d.setup.pad_swap == 0 && saves == 1 && pad.menu == 0,
         "the swap checkbox turns the swap off, asks for a save and keeps the menu open");
   tap(BTN_A);
   CHECK(d.setup.pad_swap == 1 && saves == 2, "and A again turns it back on");
+  tap(BTN_DOWN);
+  d.setup.audio_buf = AUDIO_BUF_MAX / 2;
+  tap(BTN_A);
+  CHECK(d.setup.audio_buf == AUDIO_BUF_MAX && pad.menu == 0, "the Audio buffer row doubles the size and keeps the menu open");
+  tap(BTN_A);
+  CHECK(d.setup.audio_buf == AUDIO_BUF_MIN, "and goes round from the largest to the smallest");
+  saves = 2; /* the two presses above, so the counts below read as before */
   tap(BTN_DOWN);
   tap(BTN_A);
   CHECK(d.setup.mono == 1 && saves == 3 && pad.menu == 0, "the Screen row steps to amber, saves and keeps the menu open");
@@ -979,16 +986,16 @@ void test_pad(void) {
   /* New blank patch: asks first, and changes nothing until the answer is yes */
   {
     if (pad.menu != -1) tap(BTN_B);
-    d.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_PATCHES;
     desk_patches_loaded_example(&d, 0);
     desk_reload_editor(&d);
     int before = s.mem[REG_PITCH];
     CHECK(before == 14085 && strcmp(d.loaded_name, "Tide Pools") == 0, "Tide Pools is loaded for the test (PITCH 14085)");
     tap(BTN_MENU);
-    tap(BTN_RIGHT);
     tap(BTN_DOWN);
-    tap(BTN_A); /* the MENU tab's second row: New blank patch */
-    CHECK(tab() == TAB_PATCHES && d.pat.mode == PAT_CONFIRM_NEW, "New blank patch goes to the Patches screen and asks");
+    tap(BTN_DOWN);
+    tap(BTN_A); /* the PATCHES actions' third row: New blank patch */
+    CHECK(tab() == TAB_PATCHES && d.pat.mode == PAT_CONFIRM_NEW, "New blank patch asks first");
     pad_draw(&pad); /* the question box draws (the handheld shows a dialog, not a text line) */
     CHECK(strcmp(d.loaded_name, "Tide Pools") == 0, "nothing is discarded before the answer");
     tap(BTN_B);

@@ -1453,7 +1453,7 @@ h2 .px { max-width: 100%; }
 <tr><td>Start fresh</td><td>Choose + NEW BLANK PATCH in FILES or press Ctrl+N and confirm.</td></tr>
 </table>
 
-<p>On <a href="#saving">handheld</a>, press A on the blank row or choose New blank patch in MENU or PATCHES. A confirms and B cancels.</p>
+<p>On <a href="#saving">handheld</a>, press A on the blank row or choose New blank patch in the Patches screen's menu. A confirms and B cancels.</p>
 
 <p>Share the <code>.fez</code> file from <code>~/FEZ/patches/</code>. Drag one onto FEZ, double-click in Finder, choose Open with FEZ on Windows or run <code>fez path/to/patch.fez</code> (optionally with <code>--brick</code>). Ctrl+S always saves in the patches folder.</p>
 
@@ -1797,10 +1797,11 @@ block 2
   <li><b>New line</b> or a tap of Y breaks after a word or at the cursor. Down on the final line adds one. The palette breaks automatically after words like ! and JMP.</li>
   <li><b>Editor</b> offers run once, undo, redo, clear and Triggered by. Use D-pad to move, A to toggle and B to finish. Devices offers page changes, reseeding and block sets for Lorenz and Cellular. Buffer offers trigger, stop, record, freeze and clear.</li>
   <li><b>MENU</b> tab, <b>Go to screen</b>: jump straight to any screen.</li>
-  <li><b>New blank patch</b>, delete and replace ask for confirmation. A accepts and B cancels.</li>
+  <li>On the Patches screen, <b>New blank patch</b>, delete and replace ask for confirmation. A accepts and B cancels.</li>
   <li><b>Record to WAV</b>: start or stop a recording.</li>
   <li><b>Pulsers</b>: switch them all off or on.</li>
   <li><b>Swap A/B and X/Y</b> defaults on for the Brick. Disable if labels are reversed. Settings persist in FEZ/setup.txt.</li>
+  <li><b>Audio buffer</b>: A doubles it, from 64 samples to 8192 and round again; it starts at 512 (10.7 ms). Smaller answers sooner. Raise it if the sound crackles.</li>
   <li><b>Glow</b> adds trails and halos. <b>Scope backdrop</b> draws the waveform behind controls. Both start off and cost CPU.</li>
 
   <li><b>Button help</b>: a list of these buttons, on the device.</li>
