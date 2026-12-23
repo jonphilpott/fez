@@ -125,7 +125,7 @@ typedef struct {
   char cycle_prefix[16];
   int pick, picked, popup_off;
       /* picked: Up or Down has moved the highlight, so Enter takes it */ /* Tab is cycling through completions */
-  double last_key_ms;                                                     /* keeps the cursor solid while you type */
+  double last_key_ms;                                                     /* the cursor blinks from here (cursor_lit) */
   int cur_y; /* where the cursor was last drawn: the pixel row of its top, -1 if out of sight (the F3 palette keeps clear of it) */
   int seen_runs[NUM_BLOCKS];   /* each block's run count at the last look, to notice when it runs */
   double flash_at[NUM_BLOCKS]; /* when each block last ran (now_ms), for the flash in the block grid */

@@ -509,7 +509,7 @@ static void chip_go(Desk *d, const ChipItem *c) {
   e->anchor = -1;
   e->chip_on = c->chip;
   e->typing = 0;
-  e->last_key_ms = d->now_ms; /* the cursor stays solid for a moment */
+  e->last_key_ms = d->now_ms; /* the blink starts again from "on" */
 }
 
 /* Left and Right. With Y held (Shift) they select instead: the cursor goes to the next stop that way, and the chips between
@@ -928,6 +928,12 @@ static void style_line(const char *t, int ls, int le, unsigned char *out, int ma
   }
 }
 
+#define BLINK_MS 250 /* the cursor is on for this long, then off for as long: two flashes a second */
+
+/* Is the blinking cursor on just now? The blink is timed from the last key, so each key press starts it again from "on": the
+   cursor shows at once where it has moved to, and then goes on blinking at the same rate. */
+static int cursor_lit(Desk *d) { return (long)((d->now_ms - ed(d)->last_key_ms) / BLINK_MS) % 2 == 0; }
+
 /* The word the cursor is in (or just after) as [*a, *b). Returns 0 if the cursor is on a space, or in a comment (a backslash
    earlier on the same line starts one). */
 static int word_span(const char *t, int c, int *a, int *b) {
@@ -1044,7 +1050,7 @@ static void draw_chips(Desk *d, UiPage *p, UiRect a, int focused, int bad_s) {
   }
   /* 3) the gap cursor: a bar 2 pixels (times the scale) wide, as tall as a chip and a pixel scale more either side */
   int r = chip_buf[cur].row - e->chip_top;
-  if (!chip_buf[cur].chip && focused && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0))
+  if (!chip_buf[cur].chip && focused && cursor_lit(d))
     gfx_fill(&d->cv, a.x + chip_buf[cur].x0 + s, a.y + r * pitch - s, 2 * s, h + 2 * s, gfx_colour(COL_FG));
   /* 4) a scroll bar when the rows do not all fit */
   if (last_row + 1 > vis)
@@ -1139,21 +1145,18 @@ static void draw_text(Desk *d, UiPage *p, UiRect a, int focused, int bad_s, int 
     ls = le + 1;
   }
 
-  /* 4. the cursor: a block that blinks. It stays solid for half a second after each key so you never lose it while
-        typing. In an unfocused tile it is an outline. Inside the inverted word the block is the other way round, so it still shows. */
+  /* 4. the cursor: a block that blinks (cursor_lit). In an unfocused tile it is an outline. On the inverted word, or in a selection, it is the other way round, so it still shows. */
   *cx = cur_col;
   *cy = cur_row - e->top;
   e->cur_y = *cy >= 0 && *cy < vis_rows ? a.y + *cy * lh : -1;
-  if (*cy >= 0 && *cy < vis_rows && (d->now_ms - e->last_key_ms < 500 || ((long)(d->now_ms / 500)) % 2 == 0)) {
+  if (*cy >= 0 && *cy < vis_rows && cursor_lit(d)) {
     int x = tx0 + cur_col * p->cw, y = a.y + *cy * lh;
     char ch[2] = {t[e->cursor] && t[e->cursor] != '\n' ? t[e->cursor] : ' ', '\0'};
     if (focused) {
-      int in_word = e->cursor >= wa && e->cursor < wb;
-      ui_glyphs(p, x, y, lh, ch, in_word ? UI_T_PLAIN : UI_T_INVERT);
-      if (in_word) {
-        UiRect b = {x, y, p->cw, lh};
-        ui_box(p, b);
-      }
+      int on_ink = (e->cursor >= wa && e->cursor < wb) || (has_sel && e->cursor >= sa && e->cursor < sb);
+      /* a plain letter paints no ground of its own, so the ink under it has to be cleared first */
+      if (on_ink) gfx_fill(&d->cv, x, y, p->cw, lh, gfx_colour(COL_BG));
+      ui_glyphs(p, x, y, lh, ch, on_ink ? UI_T_PLAIN : UI_T_INVERT);
     } else {
       UiRect b = {x, y, p->cw, lh};
       ui_box(p, b);
