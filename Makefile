@@ -39,6 +39,11 @@ $(B)/render: $(CORE) tools/render.c core/*.h
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore $(CORE) tools/render.c -o $@ -lm
 
+# Plays the code in the manual's chapters into WAV files (see tools/clips.c). tools/clips.sh runs it.
+$(B)/clips: $(CORE) tools/clips.c core/*.h
+	@mkdir -p $(B)
+	$(CC) $(CFLAGS) -Icore $(CORE) tools/clips.c -o $@ -lm
+
 # Runs a patch with no sound card and writes the synth's state as a Lua table (see tools/dump.c): build/dump PATCH [SECONDS [OUT.lua [SNAPSHOTS]]]
 $(B)/dump: $(CORE) tools/dump.c core/*.h
 	@mkdir -p $(B)
@@ -78,7 +83,7 @@ check: test $(B)/render $(B)/ubsan_test $(B)/ubsan_render
 	@echo "check ok"
 
 # Short names: make fez, make render and so on build the file in build/.
-fez render dump test_core padshot tabshot deskshot uishot drawbench demo fez_mac: %: $(B)/%
+fez render clips dump test_core padshot tabshot deskshot uishot drawbench demo fez_mac: %: $(B)/%
 
 # Install the desktop app (Linux and macOS): make install, or make install PREFIX=~/.local. DESTDIR is for packagers.
 # The program, and on Linux its menu entries (linux/fez.desktop, and fez-tablet.desktop for `--tablet --fullscreen`) and icon, so launchers and docks show FEZ with its icon;
@@ -156,7 +161,7 @@ $(B)/manual_gen: $(CORE) desk/palette.c tools/manual.c core/*.h desk/palette.h
 	@mkdir -p $(B)
 	$(CC) $(CFLAGS) -Icore -Idesk $(CORE) desk/palette.c tools/manual.c -o $(B)/manual_gen -lm
 
-docs/manual.html: $(B)/manual_gen docs/template.html docs/style.css $(wildcard docs/chapters/*.html) $(wildcard docs/shots/*.png)
+docs/manual.html: $(B)/manual_gen docs/template.html docs/style.css $(wildcard docs/chapters/*.html) $(wildcard docs/shots/*.png) $(wildcard docs/audio/*.mp3)
 	$(B)/manual_gen docs/manual.html
 
 docs/cheatsheet.html: $(B)/manual_gen docs/style.css docs/quickstart_template.html docs/cheatsheet_body.html
@@ -248,7 +253,7 @@ win-zip: dist/FEZ.exe
 	cd dist && zip -q FEZ-win-v$(VERSION).zip FEZ.exe
 	@echo "made dist/FEZ-win-v$(VERSION).zip"
 
-.PHONY: all test check fez render dump test_core padshot tabshot deskshot uishot drawbench demo fez_mac install uninstall lib install-lib uninstall-lib clean brick manual brick-zip mac-app mac-zip mac-dmg win-sdl win-zip
+.PHONY: all test check fez render clips dump test_core padshot tabshot deskshot uishot drawbench demo fez_mac install uninstall lib install-lib uninstall-lib clean brick manual brick-zip mac-app mac-zip mac-dmg win-sdl win-zip
 
 # Draws every handheld screen to a picture file without a window (see tools/padshot.c).
 $(B)/padshot: $(CORE) $(DESK) tools/padshot.c core/*.h desk/*.h

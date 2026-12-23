@@ -1,0 +1,336 @@
+<p>Each recipe here is a small, complete patch that answers one question. Read them in any order. They are starting points, so each ends with something to change.</p>
+
+<p>They all work the same way. Start from a blank patch, enter each block and apply it, then run block 0 once. Block 0 sets everything up, including which blocks the clocks trigger, so all that is left is to switch on the pulsers the recipe names. <a href="#around-controls">The controls table</a> has the keys and buttons.</p>
+
+<h3 id="recipe-drums">A drum kit from one voice</h3>
+
+<p>FEZ has one main voice, but nothing says it must sound the same twice. This block turns it into a different drum on each step. Switch on P0.</p>
+
+<pre class="fez">\ block 0
+\ pulser 0 triggers block 1
+240 PRATE0 !  2 PBLK0 !
+30000 CUTOFF !
+\ each hit starts high and drops
+ENV PITCH 6000 ROUTE</pre>
+
+<pre class="fez">\ block 1
+CTR @ 8 MOD S0 !
+S0 @ 4 MOD 1 JNZ  \ between the beats: the hat
+S0 @ 2 JNZ        \ step 4: the snare
+C1 PITCH !  32767 MIXCX !  0 MIXNZ !  18000 REL !
+3 JMP
+2 L  G2 PITCH !  16000 MIXCX !  22000 MIXNZ !
+14000 REL !  3 JMP
+1 L  0 MIXCX !  12000 MIXNZ !  6000 REL !
+3 L  1 GATE !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-drums.mp3" aria-label="Recipe: A drum kit from one voice"></audio><figcaption>Five bars.</figcaption></figure>
+
+<p>You should hear kick, hats, snare, hats at 120 beats a minute. The kick is a low sine whose pitch falls as the envelope falls, which is what makes it thump. The snare adds noise to a higher note, and the hat is noise alone with a very short release.</p>
+
+<p><b>Change it:</b> with <code>2 MOD</code> in place of <code>4 MOD</code> there are three snares to each kick. Raise the route's weight for a more electronic kick.</p>
+
+<h3 id="recipe-bell">A bell</h3>
+
+<p>Bells sound like bells because their overtones are not in tune with the note. Frequency modulation produces exactly that. Switch on P0.</p>
+
+<pre class="fez">\ block 0
+40 PRATE0 !  2 PBLK0 !
+\ the mod oscillator follows the note
+32767 MDTRACK !
+F#4 MDPITCH !  \ six semitones above it
+9000 FMAMT !
+6000 FOLD !  500 ATK !  27000 REL !
+26000 CUTOFF !</pre>
+
+<pre class="fez">\ block 1
+8 RND 17 SCALE G3 + PITCH !
+1 GATE !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-bell.mp3" aria-label="Recipe: A bell"></audio></figure>
+
+<p>With MDTRACK on, MDPITCH is an interval above the note, measured from C4. Six semitones is about as far from a simple ratio as an interval can be, which is where the clang comes from. Because the interval stays the same, so does the tone, whichever note is struck.</p>
+
+<p><b>Change it:</b> C5 instead of F#4 is an octave, the simplest ratio, and gives a plain hollow tone. Raise FMAMT for more clang.</p>
+
+<h3 id="recipe-bass">A bouncing bass line</h3>
+
+<p>Switch on P0.</p>
+
+<pre class="fez">\ block 0
+480 PRATE0 !  2 PBLK0 !
+32767 CXWAVE !  32767 CXBLEND !
+6000 CUTOFF !  9000 REL !
+\ each note opens the filter
+ENV CUTOFF 16000 ROUTE
+\ the line, in semitones above the root
+0 S8 !   0 S9 !  12 S10 !  0 S11 !
+3 S12 !  7 S13 !  0 S14 !  10 S15 !</pre>
+
+<pre class="fez">\ block 1
+S8 S0 8 STEP + @ ST C2 + PITCH !
+1 GATE !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-bass.mp3" aria-label="Recipe: A bouncing bass line"></audio></figure>
+
+<p id="recipe-table">Block 1 reads its notes from a list. A register's name is a number, its address, and S8 to S15 sit side by side. So <code>S8 S0 8 STEP +</code> gives the address of S8 on the first step, S9 on the second and so on, and <code>@</code> reads whatever is there. Any run of neighbouring registers can hold a list like this.</p>
+
+<p><b>Change it:</b> while it plays, change S8 to S15 by hand on the CTRL screen. Or add a second pulser and a block that rewrites one step at random: <code>12 RND 8 RND S8 + !</code>.</p>
+
+<h3 id="recipe-drone">A drone that breathes</h3>
+
+<p>This one needs no pulser. Run block 0 and it starts.</p>
+
+<pre class="fez">\ block 0
+A1 PITCH !  32767 CXWAVE !  .5 CXBLEND !
+9000 CUTOFF !
+32767 LPG !                  \ hold the gate open
+E2 MDPITCH !  32767 MDWAVE !  9000 MDCUT !
+9000 MDLVL !
+5000 LFORATE !
+LFO CUTOFF 5000 ROUTE  \ as one voice brightens
+LFO MDCUT 5000 NEG ROUTE     \ the other darkens
+32767 SPRTYPE !  26000 SPRDEC !  14000 SPRMIX !
+32767 SPRWID !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-drone.mp3" aria-label="Recipe: A drone that breathes"></audio></figure>
+
+<p>The two voices hold a fifth, A and E. One LFO pushes their filters in opposite directions, so your attention drifts from one note to the other every fifteen seconds or so.</p>
+
+<p><b>Change it:</b> set MDPITCH to A1 and add a little, <code>A1 20 + MDPITCH !</code>, for two notes that beat slowly against each other. <code>0 LPG !</code> stops the main voice.</p>
+
+<h3 id="recipe-wind">Wind</h3>
+
+<pre class="fez">\ block 0
+32767 MDNZ !  \ the mod voice is all noise
+18000 MDCUT !  22000 MDRES !  20000 MDLVL !
+11000 LZRATE !
+LZX MDCUT 9000 ROUTE         \ it gusts
+LZX MDLVL 14000 ROUTE
+32767 SPRTYPE !  8000 SPRMIX !  32767 SPRWID !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-wind.mp3" aria-label="Recipe: Wind"></audio></figure>
+
+<p>Resonance (MDRES) makes the filter whistle at its cutoff, and the <a href="#lorenz">Lorenz attractor</a> moves the cutoff around without ever settling into a pattern. An LFO in its place would sound like a machine, because you would soon hear it repeat.</p>
+
+<p><b>Change it:</b> with <code>0 MDRES !</code> and a slower LZRATE it is closer to the sea.</p>
+
+<h3 id="recipe-swing">Swing</h3>
+
+<p>Swing means that every second step comes late. Since a clock's rate is only a register, a block can change it after each pulse. Switch on P0.</p>
+
+<pre class="fez">\ block 0
+2 PBLK0 !  8000 REL !  20000 CUTOFF !
+.75 CXBLEND !</pre>
+
+<pre class="fez">\ block 1
+\ a long gap, then a short one
+180 360 CTR @ 2 MOD ? PRATE0 !
+S0 8 STEP 3 * 8 MOD 18 SCALE A2 + PITCH !
+1 GATE !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-swing.mp3" aria-label="Recipe: Swing"></audio></figure>
+
+<p>A rate of 180 leaves a third of a second before the next pulse, and 360 leaves a sixth. The pair still takes half a second, so the tempo is the same as a straight 240.</p>
+
+<p><b>Change it:</b> 210 and 280 give a lighter swing. For pairs that add up to the same time, choose rates whose reciprocals do: 200 and 300 also work.</p>
+
+<h3 id="recipe-parts">Two parts at once</h3>
+
+<p>One voice can carry a bass and a melody if they mostly take turns. Switch on P0.</p>
+
+<pre class="fez">\ block 0
+\ pulser 0 triggers blocks 1 and 2
+360 PRATE0 !  6 PBLK0 !
+.75 CXBLEND !</pre>
+
+<pre class="fez">\ block 1: the melody
+CTR @ 5 8 EUCLID 1 JZ
+S0 7 STEP 18 SCALE A3 + PITCH !
+22000 CUTOFF !  9000 REL !  1 GATE !
+1 L</pre>
+
+<pre class="fez">\ block 2: the bass
+CTR @ 3 16 EUCLID 1 JZ
+A1 PITCH !
+14000 CUTOFF !  20000 REL !  1 GATE !
+1 L</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-parts.mp3" aria-label="Recipe: Two parts at once"></audio></figure>
+
+<p>When both want the same pulse, the bass wins, because blocks run in order from 0 to F and the last one to write PITCH decides. Each part sets its own CUTOFF and REL, which is what makes your ear hear two instruments.</p>
+
+<p><b>Change it:</b> put the parts in the opposite blocks and the melody wins instead.</p>
+
+<h3 id="recipe-glide">Notes that slide</h3>
+
+<p>To glide between notes, let a <a href="#slew">slew</a> carry the pitch. Switch on P0.</p>
+
+<pre class="fez">\ block 0
+120 PRATE0 !  2 PBLK0 !
+.75 CXBLEND !  18000 CUTOFF !  26000 REL !
+20000 SLT0 !  \ how long a slide takes
+0 PITCH !
+\ the pitch comes from the slew
+SLO0 PITCH 32767 ROUTE</pre>
+
+<pre class="fez">\ block 1
+\ not PITCH: the slew's input
+8 RND 18 SCALE A2 + CV0 !
+1 GATE !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-glide.mp3" aria-label="Recipe: Notes that slide"></audio></figure>
+
+<p>The block writes its note to CV0, SLO0 follows it smoothly, and the route passes SLO0 on to the pitch at full strength. PITCH itself stays at 0 so that nothing is added to it.</p>
+
+<p><b>Change it:</b> SLT0 at 12000 gives a quick slur, and at 28000 the notes hardly arrive before the next begins.</p>
+
+<h3 id="recipe-chords">A chord progression</h3>
+
+<p>Here a list holds four chords, as steps of the natural minor scale. Switch on P0.</p>
+
+<pre class="fez">\ block 0
+360 PRATE0 !  2 PBLK0 !
+.75 CXBLEND !  17000 CUTOFF !  20000 REL !
+\ the four chords
+0 S8 !  5 S9 !  2 S10 !  6 S11 !
+1365 DLYTIME !  12000 DLYFB !  9000 DLYMIX !</pre>
+
+<pre class="fez">\ block 1
+\ this chord's lowest step
+S8 CTR @ 16 / 4 MOD + @
+\ then every other step above it
+CTR @ 4 MOD 2 * +
+5 SCALE A2 + PITCH !
+1 GATE !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-chords.mp3" aria-label="Recipe: A chord progression"></audio><figcaption>Once through the four chords, and into the first again.</figcaption></figure>
+
+<p>Counting every other step of a scale is how ordinary chords are built, so the notes agree with each other whatever numbers you put in the list. <code>CTR @ 16 /</code> moves to the next chord after sixteen pulses.</p>
+
+<p><b>Change it:</b> 0 3 4 0 is the plainest progression there is. Change the <code>5</code> before SCALE to 0 for a major key.</p>
+
+<h3 id="recipe-turing">A melody that slowly changes</h3>
+
+<p>The <a href="#turing">Turing machine</a> repeats a phrase and, now and then, alters one part of it. Switch on P0.</p>
+
+<pre class="fez">\ block 0
+300 PRATE0 !  2 PBLK0 !
+1 TMPUL !  \ pulser 0 also steps the machine
+8 TMLEN !  \ a phrase of eight notes
+2500 TMCHANCE !  \ altered a little at a time
+C3 PITCH !
+\ its output moves the pitch
+TMOUT PITCH 6000 ROUTE
+\ and the quantiser keeps it in key
+1 QON !  18 QSCALE !  C3 QROOT !
+LZX CUTOFF 8000 ROUTE</pre>
+
+<pre class="fez">\ block 1
+1 GATE !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-turing.mp3" aria-label="Recipe: A melody that slowly changes"></audio></figure>
+
+<p>Block 1 only plays the note. The pitch is decided entirely by routes.</p>
+
+<p><b>Change it:</b> when you hear a phrase you like, run <code>0 TMCHANCE !</code> from a spare block to keep it.</p>
+
+<h3 id="recipe-layers">Layers that build up</h3>
+
+<p>This is a looper. Whatever you play comes round again four seconds later, with the next pass laid on top. Switch on P0, or play it by hand.</p>
+
+<pre class="fez">\ block 0
+60 PRATE0 !  2 PBLK0 !
+.5 CXBLEND !  15000 CUTOFF !  9000 ATK !
+27000 REL !
+4000 BUFMS !  \ a loop of four seconds
+26000 BWKP !  \ keep most of what is there
+\ play what was here one loop ago
+32767 GPOS0 !  1 GFLG0 !
+24000 GLVL0 !
+20000 MIXBF !                \ hear the loop</pre>
+
+<pre class="fez">\ block 1
+40 P 1 JZ
+8 RND 18 SCALE A2 + PITCH !
+1 GATE !
+1 L</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-layers.mp3" aria-label="Recipe: Layers that build up"></audio><figcaption>The first four seconds are the notes alone. After that the loop joins in.</figcaption></figure>
+
+<p><b>BWKP</b> is how much of the old recording survives each time the write head passes over it. At 26000 a note fades over several passes, so the texture thickens until new notes arrive as fast as old ones disappear.</p>
+
+<p><b>Change it:</b> with BWKP at 0 there are no layers, only a single repeat. <code>0 BWMODE !</code> stops recording and leaves the loop playing.</p>
+
+<h3 id="recipe-shimmer">A shimmer above the notes</h3>
+
+<p>Short pieces of the recent past, played at double speed, sound an octave higher. Switch on P0 and P1.</p>
+
+<pre class="fez">\ block 0
+40 PRATE0 !  2 PBLK0 !       \ the notes
+480 PRATE1 !  2 GRPUL !  \ pulser 1 starts grains
+.5 CXBLEND !  14000 CUTOFF !  28000 REL !
+10000 GPOS0 !  1 GFLG0 !  C5 GRATE0 !  400 GLEN0 !
+12000 GLVL0 !
+12000 GPOS1 !  1 GFLG1 !  C5 GRATE1 !  400 GLEN1 !
+12000 GLVL1 !
+14000 GPOS2 !  1 GFLG2 !  G5 GRATE2 !  300 GLEN2 !
+8000 GLVL2 !
+32767 GWIN !                 \ soft edges
+24000 MIXBF !
+32767 SPRTYPE !  26000 SPRDEC !  16000 SPRMIX !
+32767 SPRWID !</pre>
+
+<pre class="fez">\ block 1
+8 RND 18 SCALE A2 + PITCH !
+1 GATE !</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-shimmer.mp3" aria-label="Recipe: A shimmer above the notes"></audio></figure>
+
+<p>Pulser 1 starts the three grain voices in turn, so they overlap. Two play an octave above the recording and the third an octave and a fifth. The reverb joins them into one sheet of sound. <a href="#buffer">The buffer</a> explains the G registers.</p>
+
+<p><b>Change it:</b> set all three GRATEs to C3 for a dark layer an octave below.</p>
+
+<h3 id="recipe-sections">Sections that come and go</h3>
+
+<p>A block can change what a clock triggers, so a patch can arrange itself. Here the melody plays for eight seconds and rests for eight while the bass carries on. Switch on P0.</p>
+
+<pre class="fez">\ block 0
+\ pulser 0 triggers blocks 1, 2 and 3
+240 PRATE0 !  14 PBLK0 !
+.75 CXBLEND !  20000 CUTOFF !  14000 REL !
+A1 MDPITCH !  32767 MDWAVE !  8000 MDCUT !
+ENV MDLVL 8000 ROUTE  \ a low A under every note</pre>
+
+<pre class="fez">\ block 1: the melody
+S0 8 STEP 3 * 8 MOD 18 SCALE A3 + PITCH !
+1 GATE !</pre>
+
+<pre class="fez">\ block 2: the bass
+CTR @ 4 MOD 1 JNZ
+A1 PITCH !  1 GATE !
+1 L</pre>
+
+<pre class="fez">\ block 3: the arranger
+\ the last pulse of every 32
+CTR @ 32 MOD 31 = 1 JZ
+1 PBLK0 BFLP  \ block 1 joins or leaves
+1 L</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-sections.mp3" aria-label="Recipe: Sections that come and go"></audio><figcaption>The melody drops out after eight seconds and comes back after sixteen.</figcaption></figure>
+
+<p>PBLK0 holds the set of blocks that pulser 0 triggers, one bit for each block. <code>1 PBLK0 BFLP</code> flips bit 1, so block 1 is dropped from the set, or put back.</p>
+
+<p><b>Change it:</b> add blocks and flip them at different lengths, such as 32 and 48, for an arrangement that takes much longer to repeat.</p>
+
+<h3 id="recipe-macro">One knob for several things</h3>
+
+<p>Add these to block 0 of any patch, then move pot 0.</p>
+
+<pre class="fez">MP0 CUTOFF 9000 ROUTE
+MP0 FOLD 7000 ROUTE
+MP0 DLYFB 6000 ROUTE</pre>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/recipe-macro.mp3" aria-label="Recipe: One knob for several things"></audio><figcaption>The knob turned up and back down, on the chord progression above.</figcaption></figure>
+
+<p>One movement now makes the sound brighter, rougher and more spacious together. This is often more playable than three separate knobs. A negative weight lets one thing fall while the others rise.</p>

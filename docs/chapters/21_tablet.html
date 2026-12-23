@@ -1,0 +1,65 @@
+<p>The tablet shows the same screens as the handheld, with a deck of touch controls beneath them. This chapter covers the deck and what your fingers do on each screen. <a href="#handheld">The handheld chapter</a> describes the screens themselves.</p>
+
+<h3 id="tablet-start">Starting</h3>
+
+<p>Run <code>fez --tablet</code>. It is made for Linux tablets, and is still experimental. Hold the tablet upright or on its side. Upright, the scope runs along the top. On its side, the scope moves to the right. If the text is too small, tap <b>PAGE</b>, then <b>MENU</b>, and turn on the large text. FEZ remembers the choice. <b>Ctrl+F</b> fills the screen if you have a keyboard attached.</p>
+
+<h3 id="deck">The two decks</h3>
+
+<p>PLAY and EDIT at the top left change the deck. FEZ starts on EDIT. SAVE and PAGE are at the top right of both.</p>
+
+<ul>
+  <li><b>PAGE</b> lists the screens. Each device has an entry of its own. The last entry, MENU, has recording, setup, help and quit.</li>
+  <li><b>SAVE</b> goes to PATCHES and asks for a name.</li>
+</ul>
+
+<h4>EDIT</h4>
+
+<p>EDIT has a D-pad to move about and four buttons, whose labels change to say what they do on this screen. <b>&lt; PREV</b> and <b>NEXT &gt;</b> turn the page, and <b>GATE</b> plays a note. The row along the bottom holds any further actions the screen has, such as FREEZE HEAD on BUFFER.</p>
+
+<figure class="shot tab"><img src="shots/tablet-ctrl.png" alt="The EDIT deck under the CTRL screen"><figcaption>The EDIT deck on CTRL.</figcaption></figure>
+
+<h4>PLAY</h4>
+
+<p>PLAY has eight sliders for the pots and four pads that trigger blocks. A pad is labelled with the first block it triggers, and a plus sign means there are more. <b>BANK</b> changes the sliders between MP0 to MP7 and MP8 to MP15. <b>GATE</b> plays a note, <b>MUTE</b> silences everything and <b>PULSERS</b> stops and restarts the clocks. The sliders do nothing until you <a href="#play-knob">route a pot somewhere</a>.</p>
+
+<figure class="shot tab"><img src="shots/tablet-play.png" alt="The PLAY deck"><figcaption>The PLAY deck, under the scope.</figcaption></figure>
+
+<h3 id="touch-code">Writing a block</h3>
+
+<p>On EDITOR the deck becomes a set of word lists, so you can write a program without a keyboard.</p>
+
+<ol>
+  <li>Tap a block's number at the top of the screen, or use <b>&lt; BLOCK</b> and <b>BLOCK &gt;</b>.</li>
+  <li>Tap a word in the code to select it, or an empty place to put the cursor there. Tapping a selected word again moves to the gap after it.</li>
+  <li>Choose a list, such as MATHS or REGS, and tap a word to put it in. If a word in the code is selected, the new one takes its place. NOTES shows a piano, and NUMS a number pad: enter the number, then tap <b>PUT IN</b>.</li>
+  <li><b>DELETE</b>, <b>NEW LINE</b> and <b>UNDO</b> do what they say. To select several words, hold <b>SELECT</b> and move with the arrows. On REGS, <code>@</code> and <code>!</code> take the place of NEW LINE, since one of them usually follows a register.</li>
+  <li>Tap <b>TRIGGERS</b> to choose what triggers the block, and tap it again when you have finished.</li>
+  <li>Tap <b>APPLY</b> to use the new code from the next trigger, or <b>RUN</b> to apply it and run it once now.</li>
+</ol>
+
+<figure class="shot tab"><img src="shots/tablet-editor.png" alt="The editor's deck of word lists"><figcaption>The deck on EDITOR, with a word list open.</figcaption></figure>
+
+<h3 id="touch-controls">Touching the screens</h3>
+
+<p>On most screens a tap picks something, and a second tap on it acts. Bars follow your finger sideways.</p>
+
+<table class="regs wide">
+<thead><tr><th scope="col">Screen</th><th scope="col">Tap</th><th scope="col">Drag</th></tr></thead>
+<tbody>
+<tr><td>CTRL</td><td>pick a register. SET VALUE on the deck enters an exact number</td><td>set its value</td></tr>
+<tr><td>PATCHES</td><td>pick a patch, and tap it again to load it</td><td></td></tr>
+<tr><td>PULSERS</td><td>switch a box or a cell on or off</td><td>set a rate</td></tr>
+<tr><td>SEQ</td><td>pick a step. Tap its box to switch it on or off</td><td>set its note, in whole semitones</td></tr>
+<tr><td>MATRIX</td><td>pick a cell. Tap a source or destination again to open its list, and tap an entry twice to choose it. Tap + ADD twice for a new route</td><td>set a weight, with finer control near the middle</td></tr>
+<tr><td>DEVICES</td><td>pick a setting. BLOCKS opens the blocks the device triggers</td><td>set a value</td></tr>
+<tr><td>BUFFER, VOICES page</td><td>pick a voice, or switch REL, REV, TRK or LOOP</td><td>set where it plays from</td></tr>
+<tr><td>STICKS</td><td></td><td>play notes, inside the circle</td></tr>
+</tbody>
+</table>
+
+<h3 id="tablet-keyboard">With a keyboard or gamepad</h3>
+
+<p>A keyboard brings back the <a href="#all-keys">desktop shortcuts</a>, and lets you type in the editor until you next touch the screen. A <a href="#gamepad">gamepad</a> works as the handheld's buttons do.</p>
+
+<p>The device setup, for the audio output, MIDI and OSC, is under <b>PAGE</b>, <b>MENU</b>, <b>Setup</b>. It is the desktop's <a href="#setup">setup page</a> without the text and layout settings.</p>

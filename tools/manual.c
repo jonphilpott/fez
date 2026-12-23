@@ -34,25 +34,37 @@ typedef struct {
   const char *id, *title, *file, *part;
 } Chapter;
 static const Chapter CHAPTERS[] = {
-    {"first-sound", "First sound",            "docs/chapters/01_first_sound.html",  "Learn"    },
-    {"tutorial",    "A first patch",          "docs/chapters/01b_first_patch.html", NULL       },
-    {"overview",    "How FEZ works",          "docs/chapters/02_overview.html",     NULL       },
-    {"language",    "The language",           "docs/chapters/03_language.html",     "Guide"    },
-    {"voice",       "The voice",              "docs/chapters/04_voice.html",        NULL       },
-    {"control",     "Control",                "docs/chapters/05_control.html",      NULL       },
-    {"devices",     "Devices",                "docs/chapters/06_devices.html",      NULL       },
-    {"space",       "Effects and loops",      "docs/chapters/07_space.html",        NULL       },
-    {"playing",     "Playing and recording",  "docs/chapters/08_playing.html",      NULL       },
-    {"patches",     "Saving patches",         "docs/chapters/10_patches.html",      NULL       },
-    {"desktop",     "Desktop",                "docs/chapters/08a_desktop.html",     "Using FEZ"},
-    {"handheld",    "Handheld",               "docs/chapters/09_handheld.html",     NULL       },
-    {"tablet",      "Tablet",                 "docs/chapters/09a_tablet.html",      NULL       },
-    {"controllers", "MIDI, gamepads and OSC", "docs/chapters/09b_controllers.html", NULL       },
-    {"examples",    "Example patches",        "docs/chapters/11_examples.html",     "Reference"},
-    {"shortcuts",   "Keyboard shortcuts",     "docs/chapters/11a_shortcuts.html",   NULL       },
-    {"glossary",    "Glossary",               "docs/chapters/12_glossary.html",     NULL       },
-    {"words",       "Word reference",         NULL,                                 NULL       },
-    {"registers",   "Register reference",     NULL,                                 NULL       },
+    {"first-sound",    "Make a noise",           "docs/chapters/01_noise.html",       "Start"       },
+    {"around",         "Find your way around",   "docs/chapters/02_around.html",      NULL          },
+    {"tutorial",       "A note",                 "docs/chapters/03_note.html",        "Learn"       },
+    {"tune",           "A tune",                 "docs/chapters/04_tune.html",        NULL          },
+    {"rhythm",         "A rhythm",               "docs/chapters/05_rhythm.html",      NULL          },
+    {"movement",       "Movement",               "docs/chapters/06_movement.html",    NULL          },
+    {"echo",           "Echo and room",          "docs/chapters/07_echo.html",        NULL          },
+    {"chance",         "Chance",                 "docs/chapters/08_chance.html",      NULL          },
+    {"join-in",        "Playing it yourself",    "docs/chapters/09_playing.html",     NULL          },
+    {"recipes",        "Recipes",                "docs/chapters/10_recipes.html",     "Cookbook"    },
+    {"examples",       "Example patches",        "docs/chapters/11_examples.html",    NULL          },
+    {"language",       "The language",           "docs/chapters/12_language.html",    "How it works"},
+    {"voice",          "The voices",             "docs/chapters/13_voice.html",       NULL          },
+    {"clocks",         "Clocks and triggers",    "docs/chapters/14_clocks.html",      NULL          },
+    {"modulation",     "Modulation",             "docs/chapters/15_modulation.html",  NULL          },
+    {"devices",        "Devices",                "docs/chapters/16_devices.html",     NULL          },
+    {"space",          "Effects",                "docs/chapters/17_effects.html",     NULL          },
+    {"buffer",         "The buffer",             "docs/chapters/18_buffer.html",      NULL          },
+    {"desktop",        "Desktop",                "docs/chapters/19_desktop.html",     "Your machine"},
+    {"handheld",       "Handheld",               "docs/chapters/20_handheld.html",    NULL          },
+    {"tablet",         "Tablet",                 "docs/chapters/21_tablet.html",      NULL          },
+    {"controllers",    "MIDI, gamepads and OSC", "docs/chapters/22_controllers.html", NULL          },
+    {"patches",        "Patches and files",      "docs/chapters/23_patches.html",     NULL          },
+    {"trouble",        "Troubleshooting",        "docs/chapters/27_trouble.html",     "Reference"   },
+    {"shortcuts",      "Keyboard shortcuts",     "docs/chapters/26_shortcuts.html",   NULL          },
+    {"words",          "Word reference",         NULL,                                NULL          },
+    {"families",       "Register families",      "docs/chapters/25_families.html",    NULL          },
+    {"registers",      "Register reference",     NULL,                                NULL          },
+    {"sources",        "Modulation sources",     NULL,                                NULL          },
+    {"scales-colours", "Scales and colours",     "docs/chapters/24_scales.html",      NULL          },
+    {"glossary",       "Glossary",               "docs/chapters/28_glossary.html",    NULL          },
 };
 #define NCHAPTERS ((int)(sizeof CHAPTERS / sizeof CHAPTERS[0]))
 
@@ -299,29 +311,78 @@ static void register_reference(FILE *out) {
   fputs("</tbody></table>\n", out);
 }
 
+/* The length of a name without the digits at its end: 2 for CV0, 3 for LFO. */
+static size_t stem_length(const char *name) {
+  size_t n = strlen(name);
+  while (n > 0 && isdigit((unsigned char)name[n - 1])) n--;
+  return n;
+}
+
+/* True if two source names differ only in their number, like CV0 and CV1. */
+static int same_family(const char *a, const char *b) {
+  size_t n = stem_length(a);
+  return a[n] != '\0' && b[n] != '\0' && stem_length(b) == n && strncmp(a, b, n) == 0;
+}
+
+/* The name of the register at an address: what ROUTE is given for a source (the sequencer's source SQ is register SQOUT). */
+static const char *register_name(int addr) {
+  static RegEntry regs[512];
+  int n = regview_list(regs, 512);
+  for (int i = 0; i < n; i++)
+    if (regs[i].addr == addr) return regs[i].name;
+  fprintf(stderr, "manual: a matrix source's register %d has no name\n", addr);
+  exit(1);
+}
+
+/* Every source of the modulation matrix, from SRC_TABLE, under the same headings as the MATRIX screen's pick list. A numbered
+   family (CV0 to CV3) is one row, with the first one's text: its members differ only in their number. */
+static void source_reference(FILE *out) {
+  fputs("<p>Every source a <a href=\"#matrix\">route</a> can use. MATRIX lists them by the name on the left. In code, "
+        "<code>ROUTE</code> takes the register on the right, and a block can read the same register with <code>@</code>. "
+        "Where a row covers several, the text describes the first.</p>\n"
+        "<table class=\"regs wide\">\n<thead><tr><th scope=\"col\">Source</th><th scope=\"col\">What it gives</th>"
+        "<th scope=\"col\">In code</th></tr></thead>\n<tbody>\n",
+        out);
+  const char *group = "";
+  for (int i = 1; i < SRC_COUNT; i++) { /* row 0 is "none" */
+    const SrcDef *first = &SRC_TABLE[i];
+    while (i + 1 < SRC_COUNT && same_family(first->name, SRC_TABLE[i + 1].name)) i++;
+    const SrcDef *last = &SRC_TABLE[i];
+    if (strcmp(first->group, group) != 0) {
+      group = first->group;
+      fputs("<tr class=\"grp\"><th colspan=\"3\">", out);
+      esc_str(out, group);
+      fputs("</th></tr>\n", out);
+    }
+    fprintf(out, "<tr class=\"ref-row\"><td class=\"name\">%s", first->name);
+    if (last != first) fprintf(out, " to %s", last->name);
+    fputs("</td><td>", out);
+    esc_str(out, first->help);
+    fprintf(out, "</td><td><code>%s</code>", register_name(first->addr));
+    if (last != first) fprintf(out, " to <code>%s</code>", register_name(last->addr));
+    fputs("</td></tr>\n", out);
+  }
+  fputs("</tbody></table>\n", out);
+}
+
 /* ---------------------------------------------------------------- the page */
 
-/* The manual's colours as CSS variables. The instrument's screens are one ink on black now (desk/palette.c), so the page has
-   its own table: the sixteen EGA colours it has always used, each with the job its name says (gold: selection and headings,
-   cyan: register names, green: notes, red: warnings, magenta: group headings and stack pictures). */
+/* The page's dark colours as CSS variables, one name for each palette entry, worked out exactly as the screen does
+   (gfx_shade): a level of the white ink, blended up from the glass grey, on black. The light page's colours are its own, in
+   docs/style.css (the instrument has no light screen); the page's switch sets <html data-mode="light"> to use them. */
 static void palette_css(FILE *out) {
-  /* The page's shades, one CSS name for each palette entry, worked out exactly as the screen does (gfx_shade): a level
-     of the ink, blended up from the glass grey, on black. The first ink (white) is the page's default; the others apply when
-     the page's ink switch sets <html data-ink="amber"> (or green). */
   static const char *const NAME[COL_COUNT] = {
       [COL_BG] = "bg", [COL_FG] = "fg", [COL_MID] = "mid", [COL_DIM] = "dim", [COL_PNL] = "pnl", [COL_LINE] = "line"};
-  for (int k = 0; k < FEZ_INKS; k++) {
-    if (k == 0) fputs(":root {\n", out);
-    else fprintf(out, ":root[data-ink=\"%s\"] {\n", FEZ_INK_NAMES[k]);
-    for (int i = 0; i < COL_COUNT; i++) {
-      double lv = FEZ_MONO_LEVEL[i];
-      int rgb[3];
-      for (int ch = 0; ch < 3; ch++)
-        rgb[ch] = lv <= 0 ? 0 : (int)(FEZ_GLASS[ch] + (FEZ_INK[k][ch] - FEZ_GLASS[ch]) * lv + 0.5);
-      fprintf(out, "  --%s: #%02x%02x%02x;\n", NAME[i], rgb[0], rgb[1], rgb[2]);
-    }
-    fputs("}\n", out);
+  const int white = 0; /* the first row of FEZ_INK */
+  fputs(":root {\n", out);
+  for (int i = 0; i < COL_COUNT; i++) {
+    double lv = FEZ_MONO_LEVEL[i];
+    int rgb[3];
+    for (int ch = 0; ch < 3; ch++)
+      rgb[ch] = lv <= 0 ? 0 : (int)(FEZ_GLASS[ch] + (FEZ_INK[white][ch] - FEZ_GLASS[ch]) * lv + 0.5);
+    if (NAME[i]) fprintf(out, "  --%s: #%02x%02x%02x;\n", NAME[i], rgb[0], rgb[1], rgb[2]);
   }
+  fputs("}\n", out);
 }
 
 static void contents(FILE *out) {
@@ -337,10 +398,11 @@ static void contents(FILE *out) {
   }
 }
 
-/* ---------------------------------------------------------------- pictures
-   A chapter may hold <img src="shots/NAME.png">. The page must stay one file, so each such picture is replaced by the picture's
-   own bytes written as text (base64, a way of spelling bytes with 64 safe letters; a "data URI" in a web page). The
-   pictures are made by tools/shots.sh and kept in docs/shots/. A missing one stops the build rather than leaving a hole. */
+/* ---------------------------------------------------------------- pictures and sounds
+   A chapter may hold <img src="shots/NAME.png"> and <audio src="audio/NAME.mp3">. The page must stay one file, so each such
+   file is replaced by its own bytes written as text (base64, a way of spelling bytes with 64 safe letters; a "data URI" in a
+   web page). The pictures are made by tools/shots.sh and kept in docs/shots/, the sounds by tools/clips.sh in docs/audio/.
+   A missing one stops the build rather than leaving a hole. */
 static void base64(const unsigned char *in, size_t n, char *out) {
   static const char T[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   for (size_t i = 0; i < n; i += 3) {
@@ -353,9 +415,17 @@ static void base64(const unsigned char *in, size_t n, char *out) {
   *out = '\0';
 }
 
-/* Returns a new copy of html with every src="shots/NAME.png" replaced; the caller frees it. */
-static char *embed_pictures(const char *html) {
-  static const char KEY[] = "src=\"shots/";
+/* The two kinds of file: how each is written in a chapter (the folder, under docs/, is part of it) and what it becomes. */
+static const struct {
+  const char *key, *uri;
+} EMBEDS[] = {
+    {"src=\"shots/", "src=\"data:image/png;base64," },
+    {"src=\"audio/", "src=\"data:audio/mpeg;base64,"}
+};
+
+/* Returns a new copy of html with every such src replaced; the caller frees it. */
+static char *embed_files(const char *html) {
+  static const size_t SRC = sizeof "src=\"" - 1; /* the part of a key before the folder */
   size_t cap = strlen(html) + 1, len = 0;
   char *out = malloc(cap);
   if (!out) {
@@ -363,7 +433,14 @@ static char *embed_pictures(const char *html) {
     exit(1);
   }
   while (*html) {
-    const char *hit = strstr(html, KEY);
+    const char *hit = NULL, *uri = NULL; /* the next one, of either kind */
+    for (size_t k = 0; k < sizeof EMBEDS / sizeof EMBEDS[0]; k++) {
+      const char *at = strstr(html, EMBEDS[k].key);
+      if (at && (!hit || at < hit)) {
+        hit = at;
+        uri = EMBEDS[k].uri;
+      }
+    }
     size_t upto = hit ? (size_t)(hit - html) : strlen(html);
     if (len + upto + 1 > cap) {
       cap = (len + upto + 1) * 2;
@@ -373,17 +450,17 @@ static char *embed_pictures(const char *html) {
     len += upto;
     out[len] = '\0';
     if (!hit) break;
-    const char *name = hit + sizeof KEY - 1, *end = strchr(name, '"');
+    const char *name = hit + SRC, *end = strchr(name, '"');
     if (!end || end - name > 80) {
-      fprintf(stderr, "manual: a picture name is not closed\n");
+      fprintf(stderr, "manual: a picture or sound name is not closed\n");
       exit(1);
     }
     char path[160], file[96];
     snprintf(file, sizeof file, "%.*s", (int)(end - name), name);
-    snprintf(path, sizeof path, "docs/shots/%s", file);
+    snprintf(path, sizeof path, "docs/%s", file);
     FILE *f = fopen(path, "rb");
     if (!f) {
-      fprintf(stderr, "manual: missing picture %s (run tools/shots.sh)\n", path);
+      fprintf(stderr, "manual: missing file %s (run tools/shots.sh or tools/clips.sh)\n", path);
       exit(1);
     }
     fseek(f, 0, SEEK_END);
@@ -400,7 +477,7 @@ static char *embed_pictures(const char *html) {
       cap = need * 2;
       out = realloc(out, cap);
     }
-    len += (size_t)sprintf(out + len, "src=\"data:image/png;base64,");
+    len += (size_t)sprintf(out + len, "%s", uri);
     base64(bytes, (size_t)n, out + len);
     len += (size_t)((n + 2) / 3 * 4);
     free(bytes);
@@ -422,12 +499,13 @@ static void all_chapters(FILE *out) {
     fprintf(out, "<section class=\"chapter\" id=\"%s\">\n", c->id);
     pixel_heading(out, "h2", c->id, number, c->title);
     if (c->file) {
-      char *raw = read_file(c->file), *prose = embed_pictures(raw);
+      char *raw = read_file(c->file), *prose = embed_files(raw);
       chapter_prose(out, prose);
       free(prose);
       free(raw);
     } else if (strcmp(c->id, "words") == 0) word_reference(out);
     else if (strcmp(c->id, "registers") == 0) register_reference(out);
+    else if (strcmp(c->id, "sources") == 0) source_reference(out);
     fputs("</section>\n", out);
   }
 }

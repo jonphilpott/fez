@@ -1,0 +1,118 @@
+<p>Each term links to the place where the manual explains it in full.</p>
+
+<dl class="gloss">
+  <dt id="term-apply"><a href="#edit">Apply</a></dt>
+  <dd>To make FEZ use the code you have typed. Until you do, the block keeps running the version before.</dd>
+  <dt id="term-attack"><a href="#voice-path">Attack</a></dt>
+  <dd>How long a note takes to reach full volume. ATK sets it.</dd>
+  <dt id="term-block"><a href="#blocks">Block</a></dt>
+  <dd>One of the sixteen small programs in a patch, 0 to 9 and A to F. It runs from top to bottom each time something triggers it.</dd>
+  <dt id="term-buffer"><a href="#buffer">Buffer</a></dt>
+  <dd>A recorder inside the synth that holds up to 30 seconds, with eight voices to play it back. The <i>audio buffer</i> in setup is something else: it is how much sound FEZ prepares in advance.</dd>
+  <dt id="term-cc"><a href="#midi">CC</a></dt>
+  <dd>Control change: the message a MIDI knob, fader or button sends. Each has a number from 0 to 127.</dd>
+  <dt id="term-chip"><a href="#palette">Chip</a></dt>
+  <dd>One word of a program in the handheld's editor, which you can step on to and replace.</dd>
+  <dt id="term-colour"><a href="#colours">Colour</a></dt>
+  <dd>One of sixteen scales of five notes, tuned to simple ratios so that their notes ring together.</dd>
+  <dt id="term-counter"><a href="#tune-stack">Counter</a></dt>
+  <dd>CTR, the number of times a block has run. Each block has its own.</dd>
+  <dt id="term-cutoff"><a href="#voice-path">Cutoff</a></dt>
+  <dd>Where the filter begins to remove high frequencies. Lower is darker.</dd>
+  <dt id="term-device"><a href="#devices">Device</a></dt>
+  <dd>A part of FEZ that makes patterns or decisions instead of sound: the Turing machine, the quantiser, the cellular automaton, the Lorenz attractor and the keyboard.</dd>
+  <dt id="term-drone"><a href="#echo-drone">Drone</a></dt>
+  <dd>A note that is held underneath everything else.</dd>
+  <dt id="term-effective-value"><a href="#matrix">Effective value</a></dt>
+  <dd>What the synth is using at this moment: the register, plus whatever its routes are adding.</dd>
+  <dt id="term-envelope"><a href="#voice-path">Envelope</a></dt>
+  <dd>The shape of a note's loudness over time. In FEZ it rises over the attack and falls over the release.</dd>
+  <dt id="term-euclidean"><a href="#euclid">Euclidean rhythm</a></dt>
+  <dd>A number of hits spread as evenly as possible over a number of steps, such as 5 over 8.</dd>
+  <dt id="term-fault"><a href="#faults">Fault</a></dt>
+  <dd>A mistake found while a block is running. Some stop the block and some do not.</dd>
+  <dt id="term-feedback"><a href="#delay">Feedback</a></dt>
+  <dd>Sound sent back into the thing it came out of. In the delay, it is what makes the echo repeat.</dd>
+  <dt id="term-flag"><a href="#flow">Flag</a></dt>
+  <dd>A number used as a yes or no. 0 is no and anything else is yes.</dd>
+  <dt id="term-forth"><a href="#language">Forth</a></dt>
+  <dd>The programming language, from around 1970, that FEZ's own is based on. The F in FEZ stands for it.</dd>
+  <dt id="term-fraction"><a href="#numbers">Fraction</a></dt>
+  <dd>A part of the whole range, written with a point. .5 is half of 32768, which is 16384.</dd>
+  <dt id="term-freeze"><a href="#delay">Freeze</a></dt>
+  <dd>To stop recording into the delay or the buffer, so that what it holds goes round unchanged.</dd>
+  <dt id="term-gate"><a href="#voice-path">Gate</a></dt>
+  <dd>The signal that starts a note. <code>1 GATE !</code> sends one.</dd>
+  <dt id="term-grain"><a href="#buffer">Grain</a></dt>
+  <dd>A short piece of a recording, faded in and out so that it does not click.</dd>
+  <dt id="term-halt"><a href="#faults">Halt</a></dt>
+  <dd>What a block does when it cannot go on. It stays stopped until you apply it again.</dd>
+  <dt id="term-label"><a href="#flow">Label</a></dt>
+  <dd>A numbered place in a block that a jump can go to, written <code>1 L</code>.</dd>
+  <dt id="term-lfo"><a href="#movers">LFO</a></dt>
+  <dd>Low-frequency oscillator: a wave too slow to hear, used to move a setting up and down.</dd>
+  <dt id="term-interpolation"><a href="#lerp">Linear interpolation</a></dt>
+  <dd>Finding a point part of the way between two numbers. <code>LERP</code> does it.</dd>
+  <dt id="term-lowpass-gate"><a href="#voice-path">Lowpass gate</a></dt>
+  <dd>A gate that closes the filter as it turns the volume down, so that a note grows darker as it fades, as a plucked or struck object does.</dd>
+  <dt id="term-mask"><a href="#pulsers">Mask, or set</a></dt>
+  <dd>A number that stands for a group of things, with one bit for each. The set 6 is blocks 1 and 2, because 2 + 4 = 6.</dd>
+  <dt id="term-matrix"><a href="#matrix">Matrix</a></dt>
+  <dd>The list of up to sixteen routes.</dd>
+  <dt id="term-mod-voice"><a href="#mod-voice">Mod voice</a></dt>
+  <dd>The second voice. It has no gate, so it sounds all the time that it is turned up.</dd>
+  <dt id="term-modulation"><a href="#movement">Modulation</a></dt>
+  <dd>Moving one setting with another signal.</dd>
+  <dt id="term-octave"><a href="#pitch">Octave</a></dt>
+  <dd>Twelve semitones. A note an octave higher vibrates twice as fast.</dd>
+  <dt id="term-pad"><a href="#triggers">Pad</a></dt>
+  <dd>One of four buttons, 0 to 3, each of which triggers a set of blocks.</dd>
+  <dt id="term-patch"><a href="#patches">Patch</a></dt>
+  <dd>Everything you set up in FEZ to make a piece of music, saved as one file.</dd>
+  <dt id="term-pitch-units"><a href="#pitch">Pitch units</a></dt>
+  <dd>FEZ counts pitch in 256ths of a semitone. Middle C is 15360.</dd>
+  <dt id="term-pot"><a href="#play-knob">Pot</a></dt>
+  <dd>One of the sixteen registers MP0 to MP15 that only the outside world moves: a slider, a stick, a MIDI knob or another program.</dd>
+  <dt id="term-pulser"><a href="#pulsers">Pulser</a></dt>
+  <dd>One of the four clocks, P0 to P3. It triggers blocks and steps devices.</dd>
+  <dt id="term-quantise"><a href="#quantiser">Quantise</a></dt>
+  <dd>To move a pitch to the nearest note of a scale.</dd>
+  <dt id="term-voice-buffer"><a href="#buffer">Read voice</a></dt>
+  <dd>One of the eight players in the buffer.</dd>
+  <dt id="term-register"><a href="#language-registers">Register</a></dt>
+  <dd>A number with a name. Most are settings that a part of the synth reads. <code>@</code> reads one and <code>!</code> writes one.</dd>
+  <dt id="term-release"><a href="#voice-path">Release</a></dt>
+  <dd>How long a note takes to fade. REL sets it.</dd>
+  <dt id="term-resonance"><a href="#voice-path">Resonance</a></dt>
+  <dd>An emphasis at the filter's cutoff, which makes it ring and then whistle.</dd>
+  <dt id="term-route"><a href="#matrix">Route</a></dt>
+  <dd>A connection that moves a register continuously: a source, a destination and a weight.</dd>
+  <dt id="term-saturating"><a href="#saturation">Saturating</a></dt>
+  <dd>Stopping at the largest number and not wrapping round to the smallest.</dd>
+  <dt id="term-scratch-register"><a href="#language-registers">Scratch register</a></dt>
+  <dd>A register with no job of its own, for your programs to use. S0 to S15 are shared by every block. P0 to P15 are private to each.</dd>
+  <dt id="term-slew"><a href="#slew">Slew</a></dt>
+  <dd>A limit on how fast a value may change, which turns a jump into a glide.</dd>
+  <dt id="term-slot"><a href="#tokens">Slot</a></dt>
+  <dd>The room one word or number takes in a block. There are 128.</dd>
+  <dt id="term-source"><a href="#matrix">Source</a></dt>
+  <dd>A signal that a route can take its movement from.</dd>
+  <dt id="term-stack"><a href="#stack">Stack</a></dt>
+  <dd>The pile of numbers that words work on. The last one put there is the first one taken.</dd>
+  <dt id="term-stack-picture"><a href="#stack">Stack picture</a></dt>
+  <dd>A short note of what a word takes and leaves, such as <code>( a b -- c )</code>: two numbers in, one out.</dd>
+  <dt id="term-swell"><a href="#keyboard">Swell</a></dt>
+  <dd>A way of playing where a note grows for as long as you hold it.</dd>
+  <dt id="term-tap"><a href="#buffer">Tap</a></dt>
+  <dd>A read voice that follows a fixed distance behind the recording, like an echo.</dd>
+  <dt id="term-tick"><a href="#ticks">Tick</a></dt>
+  <dd>The step in which FEZ runs programs and moves settings, every five milliseconds.</dd>
+  <dt id="term-trigger"><a href="#triggers">Trigger</a></dt>
+  <dd>Anything that makes a block run: a pulser, a device, a key, a pad or you.</dd>
+  <dt id="term-weight"><a href="#matrix">Weight</a></dt>
+  <dd>How strongly a route acts. A negative weight pulls the other way.</dd>
+  <dt id="term-word"><a href="#words">Word</a></dt>
+  <dd>An instruction in the language, such as <code>DUP</code> or <code>+</code>. Numbers, notes and register names count as words too when the editor counts slots.</dd>
+  <dt id="term-write-head"><a href="#buffer">Write head</a></dt>
+  <dd>The place where new sound goes into the buffer.</dd>
+</dl>

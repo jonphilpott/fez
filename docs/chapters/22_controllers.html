@@ -1,0 +1,118 @@
+<p>FEZ can be played from a MIDI controller, a gamepad or another program. All three reach a patch in the same two ways: they move <b>pots</b>, which are the registers MP0 to MP15, and they trigger blocks. A patch does not know or care which one you use.</p>
+
+<p>A pot does nothing until the patch routes it to something. <a href="#play-knob">Chapter 9</a> shows how, and <a href="#recipe-macro">One knob for several things</a> goes further.</p>
+
+<h3 id="midi">Map a MIDI controller</h3>
+
+<ol>
+  <li>Plug the controller in and press <b>F2</b>. Press <b>]</b> for the MIDI page.</li>
+  <li>Pick your controller under MIDI INPUT and press <b>Enter</b>. If it is missing, press <b>R</b> to look again.</li>
+  <li>Move a knob. LAST MESSAGE shows what arrived. If it shows nothing, check CHANNEL, which decides whether FEZ listens to one MIDI channel or to all of them.</li>
+  <li>Turn to the MIDI MAP page. Pick a pot and press <b>Enter</b>, so that it shows <b>?</b>, then move the knob you want for it. FEZ has learned it.</li>
+</ol>
+
+<p>The pot's bar should now follow the knob. The map is saved with your setup and not in a patch, so the same knobs work with every patch you load.</p>
+
+<p>Blocks are on the same page. They start on CC 20 to 35, one for each block, which suits a controller whose buttons you can program. A button triggers its block when you press it and does nothing when you let go. You can also type a CC number, or go below zero for off. If a pot and a block share a number, the pot gets it.</p>
+
+<p>FEZ does not play notes from a MIDI keyboard at present. It shows them under LAST MESSAGE and otherwise ignores them.</p>
+
+<h4>Knobs that turn for ever</h4>
+
+<p>An ordinary knob sends its position. An endless one sends how far it has turned, and makers do this in two ways. If a pot jumps to one end or runs only one way, pick it on the MIDI MAP page and press <b>Space</b> to try the next mode.</p>
+
+<table class="regs">
+<thead><tr><th scope="col">Mode</th><th scope="col">For</th><th scope="col">One click up, one click down</th></tr></thead>
+<tbody>
+<tr><td>abs</td><td>an ordinary knob or fader</td><td>its position, 0 to 127</td></tr>
+<tr><td>rel64</td><td>an endless knob, "binary offset"</td><td>65, 63</td></tr>
+<tr><td>rel2c</td><td>an endless knob, "two's complement"</td><td>1, 127</td></tr>
+</tbody>
+</table>
+
+<div class="box"><p class="box-title">Linux and software controllers</p>
+<p>FEZ sees the raw MIDI ports that ALSA provides, which includes anything you plug in. Another program can only reach it through a virtual raw port. Load the kernel module <code>snd-virmidi</code> to get one.</p></div>
+
+<h3 id="gamepad">A gamepad</h3>
+
+<p>Plug in a gamepad and the desktop gains the <a href="#stick-page">STICKS</a> screen. There, the left stick or the D-pad plays the notes of a scale, and A, B, X and Y press pads 0 to 3, which trigger blocks. Set the scale with the keyboard's arrows. On every other screen <a href="#sticks">the sticks move MP0 to MP3</a>.</p>
+
+<h3 id="osc">Control FEZ from another program</h3>
+
+<p>Open Sound Control, or OSC, is a simple way for music programs to send each other numbers over a network. FEZ listens for it on a Mac, on Linux and on a handheld, but not on Windows. It accepts messages only from the same computer, and needs no setting up.</p>
+
+<table class="regs wide">
+<thead><tr><th scope="col">Message</th><th scope="col">What it does</th></tr></thead>
+<tbody>
+<tr><td><code>/fez/pot N V</code></td><td>sets pot N, 0 to 15. V is a decimal from &minus;1.0 to 1.0, or a whole number from &minus;32767 to 32767</td></tr>
+<tr><td><code>/fez/block N</code></td><td>triggers block N, 0 to 15</td></tr>
+<tr><td><code>/fez/pulse N</code></td><td>fires pulser N, 0 to 3, with everything it triggers and steps</td></tr>
+</tbody>
+</table>
+
+<p>Send them to port 9000. If a block or pulse message has a second number and it is 0, FEZ ignores it, so a button that sends a message when you let go triggers only once. FEZ reads messages once for each picture it draws, so one can wait up to 16 milliseconds.</p>
+
+<p>The OSC page of setup (<b>F2</b>) changes the port under IN PORT. Beside it, <b>listening</b> means all is well, and <b>in use</b> means that another program already has that port, so choose another.</p>
+
+<div class="box"><p class="box-title">Python example: sweep MP0, then fire pulser 0</p>
+
+<pre>import socket, struct, time
+
+def osc(address, *numbers):
+    def padded(text):                      # a string ends with a zero byte, padded to a multiple of 4
+        b = text.encode() + b"\0"
+        return b + b"\0" * (-len(b) % 4)
+    tags = "," + "".join("f" if isinstance(n, float) else "i" for n in numbers)
+    args = b"".join(struct.pack(">f" if isinstance(n, float) else ">i", n) for n in numbers)
+    return padded(address) + padded(tags) + args
+
+out = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+for step in range(101):
+    out.sendto(osc("/fez/pot", 0, step / 50 - 1.0), ("127.0.0.1", 9000))
+    time.sleep(0.02)
+out.sendto(osc("/fez/pulse", 0), ("127.0.0.1", 9000))</pre>
+
+</div>
+
+<h3 id="osc-out">Send from FEZ to another program</h3>
+
+<p>Writing to one of the registers <code>OSC0</code> to <code>OSC15</code> sends the number out. A write to <code>OSC3</code> goes as <code>/fez/out/3</code>, even if the number is the same as last time. This block sends the LFO each time it is triggered:</p>
+
+<pre class="fez">LFO @ OSC0 !</pre>
+
+<ol>
+  <li><code>LFO @</code> reads the LFO as it stands. <span class="stack">Stack: the LFO's value.</span></li>
+  <li><code>OSC0 !</code> writes it, which sends <code>/fez/out/0</code>. <span class="stack">Stack: empty.</span></li>
+</ol>
+
+<p>Messages go to port 9001 on the same computer. To reach another machine, set OUT HOST on the OSC page of setup to its numeric address, such as <code>192.168.1.20</code>. Messages can be lost on the way, and anyone on that network can read them. At most 256 can go out for each picture FEZ draws.</p>
+
+<div class="box"><p class="box-title">Python example: print what FEZ sends</p>
+
+<pre>import socket, struct
+
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+sock.bind(("0.0.0.0", 9001))          # 0.0.0.0: accept from this machine or another
+while True:
+    packet = sock.recv(64)
+    address = packet[:12].rstrip(b"\0").decode()
+    value = struct.unpack(">i", packet[16:20])[0]
+    print(address, value)</pre>
+
+</div>
+
+<div class="handheld">The handheld has no setup page. To change the ports, edit the lines <code>osc 9000</code> and <code>oscout 127.0.0.1 9001</code> in <code>FEZ/setup.txt</code> on the card. A port of 0 turns that direction off.</div>
+
+<h3 id="playing-try">Try it: a drone to play with two controls</h3>
+
+<p>Start a blank patch, enter this in block 0, then apply and run it. Use a gamepad's left stick, two knobs mapped to MP0 and MP1, or the first two sliders on PLAY.</p>
+
+<pre class="fez">A2 PITCH !
+32767 LPG !               \ hold the gate open: a drone
+.75 CXBLEND !
+4000 CUTOFF !
+MP0 CUTOFF 20000 ROUTE    \ pot 0 opens the filter
+MP1 FOLD 16000 ROUTE      \ pot 1 adds folding
+8000 DLYMIX !  20000 DLYFB !</pre>
+
+<p>You should hear a steady low A. The first control makes it brighter and the second makes it harsher. To end the note, run <code>0 LPG !</code>.</p>

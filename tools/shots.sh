@@ -53,21 +53,30 @@ conv "$t/dl_04_fx.ppm"            pad-fx
 conv "$t/dl_05_buffer.ppm"        pad-buffer
 conv "$t/dl_05b_voices.ppm"        pad-buffer-voices
 
-# the desktop layouts, at the width of the manual's text column so they are shown at full sharpness
-FEZ_SHOT_CLEAN=1 build/deskshot 1 648 380 "$t/dk"  >/dev/null
-FEZ_SHOT_CLEAN=1 build/deskshot 3 648 380 "$t/dkc" >/dev/null
+# Harbour, the patch the lessons build (docs/harbour.fez), on the handheld
+FEZ_SHOT_BLOCK=0 build/padshot docs/harbour.fez "$t/h0" >/dev/null
+FEZ_SHOT_BLOCK=1 build/padshot docs/harbour.fez "$t/h1" >/dev/null
+conv "$t/h0_02_ctrl.ppm"    harbour-ctrl
+conv "$t/h0_04_fx.ppm"      harbour-fx
+conv "$t/h0_06_pulsers.ppm" harbour-pulsers
+conv "$t/h0_08_matrix.ppm"  harbour-matrix
+conv "$t/h1_00_editor.ppm"  harbour-tune
+
+# the desktop, 972 pixels wide: from 960 the program doubles its text, so the pictures are easy to read
+FEZ_SHOT_CLEAN=1 build/deskshot 1 972 570 "$t/dk"  >/dev/null
+FEZ_SHOT_CLEAN=1 build/deskshot 3 972 570 "$t/dkc" >/dev/null
 conv "$t/dk_layout1.ppm"  desk-layout1
 conv "$t/dk_layout2.ppm"  desk-layout2
 conv "$t/dkc_layout3.ppm" desk-layout3
-FEZ_SHOT_CLEAN=1 build/deskshot 12 1296 380 "$t/dkw" >/dev/null      # layout 4 is for wide screens, so its picture is twice as wide
+FEZ_SHOT_CLEAN=1 build/deskshot 12 1944 570 "$t/dkw" >/dev/null      # layout 4 is for wide screens, so its picture is twice as wide
 conv "$t/dkw_layout4.ppm" desk-layout4
 
-# single desktop tabs, one tile filling a 648x380 window (layout 5): the ones the manual describes
-FEZ_SHOT_CLEAN=1 build/deskshot 1 648 380 "$t/p6"  6  >/dev/null     # PULSERS
-FEZ_SHOT_CLEAN=1 build/deskshot 1 648 380 "$t/p9"  9  >/dev/null     # KEYS
-FEZ_SHOT_CLEAN=1 build/deskshot 1 648 380 "$t/p10" 10 >/dev/null     # PLAY
-FEZ_SHOT_SETUP=0 build/deskshot 1 648 380 "$t/st"  0  >/dev/null     # the F2 setup page, GENERAL
-FEZ_SHOT_PITCH=1 FEZ_SHOT_CLEAN=1 build/deskshot 1 648 380 "$t/mx" 8 >/dev/null   # MATRIX, with a pitch route
+# single desktop tabs, one tile filling a 972x570 window (layout 5): the ones the manual describes
+FEZ_SHOT_CLEAN=1 build/deskshot 1 972 570 "$t/p6"  6  >/dev/null     # PULSERS
+FEZ_SHOT_CLEAN=1 build/deskshot 1 972 570 "$t/p9"  9  >/dev/null     # KEYS
+FEZ_SHOT_CLEAN=1 build/deskshot 1 972 640 "$t/p10" 10 >/dev/null     # PLAY
+FEZ_SHOT_SETUP=0 build/deskshot 1 972 570 "$t/st"  0  >/dev/null     # the F2 setup page, GENERAL
+FEZ_SHOT_PITCH=1 FEZ_SHOT_CLEAN=1 build/deskshot 1 972 570 "$t/mx" 8 >/dev/null   # MATRIX, with a pitch route
 conv "$t/p6_layout5.ppm"  desk-pulsers
 conv "$t/p9_layout5.ppm"  desk-keys
 conv "$t/p10_layout5.ppm" desk-play

@@ -1,0 +1,60 @@
+<p>Harbour now sounds good for a minute, and then you notice that it never does anything new. This chapter lets the patch make some choices of its own. The aim is not to make it random. It is to keep the pattern you like and let it surprise you now and then.</p>
+
+<h3 id="chance-octave">An occasional leap</h3>
+
+<p>Change block 1 so that it reads as follows, and apply it. Only the third line is new, along with where <code>PITCH !</code> sits.</p>
+
+<pre class="fez">CTR @ 5 8 EUCLID 1 JZ
+S0 8 STEP 3 * 8 MOD 18 SCALE A2 +
+0 12 ST 20 P ? +
+PITCH !
+1 GATE !
+1 L</pre>
+
+<p>About one note in five now jumps up an octave. The tune is still recognisable, but you can no longer predict it exactly.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-11-leaps.mp3" aria-label="Harbour: the tune with occasional leaps"></audio><figcaption>Listen for the notes that leap.</figcaption></figure>
+
+<p>When FEZ reaches the third line, the note is already on the stack. Say it is an E3, and that this time it wins the leap:</p>
+
+<ol>
+  <li><code>0</code> is the first choice: add nothing. Stack: <span class="stack">E3 0</span>.</li>
+  <li><code>12 ST</code> is the second choice. <code>ST</code> turns a number of semitones into pitch units, and twelve semitones make an octave. Stack: <span class="stack">E3 0 3072</span>.</li>
+  <li><code>20 P</code> rolls the dice. It leaves 1 twenty times in a hundred and 0 the rest of the time. Stack: <span class="stack">E3 0 3072 1</span>.</li>
+  <li><code>?</code> takes the flag and the two choices and leaves one of them: the first if the flag is 0, the second if not. Stack: <span class="stack">E3 3072</span>.</li>
+  <li><code>+</code> adds the choice to the note. Stack: <span class="stack">E4</span>.</li>
+</ol>
+
+<figure class="shot pad"><img src="shots/harbour-tune.png" alt="Block 1 in the handheld editor"><figcaption>The finished tune in the handheld editor, where each word is a separate chip.</figcaption></figure>
+
+<p>The pattern "this, that, chance, <code>?</code>" works for anything: two notes, two filter settings, two echo times.</p>
+
+<h3 id="chance-bass">A bass that changes its mind</h3>
+
+<p>You heard in the last chapter that moving the drone changes the mood of the whole tune. Put that decision in a block of its own. Enter this in block 2 and apply it, then tick P0 as its trigger, as you did for block 1.</p>
+
+<pre class="fez">CTR @ 16 MOD 1 JNZ
+A1 F1 50 P ? MDPITCH !
+1 L</pre>
+
+<p>Every four seconds the bass chooses between A and F by the toss of a coin. Sometimes it stays where it is for a while. When it does move, the same tune turns from A minor to something close to F major.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-12-bass.mp3" aria-label="Harbour: the tune over a changing bass"></audio><figcaption>Here the bass starts on F, moves to A after four seconds, and changes three more times.</figcaption></figure>
+
+<p>Both blocks are triggered by the same pulser, so they stay in step, but block 2 has something to do only once in sixteen pulses. That is the work of the first line. <code>CTR @ 16 MOD</code> is 0 on every sixteenth run. <code>1 JNZ</code> is the opposite of <code>JZ</code>: it jumps to label 1 if the number is <i>not</i> zero, so fifteen times out of sixteen the block does nothing. You can slow any clock down this way.</p>
+
+<div class="note-box">Applying a block sets its CTR back to 0. If you applied block 2 in the middle of a bar, the bass will change in the middle of a bar. To line the two up, pause the pulsers, apply blocks 1 and 2, and start the pulsers again.</div>
+
+<h3 id="chance-how-much">How much is enough</h3>
+
+<p>Set the <code>20</code> in block 1 to 50, then to 80, and listen for the point where the tune falls apart. Repetition is what makes a surprise noticeable, so a little chance usually goes further than a lot. These are also worth trying:</p>
+
+<ul>
+  <li>Use <code>7 ST</code> in place of <code>12 ST</code>, so the leap is a fifth. Most of the leaps land on notes of the scale, but one from E lands on B, which is outside it.</li>
+  <li>Give the rhythm a choice: in block 1's first line, put <code>5 7 30 P ?</code> in place of the <code>5</code>.</li>
+  <li>Try C2 or D2 as one of the two bass notes.</li>
+</ul>
+
+<p>Go back to the versions above and save. Now leave it playing while you do something else. This is the first version of Harbour that can run for an hour without repeating itself.</p>
+
+<p>FEZ can also produce patterns that are neither fixed nor random. <a href="#devices">Devices</a> has a cellular automaton, a chaotic attractor and a loop that slowly forgets itself.</p>

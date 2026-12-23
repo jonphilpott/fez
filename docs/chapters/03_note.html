@@ -1,0 +1,60 @@
+<p>Over the next seven chapters you will build one patch, called Harbour, from a single note to a piece that plays by itself and that you can play along with. Each chapter adds one idea and leaves you with something worth listening to. Start with a blank patch and go to block 0 in the editor.</p>
+
+<h3 id="note-first">Two lines</h3>
+
+<p>Enter this in block 0, then apply it and run it once (<b>Ctrl+R</b> on a desktop).</p>
+
+<pre class="fez">A2 PITCH !
+1 GATE !</pre>
+
+<p>You should hear one short, low, rounded note. Run the block again to hear it again.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-1-note.mp3" aria-label="Harbour: the first note, twice"></audio><figcaption>The block run twice.</figcaption></figure>
+
+<p>Both lines have the same shape: a value, the name of a register, and <code>!</code>, which means "store". The first line stores the note A2 in PITCH. The second stores 1 in GATE, and writing to GATE is how you play a note.</p>
+
+<p>The value comes first and the instruction last. This is how the whole language works, and the reason for it comes in the next chapter. Until then, read <code>A2 PITCH !</code> as "A2, into PITCH, store".</p>
+
+<p>Try a few other notes in place of <code>A2</code>. A note is written as a letter, then <code>#</code> for sharp or <code>b</code> for flat if you need one, then the octave: <code>C4</code> is middle C, <code>Eb3</code> is the E flat below it. The spaces between words matter, because FEZ uses them to tell where one word ends and the next begins.</p>
+
+<h3 id="edit">Applying a change</h3>
+
+<p>Typing in the editor does not change the sound. Your edits take effect only when you <b>apply</b> the block. That lets you rewrite a block while the old version is still playing, which you will be glad of as soon as the patch has a rhythm.</p>
+
+<p>If FEZ cannot understand the block, it marks the word it stopped at, says why, and carries on using the version you applied before. Try it: change <code>PITCH</code> to <code>PICTH</code> and apply. Then put it right.</p>
+
+<h3 id="note-sound">Shape the sound</h3>
+
+<p>The note is plain because it starts from a <b>sine wave</b>, the simplest sound there is: one frequency and nothing above it. Add the four new lines below, one at a time if you like, running the block after each to hear what it did. You need not copy the comments, which start with a backslash and run to the end of the line. FEZ ignores them.</p>
+
+<pre class="fez">A2 PITCH !
+32767 CXWAVE !     \ choose a saw wave
+.75 CXBLEND !      \ and mix it with the sine
+16000 CUTOFF !     \ let more of the high end through
+24000 REL !        \ fade over most of a second
+1 GATE !</pre>
+
+<ul>
+  <li><b>CXWAVE</b> chooses a second wave to go with the sine. The bottom third of its range is a triangle, the middle third a square and the top third a <b>saw</b>, which has a strong buzz because it is full of higher frequencies.</li>
+  <li><b>CXBLEND</b> sets the mixture. At 0 you hear only the sine, which is why CXWAVE seems to do nothing until you add this line.</li>
+  <li><b>CUTOFF</b> is the setting you moved by hand in chapter 1.</li>
+  <li><b>REL</b>, short for release, is how long the note takes to fade after it is played.</li>
+</ul>
+
+<p>The note is now longer, with an edge to it. Listen to the end: it gets darker as it gets quieter, as a plucked string does. FEZ passes the sound through a <b>lowpass gate</b>, which controls loudness and brightness together, and that is much of its character.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-2-shaped.mp3" aria-label="Harbour: the shaped note, twice"></audio><figcaption>The same note, shaped.</figcaption></figure>
+
+<h3 id="note-numbers">What the numbers mean</h3>
+
+<p>Most registers run from 0 to 32767. FEZ stores every number in 16 bits, which gives 65536 different values. Half of them are used for negative numbers, so the largest positive one is 32767. Because nearly every register shares this range, any part of FEZ can control any other. A number with a point in front is a fraction of the range, so <code>.75</code> means three quarters of the way up. Use whichever is easier to think in.</p>
+
+<p>You rarely need to work these numbers out. Find a value by ear on the CTRL screen, which also shows it in real units such as hertz and seconds. Switch CTRL to raw numbers (<b>Tab</b> on a desktop, <b>X</b> on a handheld) and copy the number into your block.</p>
+
+<figure class="shot pad"><img src="shots/harbour-ctrl.png" alt="The CTRL screen on the handheld"><figcaption>CTRL on the handheld, with the finished patch loaded. CUTOFF is shown as 699 Hz, which is what 16000 means in real units.</figcaption></figure>
+
+<h3 id="note-keep">Before you go on</h3>
+
+<p>Save the patch as Harbour. Then try to make a different instrument from the same six lines. A REL of 9000 gives a short pluck. Setting <code>0 CXBLEND !</code> with a REL of 28000 gives a soft, round note that rings on. When you have finished, load Harbour again.</p>
+
+<p><a href="#voice">The voice</a> describes every part of the sound, including those this patch does not use.</p>

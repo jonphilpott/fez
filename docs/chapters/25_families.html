@@ -1,0 +1,33 @@
+<p>Registers whose names begin alike belong together. This table says what each family is for. The <a href="#registers">register reference</a> has every register with its address and starting value.</p>
+
+<p>Two endings are worth knowing. A name with <b>PUL</b> in it holds a set of clocks, and one with <b>BLK</b> holds a set of blocks. See <a href="#triggers">Triggers</a>.</p>
+
+<table class="regs fam wide">
+<thead>
+<tr><th scope="col">Family</th><th scope="col">Registers</th><th scope="col">Purpose</th></tr>
+</thead>
+<tr><td>the note and the gate</td><td><code>PITCH</code>, <code>GATE</code>, <code>LPG</code>, <code>ATK</code>, <code>REL</code>, <code>CUTOFF</code></td><td>which note, when it plays, and how the lowpass gate opens and closes</td></tr>
+<tr><td>CX</td><td><code>CXWAVE</code>, <code>CXBLEND</code></td><td>the complex oscillator: its shaped wave, and how much of it is blended with the sine</td></tr>
+<tr><td>MD</td><td><code>MDPITCH</code>, <code>MDWAVE</code>, <code>MDTRACK</code>, <code>MDNZ</code>, <code>MDCUT</code>, <code>MDRES</code>, <code>MDLVL</code></td><td>the mod oscillator and the mod voice</td></tr>
+<tr><td>FM, fold and drive</td><td><code>FMAMT</code>, <code>FOLD</code>, <code>DRIVE</code></td><td>how hard the sound is pushed: FM depth, wavefolding and overdrive</td></tr>
+<tr><td>MIX</td><td><code>MIXCX</code>, <code>MIXMD</code>, <code>MIXNZ</code>, <code>MIXBP</code>, <code>MIXBF</code></td><td>the mixer's levels; the last two are the buffer's</td></tr>
+<tr><td>NZ</td><td><code>NZTONE</code></td><td>the colour of the noise</td></tr>
+<tr><td>the master level</td><td><code>LEVEL</code></td><td>the volume of the finished sound</td></tr>
+<tr><td>pulsers</td><td><code>PRATE0</code> to <code>PRATE3</code>, <code>PBLK0</code> to <code>PBLK3</code>, <code>RUN</code></td><td>each pulser's rate, the blocks each pulser triggers, and a way to trigger a block now</td></tr>
+<tr><td>pads</td><td><code>PADBLK0</code> to <code>PADBLK3</code></td><td>the blocks each of the four pads triggers</td></tr>
+<tr><td>SQ</td><td><code>SQ0</code> to <code>SQ7</code>, <code>SQLEN</code>, <code>SQEN</code>, <code>SQSTEP</code>, <code>SQCLK</code>, <code>SQDRV</code>, <code>SQPUL</code>, <code>SQOUT</code></td><td>the step sequencer: its eight pitches and how it moves through them</td></tr>
+<tr><td>slew</td><td><code>CV0</code> to <code>CV3</code>, <code>SLT0</code> to <code>SLT3</code>, <code>SLO0</code> to <code>SLO3</code></td><td>numbers blocks write, their glide times, and the smoothed results</td></tr>
+<tr><td>sources</td><td><code>LFO</code>, <code>LFORATE</code>, <code>LFOWAVE</code>, <code>ENV</code>, <code>AMP</code>, <code>NOISE</code></td><td>things that change by themselves, for the matrix to use</td></tr>
+<tr><td>pots</td><td><code>MP0</code> to <code>MP15</code></td><td>knobs, sticks and MIDI controllers</td></tr>
+<tr><td>CA</td><td><code>CARULE</code>, <code>CAROW</code>, <code>CASTEP</code>, <code>CATAP</code>, <code>CABIT</code>, <code>CABLK</code>, <code>CACOUNT</code>, <code>CADENS</code></td><td>the cellular automaton</td></tr>
+<tr><td>LZ</td><td><code>LZRATE</code>, <code>LZRHO</code>, <code>LZBLK</code>, <code>LZSEED</code>, <code>LZX</code>, <code>LZY</code>, <code>LZZ</code></td><td>the Lorenz attractor</td></tr>
+<tr><td>Q</td><td><code>QON</code>, <code>QSCALE</code>, <code>QROOT</code></td><td>the quantiser</td></tr>
+<tr><td>TM</td><td><code>TMLEN</code>, <code>TMCHANCE</code>, <code>TMSTEP</code>, <code>TMPUL</code>, <code>TMBITS</code>, <code>TMOUT</code></td><td>the Turing machine</td></tr>
+<tr><td>KB</td><td><code>KBOCT</code>, <code>KBBLK</code>, <code>KBTYPE</code>, <code>KBCOL</code>, <code>KBROOT</code>, <code>KBMODE</code>, <code>KBSWELL</code>, <code>KBNOTE</code>, <code>KBGATE</code></td><td>the keyboard</td></tr>
+<tr><td>DLY</td><td><code>DLYTIME</code>, <code>DLYFB</code>, <code>DLYMIX</code>, <code>DLYIN</code>, <code>DLYLP</code>, <code>DLYWOB</code>, <code>DLYNZ</code>, <code>DLYFRZ</code></td><td>the tape delay</td></tr>
+<tr><td>SPR</td><td><code>SPRMIX</code>, <code>SPRDEC</code>, <code>SPRWID</code>, <code>SPRTONE</code>, <code>SPRTYPE</code></td><td>the spring reverb, and Fezverb</td></tr>
+<tr><td>BW and BUF</td><td><code>BUFMS</code>, <code>BIN</code>, <code>BWMODE</code>, <code>BWSRC</code>, <code>BWFB</code>, <code>BWKP</code>, <code>BWLEN</code>, <code>BWTRIG</code>, <code>BWPOS</code>, <code>BWSTAT</code></td><td>the buffer's length and its write head: what it records and how</td></tr>
+<tr><td>G, with a voice number</td><td><code>GPOS0</code>, <code>GRATE0</code>, <code>GLEN0</code>, <code>GLVL0</code>, <code>GFLG0</code>, and the same for voices 1 to 7</td><td>each of the eight read voices</td></tr>
+<tr><td>G, for all voices</td><td><code>GTRIG</code>, <code>GSTOP</code>, <code>GWIN</code>, <code>GRPUL</code></td><td>starting and stopping grains, and their fade</td></tr>
+<tr><td>MIXB</td><td><code>MIXBF</code>, <code>MIXBP</code></td><td>where the buffer's playback goes</td></tr>
+</table>

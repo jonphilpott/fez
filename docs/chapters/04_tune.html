@@ -1,0 +1,73 @@
+<p>So far you have been the clock: nothing happens until you run the block. In this chapter a pulser does that job, and a new block works out which note to play each time.</p>
+
+<h3 id="tune-setup">Divide the work</h3>
+
+<p>Give each block one job. Block 0 will hold the settings, and you run it once whenever you change them. Block 1 will hold the tune, and a clock will run it over and over.</p>
+
+<p>Take the first and last lines out of block 0, since the tune will look after pitch and gate. Block 0 is now:</p>
+
+<pre class="fez">32767 CXWAVE !
+.75 CXBLEND !
+16000 CUTOFF !
+24000 REL !</pre>
+
+<p>Apply it and run it once. It makes no sound by itself.</p>
+
+<h3 id="tune-scale">Climb a scale</h3>
+
+<p>Move to block 1, enter this, and apply it.</p>
+
+<pre class="fez">CTR @ 8 MOD 18 SCALE A2 + PITCH !
+1 GATE !</pre>
+
+<p>Now connect it to a clock:</p>
+
+<ol>
+  <li>Open the list of what triggers this block (<b>Ctrl+B</b> on a desktop), tick <b>P0</b> and close the list. Pulser 0 will now trigger block 1.</li>
+  <li>Go to PULSERS and switch P0 on.</li>
+</ol>
+
+<p>You should hear eight notes climb a scale from a low A, two each second, then start again from the bottom.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-3-scale.mp3" aria-label="Harbour: the scale"></audio><figcaption>The scale, twice through.</figcaption></figure>
+
+<figure class="shot pad"><img src="shots/harbour-pulsers.png" alt="The PULSERS screen on the handheld"><figcaption>PULSERS on the handheld, with the finished patch loaded. P0 is ticked, so it is running. The P0 BLK row shows the blocks it triggers: block 1, and block 2, which you will add in <a href="#chance">Chance</a>. The rate is 240 here because the next chapter raises it.</figcaption></figure>
+
+<h3 id="tune-stack">How that line works</h3>
+
+<p>The first line is a chain of small steps, each handing its result to the next. The results wait on the <b>stack</b>, which works like a stack of plates: you put a number on top, and you take numbers off the top. A number in your code goes onto the stack. A word such as <code>+</code> takes what it needs from the top and puts its answer back.</p>
+
+<p>That is why the value comes first. By the time FEZ reaches <code>!</code>, everything it needs is already waiting.</p>
+
+<p>Here is the line one step at a time, on the sixth run of the block:</p>
+
+<ol>
+  <li><code>CTR @</code> reads CTR, a counter that every block has. It holds the number of times the block has run before, so on the sixth run it holds 5. <code>@</code> means "read", as <code>!</code> means "store". Stack: <span class="stack">5</span>.</li>
+  <li><code>8 MOD</code> divides by 8 and keeps the remainder. The count goes 0 to 7 and then back to 0, however long the patch has been running. Stack: <span class="stack">5</span>.</li>
+  <li><code>18 SCALE</code> turns a step into a note of scale number 18, the minor pentatonic. This scale has five notes to the octave, so step 5 is exactly one octave above the start. FEZ counts pitch in 256ths of a semitone, and an octave is 12 × 256. Stack: <span class="stack">3072</span>.</li>
+  <li><code>A2 +</code> adds the note the scale starts from. A note name is also a number, so it can be added like any other. Stack: <span class="stack">A3</span>.</li>
+  <li><code>PITCH !</code> stores the result. Stack: empty.</li>
+</ol>
+
+<p>If you are unsure about a line of code, work through it like this, keeping track of the stack on paper. It is the most useful habit you can have in this language.</p>
+
+<h3 id="tune-arpeggio">Turn the scale into a tune</h3>
+
+<p>A scale is not much of a melody. One small sum improves it: count in threes instead of ones, and wrap round at eight. Change the first line of block 1 and apply it while the pulser runs.</p>
+
+<pre class="fez">CTR @ 8 MOD 3 * 8 MOD 18 SCALE A2 + PITCH !
+1 GATE !</pre>
+
+<p>The steps used to run 0 1 2 3 4 5 6 7. Now they run 0 3 6 1 4 7 2 5. It visits the same eight notes, but in an order that leaps up and falls back, and that is enough to sound composed. Try 5 in place of 3, which gives the same steps in the opposite direction after the first note. An even number visits only some of the notes and makes a shorter loop.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-4-tune.mp3" aria-label="Harbour: the tune"></audio><figcaption>The same eight notes, counted in threes.</figcaption></figure>
+
+<h3 id="tune-try">Try it</h3>
+
+<ul>
+  <li>Change the scale number. 17 is the major pentatonic, 5 the natural minor and 26 the Japanese hirajoshi. The <a href="#scale-table">scale table</a> lists them all.</li>
+  <li>Change <code>A2</code> to move the whole tune up or down.</li>
+  <li>Change P0's rate in PULSERS.</li>
+</ul>
+
+<p>Go back to 3, scale 18 and A2, and save the patch before the next chapter.</p>

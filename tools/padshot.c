@@ -1,4 +1,5 @@
 /* Draws every handheld (Brick) screen to a PPM file without a window: ./padshot PATCH OUTPREFIX [W H]
+   PATCH is a built-in example, 1 and up, or a saved patch (a name ending in .fez). FEZ_SHOT_BLOCK=n shows block n in the editor.
    One picture per screen, then the menu, the palette, the patch-name picker and the help page. Buttons are pressed
    through the Pad, exactly as the real device's would be. For checking the 256x192 layouts. */
 #include <stdio.h>
@@ -55,7 +56,10 @@ int main(int argc, char **argv) {
   }
   fez_init(&synth, 1);
   desk_init(&desk, &synth);
-  desk_patches_loaded_example(&desk, patch - 1);
+  if (argc > 1 && strstr(argv[1], ".fez")) {
+    desk_patches_load_path(&desk, argv[1]);
+    patch = 1; /* the PATCHES screen still needs a row to show */
+  } else desk_patches_loaded_example(&desk, patch - 1);
   desk_reload_editor(&desk);
   desk.pat.sub = SUB_EXAMPLES;
   desk.pat.sel[SUB_EXAMPLES] = patch - 1;
@@ -95,13 +99,17 @@ int main(int argc, char **argv) {
   static const char *names[TAB_COUNT] = {"editor", "patches", "ctrl", "devices", "fx",     "buffer", "pulsers",
                                          "seq",    "matrix",  "keys", "play",    "sticks", "scope"};
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
+  {
+    const char *e = getenv("FEZ_SHOT_BLOCK"); /* R2 is the next block */
+    for (int k = 0; e && k < atoi(e); k++) tap(BTN_R2);
+  }
   tap(BTN_DOWN);
   tap(BTN_RIGHT);
   tap(BTN_RIGHT); /* the editor: a chip of the second line selected */
   {
     const char *e = getenv("FEZ_SHOT_TAPS");
     for (int k = 0; e && k < atoi(e); k++) tap(BTN_RIGHT);
-  }                                         /* more Rights: the cursor on a word, to see its help */
+  } /* more Rights: the cursor on a word, to see its help */
   for (int i = 0; i < TAB_COUNT - 2; i++) { /* R1 walks the screens, as on the device (there is no KEYS or PLAY screen) */
     int t = desk.layouts[LAYOUT_HAND].tab[0];
     if (t == TAB_STICKS) {

@@ -1,0 +1,60 @@
+FEZ PATCH 9
+name Harbour
+desc The patch from the lessons
+listen A rolling pentatonic tune over a drone that moves between A and F
+level 16384
+pulser 0 on 1 rate 240
+pulser 1 on 0 rate 120
+pulser 2 on 0 rate 120
+pulser 3 on 0 rate 120
+reg CUTOFF 16000
+reg REL 24000
+reg LFORATE 9000
+reg CXWAVE 32767
+reg CXBLEND 24576
+reg MDPITCH 8448
+reg MDWAVE 32767
+reg MDCUT 9000
+reg MDLVL 9000
+reg DLYTIME 2048
+reg DLYFB 14000
+reg DLYMIX 9000
+reg SPRMIX 9000
+reg SPRDEC 20000
+reg SPRWID 32767
+reg SPRTYPE 32767
+reg PBLK0 6
+route LFO CUTOFF 6000
+route ENV FOLD 6000
+route MP0 CUTOFF 12000
+ca 30 10836 0
+lz 8000 15291
+block 0
+> \ block 0: the settings. Run it once after a change
+> 32767 CXWAVE !  .75 CXBLEND !
+> 16000 CUTOFF !  24000 REL !
+> 240 PRATE0 !
+> 9000 LFORATE !
+> LFO CUTOFF 6000 ROUTE
+> ENV FOLD 6000 ROUTE
+> MP0 CUTOFF 12000 ROUTE
+> 2048 DLYTIME !  14000 DLYFB !  9000 DLYMIX !
+> 32767 SPRTYPE !  20000 SPRDEC !  9000 SPRMIX !  32767 SPRWID !
+> A1 MDPITCH !  32767 MDWAVE !
+> 9000 MDCUT !  9000 MDLVL !
+block 1
+> \ block 1: the tune. Triggered by P0
+> CTR @ 5 8 EUCLID 1 JZ
+> S0 8 STEP 3 * 8 MOD 18 SCALE A2 +
+> 0 12 ST 20 P ? +
+> PITCH !
+> 1 GATE !
+> 1 L
+block 2
+> \ block 2: the bass. Triggered by P0
+> CTR @ 16 MOD 1 JNZ
+> A1 F1 50 P ? MDPITCH !
+> 1 L
+block 3
+> \ block 3: hold the echo. Triggered by pad 3
+> 0 32767 DLYFRZ @ 0 = ? DLYFRZ !

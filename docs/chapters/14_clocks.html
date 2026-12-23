@@ -1,0 +1,99 @@
+<p>A block runs because something triggered it. This chapter covers what can do that, and exactly when things happen.</p>
+
+<h3 id="control-path">The whole path</h3>
+
+<figure class="chart">
+  <div class="tag"></div>
+  <figcaption class="head"><b>Sources trigger blocks, blocks write registers, the sound follows</b><span>Control path. One tick every five milliseconds</span></figcaption>
+<svg class="flow" viewBox="-1 -1 762 342" role="img" aria-labelledby="control-t control-d"><title id="control-t">Control path</title><desc id="control-d">Pulsers and pads trigger the blocks in their sets. Blocks read and write the registers. Devices write registers too; some trigger blocks, and pulsers step others. The matrix adds weighted sources to register values, and the sound reads the result.</desc><defs><marker id="ctrl-a-fg" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd fg" d="M0 0 L8 4 L0 8z"/></marker><marker id="ctrl-s-fg" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd fg" d="M8 0 L0 4 L8 8z"/></marker><marker id="ctrl-a-mag" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd mag" d="M0 0 L8 4 L0 8z"/></marker><marker id="ctrl-s-mag" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd mag" d="M8 0 L0 4 L8 8z"/></marker><marker id="ctrl-a-cyn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd cyn" d="M0 0 L8 4 L0 8z"/></marker><marker id="ctrl-s-cyn" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd cyn" d="M8 0 L0 4 L8 8z"/></marker></defs><rect class="node" x="0" y="10" width="150" height="70" rx="2"/><text class="t" x="8" y="27">Pulsers and pads</text><text class="d" x="8" y="40">four timers, and four</text><text class="d" x="8" y="53">buttons you press</text><rect class="node" x="210" y="10" width="190" height="84" rx="2"/><text class="t" x="218" y="27">Blocks</text><text class="d" x="218" y="40">16 programs. A block runs</text><text class="d" x="218" y="53">when something triggers</text><text class="d" x="218" y="66">it</text><text class="r" x="218" y="81">each source's BLK set</text><rect class="node" x="210" y="150" width="330" height="62" rx="2"/><text class="t" x="218" y="167">Registers</text><text class="d" x="218" y="180">the numbers every part shares: parameters,</text><text class="d" x="218" y="193">scratch slots, and what the devices produce</text><rect class="node" x="0" y="240" width="190" height="84" rx="2"/><text class="t" x="8" y="257">Devices</text><text class="d" x="8" y="270">cellular automaton, Lorenz</text><text class="d" x="8" y="283">attractor, sequencer, Turing</text><text class="d" x="8" y="296">machine, keyboard</text><rect class="node" x="590" y="134" width="170" height="88" rx="2"/><text class="t" x="598" y="151">Matrix</text><text class="d" x="598" y="164">adds source × weight</text><text class="d" x="598" y="177">to any parameter</text><text class="r" x="598" y="192">ROUTE</text><rect class="node" x="590" y="262" width="170" height="62" rx="2"/><text class="t" x="598" y="279">Sound</text><text class="d" x="598" y="292">reads the result</text><text class="d" x="598" y="305">every 5 milliseconds</text><path class="ln mag" d="M150 45 L210 45" marker-end="url(#ctrl-a-mag)"/><text class="d" x="158" y="38">trigger</text><path class="ln cyn" d="M305 94 L305 150" marker-end="url(#ctrl-a-cyn)" marker-start="url(#ctrl-s-cyn)"/><text class="r" x="313" y="126">@ reads   ! writes</text><path class="ln cyn" d="M190 282 L400 282 L400 212" marker-end="url(#ctrl-a-cyn)"/><text class="r" x="250" y="274">device outputs</text><path class="ln mag dash" d="M60 80 L60 240" marker-end="url(#ctrl-a-mag)"/><text class="d" x="68" y="140">pulsers step</text><text class="d" x="68" y="153">some devices</text><path class="ln mag" d="M150 240 L215 94" marker-end="url(#ctrl-a-mag)"/><text class="d" x="68" y="192">others trigger</text><text class="d" x="68" y="205">blocks</text><path class="ln cyn" d="M540 181 L590 181" marker-end="url(#ctrl-a-cyn)"/><path class="ln cyn" d="M675 222 L675 262" marker-end="url(#ctrl-a-cyn)"/><text class="r" x="667" y="246" text-anchor="end">effective values</text></svg>
+  <p class="src">Source: core/synth.c</p>
+</figure>
+
+<h3 id="ticks">Ticks</h3>
+
+<p>FEZ does its thinking 200 times a second. Each of these moments is a <b>tick</b>, 5 milliseconds long, too short to notice. The order inside a tick is always the same:</p>
+
+<ol>
+  <li>Clocks whose time has come fire.</li>
+  <li>They move on whatever they drive: the sequencer, the Turing machine and the buffer's grains.</li>
+  <li>Every block that was triggered runs, in order from block 0 to block F.</li>
+  <li>The LFO, envelope and other moving things advance.</li>
+  <li>The <a href="#matrix">matrix</a> adds up all its routes, and the voice takes on the result.</li>
+</ol>
+
+<p>Three useful things follow from this order.</p>
+
+<ul>
+  <li><b>A block runs at most once in a tick</b>, however many things triggered it.</li>
+  <li><b>The last writer wins.</b> If blocks 1 and 2 both set PITCH in one tick, you hear block 2's. Block 1's note is never heard, because the voice only looks at the end.</li>
+  <li><b>Blocks see the sequencer after it has moved.</b> A block triggered by the same clock reads the new step, not the old one.</li>
+</ul>
+
+<h3 id="pulsers">Pulsers</h3>
+
+<p>The four clocks, P0 to P3, are called <b>pulsers</b>. Each has a switch and a rate, <code>PRATE0</code> to <code>PRATE3</code>, from 10 to 600 pulses a minute.</p>
+
+<p>A pulse always lands on a tick, so it can be up to 5 milliseconds late. The clock remembers the difference and makes it up on the next pulse, so it never drifts away from the tempo.</p>
+
+<p>FEZ reads the rate afresh on every tick. A block or a matrix route can therefore change it at any time, which is how you get <a href="#recipe-swing">swing</a> or a tempo that wanders.</p>
+
+<p>One pulse can do several jobs at once:</p>
+
+<ul>
+  <li>trigger the blocks in its set, <code>PBLK0</code> to <code>PBLK3</code>;</li>
+  <li>step the sequencer, if chosen in <code>SQPUL</code>;</li>
+  <li>step the Turing machine, if chosen in <code>TMPUL</code>;</li>
+  <li>start a grain, if chosen in <code>GRPUL</code>.</li>
+</ul>
+
+<p>A block can also fire a pulser itself. <code>2 TRIG</code> makes P2 fire on the next tick, whether or not it is switched on.</p>
+
+<figure class="shot pad"><img src="shots/pad-pulsers.png" alt="The four pulsers on the handheld"><figcaption>The PULSERS screen shows all of this at once: the four rates, what each clock steps, and the blocks each one triggers.</figcaption></figure>
+
+<h3 id="triggers">Triggers</h3>
+
+<p>Clocks are not the only things that can trigger a block:</p>
+
+<table class="regs">
+<thead>
+<tr><th scope="col">Source</th><th scope="col">Its set of blocks</th><th scope="col">Triggers when</th></tr>
+</thead>
+<tr><td>P0 to P3</td><td><code>PBLK0</code> to <code>PBLK3</code></td><td>the clock fires</td></tr>
+<tr><td>PAD0 to PAD3</td><td><code>PADBLK0</code> to <code>PADBLK3</code></td><td>you press a pad</td></tr>
+<tr><td>KB</td><td><code>KBBLK</code></td><td>you press a key</td></tr>
+<tr><td>CA</td><td><code>CABLK</code></td><td>a cell is born in the <a href="#cellular">cellular automaton</a></td></tr>
+<tr><td>LZ</td><td><code>LZBLK</code></td><td>the <a href="#lorenz">Lorenz attractor</a> changes sides</td></tr>
+</table>
+
+<p>Each source has a <b>set</b> of blocks, and you can choose any of the sixteen. In a new patch each pad triggers the block of its own number and the other sets are empty.</p>
+
+<p>A block can trigger another with <code>RUN</code>. <code>4 RUN !</code> runs block 4 on the next tick. If block 4 does this to itself it runs on every tick, 200 times a second, until you change it.</p>
+
+<div class="box"><p class="box-title">Sets of blocks in code</p>
+<p>On screen a set is a row of cells to tick. In code it is a number with one bit for each block, so each block has a value: 1 for block 0, 2 for block 1, 4 for block 2, 8 for block 3, doubling each time. Add the values of the blocks you want. Blocks 1 and 2 are 2 + 4:</p>
+<pre class="fez">6 PBLK0 !  \ pulser 0 triggers blocks 1 and 2
+\ and block 3 as well, whatever was there
+3 PBLK0 BSET
+1 PBLK0 BCLR       \ but no longer block 1</pre>
+<p>The sets of clocks (SQPUL, TMPUL and GRPUL) work the same way: 1 for P0, 2 for P1, 4 for P2, 8 for P3.</p></div>
+
+<h3 id="sequencer">The sequencer</h3>
+
+<p>The sequencer is a row of eight pitches, <code>SQ0</code> to <code>SQ7</code>, that a clock steps through. It plays a tune without any code.</p>
+
+<ul>
+  <li><code>SQLEN</code> is how many steps are used, 1 to 8.</li>
+  <li><code>SQEN</code> switches steps on and off. A step that is off is <b>passed over</b>, so the loop gets shorter. It does not leave a gap.</li>
+  <li><code>SQDRV</code> says what a step does: 1 sets the pitch, 2 plays a note, 3 does both. At 0 it does neither, and only moves on.</li>
+  <li><code>SQSTEP</code> is the current step and <code>SQOUT</code> its pitch. Writing any number but 0 to <code>SQCLK</code> moves it on one step.</li>
+</ul>
+
+<pre class="fez">C4 SQ0 !  E4 SQ1 !  G4 SQ2 !  C5 SQ3 !
+4 SQLEN !
+1 SQPUL !          \ pulser 0 steps it</pre>
+
+<figure class="shot pad"><img src="shots/pad-seq.png" alt="The sequencer on the handheld: eight steps, one of them off"><figcaption>The eight steps, each with its pitch and a switch. Step 4 is off, so it is passed over. A &gt; marks the step played last.</figcaption></figure>
+
+<p>With P0 switched on, this plays the four notes round and round. The steps are ordinary registers, so a block can change the tune as it plays. A block can also use the sequencer as a list and read it without letting it play, as the patch <a href="#annotated">Crosscurrent</a> does.</p>
+
+<p>For a rest, use SQDRV 1 and let a block decide when to write GATE.</p>

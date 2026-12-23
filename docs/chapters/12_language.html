@@ -1,0 +1,171 @@
+<p>FEZ is programmed in a small language modelled on Forth, an old and very simple one. It has <a href="#words">55 words</a>, no brackets and hardly any rules of grammar: a program is a row of words, carried out from left to right. This chapter explains how the pieces work. The <a href="#words">word reference</a> lists every word.</p>
+
+<h3 id="stack">The stack</h3>
+
+<p>Most languages name the numbers they work on. This one keeps them in a pile called the <b>stack</b>. A number you write goes on top. A word takes the numbers it needs from the top and puts its answer there.</p>
+
+<pre class="fez">2 3 +</pre>
+
+<ol>
+  <li><code>2</code> goes on the stack. Stack: <span class="stack">2</span>.</li>
+  <li><code>3</code> goes on top of it. Stack: <span class="stack">2 3</span>.</li>
+  <li><code>+</code> takes both and leaves their sum. Stack: <span class="stack">5</span>.</li>
+</ol>
+
+<p>This is why the word comes after its numbers: they must already be there when it runs. It is also why no brackets are needed. For (2 + 3) &times; 4 write <code>2 3 + 4 *</code>, and for 2 + (3 &times; 4) write <code>2 3 4 * +</code>. The order of the words says it all.</p>
+
+<p>The reference describes each word with a <b>stack picture</b>: what it takes, two dashes, and what it leaves, with the top of the stack on the right. Subtraction is <span class="stack">( a b -- a-b )</span>, so <code>10 3 -</code> leaves 7.</p>
+
+<p>Five words only rearrange the stack. Each of these examples starts from <span class="stack">1 2 3</span>:</p>
+
+<table class="regs">
+<thead>
+<tr><th scope="col">Word</th><th scope="col">Leaves</th><th scope="col">What it does</th></tr>
+</thead>
+<tr><td><code>DUP</code></td><td><span class="stack">1 2 3 3</span></td><td>copies the top number, for when you need it twice</td></tr>
+<tr><td><code>DROP</code></td><td><span class="stack">1 2</span></td><td>throws the top number away</td></tr>
+<tr><td><code>SWAP</code></td><td><span class="stack">1 3 2</span></td><td>exchanges the top two</td></tr>
+<tr><td><code>OVER</code></td><td><span class="stack">1 2 3 2</span></td><td>copies the second number to the top</td></tr>
+<tr><td><code>ROT</code></td><td><span class="stack">2 3 1</span></td><td>brings the third number to the top</td></tr>
+</table>
+
+<p>The stack holds 16 numbers and is emptied each time a block runs, so nothing is carried from one run to the next. To keep a number, put it in a register.</p>
+
+<h3 id="language-registers">Registers</h3>
+
+<p>A <b>register</b> is a numbered place that holds one number. Every setting in FEZ is one, and so is every reading a device gives. Its name stands for its number, called its <b>address</b>. Writing <code>CUTOFF</code> in a block therefore puts an address on the stack, not the cutoff itself, and a second word says what to do with it:</p>
+
+<pre class="fez">CUTOFF @  \ read: leaves the value held in CUTOFF
+12000 CUTOFF !    \ write: stores 12000 in CUTOFF</pre>
+
+<p>To change a setting by some amount, read it, do the sum and write it back. <code>INC</code> and <code>DEC</code> are short for adding and subtracting one.</p>
+
+<pre class="fez">CUTOFF @ 100 + CUTOFF !
+S0 INC</pre>
+
+<p>Because an address is only a number, you can do arithmetic on it. <code>S8 3 +</code> is the address of S11, which is how a block reads <a href="#recipe-table">a list of notes</a> kept in neighbouring registers.</p>
+
+<p>Registers look after their own limits. Most hold 0 to 32767, so <code>5 NEG CUTOFF !</code> stores 0. A few, such as KBGATE, are readings you cannot write.</p>
+
+<h4>Registers for your own use</h4>
+
+<ul>
+  <li><b>S0 to S15</b> are shared. Every block sees the same sixteen, so they are how one block leaves a number for another.</li>
+  <li><b>P0 to P15</b> are private. Each block has its own sixteen that no other block can touch, which makes them right for counters.</li>
+  <li><b>CTR</b> counts how many times this block has run before, starting from 0. You can only read it. It starts again when you apply the block, and after 32767.</li>
+</ul>
+
+<p class="note-box">The four clocks are also called P0 to P3. The two have nothing to do with each other. In a block, P0 always means the private register.</p>
+
+<h3 id="numbers">Numbers</h3>
+
+<p>Every number is a whole number from &minus;32768 to 32767, the range that fits in 16 bits. There are four ways to write one:</p>
+
+<pre class="fez">12000       \ a whole number, 0 to 32767
+.5          \ a fraction of full scale: 16384
+A4          \ a note, C-1 to G9 (# sharp, b flat)
+0x2D25  \ hexadecimal, handy for patterns of bits</pre>
+
+<p>There is no minus sign for numbers. Write <code>5 NEG</code> for &minus;5.</p>
+
+<h4 id="saturation">Numbers stop at the ends</h4>
+
+<p>In many languages a sum that grows too large wraps round to a negative number. On a filter that would be a loud surprise. Here arithmetic <b>saturates</b>, which means it stops at the limit.</p>
+
+<pre class="fez">30000 5000 +        \ 32767, not 35000
+30000 NEG 5000 -    \ -32768</pre>
+
+<p>The order of a sum can therefore matter. <code>30000 5000 + 5000 -</code> leaves 27767, because the first step had already stopped at 32767.</p>
+
+<p>The same rule catches out <code>CTR @ 3 *</code>, which stops growing after about eleven thousand runs. Wrap the count first, as in <code>CTR @ 8 MOD 3 *</code>, and it never gets there.</p>
+
+<h4 id="multiply">Two kinds of multiplication</h4>
+
+<p><code>*</code> multiplies whole numbers: <code>6 7 *</code> is 42. <code>F*</code> multiplies by a fraction, where 32768 counts as one: <code>20000 .5 F*</code> is 10000. Use the first for counting and the second for scaling a setting.</p>
+
+<p><code>*/</code> multiplies and then divides, keeping the full result in between so that it cannot saturate halfway. <code>20000 3 4 */</code> is 15000, though 20000 times 3 would not fit.</p>
+
+<p id="lerp"><code>LERP</code> finds a point between two numbers. It takes both and a fraction: <code>4000 24000 .5 LERP</code> is 14000, halfway. It is the easy way to turn one moving number into a sensible range for a setting.</p>
+
+<h3 id="pitch">Pitch</h3>
+
+<p>PITCH holds a note number multiplied by 256. Notes are numbered as MIDI numbers them, one for each semitone with middle C at 60, so middle C is 15360. That leaves 256 steps inside each semitone, finer than anyone can hear.</p>
+
+<pre class="fez">C4          \ a note name: 15360
+60 ST       \ the same, counted in semitones
+\ the A at 440 Hz, given in tenths of a hertz
+4400 HZ</pre>
+
+<p>These all leave the same kind of number, so they can be mixed. To transpose, add semitones, and to go down add a negative number of them or subtract:</p>
+
+<pre class="fez">PITCH @ 7 ST + PITCH !      \ up a fifth
+PITCH @ 12 ST - PITCH !     \ down an octave</pre>
+
+<p><code>SCALE</code> and <code>COLOUR</code> count notes for you. <code>4 18 SCALE</code> is the distance from the root to step 4 of scale 18, and adding a note says where the root is: <code>4 18 SCALE A2 +</code>. Steps past the end carry on into the next octave, and negative steps go down. COLOUR does the same with sixteen five-note scales in pure tuning. <a href="#scales-colours">Scales and colours</a> lists them all.</p>
+
+<h3 id="flow">Decisions</h3>
+
+<p>A comparison leaves a <b>flag</b>: 1 for true and 0 for false. <code>S0 @ 4 &lt;</code> asks whether S0 is below 4. Several words then act on a flag:</p>
+
+<ul>
+  <li><code>?</code> chooses between two numbers. <code>C4 G4 30 P ?</code> leaves G4 when the flag is true and C4 when it is not.</li>
+  <li><code>JZ</code> and <code>JNZ</code> jump to a label, if the flag is zero or if it is not.</li>
+  <li><code>SKIP</code> passes over the next word if the flag is zero.</li>
+  <li><code>EXIT</code> ends this run on the spot.</li>
+</ul>
+
+<p>A <b>label</b> is a numbered place in a block, from 0 to 15. <code>3 L</code> marks it, and <code>3 JMP</code> goes there. Labels belong to their own block.</p>
+
+<pre class="fez">\ not a fourth run? go to label 1
+CTR @ 4 MOD 1 JNZ
+1 GATE !
+1 L</pre>
+
+<p>Jumping backwards makes a loop. <code>DJNZ</code> is made for it: it takes one from a register and jumps if the result is still above zero.</p>
+
+<pre class="fez">8 S0 !                       \ eight times round
+1 L
+\ a random number in each register after FOLD
+32767 RND  FOLD S0 @ +  !
+S0 1 DJNZ</pre>
+
+<h3 id="euclid">Counting and rhythm</h3>
+
+<p><code>STEP</code> is a counter in one word. <code>P0 8 STEP</code> leaves the count held in P0, then moves P0 on, wrapping at 8. It gives 0 to 7 and starts again.</p>
+
+<p><code>EUCLID</code> takes a step, a number of hits and a length, and answers whether that step is a hit when the hits are spread as evenly as possible. <code>CTR @ 3 8 EUCLID</code> is true on steps 0, 3 and 6. The step may be any size, since it wraps by itself.</p>
+
+<h4 id="rotate">Patterns made of bits</h4>
+
+<p>A rhythm of sixteen steps fits in one number, with one bit for each step. <code>AND</code> looks at a bit, and <code>ROL</code> and <code>ROR</code> turn the whole pattern, with bits that fall off one end coming back at the other.</p>
+
+<pre class="fez">\ is the lowest bit a 0? then rest
+S0 @ 1 AND 1 JZ
+1 GATE !
+1 L
+\ turn the pattern to the next step
+S0 @ 1 ROR S0 !</pre>
+
+<p>With <code>4681 S0 !</code> that plays on steps 0, 3, 6, 9 and 12, and then starts again after sixteen. <code>BSET</code>, <code>BCLR</code> and <code>BFLP</code> set, clear and flip one bit of a register: <code>2 SQEN BFLP</code> switches the third step of the sequencer on or off, since bits are counted from 0.</p>
+
+<h3 id="blocks">Blocks</h3>
+
+<p>There are sixteen blocks, numbered 0 to 9 and then A to F. Each holds up to 128 words and numbers. A block does nothing until something <a href="#triggers">triggers</a> it, when it runs once from top to bottom.</p>
+
+<p id="tokens">The editor calls those words and numbers <b>slots</b>. Each number, note, register or word takes one. Comments, which run from <code>\</code> to the end of the line, take none.</p>
+
+<p><code>YIELD</code> stops a block partway. The next trigger carries on from there, which suits a sequence of events:</p>
+
+<pre class="fez">C3 PITCH !  1 GATE !  YIELD
+E3 PITCH !  1 GATE !  YIELD
+G3 PITCH !  1 GATE !</pre>
+
+<h3 id="faults">When something goes wrong</h3>
+
+<p>Some mistakes stop a block and some do not.</p>
+
+<ul>
+  <li><b>It does not compile.</b> A word is misspelled, a number is too large or two labels have the same number. The mistake is marked and the version you applied before keeps running.</li>
+  <li><b>It halts.</b> A word found too few numbers on the stack, there were more than sixteen, a jump had no label to land on, or the block ran 512 steps without finishing, which nearly always means an endless loop. The block stops and shows <b>HALTED</b> with the reason, for example <code>! needs 2, stack had 1</code>. Applying it again clears the halt. Other blocks are not affected.</li>
+  <li><b>It carries on.</b> Dividing by zero leaves 0, and writing to a reading does nothing. The block shows a fault but keeps going.</li>
+</ul>

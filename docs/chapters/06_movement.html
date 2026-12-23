@@ -1,0 +1,46 @@
+<p>Every note now has exactly the same tone, which is something no acoustic instrument does. In this chapter the sound starts to change as it plays. You could do that by writing registers from a block, but FEZ has a better tool for anything that should move smoothly.</p>
+
+<h3 id="movement-lfo">A slow wave</h3>
+
+<p>Add these two lines to the end of block 0, then apply and run it.</p>
+
+<pre class="fez">9000 LFORATE !            \ one slow wave every twelve seconds
+LFO CUTOFF 6000 ROUTE     \ let it move the brightness</pre>
+
+<p>Listen for at least a quarter of a minute. The tune opens up until it is bright and reedy, then closes until it is dull and distant, and then starts to open again.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-6-wave.mp3" aria-label="Harbour: the tune getting brighter and duller"></audio><figcaption>A little more than one turn of the slow wave.</figcaption></figure>
+
+<p>The <b>LFO</b>, or low-frequency oscillator, is a wave like the ones that make sound, but far too slow to hear. Its use is to push other things up and down. <code>LFORATE</code> sets how fast it goes.</p>
+
+<h3 id="movement-route">What a route does</h3>
+
+<p><code>ROUTE</code> connects a source to a register and takes three things: where the movement comes from, what it moves, and how far. The last is called the <b>weight</b>. Here the LFO moves CUTOFF by up to 6000 in each direction.</p>
+
+<p>Block 0 set CUTOFF to 16000, and a route does not overwrite that. FEZ adds the movement on top, so the filter travels between 10000 and 22000 while the register still says 16000. You can go on changing CUTOFF by hand or from a block, and the wave will simply swing around the new value.</p>
+
+<p>A block runs once and is finished. A route keeps working from the moment you make it, two hundred times a second, whether or not any block is running. Use blocks for decisions and routes for movement.</p>
+
+<p>The MATRIX screen lists the routes in a patch. You can add, adjust and delete them there without writing any code. Running block 0 again does not make a second copy, because a route with the same source and destination only has its weight updated.</p>
+
+<figure class="shot pad"><img src="shots/harbour-matrix.png" alt="The MATRIX screen on the handheld"><figcaption>MATRIX on the handheld, with the finished patch loaded: one route to a row, with its source, its destination and its weight. This chapter makes the first two and <a href="#join-in">the last lesson</a> adds the third. A weight of 6000 is 18% of the full range.</figcaption></figure>
+
+<h3 id="movement-env">Movement in every note</h3>
+
+<p>The LFO takes no notice of the notes. The <b>envelope</b>, called <code>ENV</code>, follows them: it rises when a note is played and falls as the note fades. Add one more line to block 0, then apply and run it.</p>
+
+<pre class="fez">ENV FOLD 6000 ROUTE       \ each note starts with some bite</pre>
+
+<p><code>FOLD</code> controls a wavefolder, which bends the peaks of the wave back on themselves and so adds new high frequencies. The effect is a harder start to each note that softens straight away. Many instruments behave like this, because a plucked or struck thing is at its brightest in the first instant.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-7-bite.mp3" aria-label="Harbour: the tune with an edge on each note"></audio><figcaption>Each note now starts with some bite.</figcaption></figure>
+
+<h3 id="movement-try">Try it</h3>
+
+<ul>
+  <li>Raise the ENV weight to 16000 for a sharper, more metallic attack.</li>
+  <li>Set <code>26000 LFORATE !</code>. At a few cycles a second the slow sweep becomes a wobble.</li>
+  <li>Turn a route upside down with a negative weight. FEZ writes negative numbers with the word <code>NEG</code>, so <code>ENV CUTOFF 6000 NEG ROUTE</code> makes each note start dark and brighten as it fades. Delete that route in MATRIX when you have heard it: taking the line out of the block does not remove a route it has already made.</li>
+</ul>
+
+<p>Put the values back and save. <a href="#matrix">The modulation matrix</a> lists every source you can use.</p>

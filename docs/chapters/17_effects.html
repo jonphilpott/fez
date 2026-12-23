@@ -1,0 +1,46 @@
+<p>The two voices and the buffer are added together and pass through three effects in a fixed order: the <b>delay</b>, then the <b>reverb</b>, then the <b>compressor</b>. So the echoes are given reverb, but the reverb is not echoed.</p>
+
+<h3 id="delay">The tape delay</h3>
+
+<p>Picture a loop of tape. A write head records the sound, and a read head further along plays it back a moment later. Part of what it plays is recorded again, and so the echo repeats.</p>
+
+<ul>
+  <li><code>DLYMIX</code> is how much of the echo you hear, from none to nothing else. It starts at 0.</li>
+  <li><code>DLYTIME</code> is the time between echoes, up to 12 seconds. It moves evenly: 2731 is one second.</li>
+  <li><code>DLYFB</code> is the <b>feedback</b>, how much is recorded again. 0 gives a single echo. At full the echoes do not die away, but a soft limit in the loop stops them from growing.</li>
+  <li><code>DLYIN</code> is how much new sound goes in. It starts at full. Turn it down to lay new notes quietly over old ones.</li>
+  <li><code>DLYLP</code> dulls the sound a little each time round, so older echoes sink into the background.</li>
+  <li><code>DLYWOB</code> is <b>wow and flutter</b>, the unsteady speed of a worn machine. It bends the pitch of the echoes. A long delay wavers more than a short one, because the tape has had longer to stray.</li>
+  <li><code>DLYNZ</code> is tape hiss.</li>
+  <li><code>DLYFRZ</code>, at 16384 or above, freezes the loop. Nothing new goes in and nothing fades, and you can play over the top.</li>
+</ul>
+
+<p>To match the delay to a tempo, divide 163840 by the pulses a minute to get DLYTIME for one pulse. At 240 that is 683, a quarter of a second.</p>
+
+<figure class="shot pad"><img src="shots/pad-fx.png" alt="The DELAY page of the FX screen, with Deep Loop playing"><figcaption>The tape loop as FX draws it. The thin line reads, the thick line writes, and the shaded band between them is the echo on its way round.</figcaption></figure>
+
+<h3 id="spring">The reverb</h3>
+
+<p>There are two reverbs and one set of controls. <code>SPRTYPE</code> chooses between them: below 16384 is the spring, and from there up is Fezverb. Changing over cuts off the tail of the one before.</p>
+
+<table class="regs">
+<thead>
+<tr><th scope="col">Register</th><th scope="col">Spring</th><th scope="col">Fezverb</th></tr>
+</thead>
+<tr><td><code>SPRMIX</code></td><td colspan="2">how much you hear, from 0</td></tr>
+<tr><td><code>SPRDEC</code></td><td colspan="2">how long the tail lasts</td></tr>
+<tr><td><code>SPRTONE</code></td><td>from metallic, with a twang, to a smooth wash</td><td>the size of the room, from a small box to a hall</td></tr>
+<tr><td><code>SPRWID</code></td><td colspan="2">the width: 0 is the same in both ears, full is wide stereo</td></tr>
+</table>
+
+<p>The <b>spring</b> imitates the springs in old guitar amplifiers. A sound sent into a spring bounces from end to end, and its high and low parts travel at different speeds, which gives the famous drip and twang.</p>
+
+<p><b>Fezverb</b> imitates a room. The sound waits an eighth of a second and then enters several echoes of slightly different lengths, which pile up until you can no longer pick any of them out.</p>
+
+<p>Everything before the reverb is mono, so SPRWID is the only thing that makes a patch stereo. It starts at 0. If a patch sounds narrow, turn it up.</p>
+
+<h3 id="compressor">The compressor</h3>
+
+<p>The last stage holds down the loudest moments so that a pile of echoes does not overload. Sound that stays about 10 decibels or more below full scale passes untouched. Above that, only an eighth of the extra gets through. It has no controls. You will mostly notice it as a gentle dip when a loud note arrives on top of a long tail.</p>
+
+<p>After it comes <a href="#level">LEVEL</a>, and then your ears.</p>

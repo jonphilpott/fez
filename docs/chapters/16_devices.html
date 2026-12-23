@@ -1,0 +1,101 @@
+<p>The devices are small machines that come up with things you did not write. Each works on its own idea, but they all connect to a patch in the same three ways: a block can read them, a route can carry their output, and some can trigger blocks.</p>
+
+<h3 id="turing">The Turing machine</h3>
+
+<p>This makes a phrase that repeats, but not perfectly. It is named after a well-known synthesiser module.</p>
+
+<p>Imagine up to sixteen lights in a ring, some on and some off. On each step the ring turns by one place, and the light passing the top may be switched. If it never is, the pattern repeats for ever. If it often is, the pattern soon becomes unrecognisable. In between, you hear a phrase that changes one note at a time.</p>
+
+<ul>
+  <li><code>TMLEN</code> is the length of the ring, 2 to 16, and so the length of the phrase.</li>
+  <li><code>TMCHANCE</code> is how likely a light is to be switched as it passes. 0 is never, which locks the phrase. 16384 is a coin toss, which never repeats at all. The starting value, 4096, is one in eight. At full it always switches, which gives a phrase twice as long whose second half is the first with every light reversed.</li>
+  <li><code>TMOUT</code> reads the last eight lights as a number from 0 to 32767.</li>
+  <li><code>TMPUL</code> is the set of clocks that step it. Writing to <code>TMSTEP</code> steps it once.</li>
+  <li><code>TMBITS</code> is the pattern itself. Keep a good one in a scratch register and you can bring it back later.</li>
+</ul>
+
+<pre class="fez">1 TMPUL !                    \ pulser 0 steps it
+\ it moves the pitch by up to two octaves
+TMOUT PITCH 6000 ROUTE
+\ the quantiser keeps it in key
+1 QON !  18 QSCALE !</pre>
+
+<p>There is a complete patch among the <a href="#recipe-turing">recipes</a>.</p>
+
+<h3 id="quantiser">The quantiser</h3>
+
+<p>The quantiser moves every pitch to the nearest note of a scale. It allows something loose, such as an LFO or the Turing machine, to make a tune.</p>
+
+<ul>
+  <li><code>QON</code> switches it on.</li>
+  <li><code>QSCALE</code> is the scale, by its number in <a href="#scale-table">the table</a>.</li>
+  <li><code>QROOT</code> is the note the scale is built on.</li>
+</ul>
+
+<pre class="fez">1 QON !  17 QSCALE !  C3 QROOT !
+\ a scale up and down, not a siren
+LFO PITCH 3000 ROUTE</pre>
+
+<p>It comes last, after the matrix, so it corrects the pitch you actually hear. The PITCH register keeps what you wrote. This also means that vibrato and glides are turned into steps while it is on.</p>
+
+<h3 id="cellular">The cellular automaton</h3>
+
+<p>This grows a pattern from a simple rule. Picture a ring of sixteen cells, each alive or dead. On every step each cell looks at itself and its two neighbours, and a rule says whether it lives. That is all, yet some rules give patterns that never seem to settle, and others give neat triangles.</p>
+
+<ul>
+  <li><code>CARULE</code> is the rule, 0 to 255. Rule 30 is irregular and good for rhythms. Rule 90 makes triangles, which repeat.</li>
+  <li><code>CAROW</code> is the ring, as sixteen bits. Read it to pick notes, or write it to begin again from a pattern of your own.</li>
+  <li><code>CASTEP</code> moves it on. Write how many generations to run, 1 to 16.</li>
+  <li><code>CATAP</code> chooses one cell to watch, and <code>CABIT</code> reads it.</li>
+  <li><code>CABLK</code> is the set of blocks to trigger when the watched cell is <b>born</b>, that is, was dead and is now alive.</li>
+  <li><code>CACOUNT</code> is how many cells are alive, and <code>CADENS</code> the same thing scaled up as a source for the matrix.</li>
+</ul>
+
+<p>To use it as a rhythm, let a clock step it and let births play the notes:</p>
+
+<pre class="fez">\ once
+1 PBLK0 !       \ pulser 0 triggers block 0
+2 CABLK !       \ a birth triggers block 1</pre>
+
+<pre class="fez">\ block 0: move on one generation
+1 CASTEP !</pre>
+
+<pre class="fez">\ block 1: a note chosen by the row
+CAROW @ 7 AND 18 SCALE C3 + PITCH !
+1 GATE !</pre>
+
+<figure class="shot pad"><img src="shots/pad-cellular.png" alt="The cellular automaton page on the handheld: recent generations as rows of squares, with the watched cell's column highlighted"><figcaption>Each row of squares is one generation, with the newest at the bottom. The highlighted column is the watched cell.</figcaption></figure>
+
+<div class="box"><p class="box-title">How a rule number works</p>
+<p>A cell and its two neighbours can be alive or dead in eight combinations. The rule needs one answer for each, and eight answers of yes or no make a number from 0 to 255. The DEVICES screen shows the eight combinations with their answers, and you can flip any of them to make a new rule.</p>
+<p>Some rules die out and leave an empty row. A block can check for that and start again: see <a href="#annotated">Rule 30 Rain</a>.</p></div>
+
+<h3 id="lorenz">The Lorenz attractor</h3>
+
+<p>This gives slow movement that never repeats. It follows three equations from a 1963 model of the weather, famous for being completely determined and yet impossible to predict. The path they trace loops around one centre for a while, then crosses to another, like the two wings of a butterfly.</p>
+
+<ul>
+  <li><code>LZX</code>, <code>LZY</code> and <code>LZZ</code> are its position. All three are sources for the matrix. LZX and LZY swing either side of 0.</li>
+  <li><code>LZRATE</code> is its speed.</li>
+  <li><code>LZRHO</code> is one of the numbers in the equations. The starting value, shown as 28, is the classic one. Much lower, and the path spirals in to a point and stops.</li>
+  <li><code>LZBLK</code> is the set of blocks to trigger when it crosses from one wing to the other. This makes an excellent irregular clock.</li>
+  <li><code>LZSEED</code> starts it again from a new place.</li>
+</ul>
+
+<pre class="fez">LZX CUTOFF 6000 ROUTE  \ two settings that wander,
+LZZ FOLD 4000 ROUTE  \ related but never the same</pre>
+
+<figure class="shot pad"><img src="shots/pad-lorenz.png" alt="The Lorenz page"><figcaption>The path so far, with its settings and three outputs.</figcaption></figure>
+
+<h3 id="keyboard">The keyboard</h3>
+
+<p>Keys and sticks arrive in the patch through one device, so a patch does not care which you use. A press sets PITCH, opens the gate until you let go, and triggers the blocks in <code>KBBLK</code>. If you hold several keys, the newest one sounds. Let it go and the pitch returns to the one before, without a new attack.</p>
+
+<ul>
+  <li><code>KBNOTE</code> is the note being played and <code>KBGATE</code> is 1 while a key is down. Both can only be read.</li>
+  <li><code>KBMODE</code> is what a key does. 0 plays a note. 1 is a <b>swell</b>: the gate opens slowly for as long as you hold on, over the time in <code>KBSWELL</code>. 2 sets the pitch and leaves the rest to your blocks.</li>
+  <li><code>KBTYPE</code> 1 lays out the notes of one <a href="#colours">colour</a> on the white keys, so that nothing you play is out of the scale. <code>KBCOL</code> is the colour and <code>KBROOT</code> its lowest note.</li>
+  <li><code>KBOCT</code> is the lowest octave when all the keys are in use.</li>
+</ul>
+
+<p>The stick has settings of its own, whose names begin with STK. <a href="#stick-page">The STICKS screen</a> explains them.</p>

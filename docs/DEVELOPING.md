@@ -58,6 +58,7 @@ You need a C compiler, `make` and SDL2 (`brew install sdl2` on a Mac, `libsdl2-d
 | `make deskshot` / `padshot` / `tabshot` | Draws the desktop, handheld or tablet screens to `.ppm` pictures, with no window. |
 | `make uishot` | Draws the UI toolkit's test page at every scale and in every theme, to `.ppm` pictures. |
 | `tools/shots.sh` | Remakes the manual's screenshots in `docs/shots/` (converts with `sips`, ImageMagick, `pnmtopng` or Python's Pillow, whichever it finds). |
+| `tools/clips.sh` | Remakes the manual's sound clips in `docs/audio/` by playing the code in the chapters. Needs `ffmpeg`. |
 | `make manual` | Rebuilds `docs/manual.html`, `docs/quickstart.html` and `docs/cheatsheet.html`. |
 | `make lib` | Builds `build/libfez.a`: the core and the screens, without SDL, for another program to embed. |
 | `brick/build.sh` | Cross-builds for the TrimUI Brick inside Docker. |
@@ -421,7 +422,8 @@ The model is commit `a94916a` (BWKP). Read its diff: it is ten files and 41 line
      in `audio.c` copies values into `BufCfg`.
 6. **Screen.** If it belongs on a device screen, add a row to that tab's settings list (`TAPE[]` in `tab_buffer.c`, for
    example). Every register appears on CTRL without any work.
-7. **Manual.** Describe it in the right chapter in `docs/chapters/`. The register reference is generated from the tables.
+7. **Manual.** Describe it in the right chapter in `docs/chapters/`. The register reference and the list of
+   modulation sources are generated from the tables.
 8. **Test.** Add a check to the test file for its area. If it is a matrix destination of a new kind, route to it in a
    test and check the route has an effect.
 9. **Default.** Choose a default that leaves old patches sounding as they did (BWKP's 0 means "plain overwrite", which is
@@ -439,7 +441,7 @@ The model is commit `1743815` (DJNZ).
    stack picture carefully: fault messages ("! needs 2, stack had 1") count its items through `takes()` in `vm.c`.
 5. Add it to the right list in `desk/wordpick.c` so the palette offers it.
 6. Add tests to `test/test_vm.c`, including the edge cases (empty stack, a value at the limits).
-7. Explain it in `docs/chapters/03_language.html`, and in the glossary if it brings a new term. Update the word count in
+7. Explain it in `docs/chapters/12_language.html`, and in the glossary if it brings a new term. Update the word count in
    `README.md`.
 
 ### 6.3 Add a matrix source
@@ -527,8 +529,12 @@ The printable guides share `docs/quickstart_template.html`. Edit `quickstart_bod
    with "Stack: ..." after each step. The walkthroughs in `11_examples.html` are the model.
 2. Code in `<pre class="fez">` is compiled when the manual builds; a block that does not compile stops the build. Keep
    each chapter's "Try it" result true.
-3. Handheld-only notes go in `<div class="handheld">` or `09_handheld.html`. Tablet controls live in `09a_tablet.html`. Element ids must be unique across the whole page.
-4. `make manual`. Never edit `docs/manual.html` or either printable page by hand: they are generated.
+3. Handheld-only notes go in `<div class="handheld">` or `20_handheld.html`. Tablet controls live in `21_tablet.html`. Element ids must be unique across the whole page.
+4. The lessons (chapters 3 to 9) build one patch, Harbour. If its code changes, change every lesson that shows it, `docs/harbour.fez` and the
+   listing in `23_patches.html`, then run `tools/shots.sh`: the lessons' pictures are drawn from that file.
+5. If you changed code in a lesson or a recipe, run `tools/clips.sh`, which plays the chapters' own code to make the sound clips. A new
+   recipe needs a few lines in `docs/audio/clips.txt` and an `<audio>` in the chapter.
+6. `make manual`. Never edit `docs/manual.html` or either printable page by hand: they are generated.
 
 ### 6.12 Make a release
 
@@ -684,8 +690,8 @@ callback locked out.
 glow (`gfx_phosphor`). Knows nothing about SDL.
 
 **`palette.c`, `palette.h`** The `COL_` names; the three inks (`FEZ_INK`, `FEZ_INK_NAMES`),
-the glass grey they are blended from and each entry's level of the ink (`FEZ_MONO_LEVEL`). The manual's page takes its
-shades and its WHITE / AMBER / GREEN switch from here too (`palette_css` in `tools/manual.c`).
+the glass grey they are blended from and each entry's level of the ink (`FEZ_MONO_LEVEL`). The manual's dark
+page takes its shades from here too (`palette_css` in `tools/manual.c`); its light page's are in `docs/style.css`.
 
 **`ui.c`, `ui.h`** The UI toolkit: every control in the one style, and the `UiPage` that lays a page out in rows (section 5.2).
 Sizes are written at text scale 1 and multiplied by the scale. Only draws; knows nothing about tabs.
@@ -760,7 +766,10 @@ thread, never the audio thread.
 **`dump.c`** Runs a patch silently and writes what the synth did as a Lua table, for plotting.
 
 **`manual.c`** Builds `docs/manual.html`, `docs/quickstart.html` and `docs/cheatsheet.html` from `docs/template.html`, `docs/style.css`, the
-chapters, and the tables in the core (words, registers, palette). Compiles every `<pre class="fez">`.
+chapters, and the tables in the core (words, registers, matrix sources, palette). Compiles every `<pre class="fez">`.
+
+**`clips.c`** Renders the manual's sound clips to WAV by playing the code printed in the chapters, following the cue list
+`docs/audio/clips.txt`. `tools/clips.sh` runs it and encodes the results.
 
 **`uishot.c`** Draws the UI toolkit's test page (`desk/uitest.c`) at text scales 1, 2 and 3 and on the handheld, in white,
 amber and green, to `.ppm` files (`build/uishot [PREFIX]`).
@@ -775,7 +784,8 @@ keys or buttons to reach each screen. `tools/shots.sh` runs them and converts th
 **`demo.c`** Makes the 30-second portrait demo video (`demo OUT_DIR randomtone` for the Random Tone reel): plays a scripted performance on the real synth and UI, offline,
 frame by frame. Needs `ffmpeg`.
 
-**`release.sh`** The release script (section 6.12). **`shots.sh`** Remakes `docs/shots/*.png`.
+**`release.sh`** The release script (section 6.12). **`shots.sh`** Remakes `docs/shots/*.png`. **`clips.sh`** Remakes
+`docs/audio/*.mp3`.
 
 ### test/
 
@@ -798,7 +808,7 @@ NextUI, KNULLI or the stock firmware; `probe.c` is a small program that reports 
 **`flake.nix`** A Nix shell with the compiler, make and SDL2. The Makefile stays the build.
 
 **`docs/`** The manual's sources (`chapters/`, `template.html`, `style.css`, `quickstart_*.html`, `cheatsheet_body.html`), its screenshots
-(`shots/`), the generated pages, and this guide.
+(`shots/`), its sound clips (`audio/`), the generated pages, and this guide.
 
 **`VERSION`** One line: the version. Bump it for a release (the release script does).
 

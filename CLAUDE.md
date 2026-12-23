@@ -22,7 +22,8 @@ functions). No libraries beyond libc, libm and SDL2 (the apps only). No iOS code
              per screen), touch.c the tablet's deck, wordpick.c the word palette and number dial (every UI's),
              tab_*.c one screen each (tab_play.c: KEYS and STICKS).
     test/    test_*.c, one binary (build/test_core)
-    tools/   render.c (offline render, level check), deskshot.c, padshot.c, tabshot, manual.c, demo.c, shots.sh
+    tools/   render.c (offline render, level check), deskshot.c, padshot.c, tabshot, manual.c, demo.c, shots.sh,
+             clips.c and clips.sh (the manual's sound clips)
     docs/    the manual: chapters/*.html are hand-written; manual.html and quickstart.html are GENERATED (make manual).
              DEVELOPING.md is the guide for human developers: a new or renamed source file gets an entry there (make check
              fails otherwise), and a change to a recipe's steps changes the recipe.
@@ -91,8 +92,10 @@ judged by ear: render catches silence, clipping, NaN and runaway feedback, nothi
   `<span class="stack">`; a line of code taken apart is an `<ol>`, one step each with "Stack: ..." after it; define jargon
   in plain words on first use. The walkthroughs in docs/chapters/11_examples.html are the model.
 - Every `<pre class="fez">` is compiled when the manual builds. Keep each chapter's "Try it" result true.
-- Handheld-only notes go in `<div class="handheld">` or chapter 9; the tablet section at the end of chapter 9 follows
-  the tablet code. Element ids are unique across the page. Pictures come from `tools/shots.sh`.
+- The parts: Start, Learn (one patch, Harbour, grows), Cookbook, How it works (no key presses), Your machine (every control,
+  screen by screen), Reference. Handheld-only notes go in `<div class="handheld">` or 20_handheld.html; 21_tablet.html
+  follows the tablet code. Element ids are unique across the page. Pictures come from `tools/shots.sh`,
+  sound clips from `tools/clips.sh` (rerun it when code in a lesson or recipe changes).
 
 **Releases**
 - The version is one line in `VERSION`; bump it for a release. Release notes cover every commit since the last tag.

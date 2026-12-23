@@ -1,0 +1,62 @@
+<p>FEZ is designed to work on large and small devices: desktops, tablets and handhelds. The screens are the same on all three and only the controls differ. This chapter shows how the program is laid out, then gives the controls for each machine in one table. The chapters after it say things like "apply the block" and leave the button to you, so come back to that table whenever you need it.</p>
+
+<h3 id="around-parts">What a patch is made of</h3>
+
+<ul>
+  <li><b>Registers</b> hold the settings: pitch, brightness, echo time and so on.</li>
+  <li><b>Blocks</b> hold your programs. There are sixteen, numbered 0 to 9 and then A to F. A block is usually a few lines long. It does nothing until something triggers it, and then it runs once, from top to bottom, and stops.</li>
+  <li><b>Pulsers</b> are four clocks, P0 to P3. Each can trigger blocks at a steady rate.</li>
+  <li><b>Routes</b> are connections that move a register continuously, with no program running. You will make one in <a href="#movement">Movement</a>.</li>
+</ul>
+
+<p>So a clock triggers a block, the block writes some registers, and the sound follows. Most patches follow this pattern.</p>
+
+<h3 id="around-screens">The screens</h3>
+
+<table class="regs wide">
+<thead><tr><th scope="col">Screen</th><th scope="col">What it is for</th></tr></thead>
+<tbody>
+<tr><td>EDITOR</td><td>Writing blocks.</td></tr>
+<tr><td>PATCHES</td><td>Loading and saving. FILES holds your own patches and EXAMPLES holds the built-in ones.</td></tr>
+<tr><td>CTRL</td><td>Every register, in groups, to read or change by hand.</td></tr>
+<tr><td>PULSERS</td><td>The four clocks: whether each is running, how fast, and what it triggers.</td></tr>
+<tr><td>MATRIX</td><td>The routes.</td></tr>
+<tr><td>FX, BUFFER</td><td>The echo and reverb, and the recorder that plays back loops and grains.</td></tr>
+<tr><td>DEVICES, SEQ</td><td>Pattern generators, and an eight-step sequencer.</td></tr>
+<tr><td>KEYS, PLAY, STICKS</td><td>Playing by hand. A desktop has KEYS and PLAY. STICKS is for a handheld, a tablet or a gamepad.</td></tr>
+<tr><td>SCOPE</td><td>The shape of the sound, and the registers that changed most recently.</td></tr>
+</tbody>
+</table>
+
+<p>The handheld has less room, so its tab bar shortens some names: EDIT, PATCH, DEV, BUF, PULS, MTRX and STCK. This manual uses the full names.</p>
+
+<p>The next seven chapters need only EDITOR, PULSERS, PATCHES and, at the end, one of the playing screens.</p>
+
+<figure class="shot"><img src="shots/desk-layout1.png" alt="The desktop window with Tide Pools loaded"><figcaption>The desktop shows several screens at once. Here the editor is on the left, with the scope and CTRL beside it. The numbered boxes above the code are the sixteen blocks. Keys go to the tile with the thick frame.</figcaption></figure>
+<figure class="shot pad"><img src="shots/pad-editor-word.png" alt="The editor on the handheld"><figcaption>The handheld shows one screen at a time. The bottom row says what the A, B and X buttons do on this one.</figcaption></figure>
+<figure class="shot tab"><img src="shots/tablet-editor.png" alt="The tablet with the editor above its touch deck"><figcaption>The tablet shows the handheld's screens with a deck of touch controls below them.</figcaption></figure>
+
+<h3 id="around-controls">How to do everything in the next chapters</h3>
+
+<table class="regs wide">
+<thead><tr><th scope="col">To</th><th scope="col">Desktop</th><th scope="col">Handheld</th><th scope="col">Tablet</th></tr></thead>
+<tbody>
+<tr><td>change screen</td><td>Ctrl+[ and Ctrl+]</td><td>L1 and R1</td><td>PAGE, then its name</td></tr>
+<tr><td>start a blank patch</td><td>Ctrl+N</td><td>on PATCHES: Menu, New blank patch</td><td>on PATCHES: NEW BLANK</td></tr>
+<tr><td>choose a block</td><td>[ and ] in the editor</td><td>L2 and R2 in the editor</td><td>tap its number</td></tr>
+<tr><td>write code</td><td>type it</td><td>A opens the <a href="#palette">word palette</a></td><td>tap words from the lists</td></tr>
+<tr><td>apply the block</td><td>Ctrl+Enter</td><td>X</td><td>APPLY</td></tr>
+<tr><td>apply it and run it once</td><td>Ctrl+R</td><td>Menu, Apply and run</td><td>RUN</td></tr>
+<tr><td>choose what triggers the block</td><td>Ctrl+B</td><td>Menu, Triggered by...</td><td>TRIGGERS</td></tr>
+<tr><td>start or stop one pulser</td><td>Space on its box in PULSERS</td><td>X on its box in PULSERS</td><td>tap its box in PULSERS</td></tr>
+<tr><td>pause and resume all pulsers</td><td>Ctrl+P</td><td>Menu, MENU tab, Pulsers</td><td>PULSERS on the PLAY deck</td></tr>
+<tr><td>mute</td><td>Shift+Esc</td><td>Select</td><td>MUTE on the PLAY deck</td></tr>
+<tr><td>save the patch</td><td>Ctrl+S</td><td>X on PATCHES</td><td>SAVE</td></tr>
+<tr><td>record the sound to a file</td><td>Ctrl+T</td><td>Menu, MENU tab, Record to WAV</td><td>PAGE, MENU, RECORD TO WAV</td></tr>
+<tr><td>see every key or button</td><td>F1</td><td>Menu, MENU tab, Button help</td><td>PAGE, MENU, BUTTON HELP</td></tr>
+</tbody>
+</table>
+
+<p><a href="#desktop">Desktop</a>, <a href="#handheld">Handheld</a> and <a href="#tablet">Tablet</a> cover each machine in full.</p>
+
+<p class="warn">There is no autosave. Loading a patch or starting a blank one replaces what you have, so save first if you want to keep it.</p>

@@ -1,5 +1,5 @@
-/* The manual's look: the instrument's own screen. One ink on black (white, amber or green: the switch at the top of the contents
-   list), in the screen's shades. The shades (--bg, --fg, --mid, --dim, --line, --pnl) are NOT written here: tools/manual.c
+/* The manual's look: the instrument's own screen. White ink on black, in the screen's shades, or dark ink on a
+   light page (the DARK / LIGHT switch at the top of the contents list). The shades (--bg, --fg, --mid, --dim, --line, --pnl) are NOT written here: tools/manual.c
    works them out from desk/palette.c, the instrument's one colour table, and puts them in front of this file. As on the
    screen, nothing means something by its colour: the current thing is inverted (ink behind, black text), code is in the
    editor's three shades with register names underlined, and kinds of box differ by their outline. */
@@ -46,12 +46,12 @@ nav#toc a.on .n { color: var(--bg); }
 nav#toc input[type=search] { width: 100%; margin: 0 0 .5rem; padding: .2rem .5rem; background: var(--pnl); color: var(--fg);
                 border: 1px solid var(--line); font: inherit; }
 nav#toc input:focus { outline: 1px solid var(--fg); }
-/* the ink switch: a selector like the app's (WHITE / AMBER / GREEN), the chosen one inverted */
-.inks { display: flex; margin: 0 0 .5rem; border: 1px solid var(--fg); border-radius: 4px; overflow: hidden; }
-.inks button { flex: 1; padding: .15rem 0; background: var(--bg); color: var(--fg); border: 0; border-left: 1px solid var(--fg);
+/* the DARK / LIGHT switch: a selector like the app's, the chosen one inverted */
+.modes { display: flex; margin: 0 0 .5rem; border: 1px solid var(--fg); border-radius: 4px; overflow: hidden; }
+.modes button { flex: 1; padding: .15rem 0; background: var(--bg); color: var(--fg); border: 0; border-left: 1px solid var(--fg);
                font: inherit; font-size: .8em; cursor: pointer; }
-.inks button:first-child { border-left: 0; }
-.inks button.on { background: var(--fg); color: var(--bg); }
+.modes button:first-child { border-left: 0; }
+.modes button.on { background: var(--fg); color: var(--bg); }
 
 main { flex: 1 1 auto; min-width: 0; max-width: 78ch; padding-top: 1.5rem; }
 section.chapter { margin: 0 0 4rem; }
@@ -103,10 +103,15 @@ figure img { display: block; max-width: 100%; image-rendering: pixelated; border
 /* a screenshot of the program: the handheld's 256 px picture is shown at exactly twice its size, so every pixel stays square */
 figure.shot figcaption { margin-top: .5rem; color: var(--dim); font-size: .9em; max-width: 60ch; }
 figure.pad img { width: 512px; }
-figure.tab img { width: 426px; }   /* the tablet's picture is 426 px wide: shown at its own size */
+figure.tab img { width: 640px; }   /* the tablet's picture is 640 px wide: shown at its own size, so every pixel stays square */
 .shots { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin: 1.5rem 0; }
 .shots figure { margin: 0; }
 figcaption { color: var(--dim); margin-top: .4rem; }
+/* a sound clip: the browser's own player, in greys that suit the page */
+figure.clip audio { display: block; width: 100%; max-width: 512px; height: 2.4rem; filter: grayscale(1); color-scheme: dark; }
+:root[data-mode="light"] figure.clip audio { color-scheme: light; }
+figure.clip audio::-webkit-media-controls-enclosure { border-radius: 2px; background: var(--pnl); }   /* Chrome and Edge */
+figure.clip figcaption { font-size: .9em; }
 kbd { border: 1px solid var(--dim); color: var(--fg); padding: 0 .35em; border-radius: 3px; }   /* outlined, like the key hints on the screen */
 
 /* ---- charts: set like the Economist's. A short ink tag, a plain title that states the point, a quiet subtitle, little ink, a
@@ -164,7 +169,6 @@ body.quick .next { margin-top: 2rem; color: var(--dim); }
   header.top h1 { --px: 15px; }
   section.chapter > h2 { --px: 5px; }
   figure.pad img { width: 768px; }   /* three times the handheld's 256 px */
-  figure.tab img { width: 852px; }   /* twice the tablet's 426 px */
 }
 
 /* ---- a narrow screen: the contents list goes above the text ---- */
@@ -180,8 +184,8 @@ body.quick .next { margin-top: 2rem; color: var(--dim); }
 
 /* ---- on paper: black on white, no contents list ---- */
 @media print {
-  :root, :root[data-ink] { --bg: #fff; --fg: #000; --mid: #333; --dim: #555; --line: #888; --pnl: #f3f3f3; }
-  .inks { display: none; }
+  :root, :root[data-mode] { --bg: #fff; --fg: #000; --mid: #333; --dim: #555; --line: #888; --pnl: #f3f3f3; }
+  .modes, figure.clip { display: none; }
   nav#toc { display: none; }
   .page { display: block; padding: 0; }
   header.top { padding: 0 0 1rem; }
@@ -214,7 +218,7 @@ body.quick .next { margin-top: 2rem; color: var(--dim); }
 
 /* Reading options and section links */
 @media screen {
-  :root[data-ink="paper"] { --bg: #fffdf6; --fg: #232820; --mid: #394535; --dim: #51594d; --line: #858d80; --pnl: #f2f1e9; }
+  :root[data-mode="light"] { --bg: #fffdf6; --fg: #232820; --mid: #394535; --dim: #51594d; --line: #858d80; --pnl: #f2f1e9; }
   nav#toc .sections { display: none; margin: .3rem 0 .6rem 1.25rem; font-size: .85em; }
   nav#toc .on + .sections { display: block; }
   nav#toc a[aria-current] { color: var(--bg); }
@@ -222,8 +226,10 @@ body.quick .next { margin-top: 2rem; color: var(--dim); }
   #results a { font-size: .9em; }
   #results a:focus, nav#toc a:hover { background: var(--fg); color: var(--bg); }
 }
-summary { cursor: pointer; font-weight: bold; }
-details { margin: 1rem 0; padding: .6rem .8rem; border: 1px solid var(--line); }
+/* an aside, in a box of its own under a bold title */
+.box-title { margin-top: 0; font-weight: bold; }
+.box > :last-child { margin-bottom: 0; }
+.box { margin: 1rem 0; padding: .6rem .8rem; border: 1px solid var(--line); }
 main { overflow-wrap: anywhere; }
 h2 .px { max-width: 100%; }
 @media screen and (max-width: 52rem) {

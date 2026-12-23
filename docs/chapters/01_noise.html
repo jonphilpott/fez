@@ -1,0 +1,42 @@
+<p>FEZ is a synthesiser that you play by writing small programs. This chapter has no programming in it. You will install FEZ, load a patch that plays itself, and change how it sounds, so that you know everything works before you write a line.</p>
+
+<h3 id="start">Get FEZ running</h3>
+
+<table class="regs wide">
+<thead><tr><th scope="col">Machine</th><th scope="col">What to do</th></tr></thead>
+<tbody>
+<tr><td>Mac, Windows</td><td>Download FEZ from the <a href="https://github.com/jonphilpott/fez/releases">releases page</a> and open it. Neither build carries a paid-for signature, so the system may ask you to confirm the first time. On a Mac, right-click the app and choose Open. On Windows, choose More info, then Run anyway.</td></tr>
+<tr><td>Linux</td><td>Build it from source: see the <a href="https://github.com/jonphilpott/fez#build-and-run">build instructions</a>. Then run <code>build/fez</code>, or <code>build/fez --tablet</code> for a touch screen.</td></tr>
+<tr><td>TrimUI Brick, Anbernic RG40XX</td><td>Copy FEZ to the memory card. The files depend on the handheld's firmware, so follow <a href="#install">Install on a handheld</a>, then come back.</td></tr>
+</tbody>
+</table>
+
+<p>FEZ starts silent, with an empty patch. A <b>patch</b> is everything you set up in FEZ to make a piece of music: the settings, the programs, the clocks that run them and the connections between them. It might be an instrument for you to play, a piece that plays without you, or something in between. You save and load a patch as a single file.</p>
+
+<h3 id="example">Play a patch</h3>
+
+<p>FEZ comes with a set of example patches. Load the first one, Tide Pools.</p>
+
+<table class="regs">
+<tbody>
+<tr><th scope="row">Desktop</th><td>Press <b>Ctrl+]</b> to move along the tabs to PATCHES. Press <b>Right</b> to switch from FILES to EXAMPLES, pick <b>Tide Pools</b> and press <b>Enter</b>.</td></tr>
+<tr><th scope="row">Handheld</th><td>Press <b>R1</b> or <b>L1</b> until you reach PATCH. Press <b>R2</b> for EXAMPLES, pick <b>Tide Pools</b> and press <b>A</b>.</td></tr>
+<tr><th scope="row">Tablet</th><td>Tap <b>PAGE</b>, then PATCHES. Switch to EXAMPLES, tap <b>Tide Pools</b> to pick it and tap it again to load it.</td></tr>
+</tbody>
+</table>
+
+<p>You should hear glassy pings that gather into short phrases. Nobody is playing them, and there is no recording: small programs inside the patch are choosing each note as you listen. Leave it running for a minute and the phrases change.</p>
+
+<p>If you hear nothing, look at the status line for the word MUTED. <b>Shift+Esc</b> on a desktop, <b>Select</b> on a handheld and <b>MUTE</b> on the tablet's PLAY deck all switch the mute on and off. If FEZ is playing through the wrong output on a desktop, press <b>F2</b> and choose another under AUDIO OUTPUT.</p>
+
+<h3 id="change">Change the sound</h3>
+
+<p>Go to the CTRL screen. It lists every setting in the synth. Find <b>CUTOFF</b>, near the top under VOICE, and move it left and right while the patch plays.</p>
+
+<p>To the left the pings become soft and dull, because CUTOFF decides how much of the high end of the sound gets through. To the right they become bright and glassy again. As you pass over the other settings, the status line says what each one does. Try a few. You cannot damage anything, and loading Tide Pools again puts every setting back.</p>
+
+<p>CUTOFF is a <b>register</b>: a number with a name, which part of the synth reads. Almost everything in FEZ is a register. You have just changed one by hand, and in <a href="#tutorial">chapter 3</a> you will change the same one from a program.</p>
+
+<h3 id="explore">Try some others</h3>
+
+<p>Load a few more examples before you go on. Acid Line is a bassline, Rule 30 Rain is an irregular patter of drops, and Deep Loop is slow enough that you should give it a few minutes. <a href="#the-fourteen">Choose a patch by sound</a> describes them all.</p>

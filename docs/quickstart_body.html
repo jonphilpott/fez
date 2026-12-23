@@ -1,30 +1,31 @@
-<p>Make a tune that plays itself. These steps use desktop keys. On a handheld, follow the <a href="manual.html#buttons">button guide</a>.</p>
+<p>In a few minutes you will have a tune that plays itself. These steps use a desktop computer. On a handheld or a tablet the screens are the same, and <a href="manual.html#around-controls">one table</a> gives the buttons for each step.</p>
 
-<h3 id="q-start">1. Open FEZ</h3>
-<p><a href="https://github.com/jonphilpott/fez/releases">Download FEZ</a> for Mac or Windows, or <a href="https://github.com/jonphilpott/fez#build-and-run">build it on Linux</a>. The opening patch is silent. Use <b>Ctrl+]</b> and <b>Ctrl+[</b> to switch tabs.</p>
+<h3 id="q-start">1. Hear something</h3>
+<p><a href="https://github.com/jonphilpott/fez/releases">Download FEZ</a> for Mac or Windows, or <a href="https://github.com/jonphilpott/fez#build-and-run">build it on Linux</a>, and open it. It starts silent. Press <b>Ctrl+]</b> until you reach PATCHES, press <b>Right</b> for EXAMPLES, pick <b>Tide Pools</b> and press <b>Enter</b>. Small programs inside the patch are choosing each note as you listen.</p>
+<p>Now go to CTRL, find <b>CUTOFF</b>, and move it with <b>Left</b> and <b>Right</b>. The notes get duller and brighter. CUTOFF is a <b>register</b>: a number with a name, which part of the synth reads. <b>Shift+Esc</b> mutes.</p>
 
-<h3 id="q-listen">2. Play Tide Pools</h3>
-<p>Go to PATCHES and press <b>Right</b> for EXAMPLES. Use Up or Down to select <b>Tide Pools</b> and press <b>Enter</b>. Listen for short, ringing phrases. <b>Shift+Esc</b> mutes and unmutes.</p>
-
-<h3 id="q-filter">3. Change the tone</h3>
-<p>Go to CTRL. Select <b>CUTOFF</b> with Up or Down. Press Left to darken the notes or Right to brighten them. Hold Shift for bigger steps.</p>
-
-<h3 id="q-code">4. Write a note</h3>
-<p>Press <b>Ctrl+N</b> and confirm to start fresh. In EDITOR, type these two lines in block 0.</p>
-<pre class="fez">C4 PITCH !
+<h3 id="q-code">2. Write a note</h3>
+<p>Press <b>Ctrl+N</b> and confirm, for a blank patch. Go to EDITOR and type this in block 0. A patch has sixteen <b>blocks</b>, and each is a small program.</p>
+<pre class="fez">A2 PITCH !
 1 GATE !</pre>
-<p>Press <b>Ctrl+R</b> to run the block. You should hear middle C. The first line sets the pitch and the second plays the note. Change <code>C4</code> to <code>E4</code> and run it again.</p>
+<p>Press <b>Ctrl+R</b> to run it, and you hear a low A. Each line puts a value first and then says where it goes: <code>!</code> means "store". The second line starts the note.</p>
 
-<h3 id="q-pulse">5. Make a melody</h3>
-<p>Replace the block with these lines. Each run picks one of eight notes from a five-note scale starting on C.</p>
-<pre class="fez">8 RND 13 COLOUR C4 + PITCH !
+<h3 id="q-sound">3. Shape the sound</h3>
+<p>Replace the block with the settings below and press <b>Ctrl+R</b> again. It makes no sound by itself this time.</p>
+<pre class="fez">32767 CXWAVE !  .75 CXBLEND !   \ a saw wave, mixed with a sine
+16000 CUTOFF !                  \ fairly bright
+24000 REL !                     \ a slow fade</pre>
+
+<h3 id="q-pulse">4. Let a clock play it</h3>
+<p>Press <b>]</b> for block 1. Type this and press <b>Ctrl+Enter</b>, which applies the code without running it.</p>
+<pre class="fez">CTR @ 8 MOD 3 * 8 MOD 18 SCALE A2 + PITCH !
 1 GATE !</pre>
 <ol>
-<li>Press <b>Ctrl+Enter</b> to apply the code. Press <b>Ctrl+B</b> to choose what runs it.</li>
-<li>Press <b>Space</b> to tick P0, the first clock, then <b>Esc</b> to close.</li>
-<li>Go to PULSERS. Select P0’s off box with the arrows and press <b>Space</b>. You should hear two notes a second. Press <b>Ctrl+P</b> to pause or resume the clocks.</li>
+<li>Press <b>Ctrl+B</b>, tick <b>P0</b> with <b>Space</b>, and press <b>Esc</b>. The first clock, or <b>pulser</b>, will now trigger this block.</li>
+<li>Go to PULSERS, pick P0's box and press <b>Space</b>.</li>
 </ol>
+<p>Eight notes go round, two each second. <code>CTR @</code> is how many times the block has run, <code>8 MOD</code> wraps it round at eight, <code>3 * 8 MOD</code> shuffles the order, <code>18 SCALE</code> turns it into a note of the minor pentatonic scale, and <code>A2 +</code> chooses where the scale starts. Change a number and press <b>Ctrl+Enter</b> while it plays.</p>
 
-<h3 id="q-files">6. Save your patch</h3>
-<p>Press <b>Ctrl+S</b>, enter a name and press <b>Enter</b>. Find it in PATCHES under FILES. There’s no autosave. To record the sound, press <b>Ctrl+T</b> to start and again to stop.</p>
-<p><b>F1</b> shows the keys. <b>F3</b> explains the words. Next, <a href="manual.html#tutorial">add a sweep and echoes</a> or open the <a href="cheatsheet.html">cheat sheet</a>.</p>
+<h3 id="q-files">5. Keep it</h3>
+<p>Press <b>Ctrl+S</b>, type a name and press <b>Enter</b>. Nothing is saved for you. <b>Ctrl+T</b> starts and stops recording to a sound file, and <b>Ctrl+P</b> pauses the clocks.</p>
+<p>This is the beginning of Harbour, the patch that <a href="manual.html#rhythm">the lessons</a> go on to build, with a rhythm, an echo and a bass. <b>F1</b> shows every key, and the <a href="cheatsheet.html">cheat sheet</a> puts the essentials on one page.</p>

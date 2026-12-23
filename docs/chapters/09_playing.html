@@ -1,0 +1,110 @@
+<p>Harbour plays itself. In this last lesson you join in: one control for the brightness, one button that catches the echo and holds it, and then your own notes over the drone.</p>
+
+<h3 id="play-knob">A knob</h3>
+
+<p>FEZ has sixteen <b>pots</b>, MP0 to MP15. A pot is a register that only the outside world can move: a slider on the screen, a stick, or a knob on a MIDI controller. Pots do nothing until you route them somewhere. Add this line to block 0, then apply and run it.</p>
+
+<pre class="fez">MP0 CUTOFF 12000 ROUTE    \ pot 0 opens the filter</pre>
+
+<table class="regs">
+<tbody>
+<tr><th scope="row">Desktop</th><td>On the PLAY screen, hold <b>1</b> to raise the first slider and <b>Q</b> to lower it.</td></tr>
+<tr><th scope="row">Handheld</th><td>Push the left stick to the right to brighten and to the left to darken. This works on every screen except STICKS, where that stick plays notes.</td></tr>
+<tr><th scope="row">Tablet</th><td>Tap <b>PLAY</b> to change decks and drag the first slider.</td></tr>
+</tbody>
+</table>
+
+<p>The slow wave from chapter 6 is still working. Your hand and the LFO both push the same filter, and FEZ adds the two together. To use a real knob, see <a href="#midi">Map a MIDI controller</a>.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-13-knob.mp3" aria-label="Harbour: the filter opened and closed by hand"></audio><figcaption>The knob turned all the way up over four seconds, then back down.</figcaption></figure>
+
+<h3 id="play-button">A button</h3>
+
+<p>A block can also be triggered by hand. FEZ has four <b>pads</b> for this, numbered 0 to 3, and in a new patch pad 3 triggers block 3. Enter this in block 3 and apply it. It needs no pulser.</p>
+
+<pre class="fez">0 32767 DLYFRZ @ 0 = ? DLYFRZ !</pre>
+
+<p><code>DLYFRZ</code> freezes the echo: whatever is in it at that moment goes round and round, unchanged, until you let it go. The block works as a switch. It looks at the present setting and stores the other one:</p>
+
+<ol>
+  <li><code>0 32767</code> are the two choices, off and on. Stack: <span class="stack">0 32767</span>.</li>
+  <li><code>DLYFRZ @ 0 =</code> asks whether the freeze is off. Say it is. Stack: <span class="stack">0 32767 1</span>.</li>
+  <li><code>?</code> sees a flag that is not 0, so it keeps the second choice. Stack: <span class="stack">32767</span>.</li>
+  <li><code>DLYFRZ !</code> stores it, and the echo is frozen. Stack: empty. The next press finds the freeze on, and turns it off.</li>
+</ol>
+
+<table class="regs">
+<tbody>
+<tr><th scope="row">Desktop</th><td>Press <b>F</b> on the PLAY screen, which triggers block 3, or <b>'</b> on the KEYS screen, which is pad 3.</td></tr>
+<tr><th scope="row">Handheld</th><td>Press <b>Y</b> on the STICKS screen.</td></tr>
+<tr><th scope="row">Tablet</th><td>Tap the pad marked <b>B3</b> on the PLAY deck.</td></tr>
+</tbody>
+</table>
+
+<p>Press it while the tune is playing. A fragment of the last three pulses is caught and repeats while the tune carries on over the top. Press it again and the echo goes back to normal.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-14-freeze.mp3" aria-label="Harbour: the echo held and let go"></audio><figcaption>The echo is caught after four seconds. At eight seconds the tune stops for a while, so that you can hear what is being held.</figcaption></figure>
+
+<h3 id="play-notes">Your own notes</h3>
+
+<p>The tune and your hands share the main voice, so make room for yourself: pause the pulsers. The drone stays, holding whichever bass note it had reached.</p>
+
+<table class="regs">
+<tbody>
+<tr><th scope="row">Desktop</th><td>On the KEYS screen the letter keys are laid out like a piano. <b>Z X C B N</b> play C, D, E, G and A, the five notes of the tune's scale. <b>Q W E T Y</b> play the same notes an octave higher.</td></tr>
+<tr><th scope="row">Handheld</th><td>On the STICKS screen, hold <b>R2</b> and use the D-pad to set SCALE to minor pentatonic and ROOT to A3. Let go of R2. Now push the left stick, or press the D-pad, in any of eight directions. Straight up is A, and the notes climb as you go clockwise.</td></tr>
+<tr><th scope="row">Tablet</th><td>Open STICKS, use the D-pad to set SCALE to minor pentatonic and ROOT to A3, then play by dragging inside the circle.</td></tr>
+</tbody>
+</table>
+
+<p>Every note you play goes through the same echo and room as the tune did. Leave space and the echo will fill it. When you have found something you like, freeze it, start the pulsers again, and let the tune come back in underneath.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-15-hands.mp3" aria-label="Harbour: a few notes played by hand"></audio><figcaption>A few notes played by hand, with the clock stopped.</figcaption></figure>
+
+<h3 id="play-record">Record it</h3>
+
+<p>Start a recording, play, and stop it. FEZ writes a stereo WAV file of what you heard into the <code>FEZ/recordings</code> folder, in your home folder on a computer or on the memory card of a handheld. Save the patch as well: a WAV keeps the performance, and a patch keeps the instrument.</p>
+
+<h3 id="play-harbour">The whole patch</h3>
+
+<p>This is everything you wrote.</p>
+
+<pre class="fez">\ block 0: the settings. Run it once after a change
+32767 CXWAVE !  .75 CXBLEND !
+16000 CUTOFF !  24000 REL !
+240 PRATE0 !
+9000 LFORATE !
+LFO CUTOFF 6000 ROUTE
+ENV FOLD 6000 ROUTE
+MP0 CUTOFF 12000 ROUTE
+2048 DLYTIME !  14000 DLYFB !  9000 DLYMIX !
+32767 SPRTYPE !  20000 SPRDEC !  9000 SPRMIX !  32767 SPRWID !
+A1 MDPITCH !  32767 MDWAVE !
+9000 MDCUT !  9000 MDLVL !</pre>
+
+<pre class="fez">\ block 1: the tune. Triggered by P0
+CTR @ 5 8 EUCLID 1 JZ
+S0 8 STEP 3 * 8 MOD 18 SCALE A2 +
+0 12 ST 20 P ? +
+PITCH !
+1 GATE !
+1 L</pre>
+
+<pre class="fez">\ block 2: the bass. Triggered by P0
+CTR @ 16 MOD 1 JNZ
+A1 F1 50 P ? MDPITCH !
+1 L</pre>
+
+<pre class="fez">\ block 3: hold the echo. Triggered by pad 3
+0 32767 DLYFRZ @ 0 = ? DLYFRZ !</pre>
+
+<h3 id="play-next">Where to go next</h3>
+
+<p>You have now used every main idea in FEZ. Blocks make decisions, clocks and pads trigger them, registers carry the results, and routes keep things moving. The rest of this manual goes deeper into each, and you can read it in any order.</p>
+
+<ul>
+  <li>To see how other patches are put together, read <a href="#annotated">three examples line by line</a>.</li>
+  <li>To write more ambitious blocks, read <a href="#language">The language</a>.</li>
+  <li>To see where every sound in FEZ comes from and goes to, look at <a href="#sound-path">the sound path</a>.</li>
+  <li>To record sounds and play them back as loops and grains, start with <a href="#loop-patch">a tape-loop patch</a>.</li>
+</ul>

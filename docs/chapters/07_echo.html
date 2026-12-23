@@ -1,0 +1,72 @@
+<p>The tune is still very close and dry, as if it were played in a cupboard. This chapter puts it somewhere: an echo in time with the rhythm, a room around it, and a low drone underneath.</p>
+
+<h3 id="echo-delay">An echo in time</h3>
+
+<p>Add these lines to block 0, then apply and run it.</p>
+
+<pre class="fez">2048 DLYTIME !       \ echo after three pulses
+14000 DLYFB !        \ and again, a few times
+9000 DLYMIX !        \ quieter than the tune</pre>
+
+<p>Each note is now answered three quarters of a second later, then again more quietly, and the answers fall in the gaps between the notes.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-8-echo.mp3" aria-label="Harbour: the tune with an echo"></audio><figcaption>With the echo.</figcaption></figure>
+
+<ul>
+  <li><b>DLYTIME</b> is the time until the echo. The full range is twelve seconds, so 2048 is 0.75 seconds. One pulse lasts a quarter of a second, so that is three pulses. An echo of three pulses against a bar of eight keeps shifting around the beat, where an echo of two or four would sit on top of it.</li>
+  <li><b>DLYFB</b>, the <b>feedback</b>, is how much of each echo is sent round again. At 0 you hear one echo. Near the top they last almost for ever.</li>
+  <li><b>DLYMIX</b> is the balance between the tune and its echoes.</li>
+</ul>
+
+<figure class="shot pad"><img src="shots/harbour-fx.png" alt="The DELAY page of the FX screen on the handheld"><figcaption>The same three settings on the DELAY page of the FX screen: TIME, FEEDBACK and MIX. The picture above them is the sound going round in the echo.</figcaption></figure>
+
+<h3 id="echo-room">A room</h3>
+
+<p>Now add a reverb, the blur of many small reflections that tells your ear how big a room is.</p>
+
+<pre class="fez">32767 SPRTYPE !      \ use the room reverb, not the spring
+20000 SPRDEC !       \ how long the room rings
+9000 SPRMIX !        \ how much of it you hear
+32767 SPRWID !       \ spread it from left to right</pre>
+
+<p>FEZ has two reverbs and <code>SPRTYPE</code> chooses between them. Above half is <b>Fezverb</b>, a soft, wide room. Below half is a spring, the twangy kind found in guitar amplifiers. <code>SPRWID</code> spreads the room between your two ears. Use headphones to hear this properly, because the reverb is the only part of FEZ that is stereo.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-9-room.mp3" aria-label="Harbour: the tune in a room"></audio><figcaption>With the room around it. Headphones show the width best.</figcaption></figure>
+
+<h3 id="echo-drone">Something underneath</h3>
+
+<p>The tune plays on FEZ's main voice. There is a second one, the <b>mod voice</b>, which sounds all the time, whatever the gate does. It has been silent only because its level starts at zero. Add these last lines to block 0.</p>
+
+<pre class="fez">A1 MDPITCH !         \ an octave below the tune
+32767 MDWAVE !       \ a saw wave
+9000 MDCUT !         \ with most of the buzz taken off
+9000 MDLVL !         \ and turned up a little</pre>
+
+<p>A low A now holds steady under everything. It gives the ear a home note to measure the tune against, so the melody sounds more definite even though not one of its notes has changed.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-10-drone.mp3" aria-label="Harbour: the tune over a drone"></audio><figcaption>With the drone underneath.</figcaption></figure>
+
+<h3 id="echo-block">Block 0 so far</h3>
+
+<p>Block 0 has grown over several chapters. This is all of it, to check against yours. Spacing and line breaks are for your own benefit, so related settings can share a line.</p>
+
+<pre class="fez">32767 CXWAVE !  .75 CXBLEND !
+16000 CUTOFF !  24000 REL !
+240 PRATE0 !
+9000 LFORATE !
+LFO CUTOFF 6000 ROUTE
+ENV FOLD 6000 ROUTE
+2048 DLYTIME !  14000 DLYFB !  9000 DLYMIX !
+32767 SPRTYPE !  20000 SPRDEC !  9000 SPRMIX !  32767 SPRWID !
+A1 MDPITCH !  32767 MDWAVE !
+9000 MDCUT !  9000 MDLVL !</pre>
+
+<h3 id="echo-try">Try it</h3>
+
+<ul>
+  <li>Set <code>F1 MDPITCH !</code>. The tune is the same and the mood is quite different, because a melody takes its meaning from the bass. The next chapter makes use of this.</li>
+  <li>Raise DLYFB to 28000 and DLYMIX to 16000 and let the tune pile up on itself.</li>
+  <li>Pause the pulsers. The echoes and the room die away and only the drone is left.</li>
+</ul>
+
+<p>Put the values back and save. <a href="#space">Effects and loops</a> covers both effects in full.</p>

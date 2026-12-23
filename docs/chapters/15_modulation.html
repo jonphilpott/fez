@@ -1,0 +1,78 @@
+<p><b>Modulation</b> means one thing moving another by itself: a slow wave opening a filter, or each note starting bright and mellowing. A block could do this by writing to a register over and over, but there is a better way. You connect the two once, and FEZ keeps them connected.</p>
+
+<h3 id="matrix">The matrix</h3>
+
+<p>The <b>matrix</b> is a list of up to sixteen connections, called <b>routes</b>. Each route has a source, a destination and a weight that says how much. The word <code>ROUTE</code> adds one:</p>
+
+<pre class="fez">LFO CUTOFF 6000 ROUTE</pre>
+
+<p>On every tick, FEZ takes the value stored in CUTOFF, adds a share of the LFO, and gives the result to the voice:</p>
+
+<pre>what you hear =
+  stored value + source &times; weight &divide; 32768</pre>
+
+<p>Say CUTOFF holds 12000. The LFO swings between &minus;32767 and 32767, so with a weight of 6000 it adds anything from &minus;6000 to 6000, and the cutoff moves between 6000 and 18000. The weight is therefore the furthest the source can push. A negative weight pushes the other way: <code>6000 NEG</code>.</p>
+
+<p>Several routes can share a destination, and their shares are added together. The total is kept within 0 to 32767.</p>
+
+<figure class="shot pad"><img src="shots/pad-matrix.png" alt="The matrix on the handheld, one route to a row"><figcaption>The MATRIX screen with the routes of Tide Pools, one to a row: a source, a destination and a weight.</figcaption></figure>
+
+<h4>The stored value stays put</h4>
+
+<p>A route never changes the register itself. <code>CUTOFF @</code> still gives 12000 while the sound moves around it. This is why you can turn a knob while an LFO is moving the same setting: the knob sets the middle and the LFO moves around it.</p>
+
+<p>It also explains a common puzzle. If a knob seems to do nothing, a route may be holding the total against one end. On CTRL, a setting with a route shows both numbers, the stored one and the one you hear.</p>
+
+<h4>What can be a destination</h4>
+
+<p>Nearly every setting of the voices and the effects, the rates of the clocks, the LFO and the Lorenz attractor, and each buffer voice's position, speed and level. GATE cannot, since it is an event and not an amount.</p>
+
+<p>For PITCH and MDPITCH a weight of 256 is a semitone and 3072 an octave. MATRIX shows these weights in semitones and the others in percent.</p>
+
+<h4>Routes in code</h4>
+
+<p>Routes are part of the patch and are saved with it, so a block only has to add them once. Adding the same source and destination again changes the weight and does not make a second route. That lets a block fade a connection in and out:</p>
+
+<pre class="fez">\ a different depth on every run
+LFO CUTOFF  12000 RND  ROUTE</pre>
+
+<h3 id="movers">The LFO and the envelope</h3>
+
+<p>The <b>LFO</b>, or low frequency oscillator, is a wave too slow to hear. <code>LFORATE</code> goes from one cycle in 100 seconds to twenty a second. <code>LFOWAVE</code> picks its shape, a quarter of the range each: sine for a smooth swell, triangle for a steady one, square to jump between two values, saw for a ramp.</p>
+
+<p>The <b>envelope</b>, ENV, follows each note. It rises over ATK and falls over REL. Unlike the LFO it is never negative, so it only pushes in the direction of its weight.</p>
+
+<pre class="fez">\ each note starts rough and smooths out
+ENV FOLD 8000 ROUTE
+\ a gentle vibrato, about a quarter of a semitone
+LFO PITCH 60 ROUTE</pre>
+
+<h3 id="other-sources">Other sources</h3>
+
+<ul>
+  <li><b>AMP</b> is how loud the output is. Route it to a reverb level with a negative weight and the reverb makes room for the notes.</li>
+  <li><b>NOISE</b> is a new random value on every tick. A little of it on PITCH makes a tone unsteady.</li>
+  <li><b>MP0 to MP15</b> are the outside world: knobs, sticks and MIDI controllers. A knob gives 0 to full. A stick rests at 0 and goes both ways, so its route pushes both up and down.</li>
+  <li><b>KBNOTE</b> is the key being held, measured from middle C. <code>KBNOTE CUTOFF 2000 ROUTE</code> makes high notes brighter.</li>
+  <li><b>SQOUT</b> is the sequencer's step and <b>TMOUT</b> the Turing machine's output.</li>
+  <li><b>LZX</b>, <b>LZY</b>, <b>LZZ</b> and <b>CADENS</b> come from the <a href="#devices">devices</a>.</li>
+  <li><b>LPG</b> is how far the gate is being held open, which is what a swell on the keys or a stick moves.</li>
+</ul>
+
+<p><a href="#sources">Modulation sources</a> lists every one of them with its range.</p>
+
+<h3 id="slew">Your own sources, and slew</h3>
+
+<p>Four registers, <code>CV0</code> to <code>CV3</code>, are there for blocks to write to and routes to read. They let code join the matrix: work something out once, and send it to as many places as you like.</p>
+
+<p>Each has a smoothed copy, <code>SLO0</code> to <code>SLO3</code>. When CV0 jumps, SLO0 follows gradually. This is called <b>slew</b>, and <code>SLT0</code> sets how long it takes, from 1 millisecond to 5 seconds. It moves fast at first and slows as it arrives: after that time it is about two thirds of the way there, and after three times as long it has all but arrived. At 0 there is no smoothing.</p>
+
+<pre class="fez">\ once
+26000 SLT0 !                 \ nearly a second
+SLO0 CUTOFF 16000 ROUTE</pre>
+
+<pre class="fez">\ from a slow clock
+\ the filter glides to a new place each time
+32767 RND CV0 !</pre>
+
+<p>The same trick <a href="#recipe-glide">slides between notes</a>.</p>

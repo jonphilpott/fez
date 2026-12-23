@@ -1,0 +1,97 @@
+<p>Find what you are seeing or hearing below. In most cases the status line at the bottom of the screen has the answer already, so read that first.</p>
+
+<h3 id="trouble-silent">There is no sound</h3>
+
+<p>Work down this list. The quickest causes to check come first.</p>
+
+<ol>
+  <li><b>Is it muted?</b> The status line shows MUTED. Press <b>Shift+Esc</b> on a desktop, or <b>Select</b> on a handheld.</li>
+  <li><b>Does an example play?</b> Save your work and load Tide Pools. If you hear it, FEZ and your speakers are fine and the cause is in your patch, so go on to step 4.</li>
+  <li><b>Is the sound going somewhere else?</b> On a desktop press <b>F2</b> and look at AUDIO OUTPUT. "No audio output" on the status line means that FEZ could not open any device.</li>
+  <li><b>Is LEVEL up?</b> It is the first row on CTRL.</li>
+  <li><b>Can you play a note by hand?</b> Press <b>Ctrl+G</b>, or <b>Start</b>. If you hear one, the voice works and nothing is triggering it: see <a href="#trouble-block">A block does nothing</a>.</li>
+  <li><b>Is the filter shut or the mixer down?</b> Raise CUTOFF, and check that MIXCX is up. A route that pulls CUTOFF down can close it too.</li>
+</ol>
+
+<h3 id="trouble-block">A block does nothing</h3>
+
+<ul>
+  <li><b>It has not been applied.</b> The word <i>changed</i> beside the slot count means that FEZ is still running the version before your edit.</li>
+  <li><b>Nothing triggers it.</b> Look at FIRED BY under the code. If no source is filled in, nothing will run the block except you.</li>
+  <li><b>Its pulser is off.</b> Choosing P0 as a trigger does not start P0. Switch it on in PULSERS, and check that the status line does not say that the pulsers are off.</li>
+  <li><b>It halted.</b> See <a href="#trouble-errors">the messages below</a>.</li>
+  <li><b>It leaves early.</b> A <code>JZ</code> or <code>SKIP</code> may be jumping over the part you expect. Take it out for a moment and see.</li>
+  <li><b>It sets the pitch but never starts a note.</b> A tune needs <code>1 GATE !</code> as well as <code>PITCH !</code>.</li>
+</ul>
+
+<p>To check whether a block runs at all, watch the WRITE LOG on SCOPE. It shows each register the block changes.</p>
+
+<h3 id="trouble-errors">What the messages mean</h3>
+
+<p>These appear above the TRIGGER row in the editor. The first group stops a block from being applied, and the version before it keeps playing.</p>
+
+<table class="regs wide">
+<thead><tr><th scope="col">Message</th><th scope="col">Cause and cure</th></tr></thead>
+<tbody>
+<tr><td>unknown token: PICTH</td><td>FEZ does not know the word. Check the spelling, and that there is a space on each side: <code>2+</code> is an unknown word, <code>2 +</code> is a number and a word</td></tr>
+<tr><td>no negative numbers: write 5 NEG</td><td>put the number first and then <code>NEG</code></td></tr>
+<tr><td>literal out of range</td><td>a number in code can be 0 to 32767</td></tr>
+<tr><td>note out of range</td><td>notes run from C-1 to G9</td></tr>
+<tr><td>L needs a number before it</td><td>a label is written <code>1 L</code>, with a number from 0 to 15</td></tr>
+<tr><td>duplicate label 1</td><td>two places in the block have the same label. Renumber one</td></tr>
+<tr><td>too long: 140 of 128 slots</td><td>move part of the work into another block with the same trigger. The registers S0 to S15 pass numbers between them</td></tr>
+</tbody>
+</table>
+
+<p>The second group appears when a block has run. After HALTED the block is stopped until you apply it again.</p>
+
+<table class="regs wide">
+<thead><tr><th scope="col">Message</th><th scope="col">Cause and cure</th></tr></thead>
+<tbody>
+<tr><td>HALTED: ! needs 2, stack had 1</td><td>a word found too few numbers waiting. Follow the line on paper, writing down <a href="#stack">the stack</a> after each word</td></tr>
+<tr><td>HALTED: stack full</td><td>more than sixteen numbers were waiting. A loop is probably adding one each time round</td></tr>
+<tr><td>HALTED: over 512 steps</td><td>a loop never ends. Check that something in it changes the value it tests</td></tr>
+<tr><td>HALTED: JMP to label 3: no such label</td><td>add <code>3 L</code> where the jump should land</td></tr>
+<tr><td>/ by zero (gave 0)</td><td>the block carries on, with 0 as the answer</td></tr>
+<tr><td>! to ENV: cannot be written</td><td>the register can only be read. The block carries on. (LEVEL is yours to set and not a block's, so a block that writes to it is ignored without a message)</td></tr>
+<tr><td>ROUTE: bad source or destination, or matrix full</td><td>there are sixteen routes at most. Delete one in MATRIX, or check the order: source, destination, weight, <code>ROUTE</code></td></tr>
+</tbody>
+</table>
+
+<h3 id="trouble-stuck">Something will not stop</h3>
+
+<ul>
+  <li><b>A steady low tone.</b> The mod voice has no gate and sounds whenever it is turned up. Set MDLVL to 0. If it is the main voice, LPG is holding the gate open, so set that to 0.</li>
+  <li><b>An echo that goes on for ever, or grows.</b> DLYFB is too high, or DLYFRZ is on. Both are on the DELAY page of FX.</li>
+  <li><b>A note stuck on KEYS.</b> Press <b>Space</b>.</li>
+</ul>
+
+<p>Whatever it is, mute first and look afterwards.</p>
+
+<h3 id="trouble-bad">It sounds wrong</h3>
+
+<ul>
+  <li><b>Crackles and gaps.</b> If the CPU meter is near full, the patch is too heavy for the machine: use fewer voices in the buffer, and switch off Glow and Scope backdrop. If it is not, raise the audio buffer, in setup or in the handheld's menu.</li>
+  <li><b>Distortion, with CLIP showing.</b> Turn LEVEL down. If it is harsh without CLIP, look at FOLD and the filter's resonance.</li>
+  <li><b>Everything is in the middle.</b> The reverb is the only stereo part. Raise SPRMIX and SPRWID.</li>
+  <li><b>A marker saying NAN.</b> The arithmetic inside the synth went wrong and FEZ silenced the result. This is a fault in FEZ and not in your patch. Save the patch and <a href="https://github.com/jonphilpott/fez/issues">report it</a>, with the file.</li>
+</ul>
+
+<h3 id="trouble-change">A change does not stick</h3>
+
+<ul>
+  <li><b>A register goes back by itself.</b> A block is writing it. Either change the number in the block, or stop its trigger.</li>
+  <li><b>A register changes but the sound does not.</b> Something else may be in charge. CXWAVE does nothing while CXBLEND is 0, for example, and reverb settings do nothing while SPRMIX is 0. The <a href="#registers">register reference</a> says what each one belongs to.</li>
+  <li><b>A saved patch is missing your last edit.</b> The block had not been applied when you saved. <a href="#using">Save, load and start again</a> explains.</li>
+  <li><b>A pot does nothing.</b> It needs a route in this patch. Pots have no effect by themselves.</li>
+</ul>
+
+<h3 id="trouble-machine">The machine</h3>
+
+<ul>
+  <li><b>A shortcut does nothing on a desktop.</b> The system may have taken it. Try <b>Alt</b>, or <b>Cmd</b> on a Mac, in place of Ctrl.</li>
+  <li><b>Keys do nothing, or do something else.</b> Look for the tile with the thick frame. That is where your typing goes.</li>
+  <li><b>A handheld's buttons are swapped.</b> Open Menu and change <b>Swap A/B and X/Y</b>.</li>
+  <li><b>FEZ does not start on a handheld.</b> Read <code>fez.log</code> on the card. It is in the <code>FEZ.pak</code> folder on NextUI and MinUI, in <code>Apps/FEZ/</code> on TrimUI's firmware and in <code>roms/ports/.data/FEZ/</code> on KNULLI.</li>
+  <li><b>A MIDI controller does nothing.</b> Look at LAST MESSAGE on the MIDI page of setup while you move it. If nothing arrives, check the input and the channel. If something does, the pot has not been <a href="#midi">mapped</a>, or has no route.</li>
+</ul>

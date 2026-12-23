@@ -1,0 +1,71 @@
+<p><code>SCALE</code> and <code>COLOUR</code> turn a step number into a distance above a root note. The quantiser and the sticks use the same lists.</p>
+
+<h3 id="scale-list">Scales</h3>
+
+<p>Give these numbers to <code>SCALE</code>, <code>QSCALE</code> or <code>STKSCALE</code>. The last column counts semitones above the root. Numbers 7 to 15 go through the modes again, and from 32 the whole list repeats.</p>
+
+<table class="regs" id="scale-table">
+<thead>
+<tr><th scope="col">Number</th><th scope="col">Scale</th><th scope="col">Semitones</th></tr>
+</thead>
+<tbody>
+<tr><th scope="rowgroup" colspan="3">Modes of the major scale</th></tr>
+<tr><td><code>0</code></td><td>ionian (the major scale)</td><td>0 2 4 5 7 9 11</td></tr>
+<tr><td><code>1</code></td><td>dorian (minor with a bright sixth)</td><td>0 2 3 5 7 9 10</td></tr>
+<tr><td><code>2</code></td><td>phrygian (minor with a dark second)</td><td>0 1 3 5 7 8 10</td></tr>
+<tr><td><code>3</code></td><td>lydian (major with a raised fourth)</td><td>0 2 4 6 7 9 11</td></tr>
+<tr><td><code>4</code></td><td>mixolydian (major with a flat seventh)</td><td>0 2 4 5 7 9 10</td></tr>
+<tr><td><code>5</code></td><td>aeolian (the natural minor)</td><td>0 2 3 5 7 8 10</td></tr>
+<tr><td><code>6</code></td><td>locrian (the darkest mode)</td><td>0 1 3 5 6 8 10</td></tr>
+</tbody>
+<tbody>
+<tr><th scope="rowgroup" colspan="3">Other scales</th></tr>
+<tr><td><code>16</code></td><td>chromatic (every note)</td><td>0 1 2 3 4 5 6 7 8 9 10 11</td></tr>
+<tr><td><code>17</code></td><td>major pentatonic</td><td>0 2 4 7 9</td></tr>
+<tr><td><code>18</code></td><td>minor pentatonic</td><td>0 3 5 7 10</td></tr>
+<tr><td><code>19</code></td><td>blues</td><td>0 3 5 6 7 10</td></tr>
+<tr><td><code>20</code></td><td>whole tone</td><td>0 2 4 6 8 10</td></tr>
+<tr><td><code>21</code></td><td>harmonic minor</td><td>0 2 3 5 7 8 11</td></tr>
+<tr><td><code>22</code></td><td>melodic minor</td><td>0 2 3 5 7 9 11</td></tr>
+<tr><td><code>23</code></td><td>phrygian dominant</td><td>0 1 4 5 7 8 10</td></tr>
+<tr><td><code>24</code></td><td>double harmonic</td><td>0 1 4 5 7 8 11</td></tr>
+<tr><td><code>25</code></td><td>Hungarian minor</td><td>0 2 3 6 7 8 11</td></tr>
+<tr><td><code>26</code></td><td>hirajoshi (Japanese)</td><td>0 2 3 7 8</td></tr>
+<tr><td><code>27</code></td><td>in sen (Japanese)</td><td>0 1 5 7 10</td></tr>
+<tr><td><code>28</code></td><td>diminished (whole step, half step)</td><td>0 2 3 5 6 8 9 11</td></tr>
+<tr><td><code>29</code></td><td>augmented</td><td>0 3 4 7 8 11</td></tr>
+<tr><td><code>30</code></td><td>iwato (Japanese)</td><td>0 1 5 6 10</td></tr>
+<tr><td><code>31</code></td><td>Prometheus</td><td>0 2 4 6 9 10</td></tr>
+</tbody>
+</table>
+
+<h3 id="colours">Colours</h3>
+
+<p>A <b>colour</b> is a scale of five notes: the root, a fourth, a fifth, and two that vary. Colours use <b>just intonation</b>, which means that the notes are in exact ratios such as 3 to 2, where a piano's are slightly out. Held notes blend more smoothly for it, which suits drones and long echoes.</p>
+
+<p>Colours have five steps to the octave, so step 5 is the octave above the root. The table names each note by its place in the major scale, and &flat; lowers it by a semitone.</p>
+
+<table class="regs colours">
+<thead>
+<tr><th scope="col">Colour</th><th scope="col">Degrees</th><th scope="col">Sound</th></tr>
+</thead>
+<tr><td>0</td><td>&flat;2, 4, 5, &flat;6</td><td>the darkest: only the fourth and fifth are not flattened</td></tr>
+<tr><td>1</td><td>&flat;2, 4, 5, 6</td><td>dark and unsettled, with a brighter top note</td></tr>
+<tr><td>2</td><td>&flat;2, 4, 5, &flat;7</td><td>dark and open, close to the Japanese insen scale</td></tr>
+<tr><td>3</td><td>&flat;2, 4, 5, 7</td><td>edgy: the scale has a semitone at both ends, so it clashes with the root</td></tr>
+<tr><td>4</td><td>2, 4, 5, &flat;6</td><td>no third, so neither major nor minor; the flat sixth leans dark</td></tr>
+<tr><td>5</td><td>2, 4, 5, 6</td><td>open and floating, with no third to tie it to major or minor</td></tr>
+<tr><td>6</td><td>2, 4, 5, &flat;7</td><td>the suspended scale: open, unresolved, neither major nor minor</td></tr>
+<tr><td>7</td><td>2, 4, 5, 7</td><td>open, with a top note that pulls up to the root</td></tr>
+<tr><td>8</td><td>&flat;3, 4, 5, &flat;6</td><td>minor and dark</td></tr>
+<tr><td>9</td><td>&flat;3, 4, 5, 6</td><td>minor with a lifted sixth, a little brighter than 8</td></tr>
+<tr><td>10</td><td>&flat;3, 4, 5, &flat;7</td><td>the minor pentatonic scale, the plain, familiar minor</td></tr>
+<tr><td>11</td><td>&flat;3, 4, 5, 7</td><td>a minor third under a major seventh: tense, as if unfinished</td></tr>
+<tr><td>12</td><td>3, 4, 5, &flat;6</td><td>major, with a shadow from the flat sixth</td></tr>
+<tr><td>13</td><td>3, 4, 5, 6</td><td>bright and sweet: a major sound with no second or seventh</td></tr>
+<tr><td>14</td><td>3, 4, 5, &flat;7</td><td>major with a flat seventh, the bluesy, relaxed sound of a dominant chord</td></tr>
+<tr><td>15</td><td>3, 4, 5, 7</td><td>the brightest: major with a major seventh, dreamy</td></tr>
+</table>
+
+<div class="box"><p class="box-title">How the number is made</p>
+<p>Divide the colour by 4. The whole part picks the second note: 0 is a flat second (ratio 16 to 15), 1 a second (9 to 8), 2 a minor third (6 to 5), 3 a major third (5 to 4). The remainder picks the last note: 0 is a flat sixth (8 to 5), 1 a sixth (5 to 3), 2 a flat seventh (9 to 5), 3 a seventh (15 to 8).</p></div>

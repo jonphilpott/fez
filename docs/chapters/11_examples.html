@@ -1,131 +1,179 @@
-<p>Open PATCHES → EXAMPLES, load a patch and listen. Then switch to EDITOR to follow the blocks.</p>
+<p>FEZ comes with fourteen patches, listed in PATCHES under EXAMPLES. Load one, listen, and then open EDITOR to see how it works. They are there to be taken apart: change anything you like, since loading one again brings the original back.</p>
 
-<h3 id="the-fourteen">Choose a patch by sound</h3>
+<h3 id="the-fourteen">Choose one by its sound</h3>
 
 <table class="regs wide patches">
 <thead>
-<tr><th scope="col">Patch</th><th scope="col">Sound</th><th scope="col">Technique</th></tr>
+<tr><th scope="col">Patch</th><th scope="col">What you hear</th><th scope="col">What it shows</th></tr>
 </thead>
-<tr><td>Tide Pools</td><td>Glassy pings settle into short pentatonic phrases.</td><td>Combine clocks, cellular and Lorenz triggers, note masks and <code>GTRIG</code> grains.</td></tr>
-<tr><td>Crosscurrent</td><td>Three high notes against two low swells, meeting on the downbeat every six seconds.</td><td>Spread pulses over one bar with <code>STEP</code> and <code>EUCLID</code>, and trade filter brightness with <code>LERP</code>.</td></tr>
-<tr><td>Acid Line</td><td>A squelchy bass accents steps 1, 4 and 7.</td><td>Store steps in scratch registers and shift a bit mask for accents.</td></tr>
-<tr><td>Rule 30 Rain</td><td>Irregular drops brighten as more cells light up.</td><td>Trigger notes from a cellular automaton.</td></tr>
-<tr><td>Dub Stab</td><td>Offbeat stabs trail into echoes.</td><td>Raise <code>DLYFB</code> to extend the echoes.</td></tr>
-<tr><td>Lorenz Walk</td><td>An unpredictable melody stays in key.</td><td>Use Lorenz for both pitch and modulation.</td></tr>
-<tr><td>Four Pulsers</td><td>Rhythms drift in and out of sync.</td><td>Run four pulsers at different rates.</td></tr>
-<tr><td>Step Melody</td><td>Notes drop out of an eight-step loop and return.</td><td>Toggle steps with the <code>SQEN</code> mask.</td></tr>
-<tr><td>Tape Echo</td><td>Two echoes drift in pitch after each pluck.</td><td>Set buffer taps at 375 and 562 ms. Route an LFO to move one.</td></tr>
-<tr><td>Grain Cloud</td><td>Slow notes blur into a shimmer.</td><td>Play overlapping grains from the buffer.</td></tr>
-<tr><td>Ambient Loops</td><td>Soft notes return at uneven intervals.</td><td>Use the buffer as a tape loop.</td></tr>
-<tr><td>Deep Loop</td><td>Phrases return minutes later, a little darker.</td><td>Combine long delay, low <code>DLYIN</code> and four read voices.</td></tr>
-<tr><td>Grainkrell</td><td>Grains break up a dark drone. Notes arrive at irregular times.</td><td>Loop grains from the raw mix, trigger two blocks with Lorenz and play KEYS in swell and colour modes.</td></tr>
-<tr><td>Random Tone</td><td>Each note changes tone over a low drone and echo.</td><td>Use a loop to randomise registers and a scratch register to count.</td></tr>
+<tr><td>Tide Pools</td><td>Glassy pings settle into short phrases.</td><td>Blocks triggered by a clock, an automaton and the Lorenz attractor.</td></tr>
+<tr><td>Crosscurrent</td><td>Three high notes against two low swells, meeting every six seconds.</td><td>Two rhythms in one bar, from <code>EUCLID</code>.</td></tr>
+<tr><td>Acid Line</td><td>A bass line with accents.</td><td>Notes in a list and accents in a pattern of bits.</td></tr>
+<tr><td>Rule 30 Rain</td><td>Irregular drops that brighten as they crowd together.</td><td>Notes played by a cellular automaton.</td></tr>
+<tr><td>Dub Stab</td><td>Offbeat stabs that trail into echoes.</td><td>A long delay fed back on itself.</td></tr>
+<tr><td>Lorenz Walk</td><td>An unpredictable melody that stays in key.</td><td>The attractor as clock, melody and modulation at once.</td></tr>
+<tr><td>Four Pulsers</td><td>Rhythms that drift in and out of step.</td><td>Four clocks at unrelated rates.</td></tr>
+<tr><td>Step Melody</td><td>Notes drop out of a loop and return.</td><td>A block switching steps of the sequencer.</td></tr>
+<tr><td>Tape Echo</td><td>Two echoes after each pluck, one drifting in pitch.</td><td>The buffer used as an echo.</td></tr>
+<tr><td>Grain Cloud</td><td>Slow notes blur into a shimmer.</td><td>Overlapping grains.</td></tr>
+<tr><td>Ambient Loops</td><td>Soft notes return at uneven intervals.</td><td>The buffer as a tape loop.</td></tr>
+<tr><td>Deep Loop</td><td>Phrases return minutes later, a little darker.</td><td>The buffer and the delay together.</td></tr>
+<tr><td>Grainkrell</td><td>A dark drone broken up by grains.</td><td>Looping grains, and keys that swell.</td></tr>
+<tr><td>Random Tone</td><td>Every note has a new tone, over a low drone.</td><td>A loop that writes random settings.</td></tr>
 </table>
 
-<h3 id="annotated">Three patches line by line</h3>
+<h3 id="annotated">Five patches explained</h3>
 
-<h4>Tide Pools</h4>
+<p>These go from simple to involved. Each walkthrough follows one run of a block, with what is on the stack after each step.</p>
 
-<p>The patch has four blocks, and each is triggered by something different. Pulser 0 triggers block 0 290 times a minute. The cellular automaton triggers block 1 whenever one of its cells is born. The Lorenz attractor triggers block 2 each time its X value crosses zero. Pulser 3 triggers block 3 every three seconds. No block calls another: they share two scratch registers, <code>S0</code> (a mask, 7 when the patch loads) and <code>S1</code> (the root note, C3).</p>
+<h4>Acid Line: a list and a pattern</h4>
 
-<p>Block 0 is the pinging. It has two lines:</p>
+<p>Pulser 0 triggers block 0 on every step. The notes are in S8 to S15, as semitones above C2, and P0 counts the steps. This is the whole block:</p>
 
-<pre class="fez">\ every tick (pulser 0): fire a random set of grain voices, and step the cellular automaton
-255 RND GTRIG !
+<pre class="fez">P0 @ DUP 1 + 8 MOD P0 !
+DUP S8 + @ ST C2 + PITCH !
+0x92 SWAP SHR 1 AND
+DUP 14 SHL 12000 + CUTOFF !
+13 SHL 6000 + REL !
+1 GATE !</pre>
+
+<p>Follow it with P0 at 4:</p>
+
+<ol>
+  <li><code>P0 @</code> reads the step. Stack: <span class="stack">4</span>.</li>
+  <li><code>DUP 1 + 8 MOD P0 !</code> stores the next step, 5, and keeps this one. Stack: <span class="stack">4</span>.</li>
+  <li><code>DUP S8 + @</code> reads the register four after S8, which is S12 and holds 3. Stack: <span class="stack">4 3</span>.</li>
+  <li><code>ST C2 + PITCH !</code> makes that three semitones above C2, an E flat. Stack: <span class="stack">4</span>.</li>
+  <li><code>0x92 SWAP SHR 1 AND</code> looks up the accent. 0x92 is 10010010 in binary, with a 1 for each accented step. Shifting it right by 4 brings step 4's bit to the end, and <code>1 AND</code> keeps only that. Stack: <span class="stack">1</span>.</li>
+  <li><code>DUP 14 SHL 12000 + CUTOFF !</code> turns the accent into brightness. <code>14 SHL</code> multiplies by 16384, so the cutoff is 28384 with an accent and 12000 without. Stack: <span class="stack">1</span>.</li>
+  <li><code>13 SHL 6000 + REL !</code> gives accented notes a longer tail in the same way. Stack: empty.</li>
+  <li><code>1 GATE !</code> plays the note.</li>
+</ol>
+
+<p>Every three seconds, pulser 1 triggers block 1, which puts a random note in a random place in the list. That is why the line slowly changes:</p>
+
+<pre class="fez">12 RND 8 RND S8 + !</pre>
+
+<p>The original line is kept in block 9, which nothing triggers. Run it by hand to go back to the beginning.</p>
+
+<h4>Rule 30 Rain: a rhythm nobody wrote</h4>
+
+<p>Four times a second, block 0 moves the automaton on one generation:</p>
+
+<pre class="fez">CACOUNT @ 1 JNZ  0x0100 CAROW !  1 L
 1 CASTEP !</pre>
 
 <ol>
-  <li><code>255 RND</code> picks a whole number from 0 to 254. Read as eight on-off switches, it names which of the eight grain voices to fire. Stack: <span class="stack">37</span>.</li>
-  <li><code>GTRIG !</code> fires those voices, so a different handful of grains rings out of the tape every tick. The stack is now empty.</li>
-  <li><code>1 CASTEP !</code> steps the cellular automaton once. Now and then a step gives birth to a cell, and that starts block 1.</li>
+  <li><code>CACOUNT @</code> reads how many cells are alive. Stack: <span class="stack">6</span>.</li>
+  <li><code>1 JNZ</code> jumps to label 1 if there are any. Stack: empty.</li>
+  <li>If there were none, the jump would not happen, and <code>0x0100 CAROW !</code> would bring one cell to life. Without this the rain could stop for good.</li>
+  <li><code>1 CASTEP !</code> runs one generation.</li>
 </ol>
 
-<p>Block 1 plays a note. The steps below trace one run in which the block's counter <code>CTR</code> reads 13 and <code>S0</code> holds 5. After each step comes what the stack holds.</p>
+<p>Block 0 plays nothing. Whenever the watched cell is born, the automaton triggers block 1:</p>
+
+<pre class="fez">CAROW @ 7 AND 13 COLOUR C3 + PITCH !
+CACOUNT @ 10 SHL FMAMT !
+1 GATE !</pre>
+
+<ol>
+  <li><code>CAROW @ 7 AND</code> keeps the last three cells of the row, which make a number from 0 to 7. Stack: <span class="stack">5</span>.</li>
+  <li><code>13 COLOUR C3 +</code> turns that into a note. Step 5 of any colour is the octave, so this is C4. Stack: <span class="stack">C4</span>.</li>
+  <li><code>PITCH !</code> stores it. Stack: empty.</li>
+  <li><code>CACOUNT @ 10 SHL FMAMT !</code> multiplies the number of living cells by 1024 and uses it for FM, so a crowded row sounds more metallic.</li>
+  <li><code>1 GATE !</code> plays the note.</li>
+</ol>
+
+<h4>Crosscurrent: three against two</h4>
+
+<p>One block, triggered ten times a second, plays a melody on the main voice and a bass on the mod voice. The first half sets the brightness of both:</p>
+
+<pre class="fez">LFO @ 2 / 16384 + S0 !
+8500 20300 S0 @ LERP CUTOFF !
+15000 6500 S0 @ LERP MDCUT !</pre>
+
+<ol>
+  <li><code>LFO @ 2 / 16384 +</code> takes the slow wave, which runs from &minus;32767 to 32767, and squeezes it into 0 to 32767, because LERP wants a fraction. S0 keeps it.</li>
+  <li><code>8500 20300 S0 @ LERP CUTOFF !</code> picks a point between a dark setting and a bright one.</li>
+  <li>The last line does the same for the mod voice with the bright end first. As one voice opens, the other closes.</li>
+</ol>
+
+<p>The second half decides what to play:</p>
+
+<pre class="fez">P0 60 STEP S1 !
+S1 @ 2 60 EUCLID 1 JZ
+13500 MDLVL !
+1 L
+MDLVL @ 1200 .10 LERP MDLVL !
+S1 @ 3 60 EUCLID 2 JZ
+P1 7 STEP SQ0 + @ PITCH !
+1 GATE !
+2 L</pre>
+
+<ol>
+  <li><code>P0 60 STEP S1 !</code> counts 60 pulses, which is a bar of six seconds.</li>
+  <li><code>2 60 EUCLID</code> is true on pulses 0 and 30. On those, the bass jumps to 13500.</li>
+  <li><code>MDLVL @ 1200 .10 LERP MDLVL !</code> runs on every pulse and moves the level a tenth of the way down to 1200. The bass therefore swells and dies away without an envelope.</li>
+  <li><code>3 60 EUCLID</code> is true on pulses 0, 20 and 40. On those, the melody plays.</li>
+  <li><code>P1 7 STEP SQ0 + @</code> reads the next of seven pitches kept in the sequencer. The sequencer itself is not running. It is only a convenient list, which you can edit on the SEQ screen.</li>
+</ol>
+
+<p>Two and three both fit exactly into 60, so the voices agree on pulse 0 and nowhere else.</p>
+
+<h4>Tide Pools: four triggers</h4>
+
+<p>Here each block is triggered by something different, and they communicate only through two scratch registers. S0 holds a number that shapes the phrases, and S1 the root note.</p>
+
+<table class="regs">
+<thead>
+<tr><th scope="col">Block</th><th scope="col">Triggered by</th><th scope="col">What it does</th></tr>
+</thead>
+<tr><td>0</td><td>pulser 0, nearly five times a second</td><td>starts random grains and steps the automaton</td></tr>
+<tr><td>1</td><td>a birth in the automaton</td><td>plays a note</td></tr>
+<tr><td>2</td><td>the Lorenz attractor changing sides</td><td>records a new tape and changes the shape of the phrases</td></tr>
+<tr><td>3</td><td>pulser 3, every three seconds</td><td>chooses C or F as the root</td></tr>
+</table>
+
+<p>Block 0 is short:</p>
+
+<pre class="fez">255 RND GTRIG !
+1 CASTEP !</pre>
+
+<p>A random number from 0 to 254 has a random set of bits, and GTRIG starts one grain for each. Only voices 0 to 3 are turned up, so between none and four are heard. These are the glassy pings.</p>
+
+<p>Block 1 plays the notes. Follow it on its fourteenth run, when CTR reads 13, with 5 in S0:</p>
 
 <pre class="fez">CTR @ S0 @ AND 10 COLOUR S1 @ + PITCH !
 1 GATE !
 BWLEN @ RND GPOS3 !</pre>
 
 <ol>
-  <li><code>CTR @</code> reads how many times this block has run. Stack: <span class="stack">13</span>.</li>
-  <li><code>S0 @ AND</code> keeps only the bits that the mask <code>S0</code> allows: 13 is 1101 in binary and 5 is 0101, so the answer is 0101, which is 5. A mask of 0 would play degree 0 every time; 15 lets every count through. Stack: <span class="stack">5</span>.</li>
-  <li><code>10 COLOUR</code> turns that degree into a distance above the root in colour 10, the minor pentatonic scale. Degree 5 is the octave, 12 semitones, which is 3072 in FEZ's pitch units. Stack: <span class="stack">3072</span>.</li>
-  <li><code>S1 @ +</code> adds the root. With C3 in <code>S1</code> the sum is C4. Stack: <span class="stack">C4</span>.</li>
-  <li><code>PITCH !</code> stores the pitch. The stack is now empty.</li>
-  <li><code>1 GATE !</code> plays the note.</li>
-  <li><code>BWLEN @ RND GPOS3 !</code> picks a random place on the tape, anywhere up to the recorded length, and moves grain voice 3 there, so the pings do not keep landing on the same spot.</li>
+  <li><code>CTR @</code> reads the count. Stack: <span class="stack">13</span>.</li>
+  <li><code>S0 @ AND</code> keeps only the bits that are also in S0. 13 is 1101 in binary and 5 is 0101, which leaves 0101. Stack: <span class="stack">5</span>.</li>
+  <li><code>10 COLOUR</code> turns step 5 into a distance, an octave. Stack: <span class="stack">3072</span>.</li>
+  <li><code>S1 @ + PITCH !</code> adds the root and stores the pitch. Stack: empty.</li>
+  <li><code>1 GATE !</code> plays it.</li>
+  <li><code>BWLEN @ RND GPOS3 !</code> sends grain voice 3 to a random place on the tape.</li>
 </ol>
 
-<p>Blocks 2 and 3 change the rules that block 1 plays by. Block 2 records over the tape again (<code>1 BWTRIG !</code>) and sets <code>S0</code> to a new random mask from 0 to 15 (<code>16 RND S0 !</code>), so the phrase changes shape each time the attractor crosses zero, at times you cannot predict. Block 3 is one line:</p>
+<p>The <code>AND</code> is the clever part. A plain count would climb the scale over and over. Removing some of its bits makes it repeat, skip and turn back, and each value of S0 does this differently. Block 2 picks a new one at a moment nobody can predict:</p>
 
-<pre class="fez">C3 F3 50 P ? S1 !</pre>
+<pre class="fez">1 BWTRIG !
+16 RND S0 !</pre>
 
-<ol>
-  <li><code>C3 F3</code> puts two notes on the stack. Stack: <span class="stack">C3 F3</span>.</li>
-  <li><code>50 P</code> is a coin toss, true 50 times in a hundred, and <code>?</code> keeps F3 when the toss is true and C3 when it is not. Stack: <span class="stack">F3</span>.</li>
-  <li><code>S1 !</code> stores it as the new root, so the phrases move between C and F every few seconds.</li>
-</ol>
+<h4>Deep Loop: hardly any notes</h4>
 
-<p>The sound is set outside the code. The buffer records the voice after the gate and feeds itself back. The effects are a tape delay with feedback and Fezverb, FEZ's reverb (<code>SPRTYPE</code> at the top of its range). Two matrix routes (see <a href="#matrix">the matrix</a>) let the attractor move the noise colour and the LFO move the mod voice's level.</p>
+<p>Most of this patch is in its settings, explained under <a href="#loop-patch">A long tape loop</a>. The code only has to keep out of the way. Block 0 runs every six seconds:</p>
 
-<h4>Rule 30 Rain</h4>
-
-<p>Block 0 keeps the automaton going. The built-in patch writes the starting row in hexadecimal. Here it’s 256 so you can enter it on the handheld.</p>
-
-<pre class="fez">\ block 0 (pulser 0): reseed if dead, then step
-CACOUNT @ 1 JNZ  256 CAROW !  1 L
-1 CASTEP !</pre>
-
-<ol>
-  <li><code>CACOUNT @</code> reads the number of living cells.</li>
-  <li><code>1 JNZ</code> jumps to label 1 if that number is not zero, skipping the reseed.</li>
-  <li>If the automaton has died out, the jump does not happen, and <code>256 CAROW !</code> puts a single live cell in the row to start again.</li>
-  <li><code>1 L</code> is label 1, where the jump lands, and <code>1 CASTEP !</code> runs one generation.</li>
-</ol>
-
-<p>Block 1 plays a note. The automaton triggers it on every birth at the watched cell:</p>
-
-<pre class="fez">\ block 1, triggered by every birth at the watched cell
-CAROW @ 7 AND 13 COLOUR C3 + PITCH !
-CACOUNT @ 10 SHL FMAMT !
-1 GATE !</pre>
-
-<ol>
-  <li><code>CAROW @ 7 AND</code> keeps the low three bits of the row: a number from 0 to 7.</li>
-  <li><code>13 COLOUR C3 +</code> turns it into a pentatonic note over C3, and <code>PITCH !</code> stores it.</li>
-  <li><code>CACOUNT @ 10 SHL</code> multiplies the number of live cells by 1024, and <code>FMAMT !</code> stores it: the more crowded the row, the more FM.</li>
-  <li><code>1 GATE !</code> plays the note.</li>
-</ol>
-
-<p>Block 9 sets the automaton up once, when the patch loads:</p>
-
-<pre class="fez">\ setup, run once: tap cell 3; a birth triggers block 1
-3 CATAP !  2 CABLK !  30 CARULE !</pre>
-
-<p><code>CABLK</code> is a set of blocks with one bit for each, so <code>2</code>, bit 1 alone, means block 1.</p>
-
-<h4>Deep Loop</h4>
-
-<p>The patch is described in <a href="#loop-patch">a tape-loop patch, step by step</a>. Block 0 plays a low note, one time in three:</p>
-
-<pre class="fez">\ block 0: a low note, one time in three
-3 RND 0 =  1 JZ
+<pre class="fez">3 RND 0 =  1 JZ
   5 RND 13 COLOUR  Ab2 +  PITCH !
   1 GATE !
 1 L</pre>
 
 <ol>
-  <li><code>3 RND 0 =</code> is true one time in three, when the random number is 0.</li>
-  <li><code>1 JZ</code> jumps to label 1 at the end, doing nothing, the other two times in three. So this block plays rarely.</li>
-  <li><code>5 RND 13 COLOUR</code> picks one of five pentatonic notes. <code>Ab2 +</code> adds the root, A flat in the second octave. <code>PITCH !</code> stores the note.</li>
-  <li><code>1 GATE !</code> plays it.</li>
+  <li><code>3 RND 0 =</code> is true one time in three.</li>
+  <li><code>1 JZ</code> skips to the end the rest of the time.</li>
+  <li><code>5 RND 13 COLOUR Ab2 +</code> picks one of five notes above A flat.</li>
 </ol>
 
-<p>Block 1 is the same, but one octave higher and one time in four. Block 2 changes how much goes into the loop:</p>
-
-<pre class="fez">\ block 2: let the loop breathe, one time in four
-4 RND 0 =  1 JZ
-  16000 RND 6000 +  DLYIN !
-1 L</pre>
-
-<p>One time in four it picks a new input level for the delay, from 6000 to 21999, so the loop slowly gets louder and quieter.</p>
+<p>Block 1 does the same an octave higher, one time in four. Block 2 now and then changes how strongly new sound enters the loop, so that some notes are buried and others stand out.</p>

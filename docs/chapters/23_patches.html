@@ -1,0 +1,116 @@
+<p>A patch holds everything you set up: the blocks, the registers, the clocks and what they trigger, the routes, and the master level. FEZ saves it as one small text file. This chapter covers looking after those files and what is inside one.</p>
+
+<h3 id="using">Save, load and start again</h3>
+
+<table class="regs wide">
+<thead><tr><th scope="col">To</th><th scope="col">Desktop</th><th scope="col">Handheld, on PATCHES</th><th scope="col">Tablet</th></tr></thead>
+<tbody>
+<tr><td>save</td><td><b>Ctrl+S</b>, a name, <b>Enter</b></td><td><b>X</b>, <a href="#saving">spell a name</a>, <b>X</b></td><td><b>SAVE</b></td></tr>
+<tr><td>load</td><td>on PATCHES, <b>Enter</b></td><td><b>A</b></td><td>tap it twice</td></tr>
+<tr><td>start a blank patch</td><td><b>Ctrl+N</b></td><td>Menu, New blank patch</td><td>on PATCHES, <b>NEW BLANK</b></td></tr>
+<tr><td>delete</td><td>on PATCHES, <b>Ctrl+D</b></td><td><b>B</b></td><td>on PATCHES, <b>DELETE</b></td></tr>
+</tbody>
+</table>
+
+<p>Two things can lose your work:</p>
+
+<ul>
+  <li><b>Nothing is saved for you.</b> Loading a patch replaces the one you have at once and does not ask. It empties the delay and the buffer too.</li>
+  <li><b>Only applied code is saved.</b> If a block still says <i>changed</i>, the file gets the version that is running and not the one on the screen. FEZ says so when you save, and names the blocks: NOT APPLIED, SO NOT SAVED. Apply them and save again.</li>
+</ul>
+
+<p>If you load one of the examples and change it, saving makes a copy among your own files. The example itself never changes.</p>
+
+<h3 id="sharing">Share a patch</h3>
+
+<p>Your patches are in <code>~/FEZ/patches/</code>, or <code>FEZ/patches/</code> on a handheld's card, one <code>.fez</code> file each. Send the file to someone and they have the whole patch. To open one, copy it into that folder, or on a desktop drag it on to the FEZ window. From a terminal, use <code>fez path/to/patch.fez</code>.</p>
+
+<p>A patch does not include sound recorded in the buffer, the positions of the pots, or your setup. A patch that plays back a recording has to make it again.</p>
+
+<h3 id="file">What is in the file</h3>
+
+<p>You never have to look inside, but it is plain text and any editor will open it. That makes it easy to compare two versions or to keep your patches under version control. These are the lines you will meet:</p>
+
+<table class="regs wide">
+<thead><tr><th scope="col">Line</th><th scope="col">Meaning</th></tr></thead>
+<tbody>
+<tr><td><code>FEZ PATCH 9</code></td><td>the version of the format. FEZ still reads every older version and converts it, so that old patches sound as they did</td></tr>
+<tr><td><code>name</code>, <code>desc</code>, <code>listen</code></td><td>what PATCHES shows. You can edit the description and the listening notes here</td></tr>
+<tr><td><code>level 16384</code></td><td>the master level</td></tr>
+<tr><td><code>pulser 0 on 1 rate 240</code></td><td>a pulser, whether it is running, and its rate in pulses a minute</td></tr>
+<tr><td><code>reg CUTOFF 16000</code></td><td>a register, by name. Only registers that differ from their starting value are listed</td></tr>
+<tr><td><code>route LFO CUTOFF 6000</code></td><td>a route: source, destination, weight</td></tr>
+<tr><td><code>reg PBLK0 6</code></td><td>the blocks that pulser 0 triggers, as a sum: 1 for block 0, 2 for block 1, 4 for block 2, 8 for block 3 and so on. 6 is blocks 1 and 2</td></tr>
+<tr><td><code>ca</code>, <code>lz</code>, <code>grains</code></td><td>where the cellular automaton and the Lorenz attractor start, and which voices of the buffer were looping</td></tr>
+<tr><td><code>block 1</code></td><td>the start of a block. Its code follows, each line beginning with <code>&gt;</code></td></tr>
+</tbody>
+</table>
+
+<p>A line that starts with <code>#</code> is a comment. If FEZ meets a line it does not understand, it skips that line, loads the rest and tells you how many it left out.</p>
+
+<h3 id="patches-try">Try it: Harbour as a file</h3>
+
+<p>This is the patch from <a href="#tutorial">the lessons</a>, as FEZ saves it. If you would rather not type it in block by block, save this text, or <a href="harbour.fez">download the file</a>, as <code>~/FEZ/patches/Harbour.fez</code> and load it under FILES.</p>
+
+<pre>FEZ PATCH 9
+name Harbour
+desc The patch from the lessons
+listen A rolling pentatonic tune over a drone that moves between A and F
+level 16384
+pulser 0 on 1 rate 240
+pulser 1 on 0 rate 120
+pulser 2 on 0 rate 120
+pulser 3 on 0 rate 120
+reg CUTOFF 16000
+reg REL 24000
+reg LFORATE 9000
+reg CXWAVE 32767
+reg CXBLEND 24576
+reg MDPITCH 8448
+reg MDWAVE 32767
+reg MDCUT 9000
+reg MDLVL 9000
+reg DLYTIME 2048
+reg DLYFB 14000
+reg DLYMIX 9000
+reg SPRMIX 9000
+reg SPRDEC 20000
+reg SPRWID 32767
+reg SPRTYPE 32767
+reg PBLK0 6
+route LFO CUTOFF 6000
+route ENV FOLD 6000
+route MP0 CUTOFF 12000
+ca 30 10836 0
+lz 8000 15291
+block 0
+&gt; \ block 0: the settings. Run it once after a change
+&gt; 32767 CXWAVE !  .75 CXBLEND !
+&gt; 16000 CUTOFF !  24000 REL !
+&gt; 240 PRATE0 !
+&gt; 9000 LFORATE !
+&gt; LFO CUTOFF 6000 ROUTE
+&gt; ENV FOLD 6000 ROUTE
+&gt; MP0 CUTOFF 12000 ROUTE
+&gt; 2048 DLYTIME !  14000 DLYFB !  9000 DLYMIX !
+&gt; 32767 SPRTYPE !  20000 SPRDEC !  9000 SPRMIX !  32767 SPRWID !
+&gt; A1 MDPITCH !  32767 MDWAVE !
+&gt; 9000 MDCUT !  9000 MDLVL !
+block 1
+&gt; \ block 1: the tune. Triggered by P0
+&gt; CTR @ 5 8 EUCLID 1 JZ
+&gt; S0 8 STEP 3 * 8 MOD 18 SCALE A2 +
+&gt; 0 12 ST 20 P ? +
+&gt; PITCH !
+&gt; 1 GATE !
+&gt; 1 L
+block 2
+&gt; \ block 2: the bass. Triggered by P0
+&gt; CTR @ 16 MOD 1 JNZ
+&gt; A1 F1 50 P ? MDPITCH !
+&gt; 1 L
+block 3
+&gt; \ block 3: hold the echo. Triggered by pad 3
+&gt; 0 32767 DLYFRZ @ 0 = ? DLYFRZ !</pre>
+
+<p>The tune starts at once, because pulser 0 was running when the patch was saved. You need not run block 0 either: every register it sets is in the file. Change the rate on the first pulser line to 120, load the file again, and the tune plays at half the speed.</p>

@@ -17,7 +17,7 @@
 </header>
 <div class="page">
   <nav id="toc" aria-label="Contents">
-    <div class="inks" role="group" aria-label="Ink"><button data-ink="white">WHITE</button><button data-ink="amber">AMBER</button><button data-ink="green">GREEN</button><button data-ink="paper">PAPER</button></div>
+    <div class="modes" role="group" aria-label="Page colours"><button data-mode="dark">DARK</button><button data-mode="light">LIGHT</button></div>
     <input id="q" type="search" placeholder="Search manual" aria-label="Search manual">
     <div id="results" aria-live="polite"></div>
 {{NAV}}
@@ -28,20 +28,25 @@
 </div>
 <script>
 (function () {
-  // Remember the reading theme for the next visit.
-  function ink(name) {
-    document.documentElement.setAttribute("data-ink", name);
-    document.querySelectorAll(".inks button").forEach(function (b) {
-      const selected = b.dataset.ink === name;
+  // Dark or light page, remembered for the next visit.
+  function setMode(name) {
+    document.documentElement.setAttribute("data-mode", name);
+    document.querySelectorAll(".modes button").forEach(function (b) {
+      const selected = b.dataset.mode === name;
       b.classList.toggle("on", selected);
       b.setAttribute("aria-pressed", selected);
     });
-    try { localStorage.setItem("fez-ink", name); } catch (e) {}
+    try { localStorage.setItem("fez-mode", name); } catch (e) {}
   }
-  var saved = null;
-  try { saved = localStorage.getItem("fez-ink"); } catch (e) {}
-  ink(saved === "amber" || saved === "green" || saved === "paper" ? saved : "white");
-  document.querySelectorAll(".inks button").forEach(function (b) { b.addEventListener("click", function () { ink(b.getAttribute("data-ink")); }); });
+  let saved = null;
+  try { saved = localStorage.getItem("fez-mode"); } catch (e) {}
+  setMode(saved === "light" ? "light" : "dark");
+  document.querySelectorAll(".modes button").forEach(function (b) { b.addEventListener("click", function () { setMode(b.dataset.mode); }); });
+
+  // One sound clip at a time: starting one pauses the others.
+  document.addEventListener("play", function (event) {
+    for (const clip of document.querySelectorAll("audio")) if (clip !== event.target) clip.pause();
+  }, true);
 
   // Reuse column headings as labels when a wide table stacks on a phone.
   for (const table of document.querySelectorAll("table.wide")) {
@@ -52,7 +57,7 @@
     table.classList.add("stacked");
   }
 
-  // Keep the document intact while searching, including folded examples.
+  // Keep the document intact while searching.
   const chapters = Array.from(document.querySelectorAll("section.chapter"));
   const index = [];
   const links = new Map();
@@ -74,10 +79,10 @@
         entry = {id: child.id, label: title + " · " + a.textContent, text: ""};
         index.push(entry);
       }
-      if (child.matches("details")) {
-        child.id = chapter.id + "-detail-" + index.length;
-        index.push({id: child.id, label: title + " · " + child.querySelector("summary").textContent,
-                    text: child.textContent, detail: child});
+      if (child.matches(".box")) {
+        child.id = chapter.id + "-box-" + index.length;
+        index.push({id: child.id, label: title + " · " + child.querySelector(".box-title").textContent,
+                    text: child.textContent});
       } else if (child.matches("dl.gloss")) {
         for (const term of child.querySelectorAll("dt")) {
           index.push({id: term.id, label: title + " · " + term.textContent,
@@ -106,7 +111,6 @@
       const a = document.createElement("a");
       a.href = "#" + entry.id;
       a.textContent = entry.label;
-      if (entry.detail) a.onclick = () => entry.detail.open = true;
       if (entry.name && entry.name.toLowerCase() === term) results.prepend(a);
       else results.append(a);
     }
@@ -131,15 +135,6 @@
   window.addEventListener("scroll", indicateChapter, {passive: true});
   window.addEventListener("resize", indicateChapter);
   indicateChapter();
-
-  let folded;
-  window.addEventListener("beforeprint", function () {
-    folded = document.querySelectorAll("details:not([open])");
-    folded.forEach(d => d.open = true);
-  });
-  window.addEventListener("afterprint", function () {
-    folded.forEach(d => d.open = false);
-  });
 })();
 </script>
 </body>

@@ -1,0 +1,59 @@
+<p>The tune plays a note on every pulse, which soon becomes tiring. A rhythm needs gaps. In this chapter block 1 learns to leave some out.</p>
+
+<h3 id="rhythm-faster">A faster clock</h3>
+
+<p>To have gaps between notes, the clock must run faster than the notes do. Set P0 to 240 pulses a minute, which is four a second. You could do that in PULSERS, but the rate is a register too, so add it to the end of block 0, where the settings live. Then apply and run block 0.</p>
+
+<pre class="fez">240 PRATE0 !</pre>
+
+<p>The tune is now hurried. Think of every eight pulses as one bar, two seconds long. The question is which of the eight should sound.</p>
+
+<h3 id="rhythm-euclid">Spread the hits</h3>
+
+<p>Replace block 1 with this and apply it.</p>
+
+<pre class="fez">CTR @ 5 8 EUCLID 1 JZ
+S0 8 STEP 3 * 8 MOD 18 SCALE A2 + PITCH !
+1 GATE !
+1 L</pre>
+
+<p>You should hear the same notes as before, now in a lopsided, rolling rhythm.</p>
+
+<figure class="clip"><audio controls preload="metadata" src="audio/harbour-5-rhythm.mp3" aria-label="Harbour: the tune with a rhythm"></audio><figcaption>Five hits in every eight pulses.</figcaption></figure>
+
+<p>The first line decides whether to play. <code>EUCLID</code> takes a step, a number of hits and a length, and spreads the hits as evenly as it can. Five hits do not divide evenly into eight steps, so some gaps come out longer than others:</p>
+
+<pre>step   0 1 2 3 4 5 6 7
+hit    x . x . x x . x</pre>
+
+<p>These are called <b>Euclidean rhythms</b>, and many of them are the basic rhythms of traditional music around the world. Three hits in eight, <code>3 8 EUCLID</code>, is the familiar one-two-three, one-two-three, one-two.</p>
+
+<h3 id="rhythm-jump">Skip part of a block</h3>
+
+<p>Here is the first line when CTR is 1, a step with no hit:</p>
+
+<ol>
+  <li><code>CTR @</code> reads the count. Stack: <span class="stack">1</span>.</li>
+  <li><code>5 8 EUCLID</code> asks whether this step is one of the five hits. It leaves 1 for yes and 0 for no. A number used this way is called a <b>flag</b>. Stack: <span class="stack">0</span>.</li>
+  <li><code>1 JZ</code> means "jump to label 1 if the flag is zero". It takes the flag off the stack, sees 0, and jumps. Stack: empty.</li>
+</ol>
+
+<p>The <b>label</b> is the last line, <code>1 L</code>, which marks a place in the block. Jumping there skips the two lines that play the note, and since nothing follows the label, the block ends. On a hit the flag is 1, so there is no jump and the note plays.</p>
+
+<h3 id="rhythm-memory">Give the tune its own counter</h3>
+
+<p>The second line no longer counts with <code>CTR</code>. CTR counts every pulse, rests included, so the notes that fell on rests would never be heard. The tune needs a counter that moves only when a note plays.</p>
+
+<p><b>S0</b> is one of sixteen spare registers, S0 to S15, which FEZ leaves for your own use. The words <code>S0 8 STEP</code> do three things: leave the current count on the stack, add one to S0, and wrap round at 8. A rest jumps past this line, so the count waits.</p>
+
+<p>There are now two cycles running against each other. The rhythm repeats every five notes and the tune every eight, so the same note keeps landing on a different beat. It takes eight bars, sixteen seconds, before the pattern repeats exactly.</p>
+
+<h3 id="rhythm-try">Try it</h3>
+
+<ul>
+  <li>Change the <code>5</code> in the first line. With 3 the tune has room to breathe. With 7 it is nearly continuous.</li>
+  <li>Change <code>S0 8 STEP</code> to <code>S0 5 STEP</code>. Rhythm and tune are now the same length, so they lock together into a one-bar riff.</li>
+  <li>For a rhythm two bars long, change <code>5 8 EUCLID</code> to <code>9 16 EUCLID</code>.</li>
+</ul>
+
+<p>Go back to 5 hits in 8 and an 8-step tune, and save.</p>

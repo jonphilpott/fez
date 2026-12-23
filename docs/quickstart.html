@@ -14,28 +14,9 @@
   --dim: #8b8e95;
   --pnl: #1e1e1d;
   --line: #6d6f74;
-  --(null): #1a1a19;
 }
-:root[data-ink="amber"] {
-  --bg: #000000;
-  --fg: #ffac20;
-  --mid: #bc811b;
-  --dim: #966819;
-  --pnl: #1f1a10;
-  --line: #755216;
-  --(null): #1b1710;
-}
-:root[data-ink="green"] {
-  --bg: #000000;
-  --fg: #3cff6e;
-  --mid: #30bc53;
-  --dim: #299644;
-  --pnl: #141f15;
-  --line: #237537;
-  --(null): #131b13;
-}
-/* The manual's look: the instrument's own screen. One ink on black (white, amber or green: the switch at the top of the contents
-   list), in the screen's shades. The shades (--bg, --fg, --mid, --dim, --line, --pnl) are NOT written here: tools/manual.c
+/* The manual's look: the instrument's own screen. White ink on black, in the screen's shades, or dark ink on a
+   light page (the DARK / LIGHT switch at the top of the contents list). The shades (--bg, --fg, --mid, --dim, --line, --pnl) are NOT written here: tools/manual.c
    works them out from desk/palette.c, the instrument's one colour table, and puts them in front of this file. As on the
    screen, nothing means something by its colour: the current thing is inverted (ink behind, black text), code is in the
    editor's three shades with register names underlined, and kinds of box differ by their outline. */
@@ -82,12 +63,12 @@ nav#toc a.on .n { color: var(--bg); }
 nav#toc input[type=search] { width: 100%; margin: 0 0 .5rem; padding: .2rem .5rem; background: var(--pnl); color: var(--fg);
                 border: 1px solid var(--line); font: inherit; }
 nav#toc input:focus { outline: 1px solid var(--fg); }
-/* the ink switch: a selector like the app's (WHITE / AMBER / GREEN), the chosen one inverted */
-.inks { display: flex; margin: 0 0 .5rem; border: 1px solid var(--fg); border-radius: 4px; overflow: hidden; }
-.inks button { flex: 1; padding: .15rem 0; background: var(--bg); color: var(--fg); border: 0; border-left: 1px solid var(--fg);
+/* the DARK / LIGHT switch: a selector like the app's, the chosen one inverted */
+.modes { display: flex; margin: 0 0 .5rem; border: 1px solid var(--fg); border-radius: 4px; overflow: hidden; }
+.modes button { flex: 1; padding: .15rem 0; background: var(--bg); color: var(--fg); border: 0; border-left: 1px solid var(--fg);
                font: inherit; font-size: .8em; cursor: pointer; }
-.inks button:first-child { border-left: 0; }
-.inks button.on { background: var(--fg); color: var(--bg); }
+.modes button:first-child { border-left: 0; }
+.modes button.on { background: var(--fg); color: var(--bg); }
 
 main { flex: 1 1 auto; min-width: 0; max-width: 78ch; padding-top: 1.5rem; }
 section.chapter { margin: 0 0 4rem; }
@@ -139,10 +120,15 @@ figure img { display: block; max-width: 100%; image-rendering: pixelated; border
 /* a screenshot of the program: the handheld's 256 px picture is shown at exactly twice its size, so every pixel stays square */
 figure.shot figcaption { margin-top: .5rem; color: var(--dim); font-size: .9em; max-width: 60ch; }
 figure.pad img { width: 512px; }
-figure.tab img { width: 426px; }   /* the tablet's picture is 426 px wide: shown at its own size */
+figure.tab img { width: 640px; }   /* the tablet's picture is 640 px wide: shown at its own size, so every pixel stays square */
 .shots { display: flex; flex-wrap: wrap; gap: 1rem 1.5rem; margin: 1.5rem 0; }
 .shots figure { margin: 0; }
 figcaption { color: var(--dim); margin-top: .4rem; }
+/* a sound clip: the browser's own player, in greys that suit the page */
+figure.clip audio { display: block; width: 100%; max-width: 512px; height: 2.4rem; filter: grayscale(1); color-scheme: dark; }
+:root[data-mode="light"] figure.clip audio { color-scheme: light; }
+figure.clip audio::-webkit-media-controls-enclosure { border-radius: 2px; background: var(--pnl); }   /* Chrome and Edge */
+figure.clip figcaption { font-size: .9em; }
 kbd { border: 1px solid var(--dim); color: var(--fg); padding: 0 .35em; border-radius: 3px; }   /* outlined, like the key hints on the screen */
 
 /* ---- charts: set like the Economist's. A short ink tag, a plain title that states the point, a quiet subtitle, little ink, a
@@ -200,7 +186,6 @@ body.quick .next { margin-top: 2rem; color: var(--dim); }
   header.top h1 { --px: 15px; }
   section.chapter > h2 { --px: 5px; }
   figure.pad img { width: 768px; }   /* three times the handheld's 256 px */
-  figure.tab img { width: 852px; }   /* twice the tablet's 426 px */
 }
 
 /* ---- a narrow screen: the contents list goes above the text ---- */
@@ -216,8 +201,8 @@ body.quick .next { margin-top: 2rem; color: var(--dim); }
 
 /* ---- on paper: black on white, no contents list ---- */
 @media print {
-  :root, :root[data-ink] { --bg: #fff; --fg: #000; --mid: #333; --dim: #555; --line: #888; --pnl: #f3f3f3; }
-  .inks { display: none; }
+  :root, :root[data-mode] { --bg: #fff; --fg: #000; --mid: #333; --dim: #555; --line: #888; --pnl: #f3f3f3; }
+  .modes, figure.clip { display: none; }
   nav#toc { display: none; }
   .page { display: block; padding: 0; }
   header.top { padding: 0 0 1rem; }
@@ -250,7 +235,7 @@ body.quick .next { margin-top: 2rem; color: var(--dim); }
 
 /* Reading options and section links */
 @media screen {
-  :root[data-ink="paper"] { --bg: #fffdf6; --fg: #232820; --mid: #394535; --dim: #51594d; --line: #858d80; --pnl: #f2f1e9; }
+  :root[data-mode="light"] { --bg: #fffdf6; --fg: #232820; --mid: #394535; --dim: #51594d; --line: #858d80; --pnl: #f2f1e9; }
   nav#toc .sections { display: none; margin: .3rem 0 .6rem 1.25rem; font-size: .85em; }
   nav#toc .on + .sections { display: block; }
   nav#toc a[aria-current] { color: var(--bg); }
@@ -258,8 +243,10 @@ body.quick .next { margin-top: 2rem; color: var(--dim); }
   #results a { font-size: .9em; }
   #results a:focus, nav#toc a:hover { background: var(--fg); color: var(--bg); }
 }
-summary { cursor: pointer; font-weight: bold; }
-details { margin: 1rem 0; padding: .6rem .8rem; border: 1px solid var(--line); }
+/* an aside, in a box of its own under a bold title */
+.box-title { margin-top: 0; font-weight: bold; }
+.box > :last-child { margin-bottom: 0; }
+.box { margin: 1rem 0; padding: .6rem .8rem; border: 1px solid var(--line); }
 main { overflow-wrap: anywhere; }
 h2 .px { max-width: 100%; }
 @media screen and (max-width: 52rem) {
@@ -286,36 +273,37 @@ h2 .px { max-width: 100%; }
   <p><b>Quick start</b> · <a href="manual.html">Personal Sound Computer</a></p>
 </header>
 <main>
-<p>Make a tune that plays itself. These steps use desktop keys. On a handheld, follow the <a href="manual.html#buttons">button guide</a>.</p>
+<p>In a few minutes you will have a tune that plays itself. These steps use a desktop computer. On a handheld or a tablet the screens are the same, and <a href="manual.html#around-controls">one table</a> gives the buttons for each step.</p>
 
-<h3 id="q-start">1. Open FEZ</h3>
-<p><a href="https://github.com/jonphilpott/fez/releases">Download FEZ</a> for Mac or Windows, or <a href="https://github.com/jonphilpott/fez#build-and-run">build it on Linux</a>. The opening patch is silent. Use <b>Ctrl+]</b> and <b>Ctrl+[</b> to switch tabs.</p>
+<h3 id="q-start">1. Hear something</h3>
+<p><a href="https://github.com/jonphilpott/fez/releases">Download FEZ</a> for Mac or Windows, or <a href="https://github.com/jonphilpott/fez#build-and-run">build it on Linux</a>, and open it. It starts silent. Press <b>Ctrl+]</b> until you reach PATCHES, press <b>Right</b> for EXAMPLES, pick <b>Tide Pools</b> and press <b>Enter</b>. Small programs inside the patch are choosing each note as you listen.</p>
+<p>Now go to CTRL, find <b>CUTOFF</b>, and move it with <b>Left</b> and <b>Right</b>. The notes get duller and brighter. CUTOFF is a <b>register</b>: a number with a name, which part of the synth reads. <b>Shift+Esc</b> mutes.</p>
 
-<h3 id="q-listen">2. Play Tide Pools</h3>
-<p>Go to PATCHES and press <b>Right</b> for EXAMPLES. Use Up or Down to select <b>Tide Pools</b> and press <b>Enter</b>. Listen for short, ringing phrases. <b>Shift+Esc</b> mutes and unmutes.</p>
-
-<h3 id="q-filter">3. Change the tone</h3>
-<p>Go to CTRL. Select <b>CUTOFF</b> with Up or Down. Press Left to darken the notes or Right to brighten them. Hold Shift for bigger steps.</p>
-
-<h3 id="q-code">4. Write a note</h3>
-<p>Press <b>Ctrl+N</b> and confirm to start fresh. In EDITOR, type these two lines in block 0.</p>
-<pre class="fez"><code><span class="note">C4</span> <span class="reg">PITCH</span> <span class="op">!</span>
+<h3 id="q-code">2. Write a note</h3>
+<p>Press <b>Ctrl+N</b> and confirm, for a blank patch. Go to EDITOR and type this in block 0. A patch has sixteen <b>blocks</b>, and each is a small program.</p>
+<pre class="fez"><code><span class="note">A2</span> <span class="reg">PITCH</span> <span class="op">!</span>
 <span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span></code></pre>
-<p>Press <b>Ctrl+R</b> to run the block. You should hear middle C. The first line sets the pitch and the second plays the note. Change <code>C4</code> to <code>E4</code> and run it again.</p>
+<p>Press <b>Ctrl+R</b> to run it, and you hear a low A. Each line puts a value first and then says where it goes: <code>!</code> means "store". The second line starts the note.</p>
 
-<h3 id="q-pulse">5. Make a melody</h3>
-<p>Replace the block with these lines. Each run picks one of eight notes from a five-note scale starting on C.</p>
-<pre class="fez"><code><span class="num">8</span> <span class="op">RND</span> <span class="num">13</span> <span class="op">COLOUR</span> <span class="note">C4</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>
+<h3 id="q-sound">3. Shape the sound</h3>
+<p>Replace the block with the settings below and press <b>Ctrl+R</b> again. It makes no sound by itself this time.</p>
+<pre class="fez"><code><span class="num">32767</span> <span class="reg">CXWAVE</span> <span class="op">!</span>  <span class="num">.75</span> <span class="reg">CXBLEND</span> <span class="op">!</span>   <span class="cmt">\ a saw wave, mixed with a sine</span>
+<span class="num">16000</span> <span class="reg">CUTOFF</span> <span class="op">!</span>                  <span class="cmt">\ fairly bright</span>
+<span class="num">24000</span> <span class="reg">REL</span> <span class="op">!</span>                     <span class="cmt">\ a slow fade</span></code></pre>
+
+<h3 id="q-pulse">4. Let a clock play it</h3>
+<p>Press <b>]</b> for block 1. Type this and press <b>Ctrl+Enter</b>, which applies the code without running it.</p>
+<pre class="fez"><code><span class="reg">CTR</span> <span class="op">@</span> <span class="num">8</span> <span class="op">MOD</span> <span class="num">3</span> <span class="op">*</span> <span class="num">8</span> <span class="op">MOD</span> <span class="num">18</span> <span class="op">SCALE</span> <span class="note">A2</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span>
 <span class="num">1</span> <span class="reg">GATE</span> <span class="op">!</span></code></pre>
 <ol>
-<li>Press <b>Ctrl+Enter</b> to apply the code. Press <b>Ctrl+B</b> to choose what runs it.</li>
-<li>Press <b>Space</b> to tick P0, the first clock, then <b>Esc</b> to close.</li>
-<li>Go to PULSERS. Select P0’s off box with the arrows and press <b>Space</b>. You should hear two notes a second. Press <b>Ctrl+P</b> to pause or resume the clocks.</li>
+<li>Press <b>Ctrl+B</b>, tick <b>P0</b> with <b>Space</b>, and press <b>Esc</b>. The first clock, or <b>pulser</b>, will now trigger this block.</li>
+<li>Go to PULSERS, pick P0's box and press <b>Space</b>.</li>
 </ol>
+<p>Eight notes go round, two each second. <code>CTR @</code> is how many times the block has run, <code>8 MOD</code> wraps it round at eight, <code>3 * 8 MOD</code> shuffles the order, <code>18 SCALE</code> turns it into a note of the minor pentatonic scale, and <code>A2 +</code> chooses where the scale starts. Change a number and press <b>Ctrl+Enter</b> while it plays.</p>
 
-<h3 id="q-files">6. Save your patch</h3>
-<p>Press <b>Ctrl+S</b>, enter a name and press <b>Enter</b>. Find it in PATCHES under FILES. There’s no autosave. To record the sound, press <b>Ctrl+T</b> to start and again to stop.</p>
-<p><b>F1</b> shows the keys. <b>F3</b> explains the words. Next, <a href="manual.html#tutorial">add a sweep and echoes</a> or open the <a href="cheatsheet.html">cheat sheet</a>.</p>
+<h3 id="q-files">5. Keep it</h3>
+<p>Press <b>Ctrl+S</b>, type a name and press <b>Enter</b>. Nothing is saved for you. <b>Ctrl+T</b> starts and stops recording to a sound file, and <b>Ctrl+P</b> pauses the clocks.</p>
+<p>This is the beginning of Harbour, the patch that <a href="manual.html#rhythm">the lessons</a> go on to build, with a rhythm, an echo and a bass. <b>F1</b> shows every key, and the <a href="cheatsheet.html">cheat sheet</a> puts the essentials on one page.</p>
 
 </main>
 </body>

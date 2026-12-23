@@ -1,0 +1,207 @@
+<p>This chapter covers FEZ on a Mac, Windows or Linux computer: how the window works, then each screen and its keys. <b>F1</b> shows most of this inside FEZ, and <a href="#all-keys">Keyboard shortcuts</a> has every key in one table.</p>
+
+<h3 id="window">The window</h3>
+
+<p>The window is divided into <b>tiles</b>, and each tile shows one screen. The tile with the thick frame has the focus, which means that it receives what you type. Most keys therefore depend on where you are, and the ones that work everywhere are held with Ctrl.</p>
+
+<table class="keys">
+<tr><th>Ctrl+arrows</th><td>move the focus to the tile in that direction</td></tr>
+<tr><th>Ctrl+[ and Ctrl+]</th><td>show the previous or next screen in this tile</td></tr>
+<tr><th>[ and ]</th><td>turn the page inside a screen that has several, or change block in the editor</td></tr>
+<tr><th>F5 to F9</th><td>show EDITOR, CTRL, DEVICES, MATRIX or KEYS in this tile</td></tr>
+<tr><th>Ctrl+Tab</th><td>change to the next layout of tiles</td></tr>
+<tr><th>Ctrl+F</th><td>full screen on and off</td></tr>
+<tr><th>Ctrl+= and Ctrl+-</th><td>larger and smaller text</td></tr>
+<tr><th>Ctrl+Q</th><td>quit, after asking you to confirm</td></tr>
+</table>
+
+<p><b>Alt</b> works in place of Ctrl everywhere, and so does <b>Cmd</b> on a Mac. That helps when your system or window manager keeps a Ctrl shortcut for itself.</p>
+
+<p>The mouse works too. Click a tab or a row to pick it, and drag a bar to set its value.</p>
+
+<h4>The five layouts</h4>
+
+<p>Which layout suits you depends on what you are doing. In all of them except layout 3 you can put any screen in any tile. Layout 3 keeps the scope along the top.</p>
+
+<figure class="shot"><img src="shots/desk-layout1.png" alt="Layout 1: a tall editor with the scope and CTRL beside it"><figcaption>Layout 1, for writing. The code gets the height.</figcaption></figure>
+<figure class="shot"><img src="shots/desk-layout2.png" alt="Layout 2: two equal halves"><figcaption>Layout 2, two equal halves.</figcaption></figure>
+<figure class="shot"><img src="shots/desk-layout3.png" alt="Layout 3: the scope over two tiles"><figcaption>Layout 3, for watching a patch that plays itself.</figcaption></figure>
+<figure class="shot"><img src="shots/desk-layout4.png" alt="Layout 4: three columns"><figcaption>Layout 4, for a wide screen.</figcaption></figure>
+
+<p>Layout 5 gives the whole window to one screen, which is best on a small laptop or a projector.</p>
+
+<h4 id="status-line">The status line</h4>
+
+<p>The two rows at the bottom of the window are worth a glance whenever something surprises you. The first shows the patch's name and explains whatever is selected: the word under the cursor, or the setting you have picked. The second shows the keys for the screen you are on. Four markers can also appear:</p>
+
+<ul>
+  <li><b>MUTED</b>, <b>PULSERS OFF</b> and <b>REC</b>, with the length of the recording, show while each is true.</li>
+  <li><b>CLIP</b> means that the output reached its limit in the last second and is distorting.</li>
+</ul>
+
+<p>The <b>CPU</b> meter shows how much of the time available for making sound FEZ is using. If it fills, the sound crackles. The small tick marks the worst moment of the last few seconds.</p>
+
+<h3 id="sound">Playing, stopping and muting</h3>
+
+<p>These work from every screen.</p>
+
+<table class="keys">
+<tr><th>Ctrl+G</th><td>play one note, at whatever PITCH holds</td></tr>
+<tr><th>Ctrl+P</th><td>stop the pulsers, then start again the ones that were running</td></tr>
+<tr><th>Ctrl+7 8 9 0</th><td>fire pulser P0, P1, P2 or P3 once, which steps a patch by hand</td></tr>
+<tr><th>Shift+Esc</th><td>mute and unmute</td></tr>
+</table>
+
+<p>Stopping the pulsers and muting are different. With the pulsers stopped, a drone carries on and the echoes die away. Muting silences everything, but the patch keeps running underneath, so it will have moved on by the time you unmute.</p>
+
+<h3 id="editor">EDITOR</h3>
+
+<p>The row of cells at the top is the sixteen blocks, with the one you are editing filled in. Press <b>[</b> and <b>]</b> to move between them. FEZ keeps the brackets for this, because the language does not use them. Beside the row is the number of slots used, out of 128. The word <b>changed</b> means that you have typed something you have not applied yet, so you are looking at one version and hearing another.</p>
+
+<table class="keys">
+<tr><th>Ctrl+Enter</th><td>apply: the block runs the new code from its next trigger</td></tr>
+<tr><th>Ctrl+R</th><td>apply, and run it once now</td></tr>
+<tr><th>Ctrl+B</th><td>choose what triggers the block</td></tr>
+<tr><th>Tab</th><td>complete the word, and again for the next match</td></tr>
+<tr><th>F3</th><td>look through every word and register</td></tr>
+<tr><th>Ctrl+Z, Ctrl+Y</th><td>undo, redo</td></tr>
+<tr><th>Ctrl+C, X, V</th><td>copy, cut, paste</td></tr>
+<tr><th>Ctrl+A, Ctrl+E</th><td>go to the start or end of the line</td></tr>
+<tr><th>Ctrl+K</th><td>delete to the end of the line</td></tr>
+<tr><th>Ctrl+Backspace</th><td>delete the word before the cursor</td></tr>
+<tr><th>Ctrl+/</th><td>turn the line into a comment, or back</td></tr>
+</table>
+
+<p>If the code has a mistake, FEZ puts a box round the word it could not understand and says why above the TRIGGER row. The old version of the block keeps playing until you fix it, so a typing mistake never stops the music.</p>
+
+<p>Put the cursor on a word and the status line shows what the word takes from the stack and what it leaves. On a register, it shows what the register holds at this moment. This is the quickest way to find out what a patch is doing.</p>
+
+<p><b>Ctrl+B</b> opens a pop-up of everything that can trigger the block: the four pulsers, the cellular automaton (CA), the Lorenz attractor (LZ), the keyboard (KB) and the four pads. Move with the arrows, tick with <b>Space</b> and close with <b>Esc</b>. You can also click the cells of the FIRED BY row under the code, where the pads are called D0 to D3.</p>
+
+<p><b>F3</b> opens the palette, which lists every word and register in groups. Type the start of a name to search all of them at once. <b>Enter</b> puts the highlighted one into your code.</p>
+
+<h3 id="desk-patches">PATCHES</h3>
+
+<p><b>Left</b> and <b>Right</b> switch between FILES, which are yours, and EXAMPLES. Type to filter the list, and press <b>Enter</b> to load the one you have picked. The notes beside it say what to listen for. <b>Ctrl+S</b> saves and <b>Ctrl+N</b> starts a blank patch, both from any screen. <a href="#patches">Patches and files</a> covers saving in full.</p>
+
+<h3 id="tabs">CTRL</h3>
+
+<p>CTRL lists every register, in groups, beginning with the master LEVEL. Pick one with <b>Up</b> and <b>Down</b>, and change it with <b>Left</b> and <b>Right</b>. A tap moves it by a small step, holding the key moves it faster, and <b>Shift</b> takes large steps.</p>
+
+<p>To set an exact value, type it and press <b>Enter</b>. FEZ reads it in the units shown, or you can give the unit yourself: <code>1.5s</code>, <code>200ms</code>, <code>2k</code>, <code>440Hz</code> or <code>c#3</code>. <b>Tab</b> switches the list between those units and the raw numbers that your code uses. When you have found a setting you like by ear, this is how to find the number to write in the block.</p>
+
+<p>If a route is moving a register, its bar carries a tick at the value the synth is using now, and the value shows as two numbers, base and present. The route adds to the base and leaves it alone.</p>
+
+<p>A few rows are not bars. <b>FIRE</b> sends a trigger, and a row of sixteen cells is a set of blocks: press <b>Enter</b> to choose them.</p>
+
+<h3 id="desk-screens">PULSERS, SEQ and MATRIX</h3>
+
+<h4>PULSERS</h4>
+
+<p>The page has three parts. The first has a row for each clock, with a box that starts it and a bar for its rate. CLOCKS chooses which pulsers step the sequencer and the Turing machine, or start a grain. BLOCKS chooses which blocks each pulser triggers.</p>
+
+<table class="keys">
+<tr><th>Arrows, Tab</th><td>move between cells</td></tr>
+<tr><th>Space</th><td>switch the cell on or off</td></tr>
+<tr><th>0 to 9, Enter</th><td>type a rate, in pulses a minute</td></tr>
+<tr><th>+ and -</th><td>step the rate by 5</td></tr>
+<tr><th>Enter</th><td>on a rate: change it with Left and Right, until you press Enter again</td></tr>
+<tr><th>F</th><td>fire the pulser once</td></tr>
+</table>
+
+<figure class="shot"><img src="shots/desk-pulsers.png" alt="The PULSERS screen on the desktop"><figcaption>PULSERS with Tide Pools playing.</figcaption></figure>
+
+<h4>SEQ</h4>
+
+<p>Each row is a step of the <a href="#sequencer">sequencer</a>. Type a note such as <code>c#3</code> to set it, or move it with <b>Left</b> and <b>Right</b>. With <b>Shift</b> they go to the next semitone.</p>
+
+<table class="keys">
+<tr><th>Space</th><td>switch the step on or off</td></tr>
+<tr><th>+ and -</th><td>steps in the loop, 1 to 8</td></tr>
+<tr><th>P</th><td>whether each clock sends the step's pitch to the voice</td></tr>
+<tr><th>T</th><td>whether each clock fires the gate</td></tr>
+<tr><th>Enter</th><td>move on one step now</td></tr>
+<tr><th>R</th><td>go back to the start</td></tr>
+</table>
+
+<h4>MATRIX</h4>
+
+<p>Each row is a <a href="#matrix">route</a>: a source, a destination, and a weight, which is how strongly one moves the other. The tick on the bar shows how much the source is adding at this moment.</p>
+
+<table class="keys">
+<tr><th>Enter</th><td>on a source or destination, open the list to choose from. Type to filter it</td></tr>
+<tr><th>0 to 9, Enter</th><td>type a weight: semitones when the destination is a pitch, percent for the rest</td></tr>
+<tr><th>Enter on + ADD</th><td>make a new route</td></tr>
+<tr><th>Backspace</th><td>delete the route</td></tr>
+</table>
+
+<figure class="shot"><img src="shots/desk-matrix.png" alt="The MATRIX screen with a vibrato route and a cutoff route"><figcaption>Two routes from the LFO: to PITCH at a quarter of a semitone, and to CUTOFF at 40%.</figcaption></figure>
+
+<h3 id="desk-devices">DEVICES, FX and BUFFER</h3>
+
+<p>These three have pages, which <b>[</b> and <b>]</b> turn. On all of them the arrows pick and change a setting, and you can type a value.</p>
+
+<table class="regs wide">
+<thead><tr><th scope="col">Screen</th><th scope="col">Pages</th><th scope="col">Space</th><th scope="col">Other keys</th></tr></thead>
+<tbody>
+<tr><td>DEVICES</td><td>Lorenz, cellular automaton, Turing machine, quantiser</td><td>step the automaton or the Turing machine, restart the attractor, switch the quantiser</td><td><b>Enter</b> on BLOCKS chooses what the device triggers. <b>N</b> gives the automaton a random row or the Turing machine new bits. <b>C</b> gives the automaton a single cell</td></tr>
+<tr><td>FX</td><td>DELAY, SPRING, LEVEL</td><td>freeze the delay, or change between the spring and Fezverb</td><td>LEVEL also has meters for the output, the amplifier and the compressor</td></tr>
+<tr><td>BUFFER</td><td>TAPE, VOICES</td><td>start the picked voice</td><td><b>S</b> stops the voice, <b>R</b> records once, <b>F</b> freezes the tape, <b>C</b> empties it</td></tr>
+</tbody>
+</table>
+
+<h3 id="keys-page">KEYS</h3>
+
+<p>KEYS turns the letter keys into two octaves of a piano. It goes by where the keys are and not by the letters printed on them, so the shape is the same on every keyboard.</p>
+
+<pre>  2 3   5 6 7          upper octave: black keys
+ Q W E R T Y U         upper octave: white keys
+  S D   G H J          lower octave: black keys
+ Z X C V B N M         lower octave: white keys</pre>
+
+<p>Z and Q are both C. The four keys <b>K L ; '</b> are pads 0 to 3, which trigger blocks. Hold <b>Shift</b> with one to choose which blocks. <b>Space</b> lets go of any note that is stuck.</p>
+
+<p>The arrows change the settings, among them the octave and what each key press does. <a href="#keyboard">The keyboard</a> explains those, and also how to trigger a block from every note you play.</p>
+
+<figure class="shot"><img src="shots/desk-keys.png" alt="The KEYS screen"><figcaption>KEYS draws what you play as you play it, with the newest note at the right.</figcaption></figure>
+
+<h3 id="play-page">PLAY</h3>
+
+<p>PLAY gives you eight sliders and sixteen buttons without a controller. The sliders move the pots, MP0 to MP15, and do nothing until you <a href="#play-knob">route a pot somewhere</a>. The buttons trigger the blocks.</p>
+
+<table class="keys">
+<tr><th>1 to 8</th><td>raise a slider. Hold to go faster, or tap twice quickly for the top</td></tr>
+<tr><th>Q to I</th><td>lower the slider above. Tap twice quickly for zero</td></tr>
+<tr><th>Space</th><td>swap between MP0 to MP7 and MP8 to MP15</td></tr>
+<tr><th>A to K</th><td>trigger blocks 0 to 7</td></tr>
+<tr><th>Z to ,</th><td>trigger blocks 8 to F</td></tr>
+<tr><th>Shift+block key</th><td>choose what else triggers that block</td></tr>
+</table>
+
+<figure class="shot"><img src="shots/desk-play.png" alt="The PLAY screen"><figcaption>PLAY. A button lights when its block runs, whatever triggered it, and an empty block is dim.</figcaption></figure>
+
+<h3 id="desk-scope">SCOPE and STICKS</h3>
+
+<p>SCOPE draws the output, left and right. The WRITE LOG under it lists registers as they change, newest first, so you can watch your blocks work. It leaves out signals that never stop moving, such as the LFO.</p>
+
+<p>STICKS appears when you plug in a <a href="#gamepad">gamepad</a>.</p>
+
+<h3 id="recording">Recording</h3>
+
+<p>Press <b>Ctrl+T</b> to start recording what you hear and again to stop. FEZ writes a 24-bit stereo WAV file to <code>~/FEZ/recordings/</code>, named after the date, the time and the patch. Muting mutes the recording as well. A long reverb carries on after the last note, so let it finish before you stop.</p>
+
+<h3 id="setup">Setup</h3>
+
+<p><b>F2</b> opens the setup page, and <b>F2</b> or <b>Esc</b> closes it. It has four pages, which <b>[</b> and <b>]</b> turn. MIDI, OSC and MIDI MAP belong to <a href="#controllers">the controllers chapter</a>. GENERAL has these:</p>
+
+<ul>
+  <li><b>THEME</b> chooses white, amber or green on black. <b>Ctrl+M</b> changes it from any screen.</li>
+  <li><b>GLOW</b> adds the trails and halos of an old screen, and <b>BACKDROP</b> draws the scope faintly behind everything. Both use some of the processor, so they start off.</li>
+  <li><b>TEXT</b> and <b>LAYOUT</b> set the text size and layout that FEZ starts with.</li>
+  <li><b>AUDIO OUTPUT</b> chooses where the sound goes. Pick a device and press <b>Enter</b>. If it is missing next time, FEZ uses the system's own choice.</li>
+  <li><b>BUFFER</b> sets how much sound FEZ prepares in advance, from 64 samples to 8192. A small buffer answers your keys sooner. A large one gives a slow computer more slack. Start at 512, and raise it if the sound crackles.</li>
+</ul>
+
+<p>Setup is kept in <code>~/FEZ/setup.txt</code> as soon as you change it. It belongs to the machine and not to a patch, so loading a patch never changes it.</p>
+
+<figure class="shot"><img src="shots/desk-setup.png" alt="The setup page, on GENERAL"><figcaption>The GENERAL page of setup. It also has the speed test, which measures how much faster than real time this computer runs a heavy patch.</figcaption></figure>

@@ -1,0 +1,185 @@
+# The manual's sound clips: what each one plays. tools/clips.sh makes them; the steps are explained in tools/clips.c.
+
+# ---- Harbour, as the lessons build it (chapters 3 to 9)
+new
+code 0 note-first 1
+clip harbour-1-note
+run 0
+play 1.2
+run 0
+play 2
+end
+code 0 note-sound 1
+clip harbour-2-shaped
+run 0
+play 2.5
+run 0
+play 3
+end
+code 0 tune-setup 1
+run 0
+code 1 tune-scale 1
+do 2 PBLK0 !
+on 0
+clip harbour-3-scale
+play 9
+end
+code 1 tune-arpeggio 1
+clip harbour-4-tune
+play 9.5
+end
+add 0 rhythm-faster 1
+code 1 rhythm-euclid 1
+run 0
+clip harbour-5-rhythm
+play 12
+end
+add 0 movement-lfo 1
+run 0
+clip harbour-6-wave
+play 16
+end
+add 0 movement-env 1
+run 0
+clip harbour-7-bite
+play 10
+end
+add 0 echo-delay 1
+run 0
+clip harbour-8-echo
+play 12
+end
+add 0 echo-room 1
+run 0
+clip harbour-9-room
+play 12
+end
+add 0 echo-drone 1
+run 0
+clip harbour-10-drone
+play 12
+end
+code 1 chance-octave 1
+clip harbour-11-leaps
+play 14
+end
+code 2 chance-bass 1
+do 6 PBLK0 !
+clip harbour-12-bass
+play 26
+end
+add 0 play-knob 1
+run 0
+clip harbour-13-knob
+play 2
+glide 0 32767 4
+play 2
+glide 0 0 4
+play 2
+end
+code 3 play-button 1
+clip harbour-14-freeze
+play 4
+pad 3           # hold the echo, under the tune
+play 4
+off 0           # stop the tune, so the held echo is heard alone
+play 5
+on 0
+play 2
+pad 3           # let it go
+play 4
+end
+off 0
+play 6
+clip harbour-15-hands
+key 57 1.2      # A3
+key 60 0.6      # C4
+key 64 1.8      # E4
+play 1.2
+key 62 0.6      # D4
+key 60 0.6
+key 55 2.4      # G3
+play 1.5
+key 57 3
+play 4
+end
+
+# ---- the recipes (chapter 10)
+recipe recipe-drums
+on 0
+clip recipe-drums
+play 10
+end
+recipe recipe-bell
+on 0
+play 1.4
+clip recipe-bell
+play 12
+end
+recipe recipe-bass
+on 0
+clip recipe-bass
+play 10
+end
+recipe recipe-drone
+clip recipe-drone
+play 24
+end
+recipe recipe-wind
+play 6           # it takes a moment to get up
+clip recipe-wind
+play 18
+end
+recipe recipe-swing
+on 0
+clip recipe-swing
+play 10
+end
+recipe recipe-parts
+on 0
+clip recipe-parts
+play 12
+end
+recipe recipe-glide
+on 0
+play 1
+clip recipe-glide
+play 10
+end
+recipe recipe-chords
+on 0
+clip recipe-chords
+play 13
+end
+recipe recipe-turing
+on 0
+clip recipe-turing
+play 16
+end
+recipe recipe-layers
+on 0
+clip recipe-layers
+play 28
+end
+recipe recipe-shimmer
+on 0
+on 1
+clip recipe-shimmer
+play 18
+end
+recipe recipe-sections
+on 0
+clip recipe-sections
+play 22
+end
+recipe recipe-chords     # the knob needs something to act on
+on 0
+code 14 recipe-macro 1
+run 14
+clip recipe-macro
+play 3
+glide 0 32767 5
+play 2
+glide 0 0 4
+play 2
+end

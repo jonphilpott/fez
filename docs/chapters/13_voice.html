@@ -1,0 +1,96 @@
+<p>Everything you hear comes from two voices and a tape. The <b>main voice</b> plays notes. The <b>mod voice</b> sounds all the time once you turn it up. The <a href="#buffer">buffer</a> records them and plays them back. This chapter follows the sound from the oscillators to the point where it leaves for the effects.</p>
+
+<h3 id="sound-path">The whole path</h3>
+
+<figure class="chart">
+  <div class="tag"></div>
+  <figcaption class="head"><b>Every sound passes through the same three effects</b><span>Audio path. Mono until the spring, stereo after it</span></figcaption>
+<svg class="flow" viewBox="-23 -1 833 622" role="img" aria-labelledby="audio-t audio-d"><title id="audio-t">Audio signal path</title><desc id="audio-d">Three sources feed a mixer and a lowpass gate. The mod oscillator and the noise also feed a mod voice, which has a level of its own. A selector, set by BWSRC, picks what the buffer device records: the gate's output (0), the raw oscillator before the mixer (1), the mod voice before its level (2) or the mixer's sum (3). The buffer plays back into the gate and on to the effects. The voice, the mod voice and the buffer are added together and pass through a tape delay, a spring and a compressor to the master level, mono until the spring and stereo after it.</desc><defs><marker id="a-fg" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd fg" d="M0 0 L8 4 L0 8z"/></marker><marker id="s-fg" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd fg" d="M8 0 L0 4 L8 8z"/></marker><marker id="a-mag" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd mag" d="M0 0 L8 4 L0 8z"/></marker><marker id="s-mag" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd mag" d="M8 0 L0 4 L8 8z"/></marker><marker id="a-cyn" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd cyn" d="M0 0 L8 4 L0 8z"/></marker><marker id="s-cyn" viewBox="0 0 8 8" refX="1" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path class="hd cyn" d="M8 0 L0 4 L8 8z"/></marker></defs><rect class="node" x="0" y="10" width="150" height="58" rx="2"/><text class="t" x="8" y="27">Complex oscillator</text><text class="d" x="8" y="40">sine + shaped wave</text><text class="r" x="8" y="55">PITCH CXWAVE CXBLEND</text><rect class="node" x="190" y="10" width="110" height="58" rx="2"/><text class="t" x="198" y="27">Wavefolder</text><text class="d" x="198" y="40">adds harmonics</text><text class="r" x="198" y="55">FOLD</text><rect class="node" x="340" y="10" width="100" height="222" rx="2"/><text class="t" x="348" y="27">Mixer</text><rect class="node" x="490" y="10" width="150" height="72" rx="2"/><text class="t" x="498" y="27">Lowpass gate</text><text class="d" x="498" y="40">one gate sets level</text><text class="d" x="498" y="53">and brightness</text><text class="r" x="498" y="68">GATE ATK REL CUTOFF</text><rect class="node" x="0" y="100" width="150" height="62" rx="2"/><text class="t" x="8" y="117">Mod oscillator</text><text class="d" x="8" y="130">FM source; also feeds</text><text class="d" x="8" y="143">the mod voice</text><text class="r" x="8" y="158">MDPITCH MDWAVE</text><rect class="node" x="0" y="182" width="150" height="58" rx="2"/><text class="t" x="8" y="199">Noise</text><text class="d" x="8" y="212">through a tone filter</text><text class="r" x="8" y="227">NZTONE</text><rect class="node" x="0" y="380" width="150" height="84" rx="2"/><text class="t" x="8" y="397">Mod voice</text><text class="d" x="8" y="410">mod oscillator and</text><text class="d" x="8" y="423">noise, through a</text><text class="d" x="8" y="436">ladder filter</text><text class="r" x="8" y="451">MDNZ MDCUT MDRES</text><rect class="node" x="190" y="394" width="80" height="44" rx="2"/><text class="t" x="198" y="411">Level</text><text class="r" x="198" y="426">MDLVL</text><rect class="node" x="590" y="272" width="150" height="68" rx="2"/><text class="t" x="598" y="289">Buffer device</text><text class="d" x="598" y="302">records and replays</text><text class="d" x="598" y="315">a loop</text><text class="r" x="598" y="330">BWMODE BWLEN BIN</text><path class="ln fg" d="M150 39 L190 39" marker-end="url(#a-fg)"/><path class="ln fg" d="M300 39 L340 39" marker-end="url(#a-fg)"/><text class="r" x="346" y="43">MIXCX</text><path class="ln fg" d="M150 129 L340 129" marker-end="url(#a-fg)"/><text class="r" x="346" y="133">MIXMD</text><path class="ln fg" d="M150 211 L340 211" marker-end="url(#a-fg)"/><text class="r" x="346" y="215">MIXNZ</text><path class="ln fg" d="M440 45 L490 45" marker-end="url(#a-fg)"/><path class="ln mag" d="M75 100 L75 68" marker-end="url(#a-mag)"/><text class="r" x="83" y="90">FM  FMAMT</text><path class="ln fg" d="M75 240 L75 380" marker-end="url(#a-fg)"/><path class="ln fg" d="M0 129 L-14 129 L-14 416 L0 416" marker-end="url(#a-fg)"/><path class="ln fg" d="M150 416 L190 416" marker-end="url(#a-fg)"/><path class="ln fg" d="M620 272 L620 82" marker-end="url(#a-fg)"/><text class="r" x="626" y="200">MIXBP</text><path class="ln fg" d="M740 306 L780 306"/><text class="r" x="745" y="300">MIXBF</text><path class="node" d="M470 244 L560 264 L560 346 L470 368 Z"/><text class="r" x="476" y="276">0 post-gate</text><text class="r" x="476" y="300">3 mixer</text><text class="r" x="476" y="324">1 raw osc</text><text class="r" x="476" y="348">2 raw mod</text><text class="r" x="515" y="384" text-anchor="middle">BWSRC</text><path class="ln fg" d="M560 306 L590 306" marker-end="url(#a-fg)"/><circle class="dot" cx="680" cy="45" r="2.5"/><path class="ln fg" d="M680 45 L680 240 L626 240 A6 6 0 0 0 614 240 L462 240 L462 272 L470 272" marker-end="url(#a-fg)"/><path class="ln fg" d="M420 232 L420 296 L470 296" marker-end="url(#a-fg)"/><circle class="dot" cx="320" cy="39" r="2.5"/><path class="ln fg" d="M320 39 L320 123 A6 6 0 0 1 320 135 L320 205 A6 6 0 0 1 320 217 L320 320 L470 320" marker-end="url(#a-fg)"/><circle class="dot" cx="170" cy="416" r="2.5"/><path class="ln fg" d="M170 416 L170 344 L470 344" marker-end="url(#a-fg)"/><path class="ln fg" d="M640 45 L780 45"/><path class="ln fg" d="M270 416 L780 416"/><path class="ln fg" d="M780 45 L780 480 L20 480 L20 512" marker-end="url(#a-fg)"/><text class="d" x="390" y="473" text-anchor="middle">voice, mod voice and buffer are added together</text><rect class="node" x="0" y="512" width="150" height="96" rx="2"/><text class="t" x="8" y="529">Tape delay</text><text class="d" x="8" y="542">echoes that dull</text><text class="d" x="8" y="555">and wander</text><text class="r" x="8" y="570">DLYTIME DLYFB DLYMIX</text><text class="r" x="8" y="582">DLYIN DLYLP DLYWOB</text><text class="r" x="8" y="594">DLYNZ DLYFRZ</text><rect class="node" x="190" y="512" width="150" height="96" rx="2"/><text class="t" x="198" y="529">Spring reverb</text><text class="d" x="198" y="542">two tanks feed each</text><text class="d" x="198" y="555">other: one signal in,</text><text class="d" x="198" y="568">two out</text><text class="r" x="198" y="583">SPRMIX SPRDEC</text><text class="r" x="198" y="595">SPRWID</text><rect class="node" x="390" y="512" width="130" height="96" rx="2"/><text class="t" x="398" y="529">Compressor</text><text class="d" x="398" y="542">one detector for</text><text class="d" x="398" y="555">both ears. Fixed:</text><text class="d" x="398" y="568">no controls</text><rect class="node" x="570" y="512" width="90" height="96" rx="2"/><text class="t" x="578" y="529">Master</text><text class="d" x="578" y="542">final volume</text><text class="r" x="578" y="557">LEVEL</text><path class="ln fg" d="M150 560 L190 560" marker-end="url(#a-fg)"/><text class="d" x="170" y="552" text-anchor="middle">mono</text><path class="ln fg" d="M340 546 L390 546" marker-end="url(#a-fg)"/><path class="ln fg" d="M340 574 L390 574" marker-end="url(#a-fg)"/><text class="d" x="365" y="538" text-anchor="middle">stereo</text><path class="ln fg" d="M520 546 L570 546" marker-end="url(#a-fg)"/><path class="ln fg" d="M520 574 L570 574" marker-end="url(#a-fg)"/><path class="ln fg" d="M660 546 L700 546" marker-end="url(#a-fg)"/><path class="ln fg" d="M660 574 L700 574" marker-end="url(#a-fg)"/><text class="d" x="706" y="550">left</text><text class="d" x="706" y="578">right</text></svg>
+  <p class="src">Source: core/audio.c</p>
+</figure>
+
+<h3 id="voice-path">The main voice</h3>
+
+<h4>The complex oscillator</h4>
+
+<p>An oscillator repeats a wave many times a second, and PITCH says how many. This one makes two waves at the same pitch and blends them:</p>
+
+<ul>
+  <li>a <b>sine</b>, the smoothest wave there is, which sounds like a flute with no breath in it;</li>
+  <li>a <b>shaped</b> wave chosen by <code>CXWAVE</code>: a triangle in the lowest third of its range, a square in the middle third and a saw in the top third. These contain <b>harmonics</b>, higher tones in step with the note, which make a sound richer and brighter.</li>
+</ul>
+
+<p><code>CXBLEND</code> goes from sine alone at 0 to the shaped wave alone at full.</p>
+
+<h4>Frequency modulation</h4>
+
+<p>The mod oscillator can push the main oscillator's pitch up and down. Done slowly this is vibrato. Done hundreds of times a second, the ear no longer follows the movement and hears new tones instead. This is <b>FM</b>, frequency modulation, the sound of many electric pianos and bells.</p>
+
+<ul>
+  <li><code>FMAMT</code> is how far the pitch is pushed. The first part of the range is subtle, and full is 2000 Hz either way.</li>
+  <li><code>MDPITCH</code> is how fast. The relation between the two pitches sets the character. When one is a simple multiple of the other the new tones fit the note, and otherwise they clash like metal.</li>
+  <li><code>MDTRACK</code> keeps that relation. With it on (16384 or more), MDPITCH becomes an interval above the note, with C4 meaning none, so the tone is the same all the way up the keyboard.</li>
+</ul>
+
+<pre class="fez">32767 MDTRACK !     \ follow the note
+C5 MDPITCH !        \ an octave above it
+5000 FMAMT !</pre>
+
+<h4>The wavefolder</h4>
+
+<p>A filter removes harmonics. A <b>wavefolder</b> adds them. As <code>FOLD</code> rises the wave is made too large for the space it has, and its peaks fold back on themselves instead of being cut off. A plain sine gains more and more folds until it buzzes.</p>
+
+<h4>The mixer</h4>
+
+<p>Here the main oscillator meets the other sources, each with a level: <code>MIXCX</code> for the main oscillator, <code>MIXMD</code> for the mod oscillator, <code>MIXNZ</code> for noise and <code>MIXBP</code> for the buffer's playback. Only MIXCX starts turned up. <code>NZTONE</code> dulls the noise from a bright hiss to a rumble.</p>
+
+<p><code>DRIVE</code> overloads the mix. Peaks are rounded off, which thickens the sound, and the loudness is held roughly steady so that you hear the change of tone and not a jump in level.</p>
+
+<h4>The lowpass gate</h4>
+
+<p>So far the sound never stops. The <b>gate</b> decides when you hear it. An ordinary synthesiser would use one circuit for loudness and another for brightness. This one is a <b>lowpass gate</b>, where a single control moves both, so a note gets duller as it gets quieter. Plucked strings and struck wood do the same, which is why it sounds natural.</p>
+
+<ul>
+  <li><code>GATE</code> opens it. Writing any number but 0 plays a note.</li>
+  <li><code>ATK</code> is how long it takes to open.</li>
+  <li><code>REL</code> is how long it takes to close. It closes quickly at first and then ever more slowly, as the light-sensitive parts in the original circuits did.</li>
+  <li><code>CUTOFF</code> is how bright the sound is with the gate fully open. As it closes, the brightness falls from there to 40 Hz, where nothing is left.</li>
+  <li><code>LPG</code> holds the gate partly open all the time. The notes add to it. At full, the voice is a drone.</li>
+</ul>
+
+<p>A block, a clock or the sequencer opens the gate for a moment and lets it fall. A key you hold down keeps it open until you let go.</p>
+
+<h3 id="mod-voice">The mod voice</h3>
+
+<p>The mod oscillator has two jobs. It drives FM in the main voice, and it is also a voice of its own, with its own way out that does not pass through the gate. So it does not stop between notes, which makes it good for drones, wind and slow sweeps.</p>
+
+<ul>
+  <li><code>MDPITCH</code> is its pitch, and <code>MDWAVE</code> its wave: sine, triangle, square or saw, a quarter of the range each.</li>
+  <li><code>MDNZ</code> blends from the oscillator to white noise.</li>
+  <li><code>MDCUT</code> is the cutoff of its filter, and <code>MDRES</code> its <b>resonance</b>, an emphasis at the cutoff that turns to a whistle near the top.</li>
+  <li><code>MDLVL</code> is its level, 0 to begin with.</li>
+</ul>
+
+<p>To give it notes, route the envelope to its level: <code>ENV MDLVL 9000 ROUTE</code>. It then follows every note of the main voice.</p>
+
+<p>Both jobs share one oscillator. If you retune MDPITCH for a drone, any FM changes with it.</p>
+
+<h3 id="scales">How the settings are scaled</h3>
+
+<p>Every setting runs from 0 to 32767, but few of them move evenly. Hearing works in ratios: 100 Hz to 200 Hz sounds as large a step as 1000 Hz to 2000 Hz. So for times and frequencies, equal steps of the register multiply the setting by equal amounts. The practical result is that long times are packed into the top quarter.</p>
+
+<table class="regs wide values">
+<thead>
+<tr><th scope="col">Register value</th><th scope="col">0</th><th scope="col">8192</th><th scope="col">16384</th><th scope="col">24576</th><th scope="col">32767</th></tr>
+</thead>
+<tr><th scope="row">CUTOFF, MDCUT</th><td>40 Hz</td><td>173 Hz</td><td>748 Hz</td><td>3.2 kHz</td><td>14.0 kHz</td></tr>
+<tr><th scope="row">ATK</th><td>1 ms</td><td>10 ms</td><td>100 ms</td><td>1.0 s</td><td>10 s</td></tr>
+<tr><th scope="row">REL</th><td>10 ms</td><td>45 ms</td><td>200 ms</td><td>895 ms</td><td>4.0 s</td></tr>
+<tr><th scope="row">LFORATE</th><td>0.01 Hz</td><td>0.067 Hz</td><td>0.45 Hz</td><td>3.0 Hz</td><td>20 Hz</td></tr>
+<tr><th scope="row">NZTONE</th><td>100 Hz</td><td>376 Hz</td><td>1.4 kHz</td><td>5.3 kHz</td><td>20.0 kHz</td></tr>
+<tr><th scope="row">FMAMT</th><td>0 Hz</td><td>125 Hz</td><td>500 Hz</td><td>1125 Hz</td><td>2000 Hz</td></tr>
+</table>
+
+<h3 id="level">The master level</h3>
+
+<p><code>LEVEL</code> is the volume of the finished sound, after everything else. It is saved with the patch, but a block cannot write to it. If the CLIP light comes on, turn it down.</p>

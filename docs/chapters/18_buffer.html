@@ -1,0 +1,103 @@
+<p>The buffer is a loop of tape that a patch can record on and play back in eight places at once. With it you can build loops, layers, clouds of tiny fragments, and echoes that the delay cannot do.</p>
+
+<h3 id="buffer-record">Recording</h3>
+
+<p>The <b>write head</b> moves along the tape at a steady speed and starts again when it reaches the end. In a new patch it is already recording, so the tape always holds the last two seconds of the main voice. You hear nothing of this until a voice plays it back.</p>
+
+<ul>
+  <li><code>BUFMS</code> is the length of the tape in milliseconds, 50 to 30000.</li>
+  <li><code>BWSRC</code> is what to record. 0 is the main voice after the gate, as you hear it. 1 is the main oscillator before its level, 2 the mod voice before its level, and 3 the whole mixer before the gate. With 1 or 2 you can silence a sound and hear only its recording.</li>
+  <li><code>BIN</code> is the recording level.</li>
+  <li><code>BWMODE</code> is what the head does. 1 records all the time. 0 stops recording and keeps what is there, while the head moves on. 2 waits for BWTRIG.</li>
+  <li><code>BWTRIG</code> records once and then stops by itself. <code>BWLEN</code> says how much of the tape to use. The rest is left as it was.</li>
+</ul>
+
+<figure class="shot pad"><img src="shots/pad-buffer.png" alt="The tape page of the buffer, with Deep Loop playing"><figcaption>The tape. The line at the left is the write head, and the lines behind it are read voices.</figcaption></figure>
+
+<p>Loading a patch empties the tape. Recordings on it are not saved with the patch.</p>
+
+<h4>Layers</h4>
+
+<p><code>BWKP</code> is how much of the old sound is kept when the head passes over it. At 0 it is replaced. Halfway, it drops to half on each pass. At full, new sound is laid on top and the old never fades.</p>
+
+<p><code>BWFB</code> is different: it records what the playing voices are sounding. Since they can be playing somewhere else, or at another speed, the sound is changed a little more each time round.</p>
+
+<h3 id="buffer-voices">Playing back</h3>
+
+<p>Eight <b>read voices</b>, numbered 0 to 7, can play the tape. Their registers end in the voice's number, so voice 0 has:</p>
+
+<ul>
+  <li><code>GLVL0</code>, its level. A voice at 0 is silent, and all of them start there.</li>
+  <li><code>GPOS0</code>, where on the tape it plays, from 0 at the start to 32767 at the end.</li>
+  <li><code>GRATE0</code>, its speed, written as a note. C4 is normal speed, C5 is twice as fast and an octave higher, C3 is half as fast and an octave lower.</li>
+  <li><code>GLEN0</code>, its length in milliseconds. This chooses between two ways of playing, described below.</li>
+  <li><code>GFLG0</code>, four switches. Add the numbers of the ones you want.</li>
+</ul>
+
+<table class="regs">
+<thead>
+<tr><th scope="col">GFLG</th><th scope="col">Name</th><th scope="col">What it does</th></tr>
+</thead>
+<tr><td>1</td><td>REL</td><td>measures the position backwards from the write head, not from the start of the tape</td></tr>
+<tr><td>2</td><td>REV</td><td>plays backwards</td></tr>
+<tr><td>4</td><td>TRK</td><td>follows PITCH, so the recording can be played like a note</td></tr>
+<tr><td>8</td><td>LOOP</td><td>repeats a fragment until it is stopped</td></tr>
+</table>
+
+<p>The voices are heard through <code>MIXBF</code>, which goes straight to the effects, or <code>MIXBP</code>, which goes through the lowpass gate so that your notes open and close it. Both start at 0, so turn one up.</p>
+
+<h4>With GLEN at 0: loops and echoes</h4>
+
+<p>The voice plays without stopping, round and round the tape. Add REL and it becomes an echo instead: it follows the write head at a fixed distance and so always plays what happened a certain time ago. On a tape of 4 seconds, halfway (16384) is 2 seconds ago.</p>
+
+<pre class="fez">4000 BUFMS !
+\ an echo two seconds later
+16384 GPOS0 !  1 GFLG0 !  20000 GLVL0 !
+\ and a quieter one after one second
+8192 GPOS1 !   1 GFLG1 !  12000 GLVL1 !
+24000 MIXBF !</pre>
+
+<h4>With GLEN above 0: grains</h4>
+
+<p>The voice plays one short fragment, called a <b>grain</b>, and stops. Something has to start it:</p>
+
+<ul>
+  <li><code>GTRIG</code> starts the voices whose bits you write: 1 for voice 0, 2 for voice 1, 4 for voice 2 and so on.</li>
+  <li><code>GRPUL</code> chooses clocks that start them. Each pulse starts the next voice in turn.</li>
+  <li><code>GSTOP</code> stops voices at once.</li>
+</ul>
+
+<p><code>GWIN</code> softens the edges of every grain. At 0 they start and stop abruptly, which suits rhythms. At full they fade in and out, so that overlapping grains melt together.</p>
+
+<p>Many grains from different places make a <b>cloud</b>, a texture where you recognise the sound but not the tune. <a href="#recipe-shimmer">The shimmer recipe</a> is a small one, and the example patch Grain Cloud a large one.</p>
+
+<figure class="shot pad"><img src="shots/pad-buffer-voices.png" alt="The buffer's VOICES page: a bar for each of the eight voices with a tick where it is reading"><figcaption>The eight voices of the patch Deep Loop. Each bar is the whole tape, and the tick shows where that voice is reading.</figcaption></figure>
+
+<h3 id="loop-patch">A long tape loop</h3>
+
+<p>The example patch <b>Deep Loop</b> plays a few soft notes that keep coming back over several minutes, a little darker each time. It uses the buffer and the delay together. These are the settings that matter:</p>
+
+<pre class="fez">\ the buffer holds the last 30 seconds
+30000 BUFMS !
+\ heard again after 9 seconds
+9830 GPOS0 !   1 GFLG0 !   9000 GLVL0 !
+\ 14 seconds
+15291 GPOS1 !  1 GFLG1 !   8000 GLVL1 !
+\ 21 seconds
+22937 GPOS2 !  1 GFLG2 !   7000 GLVL2 !
+\ 27 seconds
+29490 GPOS3 !  1 GFLG3 !   6000 GLVL3 !
+16000 MIXBF !
+
+\ and all of it goes round the delay
+19930 DLYTIME !  29000 DLYFB !  18000 DLYLP !
+22000 DLYIN !</pre>
+
+<ol>
+  <li>A note is heard, and recorded in the buffer.</li>
+  <li>Four voices play it again after 9, 14, 21 and 27 seconds, each quieter than the last. These gaps share no common beat, so the echoes never line up into a rhythm.</li>
+  <li>The note and all four echoes enter the delay, which repeats everything every 7.3 seconds and returns most of it to the loop.</li>
+  <li>DLYLP takes off some treble on every trip, so a note that has been round many times is only a murmur.</li>
+</ol>
+
+<p>From two or three notes a minute this makes a slowly shifting background. DLYFB sets how long the past lasts, DLYIN how strongly the present is added, and DLYLP how quickly it darkens.</p>
