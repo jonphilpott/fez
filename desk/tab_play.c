@@ -239,6 +239,8 @@ void tab_play_draw_stick(Desk *d, View *v) {
   const Setting *st = settings_of(DEV_STICK, &n);
   int sel = d->dev.sel[DEV_STICK], mode = fez_reg_read(s, REG_STKMODE), colours = fez_reg_read(s, REG_STKTYPE);
   int rows = n + (mode == 1) + 1; /* the settings, the LPG meter, the pads */
+  /* The handheld's SCALE row is words alone: beside the circle its twelve semitone cells would run into the scale's name. */
+  int scale_words = d->handheld && !d->tablet;
   /* 1) the picture, and the page the rows go on */
   int avail = p.bottom - p.y, side;
   UiPage rp = p;
@@ -268,14 +270,18 @@ void tab_play_draw_stick(Desk *d, View *v) {
     buf[0] = '\0';
     if (a == REG_STKSCALE) {
       if (colours) snprintf(buf, sizeof buf, "#%d", val & 15);
+      else if (scale_words) snprintf(buf, sizeof buf, "%d (%s)", val, fez_scale_name(val));
       else snprintf(buf, sizeof buf, "%s", fez_scale_name(val));
     } else if (a == REG_STKROOT) regview_fmt_note(buf, sizeof buf, val);
     else if (a == REG_STKSWELL) snprintf(buf, sizeof buf, "%d ms", val);
-    UiRect r = ui_row(&rp, st[i].name, buf[0] ? buf : NULL, i == sel ? UI_SEL : UI_PLAIN);
+    int words = a == REG_STKSCALE && scale_words; /* drawn below: the words need more than the value column */
+    UiRect r = ui_row(&rp, st[i].name, buf[0] && !words ? buf : NULL, i == sel ? UI_SEL : UI_PLAIN);
     if (a == REG_STKTYPE || a == REG_STKMODE)
       r.w = rp.x + rp.w - r.x; /* these rows show no value: the selector takes its column too, so the names fit */
     if (a == REG_STKTYPE) ui_selector(&rp, r, TYPE_NAMES, 2, 1u << (val ? 1 : 0));
     else if (a == REG_STKMODE) ui_selector(&rp, r, MODE_NAMES, 2, 1u << (val ? 1 : 0));
+    else if (words) /* right-aligned, in line with the other rows' values */
+      ui_glyphs(&rp, rp.x + rp.w - (int)strlen(buf) * rp.cw, r.y, r.h, buf, UI_T_PLAIN);
     else if (a == REG_STKSCALE) {
       /* the scale as its twelve semitones, filled where it has a note (colours are rounded to a semitone) */
       ui_semitones(&rp, r, (unsigned)(colours ? fez_colour_mask(val & 15) : fez_scale_mask(val)));
