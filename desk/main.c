@@ -265,10 +265,18 @@ static int deck_event(const SDL_Event *ev, int w, int h) {
 }
 
 /* Ctrl+F: full screen on the desktop the window is on, or back to a window. (The handheld's picture then grows to the
-   largest whole-number scale that fits: desk_hand_size, worked out every frame from the window's size.) */
+   largest whole-number scale that fits: desk_hand_size, worked out every frame from the window's size.) The tablet's menu has
+   it too, as "Full screen". */
+static int is_fullscreen(SDL_Window *win) { return (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN) != 0; }
+
 static void toggle_fullscreen(SDL_Window *win) {
-  SDL_SetWindowFullscreen(win,
-                          (SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP);
+  if (!is_fullscreen(win)) {
+    SDL_SetWindowFullscreen(win, SDL_WINDOW_FULLSCREEN_DESKTOP);
+    return;
+  }
+  SDL_SetWindowFullscreen(win, 0);
+  SDL_SetWindowBordered(win, SDL_TRUE);     /* --fullscreen on Linux made the window without a title bar */
+  if (tablet_mode) SDL_MaximizeWindow(win); /* the tablet's window fills the desktop, as it does at the start */
 }
 
 /* ---- events: one function for each UI. main() handles the few every UI shares (quit, Ctrl+M) and hands the rest to the
@@ -483,12 +491,14 @@ int main(int argc, char **argv) {
     win_h = 600 * k;
   }
   Uint32 win_flags = SDL_WINDOW_RESIZABLE;
+  if (tablet_mode) win_flags |= SDL_WINDOW_MAXIMIZED; /* win_w x win_h is then its size once the user un-maximises it */
 #if defined(__linux__) && !defined(__ANDROID__)
   SDL_Rect screen;
   if (start_fullscreen && SDL_GetDisplayBounds(0, &screen) == 0)
-    /* --fullscreen on Linux: a borderless window exactly the size of the screen. (Asking SDL for full screen does nothing under X
-       with no window manager, which is how the live USB image runs; a window placed by hand needs no manager to honour it.) */
-    win = SDL_CreateWindow("FEZ", screen.x, screen.y, screen.w, screen.h, SDL_WINDOW_BORDERLESS);
+    /* --fullscreen on Linux, step 1: a borderless window exactly the size of the screen. (Asking SDL for full screen does
+       nothing under X with no window manager, which is how the live USB image runs; a window placed by hand needs no manager
+       to honour it.) Resizable, so that the desktop can reshape it when a tablet's screen is turned. */
+    win = SDL_CreateWindow("FEZ", screen.x, screen.y, screen.w, screen.h, SDL_WINDOW_BORDERLESS | SDL_WINDOW_RESIZABLE);
 #else
   /* --fullscreen elsewhere: the system's own full screen, as Ctrl+F gives. A borderless window the size of the screen is not
      enough on macOS (the menu bar and the Dock stay on top of it) or on Android (the navigation bar stays). */
@@ -501,6 +511,11 @@ int main(int argc, char **argv) {
     SDL_Quit();
     return 1;
   }
+#if defined(__linux__) && !defined(__ANDROID__)
+  /* --fullscreen on Linux, step 2: real full screen, where there is a window manager to ask. The borderless window alone is
+     not enough: GNOME makes a resizable one maximised, and its top bar stays. */
+  if (start_fullscreen) SDL_SetWindowFullscreen(win, SDL_WINDOW_FULLSCREEN_DESKTOP);
+#endif
 #ifdef __linux__
   /* The window's icon (title bar, Alt+Tab, taskbars under X11). Linux programs carry no icon of their own, so SDL is handed
      the pixels; launchers and docks (GNOME under Wayland ignores this) find the icon through fez.desktop, which make install
@@ -639,6 +654,11 @@ int main(int argc, char **argv) {
       got = SDL_PollEvent(&ev);
     }
     if (desk.bench_req == 2) run_bench(); /* the speed test, a frame after it was asked for */
+    if (desk.full_toggle) {               /* the tablet menu's "Full screen" */
+      desk.full_toggle = 0;
+      toggle_fullscreen(win);
+    }
+    desk.fullscreen = is_fullscreen(win); /* for that row's checkbox: Ctrl+F and the system change it too */
     host_inputs_poll();
 
     { /* the slide switch (only with the Menu's option on) */

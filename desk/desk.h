@@ -282,6 +282,8 @@ typedef struct Desk {
   int osc_state;      /* set by main.c: 1 listening, 0 off, -1 the port could not be opened (another program has it) */
   int osc_out_state;  /* set by main.c: 1 sending, 0 off, -1 the address is not an IPv4 address (or no sockets here) */
   int rec_toggle;     /* Ctrl+T sets this; main.c starts or stops the recording (it owns the file) and clears it */
+  int full_toggle; /* the tablet's menu sets this; main.c goes in or out of full screen (it owns the window) and clears it */
+  int fullscreen;  /* set by main.c: 1 while the window is full screen */
   int recording;
   double rec_secs; /* set by main.c while a take runs: the status bar shows REC and the time */
   int muted; /* global mute (Shift+Esc): the app fades the output to silence; the synth keeps running. Changed under the audio lock. */

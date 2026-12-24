@@ -196,6 +196,7 @@ enum {
   MM_GLOW,
   MM_BACKDROP,
   MM_TEXT,
+  MM_FULL,
   MM_SWITCH,
   MM_SPEED,
   MM_HELP,
@@ -220,6 +221,7 @@ static const char *main_label(const Pad *p, int row) {
     return b;
   }
   case MM_TEXT: return p->d->setup.big_text ? "Text: large" : "Text: normal";
+  case MM_FULL: return p->d->fullscreen ? "[x] Full screen" : "[ ] Full screen";
   case MM_GLOW: return p->d->setup.glow ? "[x] Glow (phosphor)" : "[ ] Glow (phosphor)";
   case MM_BACKDROP: return p->d->setup.backdrop ? "[x] Scope backdrop" : "[ ] Scope backdrop";
   case MM_SWITCH: return p->d->setup.switch_p3 ? "[x] Switch presses pad 3" : "[ ] Switch presses pad 3";
@@ -243,6 +245,7 @@ static int main_shown(const Pad *p, int mm) {
   if (mm == MM_SWAP) return !p->d->tablet;
   if (mm == MM_AUDIO) return !p->d->tablet;
   if (mm == MM_TEXT) return p->d->tablet; /* the Brick's screen has one size; the desktop has Ctrl+= and F2 */
+  if (mm == MM_FULL) return p->d->tablet; /* the Brick is always full screen; the desktop has Ctrl+F */
   return 1;
 }
 
@@ -378,6 +381,9 @@ static void menu_key(Pad *p, Button b) {
       case MM_TEXT: /* the tablet's picture one scale larger or back (main.c sizes it every frame); stays open */
         d->setup.big_text = !d->setup.big_text;
         if (d->setup_apply) d->setup_apply(d, SETUP_SAVE);
+        break;
+      case MM_FULL: /* main.c does it and sets d->fullscreen, which ticks the box; stays open. Not saved: --fullscreen decides */
+        d->full_toggle = 1;
         break;
       case MM_SWITCH: /* the slide switch (see main.c); the menu stays open */
         d->setup.switch_p3 = !d->setup.switch_p3;

@@ -320,6 +320,18 @@ void test_touch(void) {
           "touch: Text makes it large and stays");
     TAP(CTL_MENU, text);
     CHECK(!d.setup.big_text, "touch: and back");
+
+    /* Full screen only asks: main.c changes the window, then sets d.fullscreen, which ticks the box */
+    int full = -1;
+    for (int i = 0; i < pad_menu_count(&pad); i++)
+      if (!strcmp(pad_menu_label(&pad, i), "[ ] Full screen")) full = i;
+    CHECK(full >= 0 && !d.full_toggle, "touch: the menu has Full screen");
+    TAP(CTL_MENU, full);
+    CHECK(d.full_toggle && t.drop == DROP_MENU, "touch: Full screen asks main.c and stays");
+    d.full_toggle = 0;
+    d.fullscreen = 1;
+    CHECK(!strcmp(pad_menu_label(&pad, full), "[x] Full screen"), "touch: its box is ticked while full screen");
+    d.fullscreen = 0;
   }
   TAP(CTL_DROP, 0);
 
