@@ -187,11 +187,11 @@ enum {
   REG_PBLK1 = 511,
   REG_PBLK2 = 512,
   REG_PBLK3 = 513,
-  REG_PADBLK0 = 514, /* the blocks pad 0 triggers (KEYS K, STICKS A, ...): the first of the PADS group */
+  REG_PADBLK0 = 514, /* the blocks pad 0 triggers (KEYS K, STICKS A, ...): the first of the PADS, RUN group */
   REG_PADBLK1 = 515,
   REG_PADBLK2 = 516,
   REG_PADBLK3 = 517,
-  REG_RUN = 526,
+  REG_RUN = 526, /* write a block number to trigger it: any block, not only a pad's */
   REG_QON = 530,
   REG_QSCALE = 531,
   REG_QROOT = 532,

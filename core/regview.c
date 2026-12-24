@@ -24,7 +24,7 @@ const RegGroup REG_GROUPS[] = {
     {"BUFFER",               REG_BWMODE },
     {"GRAINS",               REG_GPOS0  },
     {"PULSERS",              REG_PRATE0 },
-    {"PADS",                 REG_PADBLK0},
+    {"PADS, RUN",            REG_PADBLK0},
     {"QUANTISER",            REG_QON    },
     {"TURING",               REG_TMPUL  },
     {"KEYBOARD",             REG_KBMODE },

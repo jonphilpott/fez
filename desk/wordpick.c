@@ -359,6 +359,25 @@ void wordpick_reg_group(const WordPick *w, int group, int *first, int *count) {
   }
 }
 
+/* Is this row of CTRL's list (an index into d->regs, or a heading) one of the slews' registers, SLT0..SLT3 or SLO0..SLO3? */
+static int is_slew(const Desk *d, int c) { return c >= 0 && d->regs[c].addr >= REG_SLT0 && d->regs[c].addr <= REG_SLO3; }
+
+/* CTRL's list of rows in the palette's order, into out (room for d->ncrow); returns how many. It differs in one thing: the
+   slews smooth CV0..CV3, so their registers follow CV3, under one heading with the CVs, and lose their own heading. */
+static int palette_rows(const Desk *d, int *out) {
+  int n = 0;
+  for (int i = 0; i < d->ncrow; i++) {
+    int c = d->crow[i];
+    if (is_slew(d, c)) continue;                                           /* put in after CV3, below */
+    if (c < 0 && i + 1 < d->ncrow && is_slew(d, d->crow[i + 1])) continue; /* the slews' heading */
+    out[n++] = c;
+    if (c >= 0 && d->regs[c].addr == REG_CV3)
+      for (int k = 0; k < d->ncrow; k++)
+        if (is_slew(d, d->crow[k])) out[n++] = d->crow[k];
+  }
+  return n;
+}
+
 void wordpick_init(WordPick *w, Desk *d) {
   memset(w, 0, sizeof *w);
   w->help_key = -1;
@@ -369,9 +388,10 @@ void wordpick_init(WordPick *w, Desk *d) {
     snprintf(note_text[i], sizeof note_text[i], "%s%d", NN[i % 12], 1 + i / 12);
     note_items[i] = note_text[i];
   }
-  int row = 0, col = 0; /* lay the registers out under CTRL's headings */
-  for (int i = 0; i < d->ncrow; i++) {
-    int c = d->crow[i];
+  int rows[sizeof d->crow / sizeof d->crow[0]], n = palette_rows(d, rows);
+  int row = 0, col = 0; /* lay the registers out under their headings */
+  for (int i = 0; i < n; i++) {
+    int c = rows[i];
     if (c < 0) { /* a heading: a row of its own */
       if (col > 0) {
         row++;
@@ -379,11 +399,17 @@ void wordpick_init(WordPick *w, Desk *d) {
       }
       if (w->nheads < 40) {
         w->heads[w->nheads].row = row;
-        w->heads[w->nheads].name = ctrl_heading_name(-c - 1);
+        int cv = i + 1 < n && rows[i + 1] >= 0 && d->regs[rows[i + 1]].addr == REG_CV0;
+        w->heads[w->nheads].name = cv ? "CV, SLEW" : ctrl_heading_name(-c - 1);
         w->nheads++;
       }
       row++;
     } else if (w->ncells < MAX_LIST) {
+      int addr = d->regs[c].addr;
+      if (col > 0 && (addr == REG_SLT0 || addr == REG_SLO0)) { /* a row each, so CV0, SLT0 and SLO0 line up */
+        row++;
+        col = 0;
+      }
       snprintf(w->cells[w->ncells].name, sizeof w->cells[0].name, "%.11s", d->regs[c].name);
       w->cells[w->ncells].row = row;
       w->cells[w->ncells].col = col;
@@ -557,7 +583,7 @@ void wordpick_draw(WordPick *w, int s, int rows) {
     draw_dial(w, &p, x, wd, y + 16 * s, s);
     return;
   }
-  if (w->list == PT_REGS) { /* grouped under CTRL's headings: each cell and heading has its own grid row */
+  if (w->list == PT_REGS) { /* grouped under headings: each cell and heading has its own grid row */
     int sel_row = w->cells[w->sel].row, top = sel_row - rows / 2;
     if (top > w->reg_rows - rows) top = w->reg_rows - rows;
     if (top < 0) top = 0;

@@ -399,6 +399,14 @@ void test_pad(void) {
   pad.pick.sel = 0;
   CHECK(pad.pick.nheads > 5 && pad.pick.ncells > 100 && pad.pick.cells[0].row == 1,
         "the REGS palette has headings, and the first register sits below the first heading");
+  int slews = 0;
+  for (int g = 0; g < wordpick_reg_groups(&pad.pick); g++) {
+    int first, count;
+    wordpick_reg_group(&pad.pick, g, &first, &count);
+    if (!strcmp(pad.pick.cells[first].name, "CV0"))
+      slews = count == 12 && !strcmp(pad.pick.cells[first + 4].name, "SLT0") && !strcmp(pad.pick.cells[first + 11].name, "SLO3");
+  }
+  CHECK(slews, "the REGS palette has the slews in the CVs' group");
   int r0 = pad.pick.cells[pad.pick.sel].row;
   tap(BTN_DOWN);
   CHECK(pad.pick.cells[pad.pick.sel].row > r0, "Down moves to a later row of registers");

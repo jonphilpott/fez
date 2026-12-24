@@ -51,7 +51,7 @@ typedef struct WordPick {
                                           5 to 7 the three columns of common numbers and fractions to its left), and the row in those columns */
   int reg;     /* -1: the dial puts its number into the editor. Otherwise a register: opened from CTRL
                                           (wordpick_open_value), A sets that register to the number and closes */
-  /* The REGS list holds registers under the same group headings as the CTRL screen, laid out on a grid PICK_COLS wide:
+  /* The REGS list holds registers under the CTRL screen's group headings (but the slews join the CVs they smooth), laid out on a grid PICK_COLS wide:
      each register has a row and a column, and each heading takes a row of its own. Built once from CTRL's own list. */
   struct {
     char name[12];
@@ -84,7 +84,7 @@ const char *wordpick_list_name(int list);             /* PT_STACK .. PT_SCRATCH 
 int wordpick_list_count(const WordPick *w, int list); /* NUMS has none: see wordpick_preset */
 const char *wordpick_list_word(const WordPick *w, int list, int i);
 const char *wordpick_preset(int i);         /* the i-th common number, column by column */
-int wordpick_reg_groups(const WordPick *w); /* the REGS list is in groups, under CTRL's headings: how many */
+int wordpick_reg_groups(const WordPick *w); /* the REGS list is in groups, each under a heading: how many */
 const char *wordpick_reg_group_name(const WordPick *w, int group);
 void wordpick_reg_group(const WordPick *w, int group, int *first,
                         int *count); /* a group's words: which of the PT_REGS list */
