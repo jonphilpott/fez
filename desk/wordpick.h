@@ -22,7 +22,7 @@ enum {
   PT_NUMS,
   PT_REGS,
   PT_SCRATCH
-};                      /* in that order */
+}; /* in that order */
 #define PICK_PRESETS 12 /* the common numbers beside the number dial: three columns of four */
 
 /* What a UI asks the open palette to do. UP to RIGHT come first, in that order: on the dial they turn it. */

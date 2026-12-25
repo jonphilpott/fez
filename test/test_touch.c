@@ -128,7 +128,12 @@ static void test_dap(void) {
   CHECK(w == 256 && h == 400, "dap: the smallest window");
 
   /* every screen's buttons fit, and all of them are always there */
-  static const int SIZE[4][2] = {{256, 400}, {270, 480}, {360, 720}, {360, 640}};
+  static const int SIZE[4][2] = {
+      {256, 400},
+      {270, 480},
+      {360, 720},
+      {360, 640}
+  };
   for (int i = 0; i < 4; i++) {
     touch_set_canvas(&t, px, SIZE[i][0], SIZE[i][1]);
     for (int tab = 0; tab < TAB_COUNT; tab++) {
@@ -136,7 +141,8 @@ static void test_dap(void) {
       TouchCtl c[TOUCH_CTLS];
       pad_goto(&pad, tab);
       touch_tick(&t);
-      CHECK(touch_page(&t) == DECK_DAP && touch_layout(&t, DECK_DAP, c) == BTN_VOLU, "dap: a button for each but the volume");
+      CHECK(touch_page(&t) == DECK_DAP && touch_layout(&t, DECK_DAP, c) == BTN_VOLU,
+            "dap: a button for each but the volume");
       check_page(DECK_DAP);
     }
     CHECK(t.top >= 192, "dap: the screen has the handheld's height");
@@ -193,8 +199,7 @@ static void test_dap(void) {
   touch_down(&t, 1, x, y);
   touch_up(&t, 1);
   CHECK(!pad_overlay(&pad), "dap: and closes it");
-  for (int i = 0; i < pad_menu_count(&pad); i++)
-    CHECK(!strstr(pad_menu_label(&pad, i), "Swap A/B"), "dap: no A/B swap");
+  for (int i = 0; i < pad_menu_count(&pad); i++) CHECK(!strstr(pad_menu_label(&pad, i), "Swap A/B"), "dap: no A/B swap");
 
   /* the trigger pop-up is on the screen, driven by the buttons: a finger on the screen leaves it alone */
   pad_goto(&pad, TAB_EDITOR);

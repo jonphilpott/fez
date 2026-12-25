@@ -13,7 +13,7 @@ const PatchDef PATCH_TABLE[] = {
      "a note from colour 10 (minor pentatonic), the step count masked by S0 to pick the degree, over a root held in S1. The "
      "Lorenz attractor triggers block 2 at each zero crossing: it records over the tape again and chooses a new mask, so "
      "the melody changes shape. Pulser 3 flips the root between C3 and F3 every 3 s. The buffer records the voice after the "
-     "gate and feeds itself back; Fezverb and a long delay finish it.",                                                     "Fast, glassy pings that settle into short pentatonic phrases, with the pattern turning over every few seconds.",
+     "gate and feeds itself back; Fezverb and a long delay finish it.",                                                      "Fast, glassy pings that settle into short pentatonic phrases, with the pattern turning over every few seconds.",
      {{REG_PITCH, 14085},   {REG_CUTOFF, 24288}, {REG_ATK, 9541},     {REG_REL, 25256},    {REG_LFORATE, 6258},
       {REG_MIXCX, 12288},   {REG_NZTONE, 20480}, {REG_MIXBF, 20480},  {REG_MDPITCH, 9216}, {REG_MDWAVE, 28672},
       {REG_MDCUT, 20992},   {REG_DLYTIME, 9007}, {REG_DLYFB, 20672},  {REG_DLYMIX, 12288}, {REG_DLYLP, 20973},
@@ -32,14 +32,14 @@ const PatchDef PATCH_TABLE[] = {
       "\\ every 3 s (pulser 3): the root of the notes is C3 or F3, an even chance\nC3 F3 50 P ? S1 !", "", "", "", "", "",
       "", "", "", "", "", "", ""},
      {{1, 290, 0}, {0, 120, 1}, {0, 120, 2}, {1, 20, 3}},
-     2,                                                        {{"LZX", REG_NZTONE, 8224}, {"LFO", REG_MDLVL, 16223}},
-     0,                                                                                                                     {0},
+     2,            {{"LZX", REG_NZTONE, 8224}, {"LFO", REG_MDLVL, 16223}},
+     0, {0},
      {30, 11601, 0, 0x0002},
      {0, 15291, 0x0004},
-     14912                 },
+     14912},
     {"Crosscurrent",
      "Three melody notes against two low D pulses every six seconds. A slow sine opens the top filter as it closes the bass "
-     "filter.",                                                                                                             "Count three high notes and two low swells. They meet on the downbeat, each time on a different melody note.",
+     "filter.",                                                                                                              "Count three high notes and two low swells. They meet on the downbeat, each time on a different melody note.",
      {{REG_MDPITCH, 9728},  {REG_MDLVL, 1500},   {REG_MDCUT, 9000},   {REG_LFORATE, 3500}, {REG_REL, 23200},
       {REG_DLYTIME, 3686},  {REG_DLYFB, 19200},  {REG_DLYMIX, 12500}, {REG_DLYLP, 18000},  {REG_DLYWOB, 5000},
       {REG_SPRTYPE, 32767}, {REG_SPRMIX, 16500}, {REG_SPRDEC, 27000}, {REG_SQLEN, 7},      {REG_SQ0, 12800},
@@ -52,14 +52,14 @@ const PatchDef PATCH_TABLE[] = {
       "@ PITCH !\n1 GATE !\n2 L",
       "", "", "", "", "", "", "", "", "", "", "", "", "", "", ""},
      {{1, 600, 0}, {0, 120, -1}, {0, 120, -1}, {0, 120, -1}},
-     0,                                                        {{"", 0, 0}},
-     0,                                                                                                                     {0},
+     0,            {{"", 0, 0}},
+     0, {0},
      {30, 10836, 0, 0},
      {8000, 15300, 0},
-     17000                 },
+     17000},
     {"Acid Line",
      "An eight-step line with accents. An accent bit mask is shifted by the step number, and the bit sets both cutoff and "
-     "release without any branch. Pulser 1 mutates one step of the pattern now and then.",                                  "Squelchy bass, accents on steps 1, 4 and 7.",
+     "release without any branch. Pulser 1 mutates one step of the pattern now and then.",                                   "Squelchy bass, accents on steps 1, 4 and 7.",
      {{REG_DLYLP, 24000},
       {REG_FOLD, 18000},
       {REG_CUTOFF, 12000},
@@ -77,15 +77,15 @@ const PatchDef PATCH_TABLE[] = {
       "\\ setup: the pattern in semitones above C2\n0 S8 !  0 S9 !  12 S10 !  0 S11 !  3 S12 !  7 S13 !  0 S14 !  10 S15 !",
       "", "", "", "", "", ""},
      {{1, 450, 0}, {1, 20, 1}, {0, 120, -1}, {0, 120, -1}},
-     2,                                                        {{"ENV", REG_CUTOFF, 20000}, {"ENV", REG_FOLD, 12000}},
-     1,                                                                                                                     {9},
+     2,            {{"ENV", REG_CUTOFF, 20000}, {"ENV", REG_FOLD, 12000}},
+     1, {9},
      {30, 10836, 0, 0},
      {8000, 15300, 0},
-     16384                 },
+     16384},
     {"Rule 30 Rain",
      "The cellular automaton plays the instrument. Pulser 0 steps it; whenever its tap cell is born, the device triggers "
-     "block 1, which reads the row as a pitch and sets FM depth from the cell count. If the row dies, block 0 reseeds it.", "Irregular droplets in colour 13, brighter when the automaton is crowded. The envelope also opens the noise input of "
-     "the mixer, so each drop starts with a little splash.",                                                                                                                  {{REG_DLYLP, 24000},
+     "block 1, which reads the row as a pitch and sets FM depth from the cell count. If the row dies, block 0 reseeds it.",  "Irregular droplets in colour 13, brighter when the automaton is crowded. The envelope also opens the noise input of "
+     "the mixer, so each drop starts with a little splash.",                                                              {{REG_DLYLP, 24000},
       {REG_FOLD, 8000},
       {REG_CUTOFF, 22000},
       {REG_ATK, 67},
@@ -103,14 +103,14 @@ const PatchDef PATCH_TABLE[] = {
       "", "", "", "", "", "", "", "\\ setup: a birth at tap cell 3 triggers block 1\n3 CATAP !  2 CABLK !  30 CARULE !", "",
       "", "", "", "", ""},
      {{1, 240, 0}, {0, 120, 1}, {0, 120, -1}, {0, 120, -1}},
-     4,   {{"ENV", REG_CUTOFF, 8000}, {"CADENS", REG_CUTOFF, 12000}, {"CADENS", REG_FOLD, 6000}, {"ENV", REG_MIXNZ, 9000}},
+     4,            {{"ENV", REG_CUTOFF, 8000}, {"CADENS", REG_CUTOFF, 12000}, {"CADENS", REG_FOLD, 6000}, {"ENV", REG_MIXNZ, 9000}},
      1, {9},
      {30, 256, 3, 0x0002},
      {8000, 15300, 0},
-     16384      },
+     16384},
     {"Dub Stab",
      "A minor seventh stab on a 16-step rhythm mask, pushed into a long feedback delay with the spring behind it. The delay "
-     "time wobbles with the LFO. Pulser 1 moves the root every few bars through A, F, G and E.",                                                                                                       "Offbeat stabs smearing into echoes; turn DLYFB up for self-oscillation.",
+     "time wobbles with the LFO. Pulser 1 moves the root every few bars through A, F, G and E.",                             "Offbeat stabs smearing into echoes; turn DLYFB up for self-oscillation.",
      {{REG_DLYLP, 24000},
       {REG_PITCH, 15360},
       {REG_FOLD, 5000},
@@ -130,15 +130,15 @@ const PatchDef PATCH_TABLE[] = {
       "S12 !  F2 S13 !  G2 S14 !  E2 S15 !",
       "", "", "", "", "", ""},
      {{1, 240, 0}, {1, 15, 1}, {0, 120, -1}, {0, 120, -1}},
-     2,    {{"ENV", REG_CUTOFF, 18000}, {"LFO", REG_DLYTIME, 52}},
-     1,                                                          {9},
+     2,            {{"ENV", REG_CUTOFF, 18000}, {"LFO", REG_DLYTIME, 52}},
+     1, {9},
      {30, 10836, 0, 0},
      {8000, 15300, 0},
-     16384      },
+     16384},
     {"Lorenz Walk",
      "The Lorenz attractor plays itself. Every time X crosses zero it triggers block 0, which reads Z as a note index in "
      "colour 10 and plays it. X and Y are also routed to the filter and the folder, so the timbre wanders along the same "
-     "orbit, and the envelope opens a little noise on each hit.",                                                                                                      "A never-repeating melody that stays in one scale, with slow brightness drift.",
+     "orbit, and the envelope opens a little noise on each hit.",                                                            "A never-repeating melody that stays in one scale, with slow brightness drift.",
      {{REG_DLYLP, 24000},
       {REG_FOLD, 7000},
       {REG_CUTOFF, 15000},
@@ -156,15 +156,15 @@ const PatchDef PATCH_TABLE[] = {
      {"\\ one note per zero crossing of LZX: Z picks a colour-10 note\nLZZ @ 5000 /  10 COLOUR C4 +  PITCH !\n1 GATE !", "",
       "", "", "", "", "", "", "", "", "", "", "", "", "", ""},
      {{0, 120, -1}, {0, 120, -1}, {0, 120, -1}, {0, 120, -1}},
-     4, {{"LZX", REG_CUTOFF, 9000}, {"LZY", REG_FOLD, 6000}, {"ENV", REG_CUTOFF, 8000}, {"ENV", REG_MIXNZ, 5000}},
-     0,          {0},
+     4,            {{"LZX", REG_CUTOFF, 9000}, {"LZY", REG_FOLD, 6000}, {"ENV", REG_CUTOFF, 8000}, {"ENV", REG_MIXNZ, 5000}},
+     0, {0},
      {30, 10836, 0, 0},
      {11500, 15300, 0x0001},
      16384},
     {"Four Pulsers",
      "Four pulsers at unrelated rates, one block each: a low thump, a bright tick with random FM, a three-note bass, and a "
      "random walk on CV0, smoothed by slew generator 0, that opens the fold and filter. The voice is monophonic, so "
-     "overlapping hits steal each other.",                                                                                                       "A slowly shifting polyrhythm that never quite repeats.",
+     "overlapping hits steal each other.",                                                                                   "A slowly shifting polyrhythm that never quite repeats.",
      {{REG_DLYLP, 24000},
       {REG_FOLD, 9000},
       {REG_CUTOFF, 14000},
@@ -189,16 +189,16 @@ const PatchDef PATCH_TABLE[] = {
       "30000 MIN DUP P0 !\nCV0 !",
       "", "", "", "", "", "\\ setup: root C2 and the bass notes\nC2 S3 !\n0 S8 !  7 S9 !  5 S10 !", "", "", "", "", "", ""},
      {{1, 360, 0}, {1, 270, 1}, {1, 215, 2}, {1, 155, 3}},
-     3,     {{"SLO0", REG_FOLD, 14000}, {"SLO0", REG_CUTOFF, 8000}, {"ENV", REG_CUTOFF, 12000}},
-     1,                            {9},
+     3,            {{"SLO0", REG_FOLD, 14000}, {"SLO0", REG_CUTOFF, 8000}, {"ENV", REG_CUTOFF, 12000}},
+     1, {9},
      {30, 10836, 0, 0},
      {8000, 15300, 0},
-     16384      },
+     16384},
     {"Step Melody",
      "The step sequencer playing an A minor pentatonic line with no code in the loop: pulser 0 clocks it (its SEQ cell on "
      "the Pulsers tab) and each step sets PITCH and fires the gate. Step 4 is switched off, so it is skipped. A slow second "
      "pulser runs block 0, which flips one random step on or off and never lets them all go dark. The current step also "
-     "nudges the filter through the SQ matrix source.",                                                                                                         "An eight-step line that keeps losing and regaining notes.",
+     "nudges the filter through the SQ matrix source.",                                                                      "An eight-step line that keeps losing and regaining notes.",
      {{REG_DLYLP, 24000},  {REG_FOLD, 7000},     {REG_CUTOFF, 17000}, {REG_ATK, 101},     {REG_REL, 8000},
       {REG_CXWAVE, 28000}, {REG_CXBLEND, 10000}, {REG_FMAMT, 0},      {REG_DLYTIME, 762}, {REG_DLYFB, 15000},
       {REG_DLYMIX, 9000},  {REG_SPRMIX, 8000},   {REG_SPRDEC, 18000}, {REG_SLT0, 0},      {REG_SLT1, 0},
@@ -208,16 +208,16 @@ const PatchDef PATCH_TABLE[] = {
      {"\\ flip one random step on or off, never leave every step off\nSQEN @ 1 8 RND SHL XOR\n255 OVER 0 = ?\nSQEN !", "",
       "", "", "", "", "", "", "", "", "", "", "", "", "", ""},
      {{1, 300, 16}, {1, 20, 0}, {0, 120, -1}, {0, 120, -1}},
-     2,   {{"ENV", REG_CUTOFF, 12000}, {"SQ", REG_CUTOFF, 4000}},
-     0,                                                           {0},
+     2,            {{"ENV", REG_CUTOFF, 12000}, {"SQ", REG_CUTOFF, 4000}},
+     0, {0},
      {30, 10836, 0, 0},
      {8000, 15300, 0},
-     16384      },
+     16384},
     {"Tape Echo",
      "Two read voices sit behind the write head as an always-running delay, one at 375 ms and one at 562 ms, with a little "
      "feedback. The LFO wobbles voice 0's position through the matrix, so every echo drifts in pitch like tape. The buffer "
      "records the voice after the VCA, and its output goes to the effects bus, so the echoes keep sounding after the note "
-     "ends.",                                                                                                       "Pentatonic plucks followed by two wobbling echoes that smear into each other.",
+     "ends.",                                                                                                                "Pentatonic plucks followed by two wobbling echoes that smear into each other.",
      {{REG_FOLD, 5000},
       {REG_CUTOFF, 22000},
       {REG_ATK, 202},
@@ -239,16 +239,16 @@ const PatchDef PATCH_TABLE[] = {
      {"\\ pluck: random degree of colour 10 over C3\n10 RND 10 COLOUR C3 + PITCH !\n1 GATE !", "", "", "", "", "", "", "",
       "", "", "", "", "", "", "", ""},
      {{1, 70, 0}, {0, 120, -1}, {0, 120, -1}, {0, 120, -1}},
-     2,   {{"ENV", REG_FOLD, 8000}, {"LFO", REG_GPOS0, 200}},
-     0,                                                               {0},
+     2,            {{"ENV", REG_FOLD, 8000}, {"LFO", REG_GPOS0, 200}},
+     0, {0},
      {30, 10836, 0, 0},
      {8000, 15300, 0},
-     16384      },
+     16384},
     {"Grain Cloud",
      "Eight read voices cut long Hann-windowed grains out of the live buffer. Pulser 1 is aimed at GRN, so each of its "
      "ticks starts the next grain, round robin, about nine a second; each grain lasts 0.3 to 0.55 s, so four or five "
      "overlap at any moment. Pulser 2 runs block 1, which keeps throwing a random voice to a new place behind the write "
-     "head and a new pitch from colour 10. The notes themselves come from pulser 0.",                                                                                                     "Slow, soft notes smear into a continuous shimmering cloud of overlapping grains at related pitches.",
+     "head and a new pitch from colour 10. The notes themselves come from pulser 0.",                                        "Slow, soft notes smear into a continuous shimmering cloud of overlapping grains at related pitches.",
      {{REG_FOLD, 4000},   {REG_CUTOFF, 20000}, {REG_ATK, 13495},   {REG_REL, 27000},    {REG_FMAMT, 0},
       {REG_DLYMIX, 0},    {REG_SPRMIX, 0},     {REG_MIXBF, 30000}, {REG_GRATE0, 15360}, {REG_GLVL0, 22000},
       {REG_BWFB, 0},      {REG_BWSRC, 0},      {REG_BUFMS, 3000},  {REG_GPOS1, 4000},   {REG_GPOS2, 9000},
@@ -263,18 +263,18 @@ const PatchDef PATCH_TABLE[] = {
       "10\n28000 RND 2000 +  8 RND GPOS0 + !\n10 RND 10 COLOUR C3 +  8 RND GRATE0 + !",
       "", "", "", "", "", "", "", "", "", "", "", "", "", ""},
      {{1, 45, 0}, {1, 540, 17}, {1, 600, 1}, {0, 120, -1}},
-     1,    {{"ENV", REG_FOLD, 6000}},
-     0,                                                                                       {0},
+     1,            {{"ENV", REG_FOLD, 6000}},
+     0, {0},
      {30, 10836, 0, 0},
      {8000, 15300, 0},
-     16384      },
+     16384},
     {"Ambient Loops",
      "A slow, Eno-style tape-loop piece. The voice is a soft sine with a long attack and release. Three pulsers at "
      "unrelated rates (every 6, 4.6 and 5.5 s) each call a block that plays a note only some of the time, from the bright "
      "major pentatonic (colour 13) over A flat: low, middle and high. The buffer is 8 s long and records the voice; four "
      "continuous read voices sit 2.9, 4.3, 6.1 and 7.7 s behind the write head and feed back into it, so every note comes "
      "back as four echoes that never line up with each other and slowly thin out. A very quiet bed of noise from the "
-     "modulation voice moves under it, and a long spring tail finishes it. Nothing here repeats exactly.",                                                                                                         "Soft notes that keep returning at odd intervals, layering into a slowly shifting wash.",
+     "modulation voice moves under it, and a long spring tail finishes it. Nothing here repeats exactly.",                   "Soft notes that keep returning at odd intervals, layering into a slowly shifting wash.",
      {{REG_DLYLP, 24000},  {REG_FOLD, 1500},     {REG_CUTOFF, 12000}, {REG_ATK, 21592},   {REG_REL, 32000},
       {REG_FMAMT, 0},      {REG_LFORATE, 10091}, {REG_CXBLEND, 0},    {REG_MIXCX, 12000}, {REG_MIXBF, 20000},
       {REG_BWFB, 15000},   {REG_DLYTIME, 869},   {REG_DLYFB, 8000},   {REG_DLYMIX, 3000}, {REG_SPRMIX, 12000},
@@ -291,11 +291,11 @@ const PatchDef PATCH_TABLE[] = {
       "!\n1 L",
       "", "", "", "", "", "", "", "", "", "", "", "", ""},
      {{1, 10, 0}, {1, 13, 1}, {1, 11, 2}, {0, 120, -1}},
-     2,       {{"ENV", REG_CUTOFF, 7000}, {"LFO", REG_MDCUT, 8000}},
-     0,                                                        {0},
+     2,            {{"ENV", REG_CUTOFF, 7000}, {"LFO", REG_MDCUT, 8000}},
+     0, {0},
      {30, 10836, 0, 0},
      {8000, 15300, 0},
-     16384      },
+     16384},
     {"Deep Loop",
      "Frippertronics at ambient speed. The voice is a soft sine with a long attack and release, played rarely, by two "
      "pulsers (every 6 and 4.6 s) whose blocks act one time in three and one time in four, from the bright major pentatonic "
@@ -304,7 +304,7 @@ const PatchDef PATCH_TABLE[] = {
      "over the old instead of drowning them. The 30 s buffer records the voice, and four read voices sit 9, 14, 21 and 27 s "
      "behind the write head, returning old phrases into the delay at unrelated distances. A third pulser (every 5.5 s) acts "
      "one time in four and nudges DLYIN to a new level each time, so the loop slowly breathes between thin and thick. Try "
-     "Space on the DELAY page to freeze the loop and play over it.",                                                                                                        "Soft notes that return minutes later, dimmer and softer, layering into a drifting wash that swells and thins.",
+     "Space on the DELAY page to freeze the loop and play over it.",                                                         "Soft notes that return minutes later, dimmer and softer, layering into a drifting wash that swells and thins.",
      {{REG_FOLD, 1500},    {REG_CUTOFF, 12000}, {REG_ATK, 21592},    {REG_REL, 32000},   {REG_FMAMT, 0},
       {REG_LFORATE, 9303}, {REG_CXBLEND, 0},    {REG_MIXCX, 12000},  {REG_MIXMD, 0},     {REG_MIXNZ, 0},
       {REG_MIXBF, 16000},  {REG_BWFB, 12000},   {REG_MDLVL, 0},      {REG_GLVL0, 9000},  {REG_DLYTIME, 19929},
@@ -321,11 +321,11 @@ const PatchDef PATCH_TABLE[] = {
       "JZ\n  16000 RND 6000 +  DLYIN !\n1 L",
       "", "", "", "", "", "", "", "", "", "", "", "", ""},
      {{1, 10, 0}, {1, 13, 1}, {1, 11, 2}, {0, 120, -1}},
-     1,       {{"ENV", REG_CUTOFF, 6000}},
-     0,                                                                                  {0},
+     1,            {{"ENV", REG_CUTOFF, 6000}},
+     0, {0},
      {30, 10836, 0, 0},
      {8000, 15300, 0},
-     24000      },
+     24000},
     {"Grainkrell",
      "A dark, slowly moving texture. The buffer records the raw mixer, before the gate (BWSRC 3): a saw-like complex wave "
      "and noise that never stop, so the 5.6 s tape always holds a drone. Three continuous voices loop it backwards at three "
@@ -333,9 +333,9 @@ const PatchDef PATCH_TABLE[] = {
      "pulser 3 records over the tape again every 6 s. The Lorenz attractor runs slowly and triggers blocks 0 and 1 each "
      "time X crosses zero: a soft note from colour 10 (minor pentatonic) over D3, its blend set by the attractor, and every "
      "grain jumps to a new place. Under it all the mod voice holds a C2 saw through the ladder filter, and a 10 s delay at "
-     "93 percent feedback smears the lot. The KEYS tab is set up to join in: swell mode, colour 10 from D3.",                                                                                                               "A drone first; the first note arrives only when the attractor first crosses zero, about half a minute in, and later "
+     "93 percent feedback smears the lot. The KEYS tab is set up to join in: swell mode, colour 10 from D3.",                "A drone first; the first note arrives only when the attractor first crosses zero, about half a minute in, and later "
      "ones at chaotic times, each one shifting the grain cloud. On the KEYS tab, hold white keys to swell notes in the same "
-     "colour.",                                                                                                                                 {{REG_FOLD, 12000},   {REG_ATK, 20000},    {REG_REL, 24000},     {REG_CXWAVE, 30000},  {REG_CXBLEND, 18},
+     "colour.",                                                                                                                         {{REG_FOLD, 12000},   {REG_ATK, 20000},    {REG_REL, 24000},     {REG_CXWAVE, 30000},  {REG_CXBLEND, 18},
       {REG_MIXCX, 17920},  {REG_MIXNZ, 18944},  {REG_NZTONE, 13311},  {REG_MIXBF, 2559},    {REG_MDPITCH, 9216},
       {REG_MDWAVE, 30000}, {REG_MDCUT, 8000},   {REG_MDLVL, 16000},   {REG_DLYTIME, 28124}, {REG_DLYFB, 30384},
       {REG_DLYMIX, 24576}, {REG_DLYLP, 19904},  {REG_DLYWOB, 8704},   {REG_DLYNZ, 3072},    {REG_DLYIN, 13311},
@@ -360,12 +360,12 @@ const PatchDef PATCH_TABLE[] = {
       {0, 120, -1},
       {0, 120, -1},
       {1, 10,
-       2}},                                                              /* the attractor triggers blocks 0 and 1 (LZBLK below); the pulsers' blocks are unused but for pulser 3's */
-     0,                                     {{0}},
-     1,                                                                                                          {3},
+       2}},                                                    /* the attractor triggers blocks 0 and 1 (LZBLK below); the pulsers' blocks are unused but for pulser 3's */
+     0, {{0}},
+     1, {3},
      {30, 36653, 0, 0},
      {3904, 15291, 0x0003},
-     29696     },
+     29696},
     {"Random Tone",
      "A new random voice every two seconds. Pulser 1 (60 a minute) triggers block 0, which writes a random value into each "
      "of eight voice registers, one after another, by looping over a counter in S0 and reading the register list from the "
@@ -383,11 +383,11 @@ const PatchDef PATCH_TABLE[] = {
       "DLYFB ! 3 SHR DLYTIME !\n\\ drone voice\nC2 MDPITCH !\n18000 MDLVL !\n30000 MDWAVE !\n2000 12000 RND + MDCUT !",
       "", "", "", "", "", "", "", "", "", "", "", "", "", ""},
      {{1, 120, 1}, {1, 60, 0}, {0, 120, -1}, {0, 120, -1}},
-     0, {{0}},
-     0,                                                                                                                     {0},
+     0,            {{0}},
+     0, {0},
      {30, 10836, 0, 0},
      {8000, 15291, 0},
-     16384     },
+     16384},
 };
 const int PATCH_COUNT =
     (int)(sizeof PATCH_TABLE / sizeof PATCH_TABLE[0]); /* counted by the compiler, so a new patch cannot leave it stale */

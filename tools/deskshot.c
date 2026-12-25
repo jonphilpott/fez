@@ -75,7 +75,7 @@ int main(int argc, char **argv) {
   if (getenv("FEZ_SHOT_SAVE")) {
     snprintf(desk.pat.dir, sizeof desk.pat.dir, "/tmp/fez_shot_none");
     desk_patches_begin_save(&desk);
-  }                                                   /* PATCHES with the save prompt open */
+  } /* PATCHES with the save prompt open */
   if (getenv("FEZ_SHOT_NOROUTES")) synth.nroutes = 0; /* MATRIX with no routes */
   if (getenv(
           "FEZ_SHOT_PITCH")) { /* MATRIX with a gentle vibrato (LFO to PITCH, +0.25 st) above a percent route (LFO to CUTOFF, 40%) */
@@ -105,7 +105,7 @@ int main(int argc, char **argv) {
   if (getenv("FEZ_SHOT_SETUP")) {
     desk_setup_open(&desk);
     for (int i = atoi(getenv("FEZ_SHOT_SETUP")); i > 0; i--) desk_key(&desk, KEY_TAB, 0);
-  }                                           /* the F2 setup page, on this tab (0..3) */
+  } /* the F2 setup page, on this tab (0..3) */
   if (getenv("FEZ_SHOT_HELP")) desk.help = 1; /* the F1 help page */
   if (getenv("FEZ_SHOT_PICK")) {
     desk.mtx.row = 0;
@@ -121,7 +121,7 @@ int main(int argc, char **argv) {
       wordpick_init(&pick, &desk);
       pick.open = 1;
       wordpick_desk_draw(&pick);
-    }                                               /* the F3 palette open */
+    } /* the F3 palette open */
     if (getenv("FEZ_GLOW")) gfx_phosphor(&desk.cv); /* one frame: shows the halo, not the trail */
     static const char *names[] = {"layout1", "layout2", "layout3", "layout4", "layout5"};
     dump(prefix, names[l], px, w, h);

@@ -308,7 +308,7 @@ static void run_action(Pad *p, const Action *a) {
   if (a->key >= KEY_SET) {
     trigpick_open_source(d, a->key - KEY_SET);
     return;
-  }                                                   /* a set of blocks: the trigger pop-up */
+  } /* a set of blocks: the trigger pop-up */
   if (a->key == KEY_DIAL && cur_tab(p) == TAB_CTRL) { /* Set value: the dial, on the selected register */
     int addr = tab_ctrl_settable(d);
     if (addr >= 0) wordpick_open_value(&p->pick, addr);
@@ -783,9 +783,7 @@ void pad_goto(Pad *p, int tab) {
 /* The tablet's menu is one list: this screen's actions, then the MENU tab's rows, without "Go to screen" (the deck has
    PAGE), "Button help" (it describes the Brick's buttons) and "Close". Choosing one goes through menu_key, so it does
    exactly what the handheld's menu does. */
-static int tablet_row(const Pad *p, int mm) {
-  return mm != MM_GOTO && mm != MM_HELP && mm != MM_CLOSE && main_shown(p, mm);
-}
+static int tablet_row(const Pad *p, int mm) { return mm != MM_GOTO && mm != MM_HELP && mm != MM_CLOSE && main_shown(p, mm); }
 
 /* The k-th of those MENU tab rows as an MM_ number, or MM_COUNT past the last. */
 static int tablet_main(const Pad *p, int k) {

@@ -218,7 +218,7 @@ static void test_play_random(void) {
         push(0, 0);
         play_dpad_bit(&stick, 15, 0);
         play_dpad(&stick, &s);
-      }                               /* the stick back to the centre first, */
+      } /* the stick back to the centre first, */
       play_stick_release(&stick, &s); /* or let go mid-gesture, as leaving the STICKS tab does */
       if (s.kb_n != 0 || reg(REG_KBGATE) != 0) hung++;
       for (int t = 0; t < 30; t++) {
