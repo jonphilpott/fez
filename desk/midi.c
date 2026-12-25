@@ -4,7 +4,7 @@
    macOS and Windows deliver MIDI on a thread of their own, through a function we give them (a "callback"). That thread must
    not touch the synth, so it only drops the bytes into a ring buffer, and the main loop takes them out (midi_read), with
    the audio locked, about every 16 ms. One writer (the callback) and one reader (the main loop) can share a ring safely
-   with two counters, as the recording ring in main.c does. Linux needs no thread: the main loop reads the device file. */
+   with two counters, as the recording ring in host_audio.c does. Linux needs no thread: the main loop reads the device file. */
 #include "midi.h"
 #include <SDL.h>
 #include <stdio.h>

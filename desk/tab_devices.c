@@ -36,44 +36,44 @@
 #include <string.h>
 
 static const Setting CA_SETTINGS[] = {
-    {"RULE",   REG_CARULE, 0,      255,   1, 16},
-    {"TAP",    REG_CATAP,  0,      15,    1, 4 },
-    {"BLOCKS", REG_CABLK,  -32768, 32767, 0, 0 }
+    {"RULE",   REG_CARULE, 1, 16},
+    {"TAP",    REG_CATAP,  1, 4 },
+    {"BLOCKS", REG_CABLK,  0, 0 }
 }; /* a set of blocks: Enter opens the pop-up */
 static const Setting LZ_SETTINGS[] = {
-    {"RATE",   REG_LZRATE, 0,      32767, 512, 4096},
-    {"RHO",    REG_LZRHO,  0,      32767, 512, 4096},
-    {"BLOCKS", REG_LZBLK,  -32768, 32767, 0,   0   }
+    {"RATE",   REG_LZRATE, 512, 4096},
+    {"RHO",    REG_LZRHO,  512, 4096},
+    {"BLOCKS", REG_LZBLK,  0,   0   }
 };
 static const Setting QT_SETTINGS[] = {
-    {"ON",     REG_QON,    0, 1,     1,   1   },
-    {"QSCALE", REG_QSCALE, 0, 255,   1,   1   },
-    {"ROOT",   REG_QROOT,  0, 32767, 256, 1792}
+    {"ON",     REG_QON,    1,   1   },
+    {"QSCALE", REG_QSCALE, 1,   1   },
+    {"ROOT",   REG_QROOT,  256, 1792}
 }; /* ROOT: a semitone, or a fifth with Shift */
 static const Setting TM_SETTINGS[] = {
-    {"CHANCE",  REG_TMCHANCE, 0, 32767, 512, 4096},
-    {"LEN",     REG_TMLEN,    2, 16,    1,   4   },
-    {"PULSERS", REG_TMPUL,    0, 15,    1,   1   }
+    {"CHANCE",  REG_TMCHANCE, 512, 4096},
+    {"LEN",     REG_TMLEN,    1,   4   },
+    {"PULSERS", REG_TMPUL,    1,   1   }
 };
 static const char *const DEVICE_NAMES[DEV_COUNT] = {
     [DEV_CELLULAR] = "CELLULAR", [DEV_LORENZ] = "LORENZ", [DEV_QUANTISER] = "QUANTISER",
     [DEV_TURING] = "TURING",     [DEV_KEYS] = "KEYS",     [DEV_STICK] = "LEFT STICK"};
 
 static const Setting KB_SETTINGS[] = {
-    {"OCTAVE", REG_KBOCT,   0,      8,     1,   1   }, /* the rows are in the order the KEYS page draws them (tab_play.c) */
-    {"TYPE",   REG_KBTYPE,  0,      1,     1,   1   },
-    {"COLOUR", REG_KBCOL,   0,      15,    1,   4   }, /* chromatic, or the white keys play a colour */
-    {"ROOT",   REG_KBROOT,  0,      32767, 256, 1792}, /* the colour's first step: a semitone, or a fifth with Shift */
-    {"MODE",   REG_KBMODE,  0,      2,     1,   1   },
-    {"SWELL",  REG_KBSWELL, 50,     4000,  50,  500 }, /* play notes, pitch only, or swell LPG by time held */
-    {"BLOCKS", REG_KBBLK,   -32768, 32767, 0,   0   }
+    {"OCTAVE", REG_KBOCT,   1,   1   }, /* the rows are in the order the KEYS page draws them (tab_play.c) */
+    {"TYPE",   REG_KBTYPE,  1,   1   },
+    {"COLOUR", REG_KBCOL,   1,   4   }, /* chromatic, or the white keys play a colour */
+    {"ROOT",   REG_KBROOT,  256, 1792}, /* the colour's first step: a semitone, or a fifth with Shift */
+    {"MODE",   REG_KBMODE,  1,   1   },
+    {"SWELL",  REG_KBSWELL, 50,  500 }, /* play notes, pitch only, or swell LPG by time held */
+    {"BLOCKS", REG_KBBLK,   0,   0   }
 };
 static const Setting STK_SETTINGS[] = {
-    {"TYPE",  REG_STKTYPE,  0,  1,     1,   1   },
-    {"SCALE", REG_STKSCALE, 0,  255,   1,   4   }, /* SCALE: a scale number, or 0..15 for colours (see setting_hi) */
-    {"ROOT",  REG_STKROOT,  0,  32767, 256, 1792},
-    {"MODE",  REG_STKMODE,  0,  1,     1,   1   }, /* ROOT: a semitone, or a fifth with Shift */
-    {"SWELL", REG_STKSWELL, 50, 4000,  50,  500 }
+    {"TYPE",  REG_STKTYPE,  1,   1   },
+    {"SCALE", REG_STKSCALE, 1,   4   }, /* SCALE: a scale number, or 0..15 for colours (see setting_hi) */
+    {"ROOT",  REG_STKROOT,  256, 1792},
+    {"MODE",  REG_STKMODE,  1,   1   }, /* ROOT: a semitone, or a fifth with Shift */
+    {"SWELL", REG_STKSWELL, 50,  500 }
 }; /* the D-pad's swell time, in ms */
 
 const Setting *settings_of(int sub, int *n) {
@@ -156,12 +156,6 @@ static void value_text(const Desk *d, int addr, int val, char *out, size_t n) {
   (void)d;
 }
 
-static const char *setting_help(int addr) {
-  for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == addr) return regview_help(NAME_TABLE[i].name);
-  return "";
-}
-
 /* Setting i of the page as a row, with the control that suits it: the 8x2 glyph for a set of blocks, buttons for a switch,
    four blocks for the Turing machine's pulser mask, otherwise a bar (with a tick where modulation has put the value now).
    Records where the row and its control are, for a finger. */
@@ -178,10 +172,7 @@ static void setting_row(Desk *d, UiPage *p, int sub, int i) {
   if (typing) snprintf(text, sizeof text, "%s_", d->dev.in.buf);
   else if (!fez_is_trigger_set(a) && !nchoice && a != REG_TMPUL) value_text(d, a, val, text, sizeof text);
   UiRect r = ui_row(p, t->name, text, sel ? UI_SEL : UI_PLAIN);
-  d->dev.band[i].x = p->label_x;
-  d->dev.band[i].y = top;
-  d->dev.band[i].w = p->x + p->w - p->label_x;
-  d->dev.band[i].h = p->pitch;
+  d->dev.band[i] = (Hit){p->label_x, top, p->x + p->w - p->label_x, p->pitch};
   if (fez_is_trigger_set(a)) {
     ui_block_set(p, r.x, r.y, r.h, (unsigned)val & 0xffff);
     r.w = ui_block_set_w(p);
@@ -195,14 +186,11 @@ static void setting_row(Desk *d, UiPage *p, int sub, int i) {
     ui_semitones(p, r, (unsigned)fez_scale_mask(val));
     r.w = 0;
   } else {
-    double now = UI_NO_NOW, hi = t->hi - t->lo;
-    if (s->param_index[a] >= 0 && a != REG_GATE && s->eff[a] != s->mem[a]) now = (s->eff[a] - t->lo) / hi;
-    ui_bar(p, r, (val - t->lo) / hi, now, 0);
+    double now = UI_NO_NOW;
+    if (s->param_index[a] >= 0 && a != REG_GATE && s->eff[a] != s->mem[a]) now = regview_bar(a, s->eff[a]);
+    ui_bar(p, r, regview_bar(a, val), now, 0);
   }
-  d->dev.ctl[i].x = r.x;
-  d->dev.ctl[i].y = r.y;
-  d->dev.ctl[i].w = r.w;
-  d->dev.ctl[i].h = r.h;
+  d->dev.ctl[i] = ui_hit(r);
 }
 
 /* A row that does something when touched: a button at the start of the control column, noted for a finger. */
@@ -210,10 +198,7 @@ static void button_row(Desk *d, UiPage *p, const char *label) {
   UiRect r = ui_row(p, NULL, NULL, UI_PLAIN);
   r.w = ((int)strlen(label) + 3) * p->cw;
   ui_button(p, r, label, 0);
-  d->dev.button.x = r.x;
-  d->dev.button.y = r.y;
-  d->dev.button.w = r.w;
-  d->dev.button.h = r.h;
+  d->dev.button = ui_hit(r);
 }
 
 /* A row that only shows something: a meter (bipolar for X, Y and Z) with its number, or just words. */
@@ -545,7 +530,7 @@ static void turn_page(Desk *d, int step) { /* step +1 or -1, wrapping */
 static void page_help(Desk *d, View *v, int sub) {
   int n;
   const Setting *st = settings_of(sub, &n);
-  desk_page_help(v, setting_help(st[d->dev.sel[sub]].addr));
+  desk_page_help(v, regview_addr_help(st[d->dev.sel[sub]].addr));
 }
 
 void tab_devices_draw(Desk *d, View *v) {
@@ -582,7 +567,7 @@ static void stop_entry(Desk *d) { entry_clear(&d->dev.in); }
 
 /* A setting's top value. The stick's SCALE is the one that moves: any scale number, or 16 colours. */
 static int setting_hi(const Desk *d, const Setting *t) {
-  return t->addr == REG_STKSCALE && fez_reg_read(d->synth, REG_STKTYPE) ? 15 : t->hi;
+  return t->addr == REG_STKSCALE && fez_reg_read(d->synth, REG_STKTYPE) ? 15 : fez_reg_limits(t->addr)->hi;
 }
 
 /* A row that holds a scale number: Left and Right walk the list of scales rather than the numbers (see fez_scale_step). */
@@ -626,7 +611,8 @@ static void page_key(Desk *d, int sub, int key, int mods) {
     if (is_scale_row(d, t)) fez_reg_write(d->synth, t->addr, fez_scale_step(v, dir));
     else
       fez_reg_write(d->synth, t->addr,
-                    fez_clamp(v + dir * regview_step(t->step, t->coarse, desk_step_size(mods)), t->lo, setting_hi(d, t)));
+                    fez_clamp(v + dir * regview_step(t->step, t->coarse, desk_step_size(mods)), fez_reg_limits(t->addr)->lo,
+                              setting_hi(d, t)));
     if (t->addr == REG_STKTYPE && fez_reg_read(d->synth, REG_STKTYPE))
       fez_reg_write(d->synth, REG_STKSCALE, fez_reg_read(d->synth, REG_STKSCALE) & 15); /* on to colours: there are 16 */
     stop_entry(d);
@@ -634,11 +620,11 @@ static void page_key(Desk *d, int sub, int key, int mods) {
   }
   case KEY_ENTER:
     if (d->dev.in.editing) {
-      int raw = entry_number(&d->dev.in, st[*sel].lo, setting_hi(d, &st[*sel]));
-      if (regview_has_setting_units(d->synth, st[*sel].addr) &&
-          !regview_parse_setting(d->synth, st[*sel].addr, d->dev.in.buf, &raw))
+      int a = st[*sel].addr, lo = fez_reg_limits(a)->lo, hi = setting_hi(d, &st[*sel]);
+      int raw = entry_number(&d->dev.in, lo, hi);
+      if (regview_has_setting_units(d->synth, a) && !regview_parse_setting(d->synth, a, d->dev.in.buf, &raw))
         desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
-      else fez_reg_write(d->synth, st[*sel].addr, fez_clamp(raw, st[*sel].lo, setting_hi(d, &st[*sel])));
+      else fez_reg_write(d->synth, a, fez_clamp(raw, lo, hi));
       stop_entry(d);
     } else if (fez_is_trigger_set(st[*sel].addr))
       trigpick_open_source(d, st[*sel].addr); /* which blocks the device triggers */
@@ -697,10 +683,6 @@ void tab_sticks_text(Desk *d, int ch) { page_text(d, DEV_STICK, ch); }
 
 /* ---------------------------------------------------------------- a finger */
 
-static int hit_in(const Hit *h, int x, int y) {
-  return h->w > 0 && x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h;
-}
-
 /* A finger: on a page name, that page; on a row, select it; then by what the row has: a bar starts a drag of its register
    (desk_drag), one choice of a switch makes it, a cell of the Turing machine's pulser mask or of the rule's bits flips it,
    a set of blocks opens its pop-up on a second tap, and RESTART or STEP does it. */
@@ -711,13 +693,13 @@ void tab_devices_tap(Desk *d, int x, int y) {
     stop_entry(d);
     return;
   }
-  if (hit_in(&d->dev.button, x, y)) {
+  if (ui_hit_in(&d->dev.button, x, y)) {
     action(d, sub);
     return;
   }
   UiPage p;
   ui_begin(&p, d, 0, 0, 0, 0); /* for the toolkit's cell geometry */
-  if (hit_in(&d->dev.rule_bits, x, y)) {
+  if (ui_hit_in(&d->dev.rule_bits, x, y)) {
     int bit = 0;
     UiRect r = {d->dev.rule_bits.x, d->dev.rule_bits.y, d->dev.rule_bits.w, d->dev.rule_bits.h};
     for (int k = 0; k < 8; k++) {
@@ -731,7 +713,7 @@ void tab_devices_tap(Desk *d, int x, int y) {
   const Setting *st = settings_of(sub, &n);
   for (int i = 0; i < n && i < 8; i++) {
     const Hit *b = &d->dev.band[i], *c = &d->dev.ctl[i];
-    if (!hit_in(b, x, y)) continue;
+    if (!ui_hit_in(b, x, y)) continue;
     int again = i == d->dev.sel[sub], a = st[i].addr;
     const char *const *names;
     int nchoice = regview_choices(a, &names);
@@ -752,15 +734,7 @@ void tab_devices_tap(Desk *d, int x, int y) {
         if (x >= cell.x && x < cell.x + cell.w) fez_reg_write(d->synth, a, fez_reg_read(d->synth, a) ^ (1 << k));
       }
     } else if (c->w > 0 && x >= c->x) {
-      d->drag.tab = TAB_DEVICES;
-      d->drag.addr = a;
-      d->drag.route = -1;
-      d->drag.from = fez_reg_read(d->synth, a);
-      d->drag.w = c->w;
-      d->drag.span = st[i].hi - st[i].lo;
-      d->drag.lo = st[i].lo;
-      d->drag.hi = st[i].hi;
-      d->drag.snap = 1;
+      desk_drag_start(d, TAB_DEVICES, a, c->w);
     }
     return;
   }

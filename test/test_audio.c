@@ -2,6 +2,7 @@
    a mono spring that was meant to be stereo, a wide one that is not, loops that grow without bound, NaN. */
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "fez.h"
 #include "test.h"
@@ -264,6 +265,40 @@ void test_audio(void) {
     fez_reg_write(&s, REG_BWMODE, 1);
     fez_render_stereo(&s, buf, 480);
     CHECK(b->state == 1 && fez_reg_read(&s, REG_BWSTAT) == 1, "1 BWMODE ! after a one-shot starts the head again");
+  }
+
+  /* BWPOS is where the write head really is. It used to be counted apart from the head, and the two came apart when the tape
+     was emptied or its length changed. */
+  {
+    static float buf[4800];
+    const BufEngine *b = &s.audio.buf;
+    fez_init(&s, 1);
+    for (int i = 0; i < 11; i++) fez_render(&s, buf, 4800);
+    fez_clear_buffer(&s);
+    fez_render(&s, buf, 4800);
+    CHECK(b->wp > 0 && abs(fez_reg_read(&s, REG_BWPOS) - (int)(32767.0 * b->wp / b->len)) <= 1,
+          "BWPOS follows the head after the tape is emptied");
+    fez_reg_write(&s, REG_BUFMS, 3000);
+    for (int i = 0; i < 7; i++) fez_render(&s, buf, 4800);
+    CHECK(b->len == 144000 && abs(fez_reg_read(&s, REG_BWPOS) - (int)(32767.0 * b->wp / b->len)) <= 1,
+          "BWPOS follows the head after the tape's length changes");
+  }
+
+  /* A patch load ends the last patch's gate: with a long attack, the gate used to go on opening in the new patch */
+  {
+    static float buf[4800];
+    fez_init(&s, 1);
+    fez_reg_write(&s, REG_ATK, 32767);
+    fez_reg_write(&s, REG_GATE, 1);
+    for (int i = 0; i < 3; i++) fez_render(&s, buf, 4800);
+    CHECK(s.audio.led_left > 0, "a long attack is still opening the gate");
+    fez_load_blank(&s);
+    float loudest = 0;
+    for (int i = 0; i < 10; i++) {
+      fez_render(&s, buf, 4800);
+      for (int k = 0; k < 4800; k++) loudest = fmaxf(loudest, fabsf(buf[k]));
+    }
+    CHECK(loudest < 1e-6f, "a patch loaded during a gate starts silent");
   }
 
   /* BWKP (keep) is the level of the old tape under the head, added to the new sound: 0 overwrites, full with nothing new

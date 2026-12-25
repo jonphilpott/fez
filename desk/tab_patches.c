@@ -9,6 +9,7 @@
    Keys:
      Up/Down        move (Shift: first or last)         Left/Right   switch list
      Enter          load the selected patch             letters      type to narrow the list; Esc clears
+                    (asks first if there is code not saved)
      Ctrl+S         save under a name (from any tab)    Ctrl+D or Delete   delete the selected user patch (asks first)
      Ctrl+N         start a blank patch (from any tab; asks before discarding the current one)
 
@@ -173,6 +174,7 @@ static void do_save(Desk *d) {
     return;
   }
 
+  desk_mark_saved(d);
   d->pat.info = info;
   snprintf(d->loaded_name, sizeof d->loaded_name, "%s", d->pat.name);
   d->loaded_user = 1;
@@ -211,6 +213,12 @@ void desk_patches_begin_save(Desk *d) {
 /* Ctrl+N: nothing is thrown away until the user says yes (Enter), because there is no autosave. The question is drawn by the
    Patches tab, so the caller must show that tab (desk.c and pad.c both do). */
 void desk_patches_begin_new(Desk *d) { d->pat.mode = PAT_CONFIRM_NEW; }
+
+/* The question for a file dropped on the window; the caller (desk_open_path) shows the tab. */
+void desk_patches_begin_load_path(Desk *d, const char *path) {
+  snprintf(d->pat.load_path, sizeof d->pat.load_path, "%s", path);
+  d->pat.mode = PAT_CONFIRM_LOAD;
+}
 
 /* ---------------------------------------------------------------- drawing */
 
@@ -384,15 +392,23 @@ static void set_sub(Desk *d, int sub) {
   }
 }
 
-/* Load row `index` of list `sub` (its place in the full list, not the filtered one). */
-static void load_row(Desk *d, int sub, int index) {
-  if (sub == SUB_EXAMPLES) {
-    desk_patches_loaded_example(d, index);
-    desk_reload_editor(d);
-    char m[48];
-    snprintf(m, sizeof m, "LOADED %.36s", PATCH_TABLE[index].name);
-    desk_say(d, m);
-  } else load_user(d, d->pat.names[index]);
+/* Load the patch that was picked: the file at pat.load_path if there is one, else the example pat.load_example, or if that is -1 the file called pat.name. A file is kept by
+   name, not by row: the folder may be read again while the question is open, and the rows may have moved. */
+static void load_picked(Desk *d) {
+  int example = d->pat.load_example;
+  if (d->pat.load_path[0]) {
+    desk_patches_load_path(d, d->pat.load_path);
+    return;
+  }
+  if (example < 0) {
+    load_user(d, d->pat.name);
+    return;
+  }
+  desk_patches_loaded_example(d, example);
+  desk_reload_editor(d);
+  char m[48];
+  snprintf(m, sizeof m, "LOADED %.36s", PATCH_TABLE[example].name);
+  desk_say(d, m);
 }
 
 static void key_inner(Desk *d, int key, int mods) {
@@ -427,7 +443,7 @@ static void key_inner(Desk *d, int key, int mods) {
       do_save(d);
     } else if (d->pat.mode == PAT_CONFIRM_LOAD) {
       d->pat.mode = PAT_NORMAL;
-      load_row(d, d->pat.load_sub, d->pat.load_index);
+      load_picked(d);
     } else if (d->pat.mode == PAT_CONFIRM_NEW) {
       d->pat.mode = PAT_NORMAL;
       desk_patches_loaded_blank(d);
@@ -468,16 +484,11 @@ static void key_inner(Desk *d, int key, int mods) {
       desk_patches_begin_new(d);
       break;
     } /* the NEW row: ask, as Ctrl+N does */
-    d->pat.load_sub = sub;
-    d->pat.load_index = rows[*sel];
-    {
-      char un[64];
-      if (desk_unapplied(d, un, sizeof un)) {
-        d->pat.mode = PAT_CONFIRM_LOAD;
-        break;
-      }
-    } /* a load replaces the editor's text: ask first */
-    load_row(d, sub, rows[*sel]);
+    d->pat.load_path[0] = '\0';
+    d->pat.load_example = sub == SUB_EXAMPLES ? rows[*sel] : -1;
+    if (sub == SUB_MINE) snprintf(d->pat.name, sizeof d->pat.name, "%s", d->pat.names[rows[*sel]]);
+    if (desk_unsaved_code(d)) d->pat.mode = PAT_CONFIRM_LOAD; /* a load would lose it: ask first */
+    else load_picked(d);
     break;
   case KEY_DELETE:
   case 'd': /* 'd' arrives with Ctrl held: plain letters come through the text path */
@@ -523,7 +534,7 @@ void tab_patches_text(Desk *d, int ch) {
 }
 
 /* A finger: on FILES or EXAMPLES, that list; on a patch, pick it; on the picked one again, load it, exactly as Enter does
-   (asking first if blocks are not applied). Nothing while a question is open. */
+   (asking first if there is code not saved). Nothing while a question is open. */
 void tab_patches_tap(Desk *d, int x, int y) {
   if (d->list.tab != TAB_PATCHES || d->pat.mode != PAT_NORMAL) return;
   int tab = ui_sub_tab_at(&d->pat.tabs, x, y);

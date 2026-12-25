@@ -282,4 +282,23 @@ void test_patchfile(void) {
         "an old numbered route is skipped and counted, not misread");
   CHECK(patchfile_read(&copy, "FEZ PATCH 1\nroute NOSUCH CUTOFF 4000\n", &back, err, sizeof err) == 1,
         "an unknown source name is skipped");
+
+  /* a block may be as long as the source buffer allows, on one line or several, and may start with an empty line */
+  {
+    static char full[BLOCK_SRC_MAX];
+    for (int lines = 1; lines <= 3; lines++) {
+      memset(full, ' ', sizeof full - 1);
+      full[sizeof full - 1] = '\0';
+      memcpy(full, "1 S0 !", 6);
+      memcpy(full + sizeof full - 7, "2 S1 !", 6); /* its last characters, so a cut shows */
+      if (lines > 1) full[600] = '\n';
+      if (lines > 2) full[0] = '\n';
+      fez_init(&orig, 7);
+      vm_set_block(&orig.vm, 0, full);
+      CHECK(patchfile_write(&orig, &info, text1, sizeof text1) > 0, "a full block writes");
+      fez_init(&copy, 7);
+      CHECK(patchfile_read(&copy, text1, &back, err, sizeof err) == 0 && !strcmp(copy.vm.blocks[0].src, full),
+            "a block as long as it can be survives write and read");
+    }
+  }
 }

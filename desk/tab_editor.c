@@ -65,8 +65,22 @@ static int selection(Desk *d, int *a, int *b) {
   return 1;
 }
 
+void desk_mark_saved(Desk *d) {
+  for (int b = 0; b < NUM_BLOCKS; b++) snprintf(d->pat.saved[b], BLOCK_SRC_MAX, "%s", d->synth->vm.blocks[b].src);
+}
+
+/* A load replaces both the running code and the editor's text, so both are compared with what was last loaded or saved. Only
+   code counts: registers and routes move by themselves while a patch plays (a block writes them), so a difference there
+   would not mean that anyone had changed anything. */
+int desk_unsaved_code(const Desk *d) {
+  for (int b = 0; b < NUM_BLOCKS; b++)
+    if (strcmp(d->synth->vm.blocks[b].src, d->pat.saved[b]) || strcmp(d->ed.text[b], d->pat.saved[b])) return 1;
+  return 0;
+}
+
 void desk_reload_editor(Desk *d) {
   Editor *e = ed(d);
+  desk_mark_saved(d); /* a patch just loaded has nothing to save yet */
   for (int b = 0; b < NUM_BLOCKS; b++) snprintf(e->text[b], BLOCK_SRC_MAX, "%s", d->synth->vm.blocks[b].src);
   e->cursor = 0;
   e->anchor = -1;
@@ -170,15 +184,21 @@ static int delete_selection(Desk *d) {
   return 1;
 }
 
+/* Would n more characters fit in the block, once the selection (which they replace) is gone? */
+static int has_room(Desk *d, int n) {
+  int a, b, selected = selection(d, &a, &b) ? b - a : 0;
+  return txt_len(d) - selected + n < BLOCK_SRC_MAX - 1;
+}
+
 /* Insert n characters at the cursor (replacing the selection). Refuses if the block's text would not fit. */
 static void insert_raw(Desk *d, const char *s, int n) {
-  delete_selection(d);
-  char *t = txt(d);
-  int len = txt_len(d), c = ed(d)->cursor;
-  if (len + n >= BLOCK_SRC_MAX - 1) {
+  if (!has_room(d, n)) { /* before the selection goes: a refusal changes nothing */
     desk_say(d, "BLOCK TEXT IS FULL");
     return;
   }
+  delete_selection(d);
+  char *t = txt(d);
+  int len = txt_len(d), c = ed(d)->cursor;
   memmove(t + c + n, t + c, (size_t)(len - c + 1));
   memcpy(t + c, s, (size_t)n);
   ed(d)->cursor = c + n;
@@ -253,6 +273,10 @@ static void insert_candidate(Desk *d, int idx) {
   const char *cand[MAX_CAND];
   current_word(d, prefix, &start, &cur_len);
   build_candidates(prefix, cand);
+  if (!has_room(d, (int)strlen(cand[idx]) + 1 - cur_len)) { /* before the typed word goes: a refusal changes nothing */
+    desk_say(d, "BLOCK TEXT IS FULL");
+    return;
+  }
   begin_edit(d, 0);
   delete_range(d, start, start + cur_len);
   insert_raw(d, cand[idx], (int)strlen(cand[idx]));
@@ -322,17 +346,23 @@ static void copy_selection(Desk *d, int cut) {
 }
 
 static void paste(Desk *d) {
-  char raw[BLOCK_SRC_MAX], clean[BLOCK_SRC_MAX];
-  if (!d->clip_get || d->clip_get(raw, sizeof raw) <= 0) return;
+  /* 1) the clipboard's text. raw has room to spare for characters dropped below (Windows line endings, accents). */
+  char raw[2 * BLOCK_SRC_MAX], clean[2 * sizeof raw];
+  int got = d->clip_get ? d->clip_get(raw, sizeof raw) : 0;
+  if (got <= 0) return;
   int n = 0;
-  for (const char *p = raw; *p && n < BLOCK_SRC_MAX - 3;
-       p++) { /* keep printable ASCII and newlines; a tab becomes two spaces */
+  for (const char *p = raw; *p; p++) { /* keep printable ASCII and newlines; a tab becomes two spaces */
     if (*p == '\t') {
       clean[n++] = ' ';
       clean[n++] = ' ';
     } else if (*p == '\n' || (*p >= 32 && *p < 127)) clean[n++] = *p;
   }
   if (!n) return;
+  /* 2) all of it or none: half a patch pasted without a word would be worse. On the handheld up to two spaces go in with it. */
+  if (got >= (int)sizeof raw || !has_room(d, n + (desk_buttons(d) ? 2 : 0))) {
+    desk_say(d, "TOO LONG TO PASTE");
+    return;
+  }
   begin_edit(d, 0);
   if (!desk_buttons(d)) {
     insert_raw(d, clean, n);
@@ -358,7 +388,7 @@ static void paste(Desk *d) {
   if (!blank_ch(txt(d)[c])) {
     insert_raw(d, " ", 1);
     e->cursor = c;
-  }               /* 3) nor to the word after */
+  } /* 3) nor to the word after */
   e->chip_on = 0; /* 4) the cursor in the gap after it, as after any insert */
   e->want_col = e->cursor - line_start(txt(d), e->cursor);
 }
@@ -428,7 +458,7 @@ static void move_vertical(Desk *d, int dir, int mods) {
 
    The text stays the one truth: the cursor is still a character position, and it stands only at a "stop", just after a word
    or at the start of a line. A chip and the gap after it are the same stop; `chip_on` says which of the two the cursor is in.
-   So insertion (insert_hand in pad.c), undo, copy and paste and Apply all work on the plain text, as they always did. A
+   So insertion (insert_hand in wordpick.c), undo, copy and paste and Apply all work on the plain text, as they always did. A
    stop never falls inside a word, so half a number (the cursor on the 6 of 456) cannot be deleted. */
 static int is_stop(const char *t, int c) { return c == 0 || t[c - 1] == '\n' || (!blank_ch(t[c - 1]) && blank_ch(t[c])); }
 

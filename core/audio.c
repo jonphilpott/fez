@@ -266,6 +266,7 @@ void audio_clear_fx(Audio *a) {
   memset(&a->md_ladder, 0, sizeof a->md_ladder);
   a->yf = a->ys = 0;
   a->lpg = 0;
+  a->led_left = 0; /* a gate still holding the LED on would open the next patch's gate */
   a->buf_prev = 0;
 }
 
@@ -320,25 +321,29 @@ static void service_events(FezSynth *s) {
 
 /* ---------------------------------------------------------------- once per chunk (16 samples) */
 
-static void begin_chunk(FezSynth *s) {
-  Audio *a = &s->audio;
-  if (a->chunks_to_tick == 0) {
-    fez_tick(s, 1000.0 * TICK_CHUNKS * CHUNK / FEZ_SAMPLE_RATE); /* one tick's worth of time: 5 ms */
-    service_events(s);
-    a->chunks_to_tick = TICK_CHUNKS;
-  }
-  a->chunks_to_tick--;
+#define FULL    32767.0      /* a parameter register's top value */
+#define HALF_PI (TWO_PI / 4) /* the angle of a full blend: cos goes from 1 to 0 while sin goes from 0 to 1 */
 
-  /* 1) smooth every parameter register toward its effective value (register + matrix) */
+/* Move a ramp towards a new value over the coming chunk. In the very first chunk it starts there: nothing fades in. */
+static void ramp_or_set(const Audio *a, Ramp *r, double next) {
+  if (!a->primed) r->cur = next;
+  ramp_to(r, next);
+}
+
+/* Smooth every parameter register toward its effective value (register + matrix). P() reads the result. */
+static void smooth_params(FezSynth *s) {
+  Audio *a = &s->audio;
   for (int i = 0; i < PARAM_COUNT; i++) {
     int addr = PARAM_TABLE[i].addr;
     double target = addr == REG_GATE ? 0 : s->eff[addr];
     if (!a->primed) a->sm[i] = target;
     else a->sm[i] += (target - a->sm[i]) * a->k_sm[i];
   }
-  const double FULL = 32767.0, HALF_PI = TWO_PI / 4;
+}
 
-  /* 2) oscillators */
+/* The oscillators' speeds and shapes, and DRIVE. */
+static void set_oscillators(FezSynth *s) {
+  Audio *a = &s->audio;
   a->f_cx = pitch_hz(P(s, REG_PITCH));
   /* MDTRACK on: MDPITCH is an interval above the voice's pitch as heard (after glide, matrix and quantiser), C4 being none */
   a->f_md = pitch_hz(P(s, REG_MDTRACK) >= 16384 ? P(s, REG_PITCH) + P(s, REG_MDPITCH) - 15360 : P(s, REG_MDPITCH));
@@ -348,13 +353,15 @@ static void begin_chunk(FezSynth *s) {
   a->fm_depth = fm_depth_hz(P(s, REG_FMAMT));
   a->cx_shape = cx_shape(s->eff[REG_CXWAVE]);
   a->md_shape = md_shape(s->eff[REG_MDWAVE]);
+}
 
-  /* 3) gains. Blends are "equal power": cos and sin of an angle, so the loudness stays steady across the blend. */
+/* Every gain in the chain. Blends are "equal power": cos and sin of an angle, so the loudness stays steady across the blend. */
+static void set_gains(FezSynth *s, double md_cut) { /* md_cut: the mod voice's cutoff in hertz */
+  Audio *a = &s->audio;
   static const double cx_scale[3] = {1.0, 0.55, 0.75}; /* level-match the shapes (by ear): triangle, square, saw */
   static const double md_scale[4] = {1.0, 1.0, 0.5, 0.65};
   double bl = P(s, REG_CXBLEND) / FULL * HALF_PI;
   double mdb = P(s, REG_MDNZ) / FULL * HALF_PI;
-  double md_cut = cut_hz(P(s, REG_MDCUT));
   /* White noise through a low cutoff carries little energy, so lift it as the cutoff falls to keep sweeps level. */
   double lift = fez_clampd(sqrt(8000.0 / md_cut), 1.0, 6.0);
   /* Each ramped gain and the value it heads for this chunk, side by side, so the two cannot get out of step.
@@ -383,37 +390,38 @@ static void begin_chunk(FezSynth *s) {
       {&a->dly_in, (P(s, REG_DLYIN) / FULL) *
                        (P(s, REG_DLYIN) / FULL)}, /* sound written into the delay loop: squared, so the quiet end has room */
   };
-  for (size_t i = 0; i < sizeof gains / sizeof gains[0]; i++) {
-    if (!a->primed) gains[i].ramp->cur = gains[i].next; /* first chunk: start there, do not fade in */
-    ramp_to(gains[i].ramp, gains[i].next);
-  }
+  for (size_t i = 0; i < sizeof gains / sizeof gains[0]; i++) ramp_or_set(a, gains[i].ramp, gains[i].next);
+}
 
-  /* 4) filters */
+static void set_filters(FezSynth *s, double md_cut) {
+  Audio *a = &s->audio;
   svf_coef(&a->nz_c, fmin(nz_hz(P(s, REG_NZTONE)), 20000.0), 0.5);
   ladder_coef(&a->md_c, md_cut, P(s, REG_MDRES) / FULL);
   a->lpg_ln_ratio = log(cut_hz(P(s, REG_CUTOFF)) / 40.0);
+}
 
-  /* 5) effects */
+static void set_delay(FezSynth *s) {
+  Audio *a = &s->audio;
   a->dly_len = fez_clampd(dly_sec(P(s, REG_DLYTIME)) * FEZ_SAMPLE_RATE, 1.0, DLY_SAMPLES - 2.0);
   a->dly_fb_g = dly_fb(P(s, REG_DLYFB));
   a->dly_damp_a = onepole_coef(dly_lp_hz(P(s, REG_DLYLP))); /* tape delay: where each echo loses its treble */
-  {
-    double w = P(s, REG_DLYWOB) / FULL, n = P(s, REG_DLYNZ) / FULL;
-    a->dly_wob = w * w; /* squared: the first part of the knob is subtle */
-    a->dly_nz_g = n * n * 0.05;
-  } /* at most 5 percent of full scale: audible hiss, not a wall */
+  double wob = P(s, REG_DLYWOB) / FULL, hiss = P(s, REG_DLYNZ) / FULL;
+  a->dly_wob = wob * wob;           /* squared: the first part of the knob is subtle */
+  a->dly_nz_g = hiss * hiss * 0.05; /* at most 5 percent of full scale: audible hiss, not a wall */
   a->dly_frz_target = P(s, REG_DLYFRZ) >= 16384 ? 1.0 : 0.0;
-  a->spr_fb_g = spring_fb(P(s, REG_SPRDEC));
-  a->spr_tone = P(s, REG_SPRTONE) / FULL; /* see SPR_DIFF_LEN: how far from the old metallic spring */
-  /* The slow wobbles (tape wow and flutter, each spring tank's length below 1 Hz) are worked out here, once a
-     chunk, and ramped in a straight line across it, rather than with a sine every sample: four sines a sample were a tenth
-     of the Daisy's time. Over 16 samples (0.33 ms) a wave this slow is a straight line to far below anything heard.
-     Each phase moves on a whole chunk's worth (hz x CHUNK), so the ramp ends where the next chunk's value begins. */
-  /* The tape's wobble, the way a tape does it. The tape's speed strays from true (wow, flutter, drift), and the delay is
-     the length of tape between the two heads, so the echo is late or early by how far the tape has strayed in the time
-     since the sound was written: the running total of the speed error now, minus the total one delay ago. So a short
-     echo hardly wobbles (the tape has not had time to stray) and a long loop wobbles a lot, and each repeat keeps the pitch
-     errors of the moment it was recorded. The running total is kept once a chunk in a ring as long as the longest delay. */
+}
+
+/* The tape's wobble, the way a tape does it. The tape's speed strays from true (wow, flutter, drift), and the delay is
+   the length of tape between the two heads, so the echo is late or early by how far the tape has strayed in the time
+   since the sound was written: the running total of the speed error now, minus the total one delay ago. So a short
+   echo hardly wobbles (the tape has not had time to stray) and a long loop wobbles a lot, and each repeat keeps the pitch
+   errors of the moment it was recorded. The running total is kept once a chunk in a ring as long as the longest delay.
+
+   The slow wobbles (this one, and each spring tank's length in set_spring) are worked out once a chunk and ramped in a
+   straight line across it, rather than with a sine every sample: four sines a sample were a tenth of the Daisy's time. Over
+   16 samples (0.33 ms) a wave this slow is a straight line to far below anything heard. Each phase moves on a whole chunk's
+   worth (hz x CHUNK), so the ramp ends where the next chunk's value begins. */
+static void tape_wobble(Audio *a) {
   double wow = 0, flt = 0;
   for (int i = 0; i < 3; i++) {
     a->ph_wow[i] = advance_phase(a->ph_wow[i], WOW_HZ[i] * CHUNK);
@@ -438,26 +446,22 @@ static void begin_chunk(FezSynth *s) {
   double wow_flt = a->dly_wob * (a->wob_sum - then); /* the read point's move in samples, at DLYWOB's depth */
   double dip = a->dly_wob * WOB_DIP *
                (0.5 - 0.5 * flt / FLT_AMP_SUM); /* flutter also dips the level a little: 0 to WOB_DIP, never a boost */
-  double spr_wob[SPR_TANKS];
+  ramp_or_set(a, &a->wow_flt, wow_flt);
+  ramp_or_set(a, &a->wob_dip, dip);
+}
+
+/* The spring and Fezverb share three knobs: SPRDEC, SPRTONE and SPRMIX. Call after set_gains, which ramps SPRMIX. */
+static void set_spring(FezSynth *s) {
+  Audio *a = &s->audio;
+  /* 1) the spring's feedback, and each tank's slow wobble in length */
+  a->spr_fb_g = spring_fb(P(s, REG_SPRDEC));
+  a->spr_tone = P(s, REG_SPRTONE) / FULL; /* see SPR_DIFF_LEN: how far from the old metallic spring */
   for (int t = 0; t < SPR_TANKS; t++) {
     a->ph_spr[t] = advance_phase(a->ph_spr[t], SPR_WOB_HZ[t] * CHUNK);
-    spr_wob[t] =
-        SPR_WOB * a->spr_tone * (1.0 + fez_sin2pi(a->ph_spr[t])); /* 0 to 2 x SPR_WOB: never reads ahead; 0 at SPRTONE 0 */
+    /* 0 to 2 x SPR_WOB: never reads ahead; 0 at SPRTONE 0 */
+    ramp_or_set(a, &a->spr_wob[t], SPR_WOB * a->spr_tone * (1.0 + fez_sin2pi(a->ph_spr[t])));
   }
-  struct {
-    Ramp *ramp;
-    double next;
-  } wobbles[] = {
-      {&a->wow_flt,    wow_flt   },
-      {&a->wob_dip,    dip       },
-      {&a->spr_wob[0], spr_wob[0]},
-      {&a->spr_wob[1], spr_wob[1]}
-  };
-  for (size_t i = 0; i < sizeof wobbles / sizeof wobbles[0]; i++) {
-    if (!a->primed) wobbles[i].ramp->cur = wobbles[i].next;
-    ramp_to(wobbles[i].ramp, wobbles[i].next);
-  }
-  /* Fezverb's combs: their lengths (SPRTONE's size plus each comb's offset and slow wobble, worked out once a chunk like the
+  /* 2) Fezverb's combs: their lengths (SPRTONE's size plus each comb's offset and slow wobble, worked out once a chunk like the
      spring's) and their feedback. A switch of SPRTYPE empties the one switched to, so no stale tail plays; the one left
      simply stops (its tail is cut: a switch is a choice of sound, not something played). */
   int type = P(s, REG_SPRTYPE) >= 16384;
@@ -480,7 +484,7 @@ static void begin_chunk(FezSynth *s) {
       }
   }
   a->spr_dif_g = SPR_DIFF_G * a->spr_tone;
-  /* SPRMIX at 0 (the default) for the whole chunk: the spring or Fezverb would be worked out and then multiplied by 0, so
+  /* 3) SPRMIX at 0 (the default) for the whole chunk: the spring or Fezverb would be worked out and then multiplied by 0, so
      render_sample skips it (on the spring, 28 filters a sample). Its rings keep what they held, so when SPRMIX comes up again
      they are emptied first, or a frozen scrap of the old tail would play. 1e-6 (-120 dB), not 0: the smoothed SPRMIX falls
      toward 0 in steps that shrink and may never land on it exactly. */
@@ -490,7 +494,7 @@ static void begin_chunk(FezSynth *s) {
     else spr_clear(a);
   }
   a->spr_off = off;
-  /* the 14 chirp allpasses' Q glides with SPRTONE. Retuned only when the knob has moved: 14 tan() a chunk was about a tenth
+  /* 4) the 14 chirp allpasses' Q glides with SPRTONE. Retuned only when the knob has moved: 14 tan() a chunk was about a tenth
      of the Daisy's time. audio_init tuned them for SPRTONE 0, the value spr_coef_tone starts at. */
   if (a->spr_tone != a->spr_coef_tone) {
     a->spr_coef_tone = a->spr_tone;
@@ -498,7 +502,27 @@ static void begin_chunk(FezSynth *s) {
       for (int i = 0; i < SPR_ALLPASS; i++)
         svf_coef(&a->spr_ap_c[t][i], SPR_AP_HZ[t][i], SPR_Q_METAL + (SPR_Q_SOFT - SPR_Q_METAL) * a->spr_tone);
   }
+}
 
+/* Work out everything that need not change every sample: the smoothed parameters first, then what each part of the sound
+   makes of them. (tape_wobble needs set_delay's length, and set_spring needs the gains, so the order matters.) */
+static void begin_chunk(FezSynth *s) {
+  Audio *a = &s->audio;
+  if (a->chunks_to_tick == 0) {
+    fez_tick(s, 1000.0 * TICK_CHUNKS * CHUNK / FEZ_SAMPLE_RATE); /* one tick's worth of time: 5 ms */
+    service_events(s);
+    a->chunks_to_tick = TICK_CHUNKS;
+  }
+  a->chunks_to_tick--;
+
+  smooth_params(s);
+  set_oscillators(s);
+  double md_cut = cut_hz(P(s, REG_MDCUT));
+  set_gains(s, md_cut);
+  set_filters(s, md_cut);
+  set_delay(s);
+  tape_wobble(a);
+  set_spring(s);
   a->primed = 1;
 }
 

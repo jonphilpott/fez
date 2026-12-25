@@ -16,16 +16,13 @@
 #include "vm.h"
 #include "audio.h"
 
-#define FEZ_PI      3.14159265358979323846 /* M_PI is not in strict C99 */
-#define OSC_QUEUE   256                    /* OSC output messages that can wait to be sent */
-#define NUM_REGS    640                    /* the register file: addresses 0..639 */
+#define OSC_QUEUE   256 /* OSC output messages that can wait to be sent */
+#define NUM_REGS    640 /* the register file: addresses 0..639 */
 #define NUM_PULSERS 4
-#define FEZ_RING    16  /* recent rows each device keeps for its picture (see ca.hist, tm.hist) */
-#define NUM_SLEW    4   /* slew generators: CV0..CV3 smoothed into SLO0..SLO3 */
-#define PRATE_MIN   10  /* pulser rates, pulses per minute: the slowest (slower events: a block that acts by chance) */
-#define PRATE_MAX   600 /* ... and the fastest, ten a second */
-#define MAX_ROUTES  16  /* modulation matrix size */
-#define BUF_Q_SIZE  64  /* events waiting for the audio side; extra events are dropped */
+#define FEZ_RING    16 /* recent rows each device keeps for its picture (see ca.hist, tm.hist) */
+#define NUM_SLEW    4  /* slew generators: CV0..CV3 smoothed into SLO0..SLO3 */
+#define MAX_ROUTES  16 /* modulation matrix size */
+#define BUF_Q_SIZE  64 /* events waiting for the audio side; extra events are dropped */
 #define GATE_Q_SIZE 16
 #define NUM_SOURCES 37 /* matrix sources, 0 (none) to 36 (SWELL); test_core checks it against SRC_TABLE */
 #define KB_MAX_HELD 16 /* keys the keyboard device tracks at once */
@@ -131,9 +128,9 @@ typedef struct FezSynth {
   int gate_hold;                  /* 1 while a keyboard key is down: the envelope (control and audio) stays open */
   int fx_clear; /* set by a patch load: the audio side empties the delay, spring and compressor at its next tick */
   struct {
-    double pos, rec;
-    int state;
-  } bw;         /* write head of the buffer device, as the registers see it */
+    double rec; /* a one-shot recording: how much of the tape it has covered, 0..1 */
+    int state;  /* BWSTAT: 0 frozen, 1 running, 2 a one-shot */
+  } bw;         /* write head of the buffer device, as the registers see it (BWPOS reads the head itself, audio.buf.wp) */
   int grn_next; /* next grain voice for a pulser aimed at GRN (round robin) */
 
   /* ---- queues to the audio side (ring buffers) ---- */
@@ -204,7 +201,11 @@ int fez_pop_gate_event(FezSynth *s, GateEvent *out);
 /* ---- internals shared between core files (not for apps) ---- */
 int fez_read(FezSynth *s, int addr, int block, unsigned *fault);
 void fez_write(FezSynth *s, int addr, int value, int block, unsigned *fault);
-int fez_source_index(const char *name);             /* a matrix source's number from its name (any case), or -1 */
+const RegLimits *
+fez_reg_limits(int addr);               /* the register's row of REG_LIMITS (what it may hold), or NULL if there is none */
+int fez_reg_clamp(int addr, int v);     /* v held to the register's own limits */
+const char *fez_reg_name(int addr);     /* the register's name, or NULL if it has none */
+int fez_source_index(const char *name); /* a matrix source's number from its name (any case), or -1 */
 int fez_modulated_now(const FezSynth *s, int addr); /* one register plus its routes, worked out now (eff is a tick old) */
 void fez_compute_eff(FezSynth *s);
 int fez_matrix_source(const FezSynth *s, int src); /* a matrix source's current value, -32768..32767 */
@@ -233,7 +234,7 @@ int fez_scale_mask(int scale); /* 12 bits: bit k set = k semitones above the roo
 const char *fez_scale_name(int scale);
 int fez_scale_degree(int scale, int k); /* degree k (any integer) of the scale, 8.8 pitch above the root */
 int fez_scale_step(int scale, int dir); /* the next (+1) or previous (-1) scale, skipping numbers that wrap */
-int fez_colour_mask(int col);          /* the colour as 12 bits like fez_scale_mask, each note rounded to a semitone */
+int fez_colour_mask(int col);           /* the colour as 12 bits like fez_scale_mask, each note rounded to a semitone */
 int fez_colour_degree(int col, int k);  /* degree k (any integer) of the colour (0..15), 8.8 pitch above the root */
 int fez_quantise(int pitch, int scale, int root); /* snap a pitch (8.8 semitones) to a scale over a root */
 void fez_push_buf_event(FezSynth *s, int type, int mask);

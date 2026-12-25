@@ -444,4 +444,27 @@ void test_vm(void) {
   CHECK(run_and_read("30000 5000 - 5000 + S0 !", REG_S0) == 30000, "subtracting first keeps the value");
   CHECK(run_and_read("32767 NEG 1 - NEG S0 !", REG_S0) == 32767, "NEG of -32768 sticks at 32767");
   CHECK(run_and_read("1 NEG 4 SHR S0 !", REG_S0) == 4095, "SHR works on the bits and does not stick");
+
+  /* an operation that writes back what it read refuses a register it cannot read, on every run: the block's fault bits stay
+     set after the first run, and comparing them used to let the second run write (SQCLK is write-only: a write clocks) */
+  {
+    static const char *const SRC[] = {"SQCLK INC",    "SQCLK DEC",    "SQCLK 4 STEP DROP", "0 L SQCLK 0 DJNZ",
+                                      "3 SQCLK BSET", "3 SQCLK BCLR", "3 SQCLK BFLP"};
+    static FezSynth s;
+    for (size_t i = 0; i < sizeof SRC / sizeof SRC[0]; i++) {
+      fez_init(&s, 1);
+      vm_set_block(&s.vm, 0, SRC[i]);
+      CHECK(s.vm.blocks[0].c.ok, SRC[i]);
+      for (int run = 0; run < 3; run++) vm_run_block(&s.vm, 0);
+      CHECK(s.vm.blocks[0].fault & FAULT_ADDR, "reading a write-only register is a fault");
+      CHECK(s.sq_count == 0, "a failed read never leads to a write, however often the block runs");
+    }
+    /* and DJNZ on a register that reads but cannot be written does not jump, on the second run either */
+    fez_init(&s, 1);
+    fez_set_pot(&s, 0, 100);
+    vm_set_block(&s.vm, 0, "0 L S0 INC MP0 0 DJNZ");
+    CHECK(s.vm.blocks[0].c.ok, "the DJNZ test compiles");
+    for (int run = 0; run < 3; run++) vm_run_block(&s.vm, 0);
+    CHECK(fez_reg_read(&s, REG_S0) == 3, "DJNZ on a read-only register does not jump: one pass each run");
+  }
 }

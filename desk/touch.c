@@ -172,12 +172,11 @@ static const TouchCtl EDIT_PAGE[] = {
 #define DAP_BUTTON(b, x, y, w, h) {CTL_BUTTON, b, x, y, w, h}
 
 static const TouchCtl DAP_PAGE[] = {
-    DAP_BUTTON(BTN_L1, 3, 3, 59, 28),     DAP_BUTTON(BTN_R1, 64, 3, 59, 28),     DAP_BUTTON(BTN_L2, 127, 3, 59, 28),
-    DAP_BUTTON(BTN_R2, 188, 3, 59, 28),   DAP_BUTTON(BTN_UP, 43, 37, 38, 40),    DAP_BUTTON(BTN_LEFT, 3, 79, 38, 40),
-    DAP_BUTTON(BTN_RIGHT, 83, 79, 38, 40), DAP_BUTTON(BTN_DOWN, 43, 121, 38, 40), DAP_BUTTON(BTN_X, 160, 37, 57, 40),
-    DAP_BUTTON(BTN_Y, 131, 79, 57, 40),   DAP_BUTTON(BTN_A, 190, 79, 57, 40),    DAP_BUTTON(BTN_B, 160, 121, 57, 40),
-    DAP_BUTTON(BTN_MENU, 3, 167, 80, 26), DAP_BUTTON(BTN_START, 85, 167, 80, 26), DAP_BUTTON(BTN_SELECT, 167, 167, 80, 26)
-};
+    DAP_BUTTON(BTN_L1, 3, 3, 59, 28),      DAP_BUTTON(BTN_R1, 64, 3, 59, 28),      DAP_BUTTON(BTN_L2, 127, 3, 59, 28),
+    DAP_BUTTON(BTN_R2, 188, 3, 59, 28),    DAP_BUTTON(BTN_UP, 43, 37, 38, 40),     DAP_BUTTON(BTN_LEFT, 3, 79, 38, 40),
+    DAP_BUTTON(BTN_RIGHT, 83, 79, 38, 40), DAP_BUTTON(BTN_DOWN, 43, 121, 38, 40),  DAP_BUTTON(BTN_X, 160, 37, 57, 40),
+    DAP_BUTTON(BTN_Y, 131, 79, 57, 40),    DAP_BUTTON(BTN_A, 190, 79, 57, 40),     DAP_BUTTON(BTN_B, 160, 121, 57, 40),
+    DAP_BUTTON(BTN_MENU, 3, 167, 80, 26),  DAP_BUTTON(BTN_START, 85, 167, 80, 26), DAP_BUTTON(BTN_SELECT, 167, 167, 80, 26)};
 
 static const struct {
   const TouchCtl *c;
@@ -488,7 +487,7 @@ const char *touch_label(const Touch *t, const TouchCtl *c) {
   case CTL_PULSERS: return desk_pulsers_running(t->d) ? "PULSERS\nON" : "PULSERS\nOFF";
   case CTL_CIRCLE:
   case CTL_DRAG: return "";
-  case CTL_RUNS: return "TRIGGERS"; /* magenta when something triggers the block (draw_button) */
+  case CTL_RUNS: return "TRIGGERS"; /* lit when something triggers the block (draw_button) */
   case CTL_TRIG: return trigpick_cell_name(t->d, c->arg);
   case CTL_SCREEN:
     return c->arg < 0                 ? "MENU"
@@ -744,7 +743,9 @@ static void press(Touch *t, const TouchCtl *c, int y) {
    outside). x, y: picture pixels. */
 static int dap_dpad(const Touch *t, int x, int y, int holding, TouchCtl *c) {
   /* 1) the four arrows as laid out, by their Button numbers */
-  TouchCtl all[TOUCH_CTLS], way[4] = {{CTL_BUTTON, 0, 0, 0, 0, 0}};
+  TouchCtl all[TOUCH_CTLS], way[4] = {
+                                {CTL_BUTTON, 0, 0, 0, 0, 0}
+  };
   int n = touch_layout(t, DECK_DAP, all);
   for (int i = 0; i < n; i++)
     if (all[i].arg <= BTN_RIGHT) way[all[i].arg] = all[i];

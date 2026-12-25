@@ -23,7 +23,7 @@
 
 #define BLOCK_COLS  4  /* SOURCE mode: four rows of four blocks */
 #define CELL_CHARS  6  /* a cell is six characters wide ("PAD0" with air) */
-#define LIGHT_TICKS 40 /* a block that has just run glows magenta for 40 ticks of 5 ms: 200 ms */
+#define LIGHT_TICKS 40 /* a block that has just run lights for 40 ticks of 5 ms: 200 ms */
 
 /* ---------------------------------------------------------------- the cells */
 

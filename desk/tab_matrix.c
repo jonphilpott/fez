@@ -254,6 +254,7 @@ static void stop_entry(Desk *d) {
 
 static void delete_route(Desk *d, int i) {
   fez_remove_route(d->synth, i);
+  if (d->drag.tab == TAB_MATRIX) d->drag.w = 0; /* a drag holds a route's number, and the numbers have just moved */
   d->mtx.row = fez_clamp(d->mtx.row, 0, row_count(d) - 1);
 }
 
@@ -430,15 +431,12 @@ void tab_matrix_tap(Desk *d, int x, int y) {
   d->mtx.cell = cell;
   stop_entry(d);
   if (d->list.bar_w && x >= d->mtx.bar_x) { /* the bar: a drag sideways sets the weight (desk_drag) */
-    d->drag.tab = TAB_MATRIX;
-    d->drag.route = i;
-    d->drag.addr = -1;
+    desk_drag_start(d, TAB_MATRIX, -1, d->list.bar_w);
+    d->drag.route = i; /* a route's weight, not a register */
     d->drag.from = s->routes[i].w;
-    d->drag.w = d->list.bar_w;
     d->drag.span = 65535;
     d->drag.lo = -32768;
     d->drag.hi = 32767;
-    d->drag.snap = 1;
     d->drag.curve = 3;
   }
 }

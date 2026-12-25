@@ -47,9 +47,9 @@ judged by ear: render catches silence, clipping, NaN and runaway feedback, nothi
 
 **Registers and tables**
 - Code never writes a bare register address. Addresses are written once, in `core/reg_names.h`, grouped: each device owns
-  one unbroken run. A new register takes the next free address in its group, then a row in `NAME_TABLE`, `PARAM_TABLE`
-  and `HELP_TABLE` in tables.c. Patches store names, so moving a register breaks nothing.
-- The tables are the single source of truth: names, defaults, ranges, help (49 characters at most; tested), matrix sources
+  one unbroken run. A new register takes the next free address in its group, then a row in `NAME_TABLE`, `REG_LIMITS` (its
+  range: nothing else says it), `PARAM_TABLE` and `HELP_TABLE` in tables.c. Patches store names, so moving a register breaks nothing.
+- The tables are the single source of truth: names, ranges, defaults, help (49 characters at most; tested), matrix sources
   (`SRC_TABLE`). The manual's references are generated from them and from words.c.
 - A new CTRL group heading is one line in `REG_GROUPS` in core/regview.c.
 - Patch files store route sources by name. A change to a default or a meaning needs a patch file version bump and a

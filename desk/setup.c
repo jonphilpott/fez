@@ -1,7 +1,7 @@
 /* The F2 setup page: how the screen looks, where the sound goes, where MIDI comes from, and which MIDI controller moves
    each pot.
 
-   It is a full-window page like F1 help, on the desktop only. Its parts:
+   It is a full-window page like F1 help: F2 on the desktop, "Setup" in the touch decks' menu. Its parts:
      SCREEN         the ink: white, amber or green (see gfx_shade); an old "colour" reads as white
      TEXT, LAYOUT   the text scale (auto or 1..4) and layout (1..5) the desktop starts with
      AUDIO OUTPUT   the output devices SDL found; Enter on one switches to it ("default" follows the system's choice)
@@ -16,7 +16,7 @@
    MIDI notes play nothing (taken out 6 Dec 2026 until it is decided how a MIDI keyboard should play FEZ); the page still
    shows them on its LAST MESSAGE line.
 
-   This file has no system calls: the platform layer (main.c, midi.c) lists the devices into the Desk, opens what is
+   This file has no system calls: the platform layer (host_devices.c, midi.c) lists the devices into the Desk, opens what is
    chosen, saves the Setup as text (setup_write / setup_read here) and hands over the MIDI bytes as they arrive. */
 #include "desk.h"
 #include "regview.h"
@@ -142,7 +142,8 @@ static void handle(Desk *d, int status, int d1, int d2) {
     d->setup.pot[d->setup_learn - 1].cc = d1;
     d->setup_learn = 0;
     if (d->setup_apply)
-      d->setup_apply(d, SETUP_SAVE); /* only marks it to be saved: main.c writes the file later, outside the audio lock */
+      d->setup_apply(
+          d, SETUP_SAVE); /* only marks it to be saved: host_devices.c writes the file later, outside the audio lock */
   }
   if (!heard) return;
   /* 2) notes play nothing for now: how a MIDI keyboard should play FEZ (the KEYS tab's modes, colours, swell) is not yet

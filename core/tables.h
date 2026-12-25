@@ -2,8 +2,10 @@
 #ifndef FEZ_TABLES_H
 #define FEZ_TABLES_H
 
-#define PATCH_MAX_PRESETS 64 /* register presets one patch may set (the generator would fail to compile if exceeded) */
-#define PATCH_MAX_ROUTES  16 /* same as the matrix size */
+#define PRATE_MIN         10  /* pulser rates, pulses per minute: the slowest (slower events: a block that acts by chance) */
+#define PRATE_MAX         600 /* ... and the fastest, ten a second */
+#define PATCH_MAX_PRESETS 64  /* register presets one patch may set (the generator would fail to compile if exceeded) */
+#define PATCH_MAX_ROUTES  16  /* same as the matrix size */
 
 typedef struct {
   const char *name;
@@ -70,6 +72,17 @@ extern const ParamDef PARAM_TABLE[];
 extern const int PARAM_COUNT;
 extern const NameDef NAME_TABLE[];
 extern const int NAME_COUNT;
+/* What each register may hold, one row per run of registers that share a rule. This is the only place a register's limits,
+   and whether code may read or write it, are written: fez_write clamps to it, and the screens draw and step by it. */
+enum { REG_RO = 1, REG_WO = 2, REG_SIGNED = 4 }; /* flags, OR-ed together */
+typedef struct {
+  int first, last; /* the addresses the row covers, both included */
+  int lo, hi;      /* a write is clamped to lo..hi */
+  int flags;       /* REG_RO: code cannot write it. REG_WO: writing does something, and there is no value to show.
+                      REG_SIGNED: the screens show it as a signed number */
+} RegLimits;
+extern const RegLimits REG_LIMITS[];
+extern const int REG_LIMITS_COUNT;
 extern const HelpDef HELP_TABLE[];
 extern const int HELP_COUNT;
 typedef struct {

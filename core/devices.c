@@ -55,10 +55,10 @@ static void ca_step(FezSynth *s, int generations) {
 
 void fez_ca_write(FezSynth *s, int addr, int v, unsigned *fault) {
   switch (addr) {
-  case REG_CARULE: s->ca.rule = fez_clamp(v, 0, 255); break;
+  case REG_CARULE: s->ca.rule = fez_reg_clamp(addr, v); break;
   case REG_CAROW: s->ca.row = v & 0xffff; break;
-  case REG_CASTEP: ca_step(s, fez_clamp(v, 0, 16)); break;
-  case REG_CATAP: s->ca.tap = fez_clamp(v, 0, 15); break;
+  case REG_CASTEP: ca_step(s, fez_reg_clamp(addr, v)); break;
+  case REG_CATAP: s->ca.tap = fez_reg_clamp(addr, v); break;
   default: *fault |= FAULT_ADDR; /* CACOUNT, CADENS, CABIT are read-only */
   }
 }
@@ -89,8 +89,8 @@ int fez_lz_read(const FezSynth *s, int addr) {
 
 void fez_lz_write(FezSynth *s, int addr, int v, unsigned *fault) {
   switch (addr) {
-  case REG_LZRATE: s->mem[REG_LZRATE] = (int16_t)fez_clamp(v, 0, 32767); break;
-  case REG_LZRHO: s->lz.rho = fez_clamp(v, 0, 32767); break;
+  case REG_LZRATE: s->mem[REG_LZRATE] = (int16_t)fez_reg_clamp(addr, v); break;
+  case REG_LZRHO: s->lz.rho = fez_reg_clamp(addr, v); break;
   case REG_LZSEED:
     s->lz.x = 0.1 + (v & 0x7fff) / 3277.0;
     s->lz.y = 1;

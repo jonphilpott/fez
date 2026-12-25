@@ -27,6 +27,10 @@ typedef struct {
   int x, y, w, h;
 } UiRect;
 
+/* A place just drawn, kept for a finger (Hit, desk.h), and whether pixel x, y is in one (never, if it was not drawn). */
+Hit ui_hit(UiRect r);
+int ui_hit_in(const Hit *h, int x, int y);
+
 /* A row's state: plain, selected (its label inverted), or disabled (the whole row dim). */
 enum { UI_PLAIN = 0, UI_SEL = 1, UI_OFF = 2 };
 #define UI_FLASH                                                                                                            \
@@ -112,7 +116,7 @@ void ui_block_marks(
 UiRect ui_block_cell(const UiPage *p, UiRect r, int n, const char *const labels[],
                      int i); /* where cell i of a row of blocks is */
 int ui_blocks_width(const UiPage *p, int n,
-                    const char *const labels[]);          /* how wide n cells are (cells widen for long labels) */
+                    const char *const labels[]); /* how wide n cells are (cells widen for long labels) */
 /* The waveform panels of FX DELAY and BUFFER TAPE. On a desktop page with the room, both are this tall, so turning from
    one tab to the other does not change their size. 0: no shared height (the handheld, or a short tile), and each page fits
    its own. Call it before anything but the sub-tabs is drawn. */
@@ -157,7 +161,7 @@ int ui_tab_h(const UiPage *p, int sub);
 void ui_sub_tabs(UiPage *p, const char *const names[], int n, int current,
                  UiTabs *out); /* a page's sub-tab bar at p->y, its spans noted in out; advances the page */
 int ui_sub_tab_at(const UiTabs *t, int x, int y);
-    /* which name a finger is on, or -1 */ /* a tab bar's height, rule included */
+/* which name a finger is on, or -1 */ /* a tab bar's height, rule included */
 
 /* A key hint on the status line: the key ("[ ]", "Ctrl+S", or a handheld button "A", "L2") and what it does ("page"). */
 typedef struct {
@@ -176,7 +180,7 @@ int ui_parse_hints(const char *text, UiHint *out, int max, char *buf, int cap);
 /* ---- things over a page */
 int ui_popup_h(const UiPage *p, int n);
 int ui_popup_item_h(const UiPage *p);
-    /* one entry of a pop-up (for a finger: the pop-up's first entry is 2 text pixels in from its top) */ /* the height a pop-up of n items needs */
+/* one entry of a pop-up (for a finger: the pop-up's first entry is 2 text pixels in from its top) */ /* the height a pop-up of n items needs */
 void ui_popup(UiPage *p, UiRect r, const char *const items[], int n,
               int current); /* a list with a shadow; current inverted */
 void ui_popup_frame(

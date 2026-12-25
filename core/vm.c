@@ -305,6 +305,22 @@ enum { EXEC_END = 0, EXEC_EXIT = 1, EXEC_YIELD = 2, EXEC_HALT = -1 };
     vm->stack[vm->sp++] = (val);                                                                                            \
   } while (0)
 
+/* Read or write a register for an operation that must stop when it fails (INC, STEP, DJNZ, BSET ...). Each returns 1 if it
+   worked. The faults go into a fresh `bad` first and only then into vm->fault, because vm->fault remembers the faults of
+   every earlier run: comparing it before and after would miss a fault the block has had before. */
+static int read_ok(Vm *vm, int addr, int block, int *value) {
+  unsigned bad = 0;
+  *value = vm->host.read(vm->host.ctx, addr, block, &bad);
+  *vm->fault |= bad;
+  return bad == 0;
+}
+static int write_ok(Vm *vm, int addr, int value, int block) {
+  unsigned bad = 0;
+  vm->host.write(vm->host.ctx, addr, value, block, &bad);
+  *vm->fault |= bad;
+  return bad == 0;
+}
+
 /* Run one compiled program from slot `ip`. Returns EXEC_END, EXEC_EXIT, EXEC_YIELD or EXEC_HALT. */
 static int exec(Vm *vm, const Compiled *c, int ip, int b) {
   while (ip < c->count) {
@@ -563,9 +579,7 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
     case OP_INC:   /* ( addr -- ): the same as "addr @ 1 + addr !", one word */
     case OP_DEC: { /* ( addr -- ): the same as "addr @ 1 - addr !" */
       POP(a);
-      x = vm->host.read(vm->host.ctx, a, b, vm->fault);
-      if (*vm->fault == f0)
-        vm->host.write(vm->host.ctx, a, sat(x + (op == OP_INC ? 1 : -1)), b, vm->fault); /* no write if the read failed */
+      if (read_ok(vm, a, b, &x)) write_ok(vm, a, sat(x + (op == OP_INC ? 1 : -1)), b); /* no write if the read failed */
       break;
     }
     case OP_STEP: { /* ( addr length -- index ) */
@@ -575,13 +589,13 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
         PUSH(0);
         break;
       }
-      int index = vm->host.read(vm->host.ctx, a, b, vm->fault);
-      if (*vm->fault != f0) {
+      int index;
+      if (!read_ok(vm, a, b, &index)) {
         PUSH(0);
         break;
       }
       index = floor_mod(index, x); /* the length may have changed since the last run */
-      vm->host.write(vm->host.ctx, a, index + 1 == x ? 0 : index + 1, b, vm->fault);
+      write_ok(vm, a, index + 1 == x ? 0 : index + 1, b);
       PUSH(index);
       break;
     }
@@ -595,12 +609,10 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
       break;
     case OP_DJNZ: { /* ( addr n -- ): DEC the register, then jump to label n while it is above 0 */
       POP(a);
-      POP(d); /* a = the label, d = the register's address */
-      x = vm->host.read(vm->host.ctx, d, b, vm->fault);
-      if (*vm->fault != f0) break; /* a failed read: no write and no jump */
-      vm->host.write(vm->host.ctx, d, sat(x - 1), b, vm->fault);
-      x = vm->host.read(vm->host.ctx, d, b, vm->fault); /* read it back: the register's own limits may have changed it */
-      if (*vm->fault == f0 && x > 0) {
+      POP(d);                                     /* a = the label, d = the register's address */
+      if (!read_ok(vm, d, b, &x)) break;          /* a failed read: no write and no jump */
+      if (!write_ok(vm, d, sat(x - 1), b)) break; /* a register that cannot be written never counts down: no jump */
+      if (read_ok(vm, d, b, &x) && x > 0) {       /* read it back: the register's own limits may have changed it */
         if (a < 0 || a > 15 || c->labels[a] < 0) HALT(FAULT_LABEL);
         ip = c->labels[a];
       }
@@ -611,12 +623,11 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
     case OP_BFLP: {
       POP(a);
       POP(d);
-      unsigned bit = 1u << (d & 15); /* only the low four bits of n count, as in SHL */
-      x = vm->host.read(vm->host.ctx, a, b, vm->fault);
-      if (*vm->fault != f0) break;                                      /* no write if the read failed */
+      unsigned bit = 1u << (d & 15);                                    /* only the low four bits of n count, as in SHL */
+      if (!read_ok(vm, a, b, &x)) break;                                /* no write if the read failed */
       unsigned u = (unsigned)x & 0xffff;                                /* work on the 16 bits as they are, with no sign */
       u = op == OP_BSET ? u | bit : op == OP_BCLR ? u & ~bit : u ^ bit; /* ~bit is every bit except ours */
-      vm->host.write(vm->host.ctx, a, fez_i16(u), b, vm->fault);        /* back to signed, so bit 15 survives */
+      write_ok(vm, a, fez_i16(u), b);                                   /* back to signed, so bit 15 survives */
       break;
     }
     case OP_RND:
@@ -710,12 +721,9 @@ static int takes(int op) {
 
 /* A register's name, or its number if it has none. */
 static void reg_text(int addr, char *out, int cap) {
-  for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == addr) {
-      snprintf(out, (size_t)cap, "%s", NAME_TABLE[i].name);
-      return;
-    }
-  snprintf(out, (size_t)cap, "%d", addr);
+  const char *name = fez_reg_name(addr);
+  if (name) snprintf(out, (size_t)cap, "%s", name);
+  else snprintf(out, (size_t)cap, "%d", addr);
 }
 
 /* One short line on why the block faulted, made to fit the handheld's status line (about 50 characters). It says the one

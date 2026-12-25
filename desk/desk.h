@@ -124,8 +124,8 @@ typedef struct {
   int cycle, cycle_idx, cycle_start, cycle_len;
   char cycle_prefix[16];
   int pick, picked, popup_off;
-      /* picked: Up or Down has moved the highlight, so Enter takes it */ /* Tab is cycling through completions */
-  double last_key_ms;                                                     /* the cursor blinks from here (cursor_lit) */
+  /* picked: Up or Down has moved the highlight, so Enter takes it */ /* Tab is cycling through completions */
+  double last_key_ms;                                                 /* the cursor blinks from here (cursor_lit) */
   int cur_y; /* where the cursor was last drawn: the pixel row of its top, -1 if out of sight (the F3 palette keeps clear of it) */
   int seen_runs[NUM_BLOCKS];   /* each block's run count at the last look, to notice when it runs */
   double flash_at[NUM_BLOCKS]; /* when each block last ran (now_ms), for the flash in the block grid */
@@ -201,10 +201,11 @@ typedef struct {
 enum { SEQ_LENGTH = 8, SEQ_SENDS, SEQ_CLOCK, SEQ_ROWS }; /* the SEQ tab's rows after its eight steps */
 #define PUL_LINES 11                                     /* PULSERS: 4 pulsers' RUN and RATE, 3 clocks, 4 pulsers' blocks */
 
-/* One setting on a device or buffer page: its label, register, range, and the step for a key press (coarse with Shift). */
+/* One setting on a device or buffer page: its label, its register (whose range is in REG_LIMITS, core/tables.c), and the step
+   for a key press (coarse with Shift). */
 typedef struct {
   const char *name;
-  int addr, lo, hi, step, coarse;
+  int addr, step, coarse;
 } Setting;
 
 /* A scrolling list of numbers you can step with Left/Right or type into (the CTRL tab). */
@@ -344,9 +345,11 @@ typedef struct Desk {
     int sub;    /* SUB_MINE or SUB_EXAMPLES */
     int sel[2]; /* selected row in each list (index into the filtered list) */
     char filter[32];
-    int flen;                 /* typed letters that narrow the list */
-    int mode;                 /* PAT_NORMAL, PAT_NAMING, or one of the PAT_CONFIRM_ questions */
-    int load_sub, load_index; /* PAT_CONFIRM_LOAD: the patch to load on yes (a list and its row in the full list) */
+    int flen;             /* typed letters that narrow the list */
+    int mode;             /* PAT_NORMAL, PAT_NAMING, or one of the PAT_CONFIRM_ questions */
+    int load_example;     /* PAT_CONFIRM_LOAD: what to load on yes: this example, or if -1 the file called `name` below, */
+    char load_path[1024]; /* ... or, if not "", the file at this path (one dropped on the window) */
+    char saved[NUM_BLOCKS][BLOCK_SRC_MAX]; /* every block's code as last loaded or saved (see desk_unsaved_code) */
     char name[PATCH_NAME_MAX];
     int nlen;      /* the name being typed for a save */
     char dir[512]; /* where user patches live ("" = nowhere: saving is off) */
@@ -447,7 +450,8 @@ typedef struct Desk {
       struct Desk *d,
       int what); /* ... and acts on a change: SETUP_AUDIO reopens the output, SETUP_MIDI the input; both save */
   void (*clip_set)(const char *text);
-  int (*clip_get)(char *buf, int max); /* copies the clipboard text into buf; returns its length */
+  int (*clip_get)(
+      char *buf, int max); /* copies the clipboard text into buf; returns its full length (max or more: it was cut to fit) */
   /* Let go of the audio lock and take it again (may be NULL: tests, and start-up before the audio opens). The Patches tab wraps
      each disk call in a key handler with them, so a slow card stalls only the screen, never the sound (see disk_begin). */
   void (*audio_unlock)(void);
@@ -492,6 +496,9 @@ void desk_editor_tap(Desk *d, int x, int y);
    desk_drag: that finger has moved dx pixels sideways since it landed (on a CTRL or SEQ row, a MATRIX weight or a PULSERS rate, the bar follows it). */
 int desk_tap(Desk *d, int x, int y);
 void desk_drag(Desk *d, int dx);
+/* A finger landed on a register's bar, `w` pixels wide, on tab `tab`: start a drag from the register's value now, over its
+   whole range. A bar that works differently (SEQ's notes, a MATRIX weight) changes the fields it needs to in d->drag after. */
+void desk_drag_start(Desk *d, int tab, int addr, int w);
 void tab_ctrl_tap(Desk *d, int x, int y);    /* select the row; start a drag on its bar */
 int tab_ctrl_settable(const Desk *d);        /* the selected CTRL row's register if the dial can set it, or -1 */
 void tab_patches_tap(Desk *d, int x, int y); /* pick a list or a patch; the picked patch again loads it */
@@ -526,11 +533,15 @@ int desk_pulsers_running(const Desk *d); /* is any pulser on? */
 void desk_toggle_pulsers(Desk *d);
 void desk_reload_editor(Desk *d); /* after a patch load: take every block's source from the synth */
 int desk_unapplied(const Desk *d, char *out,
-                   int cap);        /* blocks whose text differs from the code that runs: how many, and "B3 B5" in out */
-void desk_patches_refresh(Desk *d); /* re-read the user patch folder */
-void desk_patches_load_path(Desk *d, const char *path); /* load a patch file from anywhere (the command line) */
-void desk_patches_begin_save(Desk *d);                  /* Ctrl+S: ask for a name */
-void desk_patches_begin_new(Desk *d); /* Ctrl+N: ask whether to throw this patch away and start a blank one */
+                   int cap);          /* blocks whose text differs from the code that runs: how many, and "B3 B5" in out */
+void desk_mark_saved(Desk *d);        /* the synth's code is now what the disk (or the example) holds */
+int desk_unsaved_code(const Desk *d); /* 1 if a load would lose code: applied and not saved, or not even applied */
+void desk_patches_refresh(Desk *d);   /* re-read the user patch folder */
+void desk_patches_load_path(Desk *d, const char *path); /* load a patch file from anywhere (the command line), at once */
+void desk_patches_begin_load_path(Desk *d, const char *path); /* the same, after asking on the Patches tab */
+void desk_open_path(Desk *d, const char *path); /* a file dropped on the window: asks first if there is unsaved code */
+void desk_patches_begin_save(Desk *d);          /* Ctrl+S: ask for a name */
+void desk_patches_begin_new(Desk *d);           /* Ctrl+N: ask whether to throw this patch away and start a blank one */
 const char *desk_tab_name(int tab);
 int desk_status_height(
     const Desk *d); /* the status line's height along the bottom: the pages that cover the tiles stop above it */
@@ -542,14 +553,6 @@ void editor_watch_blocks(Desk *d);                    /* once per frame: note wh
 /* drawing helpers in character cells (desk.c) */
 void view_text(View *v, int col, int row, const char *s, int colour);
 void desk_page_help(View *v, const char *help); /* the focused tab's selected setting's help, shown on the status line */
-void view_text_right(View *v, int col, int width, int row, const char *s, int colour);
-void view_fill(View *v, int col, int row, int cols, int rows, int colour);
-void view_blocks(View *v, int col, int width, int row, int set,
-                 int colour); /* a set of blocks as 8x2 dots, right-aligned in width cells */
-void view_bar(View *v, int col, int row, int cols, double value, int fg, int bg);
-/* n lines (each with its colour) in `rows` rows from (col, row). If they do not fit they scroll by themselves, one line at
-   a time; since_ms is when this text first showed, so it starts at the top. */
-void view_lines_scroll(View *v, int col, int row, int rows, char lines[][64], const int *colours, int n, double since_ms);
 int desk_contains_nocase(const char *hay,
                          const char *needle); /* does hay contain needle, ignoring case (an empty needle matches) */
 int wrap_text(const char *s, int width, char lines[][64], int max_lines); /* returns the number of lines */

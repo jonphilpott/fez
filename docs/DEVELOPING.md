@@ -216,6 +216,7 @@ can never leave a count stale.
 | Table | One row says | Who reads it |
 |---|---|---|
 | `NAME_TABLE` | name ↔ address, for every register | the compiler (a word like `CUTOFF`), patch files, the CTRL list |
+| `REG_LIMITS` | a run of addresses, the lowest and highest value, read-only or write-only or signed | `fez_read` and `fez_write`, and every bar and typed value on the screens |
 | `PARAM_TABLE` | name, address, default, smoothing time | registers the audio side smooths, and every matrix destination |
 | `HELP_TABLE` | a help line, 49 characters at most | the CTRL footer, the editor's help line, the manual |
 | `SRC_TABLE` | a matrix source: name, register, group, help | the matrix, the MATRIX screen, patch files |
@@ -295,7 +296,7 @@ A **patch** is the whole setup: block code, register values, routes, pulsers, de
 
 Because a file leaves out anything at its default, **changing a default changes the sound of every old file that relied
 on it.** So a changed default or meaning needs a version bump (`PATCH_FILE_VERSION`) and a conversion in
-`patchfile_read` that puts the old value back for older files. The version history is in the comment beside
+`old_defaults` (`core/patchfile.c`) that puts the old value back for older files. The version history is in the comment beside
 `PATCH_FILE_VERSION`; read it before you add a step. Section 6.6 has the recipe.
 
 ---
@@ -413,23 +414,26 @@ The model is commit `a94916a` (BWKP). Read its diff: it is ten files and 41 line
    another group's address.
 2. **Name.** Add a row to `NAME_TABLE` in `core/tables.c`. Without it the compiler, patch files and the CTRL list cannot
    see the register.
-3. **Parameter?** If the audio side should smooth it, or it should be a matrix destination, add a row to `PARAM_TABLE`
+3. **Limits.** Add a row to `REG_LIMITS` in `core/tables.c`, in address order, or widen the row of its neighbours if it
+   has the same range. Writes are clamped to it and every screen draws its bar over it. A test fails if a named register
+   has no row.
+4. **Parameter?** If the audio side should smooth it, or it should be a matrix destination, add a row to `PARAM_TABLE`
    with its default and smoothing time in seconds (0 for a switch). Check that `PARAM_COUNT` is still at most
    `PARAM_MAX` in `core/audio.h`; a test says so if not.
-4. **Help.** Add a row to `HELP_TABLE`: 49 characters at most.
-5. **Behaviour.**
-   - A plain parameter needs nothing in `regs.c`: the `param_index` branch of `fez_write` stores and clamps it.
-   - A register with a different range, a side effect or a read-only value needs its own line in `fez_read` and
-     `fez_write` (`core/regs.c`), inside the right device's branch.
+5. **Help.** Add a row to `HELP_TABLE`: 49 characters at most.
+6. **Behaviour.**
+   - A register that only holds a value needs nothing in `regs.c`: `fez_write` clamps it to its limits and stores it.
+   - A register with a side effect, or whose value is worked out when it is read, needs its own line in `fez_write` or
+     `fez_read` (`core/regs.c`).
    - Read it where it acts, through `eff` (control side) or `P()` (audio side). For the buffer device, `service_events`
      in `audio.c` copies values into `BufCfg`.
-6. **Screen.** If it belongs on a device screen, add a row to that tab's settings list (`TAPE[]` in `tab_buffer.c`, for
+7. **Screen.** If it belongs on a device screen, add a row to that tab's settings list (`TAPE[]` in `tab_buffer.c`, for
    example). Every register appears on CTRL without any work.
-7. **Manual.** Describe it in the right chapter in `docs/chapters/`. The register reference and the list of
+8. **Manual.** Describe it in the right chapter in `docs/chapters/`. The register reference and the list of
    modulation sources are generated from the tables.
-8. **Test.** Add a check to the test file for its area. If it is a matrix destination of a new kind, route to it in a
+9. **Test.** Add a check to the test file for its area. If it is a matrix destination of a new kind, route to it in a
    test and check the route has an effect.
-9. **Default.** Choose a default that leaves old patches sounding as they did (BWKP's 0 means "plain overwrite", which is
+10. **Default.** Choose a default that leaves old patches sounding as they did (BWKP's 0 means "plain overwrite", which is
    what happened before it existed). If you cannot, see 6.6.
 
 ### 6.2 Add a word to the language
@@ -477,10 +481,10 @@ to each new kind" in `CLAUDE.md` asks for.
 1. Change the default in `PARAM_TABLE` (or the meaning in code).
 2. Raise `PATCH_FILE_VERSION` in `core/patchfile.h`, and add to the history in its comment: the version, what changed,
    the date.
-3. In `patchfile_read` (`core/patchfile.c`), add a line like
-   `if (version < 7) fez_reg_write(s, REG_X, OLD_DEFAULT);` **before** the file's own `reg` lines are applied, so an old
-   file that left X out gets the value it was made with. A changed meaning (a renumbered switch) needs a mapping after
-   the lines are read; see the BWSRC conversion for the model.
+3. In `old_defaults` (`core/patchfile.c`), add a line like
+   `if (version < 7) fez_reg_write(s, REG_X, OLD_DEFAULT);`. It runs **before** the file's own `reg` lines are applied, so
+   an old file that left X out gets the value it was made with. A changed meaning (a renumbered switch) needs a mapping
+   after the lines are read: add a step to `convert_old`; see the BWSRC conversion there for the model.
 4. Check the example patches still sound as intended: they set registers directly, not through a file.
 5. Add a test to `test/test_patchfile.c` that reads an old-version file and checks the converted value.
 
@@ -607,12 +611,12 @@ large sound buffers are in `FezRings`, which a small machine can place in slow e
 
 **`reg_names.h`** The register map: one `REG_` constant per register, grouped by device (section 4.2). Edited by hand.
 
-**`tables.c`, `tables.h`** `PARAM_TABLE`, `NAME_TABLE`, `HELP_TABLE`, `SRC_TABLE`, the `HZ_TAB` and `JUST88` pitch
+**`tables.c`, `tables.h`** `PARAM_TABLE`, `NAME_TABLE`, `REG_LIMITS`, `HELP_TABLE`, `SRC_TABLE`, the `HZ_TAB` and `JUST88` pitch
 tables, and the pixel font `FONT5`. `tables.h` holds the struct types, including `PatchDef`.
 
 **`examples.c`** The example patches, `PATCH_TABLE`, as C data. Keep `docs/chapters/11_examples.html` in step.
 
-**`regs.c`** The register file: `fez_read`, `fez_write`, the buffer device's registers (`buf_write`), the matrix's
+**`regs.c`** The register file: `fez_read`, `fez_write`, `fez_reg_limits`, `fez_reg_clamp` and `fez_reg_name`, the matrix's
 `fez_set_route` and `fez_remove_route`, `fez_source_index`, `fez_set_pot`, the OSC output queue, and the small number
 helpers `fez_clamp`, `fez_round`, `fez_floor_div` and `fez_i16`. When a register misbehaves, start here.
 

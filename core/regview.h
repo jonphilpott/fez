@@ -34,8 +34,8 @@ void regview_fmt_param(char *out, size_t n, int addr, int value);
 void regview_fmt_pct(char *out, size_t n, int value);
 void regview_fmt_note(char *out, size_t n, int pitch);
 int regview_fmt_device(char *out, size_t n, const FezSynth *s, int addr, int value);
-void regview_fmt_blocks(char *out, size_t n, int set);
-    /* a set of blocks (bit n = block n) as four hex digits, "0x0012" */ /* a buffer voice or slew time register in friendly units: 1, or 0 if not one */
+/* (regview_fmt_device: a buffer voice or slew time register in friendly units: 1, or 0 if not one) */
+void regview_fmt_blocks(char *out, size_t n, int set); /* a set of blocks (bit n = block n) as four hex digits, "0x0012" */
 void regview_fmt_interval(char *out, size_t n, int pitch); /* MDPITCH with MDTRACK on: semitones from C4 (+7st) */
 
 /* Typing a value in the units the value column shows ("50" on a percent row is 50%; "1.5s", "200ms", "2k" and note names like
@@ -57,6 +57,7 @@ int regview_step_weight(int w, int dir, int size);
 
 /* One line of help (49 characters at most) for a register name; handles families such as CV# for CV0..CV3. */
 const char *regview_help(const char *name);
+const char *regview_addr_help(int addr); /* the same for an address; "" if the register has no name */
 
 /* Raw register access as a screen wants it: LEVEL is the panel pot, and writes skip the VM's fault rules. */
 int regview_read(FezSynth *s, int addr);
@@ -78,9 +79,10 @@ int regview_choice_of(int addr, int value);
 void regview_choose(FezSynth *s, int addr, int choice);
 void regview_pstep(FezSynth *s, int addr, int dir, int size); /* size: STEP_TAP, STEP_HELD or STEP_COARSE */
 
-/* The range of a register whose values are few or odd (an octave 0..8, a colour 0..15, a scale number 0..255, a length 2..16):
-   0 if it has no special range (the bar then spans 0..32767). A bar for it spans lo..hi, so it fills when the register is full. */
+/* The range of a register whose values are few or odd (an octave 0..8, a colour 0..15, a scale number 0..255, a length 2..16),
+   from REG_LIMITS: 0 if it has no special range (the bar then spans 0..32767). A bar for it spans lo..hi, so it fills when the register is full. */
 int regview_range(int addr, int *lo, int *hi);
+double regview_bar(int addr, double value); /* where a value sits in its register's range, 0..1: how full a bar is */
 
 /* What a word in block source is, for colouring and completion. */
 enum { TOK_OTHER, TOK_OP, TOK_REG, TOK_NOTE, TOK_NUM };

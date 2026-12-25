@@ -5,8 +5,8 @@
    delay tap or a free-running loop; a voice with a length is a grain, a short windowed snippet played once or looped.
 
    Two pages, switched with [ and ]:
-     TAPE     the recording drawn as a waveform, with the write head (amber) and every voice's read position (numbered
-              markers: magenta while playing, dim at the spot it would start), and the tape's settings below
+     TAPE     the recording drawn as a waveform, with the write head (a thick line) and every voice's read position
+              (numbered lines: bright while playing, dim at the spot it would start), and the tape's settings below
      VOICES   a row for each of the eight voices, laid out as PULSERS is (see draw_voices_page): position, rate,
               length, level and four flags (REL relative to the head, REV reverse, TRK follows PITCH, LOOP loops)
 
@@ -26,30 +26,30 @@
 #include <string.h>
 
 static const Setting TAPE[] = {
-    {"MODE",     REG_BWMODE, 0,  2,     1,   1   }, /* BWMODE */
-    {"LENGTH",   REG_BUFMS,  50, 30000, 50,  1000}, /* BUFMS */
-    {"SOURCE",   REG_BWSRC,  0,  3,     1,   1   }, /* BWSRC */
-    {"IN",       REG_BIN,    0,  32767, 512, 4096}, /* BIN */
-    {"FEEDBACK", REG_BWFB,   0,  32767, 512, 4096}, /* BWFB */
-    {"KEEP",     REG_BWKP,   0,  32767, 512, 4096}, /* BWKP */
-    {"WINDOW",   REG_GWIN,   0,  32767, 512, 4096}, /* GWIN */
-    {"ONE-SHOT", REG_BWLEN,  1,  32767, 512, 4096}, /* BWLEN */
-    {"TO FX",    REG_MIXBF,  0,  32767, 512, 4096}, /* MIXBF: the mixer's own registers, here so the tape's level is at hand */
-    {"TO VCA",   REG_MIXBP,  0,  32767, 512, 4096}, /* MIXBP */
+    {"MODE",     REG_BWMODE, 1,   1   }, /* BWMODE */
+    {"LENGTH",   REG_BUFMS,  50,  1000}, /* BUFMS */
+    {"SOURCE",   REG_BWSRC,  1,   1   }, /* BWSRC */
+    {"IN",       REG_BIN,    512, 4096}, /* BIN */
+    {"FEEDBACK", REG_BWFB,   512, 4096}, /* BWFB */
+    {"KEEP",     REG_BWKP,   512, 4096}, /* BWKP */
+    {"WINDOW",   REG_GWIN,   512, 4096}, /* GWIN */
+    {"ONE-SHOT", REG_BWLEN,  512, 4096}, /* BWLEN */
+    {"TO FX",    REG_MIXBF,  512, 4096}, /* MIXBF: the mixer's own registers, here so the tape's level is at hand */
+    {"TO VCA",   REG_MIXBP,  512, 4096}, /* MIXBP */
 };
 #define NTAPE ((int)(sizeof TAPE / sizeof *TAPE))
 
-/* The voice table's value cells: register base address, range, steps, and how many text columns the value takes
+/* The voice table's value cells: register base address, steps, and how many text columns the value takes
    (voice_cells places them). */
 typedef struct {
   const char *name;
-  int base, lo, hi, step, coarse, width;
+  int base, step, coarse, width;
 } Col;
 static const Col COLS[4] = {
-    {"POS",  REG_GPOS0,  0, 32767, 256, 2048, 7}, /* "30000ms" */
-    {"RATE", REG_GRATE0, 0, 32767, 256, 3072, 6}, /* a semitone; Shift: an octave. "C#4+50" */
-    {"LEN",  REG_GLEN0,  0, 32767, 10,  500,  7}, /* 10 ms, so short grains are in reach; Shift: 500 ms. "32767ms" */
-    {"LVL",  REG_GLVL0,  0, 32767, 512, 4096, 4}, /* "100%" */
+    {"POS",  REG_GPOS0,  256, 2048, 7}, /* "30000ms" */
+    {"RATE", REG_GRATE0, 256, 3072, 6}, /* a semitone; Shift: an octave. "C#4+50" */
+    {"LEN",  REG_GLEN0,  10,  500,  7}, /* 10 ms, so short grains are in reach; Shift: 500 ms. "32767ms" */
+    {"LVL",  REG_GLVL0,  512, 4096, 4}, /* "100%" */
 };
 static const char *const FLAG_NAME[4] = {"REL", "REV", "TRK", "LOOP"}; /* bits 0..3 of GFLG */
 static const char *const FLAG_LETTER[4] = {"R", "V", "T", "L"};        /* the same, where the names do not fit */
@@ -64,16 +64,11 @@ static int voice_value(const FezSynth *s, int c, int voice) {
 
 /* ---------------------------------------------------------------- friendly text */
 
-static void fmt_pct(char *out, size_t n, int v) { snprintf(out, n, "%d%%", (int)(v * 100.0 / 32767 + 0.5)); }
-
+/* A TAPE setting's value. (MODE and SOURCE are drawn as buttons with their names, so they have no text.) */
 static void fmt_tape(char *out, size_t n, const FezSynth *s, int addr, int v) {
-  static const char *const MODE[3] = {"frozen", "running", "one-shot"};
-  static const char *const SRC[4] = {"post-gate", "raw osc", "raw mod", "mixer"};
-  if (addr == REG_BWMODE) snprintf(out, n, "%s", MODE[fez_clamp(v, 0, 2)]);
-  else if (addr == REG_BUFMS) snprintf(out, n, "%d ms", v);
-  else if (addr == REG_BWSRC) snprintf(out, n, "%s", SRC[fez_clamp(v, 0, 3)]);
+  if (addr == REG_BUFMS) snprintf(out, n, "%d ms", v);
   else if (addr == REG_BWLEN) snprintf(out, n, "%.2f s", v / 32767.0 * s->mem[REG_BUFMS] / 1000.0);
-  else fmt_pct(out, n, v);
+  else regview_fmt_pct(out, n, v);
 }
 
 /* A voice cell as text, in the unit a person thinks in. Position is milliseconds on the tape. */
@@ -174,21 +169,15 @@ static void tape_row(Desk *d, UiPage *p, int i) {
   if (typing) snprintf(text, sizeof text, "%s_", d->bf.in.buf);
   else if (!nchoice) fmt_tape(text, sizeof text, s, a, val);
   UiRect r = ui_row(p, t->name, text, sel ? UI_SEL : UI_PLAIN);
-  d->bf.band[i].x = p->label_x;
-  d->bf.band[i].y = top;
-  d->bf.band[i].w = p->x + p->w - p->label_x;
-  d->bf.band[i].h = p->pitch;
-  d->bf.ctl[i].x = r.x;
-  d->bf.ctl[i].y = r.y;
-  d->bf.ctl[i].w = r.w;
-  d->bf.ctl[i].h = r.h;
+  d->bf.band[i] = (Hit){p->label_x, top, p->x + p->w - p->label_x, p->pitch};
+  d->bf.ctl[i] = ui_hit(r);
   if (nchoice) {
     ui_selector(p, r, names, nchoice, 1u << regview_choice_of(a, val));
     return;
   }
-  double now = UI_NO_NOW, span = t->hi - t->lo;
-  if (s->param_index[a] >= 0 && s->eff[a] != s->mem[a]) now = (s->eff[a] - t->lo) / span;
-  ui_bar(p, r, (val - t->lo) / span, now, 0);
+  double now = UI_NO_NOW;
+  if (s->param_index[a] >= 0 && s->eff[a] != s->mem[a]) now = regview_bar(a, s->eff[a]);
+  ui_bar(p, r, regview_bar(a, val), now, 0);
 }
 
 static void draw_tape_page(Desk *d, View *v, UiPage *p) {
@@ -222,13 +211,7 @@ static void draw_tape_page(Desk *d, View *v, UiPage *p) {
   if (headings) ui_group(p, "WRITE HEAD", NULL);
   int top = fez_clamp(d->bf.set - vis / 2, 0, NTAPE - vis);
   for (int i = top; i < top + vis; i++) tape_row(d, p, i);
-  const char *name = NULL;
-  for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == TAPE[d->bf.set].addr) {
-      name = NAME_TABLE[i].name;
-      break;
-    }
-  if (name) desk_page_help(v, regview_help(name));
+  desk_page_help(v, regview_addr_help(TAPE[d->bf.set].addr));
 }
 
 /* ---------------------------------------------------------------- the VOICES page */
@@ -336,34 +319,22 @@ static void draw_voices_page(Desk *d, View *v, UiPage *p) {
         ui_caption(p, c.val[k], buf, !loud);
         if (here && !(k == 0 && c.bar.w)) ui_cursor(p, c.val[k]);
       }
-      d->bf.hit[i][k].x = c.val[k].x;
-      d->bf.hit[i][k].y = c.val[k].y;
-      d->bf.hit[i][k].w = c.val[k].w;
-      d->bf.hit[i][k].h = c.val[k].h;
+      d->bf.hit[i][k] = ui_hit(c.val[k]);
     }
     for (int f = 0; f < 4; f++) {
       UiRect cell = c.flag[f];
       int side = r.h - 2 * p->s;
       UiRect box = ui_checkbox(p, cell.x + (cell.w - side) / 2, r, (s->mem[REG_GFLG0 + i] >> f) & 1);
       if (cur == 4 + f) ui_cursor(p, box);
-      d->bf.hit[i][4 + f].x = cell.x;
-      d->bf.hit[i][4 + f].y = cell.y;
-      d->bf.hit[i][4 + f].w = cell.w;
-      d->bf.hit[i][4 + f].h = cell.h;
+      d->bf.hit[i][4 + f] = ui_hit(cell);
     }
   }
   /* 4) what the cell under the cursor does, on the status line */
   int a = d->bf.cell < 4 ? voice_addr(COLS[d->bf.cell].base, d->bf.voice) : REG_GFLG0 + d->bf.voice;
-  const char *name = NULL;
-  for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == a) {
-      name = NAME_TABLE[i].name;
-      break;
-    }
   if (pos_note[0]) desk_page_help(v, pos_note);
   else if (d->bf.mode == BFM_ADJUST)
     desk_page_help(v, desk_buttons(d) ? "ADJUSTING: Left/Right, A when done" : "ADJUSTING: Left/Right, Enter when done");
-  else if (name) desk_page_help(v, regview_help(name));
+  else desk_page_help(v, regview_addr_help(a));
   (void)b;
 }
 
@@ -383,13 +354,11 @@ static void stop_entry(Desk *d) {
   entry_clear(&d->bf.in);
 }
 
-/* The register and limits of whatever is under the cursor, or 0 if it is not a number (a flag). */
-static int current_target(const Desk *d, int *addr, int *lo, int *hi, int *step, int *coarse) {
+/* The register under the cursor and its steps, or 0 if it is not a number (a flag). */
+static int current_target(const Desk *d, int *addr, int *step, int *coarse) {
   if (d->bf.page == BFP_TAPE) {
     const Setting *t = &TAPE[d->bf.set];
     *addr = t->addr;
-    *lo = t->lo;
-    *hi = t->hi;
     *step = t->step;
     *coarse = t->coarse;
     return 1;
@@ -397,18 +366,16 @@ static int current_target(const Desk *d, int *addr, int *lo, int *hi, int *step,
   if (d->bf.cell >= 4) return 0;
   const Col *c = &COLS[d->bf.cell];
   *addr = voice_addr(c->base, d->bf.voice);
-  *lo = c->lo;
-  *hi = c->hi;
   *step = c->step;
   *coarse = c->coarse;
   return 1;
 }
 
 static void change(Desk *d, int dir, int mods) {
-  int addr, lo, hi, step, big;
-  if (!current_target(d, &addr, &lo, &hi, &step, &big)) return;
+  int addr, step, big;
+  if (!current_target(d, &addr, &step, &big)) return;
   int v = fez_reg_read(d->synth, addr) + dir * regview_step(step, big, desk_step_size(mods));
-  fez_reg_write(d->synth, addr, fez_clamp(v, lo, hi));
+  fez_reg_write(d->synth, addr, v); /* (which holds it to the register's limits) */
 }
 
 static void toggle_flag(Desk *d) {
@@ -444,12 +411,14 @@ void tab_buffer_key(Desk *d, int key, int mods) {
     break;
   }
   case KEY_ENTER: {
-    int addr, lo, hi, step, big;
-    if (d->bf.mode == BFM_TYPE && current_target(d, &addr, &lo, &hi, &step, &big)) {
-      int raw = entry_number(&d->bf.in, lo, hi); /* typed in the units the cell shows (ms, a note, %), as CTRL does */
+    int addr, step, big;
+    if (d->bf.mode == BFM_TYPE && current_target(d, &addr, &step, &big)) {
+      const RegLimits *lim = fez_reg_limits(addr);
+      int raw =
+          entry_number(&d->bf.in, lim->lo, lim->hi); /* typed in the units the cell shows (ms, a note, %), as CTRL does */
       if (regview_has_units(s, addr) && !regview_parse_param(s, addr, d->bf.in.buf, &raw))
         desk_say(d, "NOT A VALUE IN THE UNITS SHOWN");
-      else fez_reg_write(s, addr, fez_clamp(raw, lo, hi));
+      else fez_reg_write(s, addr, raw);
       stop_entry(d);
     } else if (!tape && d->bf.cell >= 4) toggle_flag(d);
     else if (!tape) {
@@ -520,10 +489,6 @@ void tab_buffer_text(Desk *d, int ch) {
 
 /* ---------------------------------------------------------------- a finger */
 
-static int hit_in(const Hit *h, int x, int y) {
-  return h->w > 0 && x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h;
-}
-
 /* A finger: on a page name, that page. TAPE: on a row, select it; a bar then starts a drag of its register, and one button
    of a switch makes that choice. VOICES: on a voice's cell picks it (and its voice), and switches a flag; on the bar, a
    drag sideways sets the position (its whole width the whole tape); a value is picked, for the deck's arrows to change. */
@@ -538,7 +503,7 @@ void tab_buffer_tap(Desk *d, int x, int y) {
     UiPage p;
     ui_begin(&p, d, 0, 0, 0, 0); /* for the toolkit's cell geometry */
     for (int i = 0; i < NTAPE; i++) {
-      if (!hit_in(&d->bf.band[i], x, y)) continue;
+      if (!ui_hit_in(&d->bf.band[i], x, y)) continue;
       const Setting *t = &TAPE[i];
       const char *const *names;
       int nchoice = regview_choices(t->addr, &names);
@@ -552,15 +517,7 @@ void tab_buffer_tap(Desk *d, int x, int y) {
           if (x >= cell.x && x < cell.x + cell.w) regview_choose(d->synth, t->addr, k);
         }
       } else if (x >= c->x) {
-        d->drag.tab = TAB_BUFFER;
-        d->drag.addr = t->addr;
-        d->drag.route = -1;
-        d->drag.from = fez_reg_read(d->synth, t->addr);
-        d->drag.w = c->w;
-        d->drag.span = t->hi - t->lo;
-        d->drag.lo = t->lo;
-        d->drag.hi = t->hi;
-        d->drag.snap = 1;
+        desk_drag_start(d, TAB_BUFFER, t->addr, c->w);
       }
       return;
     }
@@ -568,9 +525,9 @@ void tab_buffer_tap(Desk *d, int x, int y) {
   }
   for (int i = 0; i < BUF_VOICES; i++) {
     int cell = -1;
-    if (hit_in(&d->bf.hit[i][BFC_BAR], x, y)) cell = 0;
+    if (ui_hit_in(&d->bf.hit[i][BFC_BAR], x, y)) cell = 0;
     for (int k = 0; k < 8; k++)
-      if (hit_in(&d->bf.hit[i][k], x, y)) cell = k;
+      if (ui_hit_in(&d->bf.hit[i][k], x, y)) cell = k;
     if (cell < 0) { /* the name or a gap: the voice is picked, nothing changes */
       const Hit *h = &d->bf.hit[i][0];
       if (h->w > 0 && y >= h->y && y < h->y + h->h) {
@@ -586,18 +543,9 @@ void tab_buffer_tap(Desk *d, int x, int y) {
       toggle_flag(d);
       return;
     }
-    if (hit_in(&d->bf.hit[i][BFC_BAR], x, y)) {
+    if (ui_hit_in(&d->bf.hit[i][BFC_BAR], x, y)) {
       const Hit *bar = &d->bf.hit[i][BFC_BAR];
-      int a = voice_addr(COLS[0].base, i);
-      d->drag.tab = TAB_BUFFER;
-      d->drag.addr = a;
-      d->drag.route = -1;
-      d->drag.from = d->synth->mem[a];
-      d->drag.w = bar->w;
-      d->drag.span = 32767;
-      d->drag.lo = 0;
-      d->drag.hi = 32767;
-      d->drag.snap = 1;
+      desk_drag_start(d, TAB_BUFFER, voice_addr(COLS[0].base, i), bar->w);
     }
     return;
   }

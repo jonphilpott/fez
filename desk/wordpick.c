@@ -218,13 +218,6 @@ static void dial_move(WordPick *w, WordMove m) {
   }
 }
 
-/* A register's name, as CTRL and the editor write it ("" if it has none). */
-static const char *reg_name(int addr) {
-  for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == addr) return NAME_TABLE[i].name;
-  return "";
-}
-
 /* A on the dial: the number in place of the selected chip (see above), or as a new word in a gap. Opened from CTRL
    (w->reg), it sets that register instead and closes. */
 static void dial_put(WordPick *w) {
@@ -237,7 +230,7 @@ static void dial_put(WordPick *w) {
   if (w->reg >= 0) {
     regview_write(w->d->synth, w->reg, w->num_val);
     char m[48];
-    snprintf(m, sizeof m, "%s SET TO %d", reg_name(w->reg),
+    snprintf(m, sizeof m, "%s SET TO %d", fez_reg_name(w->reg),
              regview_read(w->d->synth, w->reg)); /* read back: the register's own limits apply */
     desk_say(w->d, m);
     w->open = 0;
@@ -551,7 +544,7 @@ void wordpick_draw(WordPick *w, int s, int rows) {
   UiRect box = {x, y, wd - 2 * s, h - 2 * s};
   ui_popup_groups(&p, box, NULL, NULL, 0, -1);
   char t[64];
-  if (w->reg >= 0) snprintf(t, sizeof t, "SET %s (raw value)", reg_name(w->reg));
+  if (w->reg >= 0) snprintf(t, sizeof t, "SET %s (raw value)", fez_reg_name(w->reg));
   else if (!desk) snprintf(t, sizeof t, "%s  (L2/R2 tab)", LISTS[w->list].name);
   else snprintf(t, sizeof t, "%s %d/%d", LISTS[w->list].name, w->list + 1, PICK_LISTS);
   ui_glyphs(&p, x + 4 * s, y + 3 * s, rh, t, UI_T_PLAIN);

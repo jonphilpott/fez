@@ -360,8 +360,7 @@ UiRect ui_block_cell(const UiPage *p, UiRect r, int n, const char *const labels[
 }
 
 /* A set of 16 blocks as a small glyph: two rows of eight dots, block 0 top left, 15 bottom right. Each dot is 2 pixels
-   with a 1 pixel gap (times the scale); on is lit in on_colour, off in COL_LINE. The one definition of this picture:
-   view_blocks (the pages not yet on the toolkit) calls it too. */
+   with a 1 pixel gap (times the scale); on is lit in on_colour, off in COL_LINE. The one definition of this picture. */
 void ui_block_dots(Canvas *cv, int scale, int x, int y, int h, unsigned set, int on_colour) {
   int dot = 2 * scale, step = 3 * scale;
   int y0 = y + (h - (2 * step - scale)) / 2;
@@ -701,9 +700,17 @@ int ui_popup_item_h(const UiPage *p) { return item_h(p); }
 
 int ui_popup_h(const UiPage *p, int n) { return n * item_h(p) + 4 * p->s; }
 
-/* A pop-up: a box of ground with an outline and a solid shadow s pixels down and to the right, so it stands off the page behind it.
-   heading (may be NULL): heading[i] non-zero draws item i as a group heading, dim, with a short dotted rule after it. */
-/* The pop-up's box: ground, a rounded outline, and a solid shadow s pixels down and to the right. */
+Hit ui_hit(UiRect r) {
+  Hit h = {r.x, r.y, r.w, r.h};
+  return h;
+}
+
+int ui_hit_in(const Hit *h, int x, int y) {
+  return h->w > 0 && x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h;
+}
+
+/* The pop-up's box: ground, a rounded outline, and a solid shadow s pixels down and to the right, so it stands off the page
+   behind it. */
 void ui_popup_frame(UiPage *p, UiRect r) {
   int s = p->s;
   gfx_fill(p->cv, r.x + s, r.y + s, r.w, r.h, ink(COL_FG));   /* the shadow, under the box */

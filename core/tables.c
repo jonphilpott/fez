@@ -330,6 +330,87 @@ const NameDef NAME_TABLE[] = {
 };
 const int NAME_COUNT = (int)(sizeof NAME_TABLE / sizeof NAME_TABLE[0]);
 
+/* Every register's limits (see RegLimits in tables.h), in address order (tested). A register with no row does not exist. */
+const RegLimits REG_LIMITS[] = {
+    {REG_LFO,      REG_LFO,      -32767,    32767,     REG_RO | REG_SIGNED},
+    {REG_ENV,      REG_ENV,      0,         32767,     REG_RO             },
+    {REG_NOISE,    REG_NOISE,    -32768,    32767,     REG_RO | REG_SIGNED},
+    {REG_AMP,      REG_AMP,      0,         32767,     REG_RO             },
+    {REG_PITCH,    REG_CXBLEND,  0,         32767,     0                  }, /* the voice */
+    {REG_GATE,     REG_GATE,     -32768,    32767,     REG_WO             }, /* anything but 0 fires the envelope */
+    {REG_LPG,      REG_LPG,      0,         32767,     0                  },
+    {REG_CV0,      REG_CV3,      -32768,    32767,     REG_SIGNED         },
+    {REG_MIXCX,    REG_NZTONE,   0,         32767,     0                  },
+    {REG_LEVEL,    REG_LEVEL,    0,         32767,     REG_RO             }, /* the master volume: a person sets it, never code */
+    {REG_MIXBF,    REG_SLT3,     0,         32767,     0                  }, /* mixer, mod voice, delay, spring, slew times */
+    {REG_SLO0,     REG_SLO3,     -32768,    32767,     REG_RO             },
+    {REG_P0,       REG_P15,      -32768,    32767,     REG_SIGNED         }, /* each block has its own sixteen */
+    {REG_CTR,      REG_CTR,      0,         32767,     REG_RO             },
+    {REG_S0,       REG_S15,      -32768,    32767,     REG_SIGNED         },
+    {REG_CARULE,   REG_CARULE,   0,         255,       0                  },
+    {REG_CAROW,    REG_CAROW,    -32768,    32767,     0                  }, /* sixteen cells, one a bit */
+    {REG_CASTEP,   REG_CASTEP,   0,         16,        REG_WO             }, /* how many generations to run */
+    {REG_CACOUNT,  REG_CADENS,   0,         32767,     REG_RO             },
+    {REG_CATAP,    REG_CATAP,    0,         15,        0                  },
+    {REG_CABIT,    REG_CABIT,    0,         1,         REG_RO             },
+    {REG_CABLK,    REG_CABLK,    -32768,    32767,     REG_SIGNED         }, /* a set of blocks, one a bit */
+    {REG_LZRATE,   REG_LZRHO,    0,         32767,     0                  },
+    {REG_LZX,      REG_LZZ,      -32768,    32767,     REG_RO             },
+    {REG_LZBLK,    REG_LZBLK,    -32768,    32767,     REG_SIGNED         }, /* a set of blocks */
+    {REG_LZSEED,   REG_LZSEED,   -32768,    32767,     REG_WO             },
+    {REG_SQSTEP,   REG_SQSTEP,   0,         7,         0                  },
+    {REG_SQCLK,    REG_SQCLK,    -32768,    32767,     REG_WO             },
+    {REG_SQEN,     REG_SQEN,     0,         255,       0                  }, /* a bit per step */
+    {REG_SQLEN,    REG_SQLEN,    1,         8,         0                  },
+    {REG_SQDRV,    REG_SQDRV,    0,         3,         0                  }, /* 1 pitch, 2 gate, 3 both */
+    {REG_SQOUT,    REG_SQOUT,    0,         32767,     REG_RO             },
+    {REG_SQPUL,    REG_SQPUL,    0,         15,        0                  }, /* a bit per pulser */
+    {REG_SQ0,      REG_SQ7,      0,         32767,     0                  },
+    {REG_BWMODE,   REG_BWMODE,   0,         2,         0                  }, /* frozen, running, one-shot */
+    {REG_BWFB,     REG_BWFB,     0,         32767,     0                  },
+    {REG_BWSRC,    REG_BWSRC,    0,         3,         0                  },
+    {REG_BWLEN,    REG_BWLEN,    1,         32767,     0                  },
+    {REG_BWTRIG,   REG_BWTRIG,   -32768,    32767,     REG_WO             },
+    {REG_BUFMS,    REG_BUFMS,    50,        30000,     0                  }, /* milliseconds (at most BUF_MAX_SECONDS) */
+    {REG_BWPOS,    REG_BWSTAT,   0,         32767,     REG_RO             },
+    {REG_BIN,      REG_GPOS7,    0,         32767,     0                  }, /* BIN, BWKP, and the grain voices' positions */
+    {REG_GRATE0,   REG_GRATE7,   0,         32767,     0                  },
+    {REG_GLEN0,    REG_GLEN7,    0,         32767,     0                  },
+    {REG_GLVL0,    REG_GLVL7,    0,         32767,     0                  },
+    {REG_GFLG0,    REG_GFLG7,    0,         15,        0                  }, /* REL, REV, TRK, LOOP: a bit each */
+    {REG_GTRIG,    REG_GSTOP,    -32768,    32767,     REG_WO             }, /* a bit per grain voice */
+    {REG_GWIN,     REG_GWIN,     0,         32767,     0                  },
+    {REG_GRPUL,    REG_GRPUL,    0,         15,        0                  }, /* a bit per pulser */
+    {REG_PRATE0,   REG_PRATE3,   PRATE_MIN, PRATE_MAX, 0                  }, /* pulses per minute (rarer events: act by chance) */
+    {REG_PBLK0,    REG_PADBLK3,  -32768,    32767,     REG_SIGNED         }, /* sets of blocks */
+    {REG_RUN,      REG_RUN,      -32768,    32767,     REG_WO             }, /* a block's number; fez_write refuses any other */
+    {REG_QON,      REG_QON,      0,         1,         0                  },
+    {REG_QSCALE,   REG_QSCALE,   0,         255,       0                  }, /* 0xGI, group and scale (see fez.h) */
+    {REG_QROOT,    REG_QROOT,    0,         32767,     0                  },
+    {REG_TMPUL,    REG_TMPUL,    0,         15,        0                  }, /* a bit per pulser */
+    {REG_TMCHANCE, REG_TMCHANCE, 0,         32767,     0                  },
+    {REG_TMLEN,    REG_TMLEN,    2,         16,        0                  },
+    {REG_TMSTEP,   REG_TMSTEP,   -32768,    32767,     REG_WO             },
+    {REG_TMBITS,   REG_TMBITS,   -32768,    32767,     0                  }, /* sixteen bits */
+    {REG_TMOUT,    REG_TMOUT,    0,         32767,     REG_RO             },
+    {REG_KBMODE,   REG_KBMODE,   0,         2,         0                  }, /* play, swell, pitch only */
+    {REG_KBSWELL,  REG_KBSWELL,  50,        4000,      0                  }, /* milliseconds */
+    {REG_KBTYPE,   REG_KBTYPE,   0,         1,         0                  }, /* chromatic or colour */
+    {REG_KBCOL,    REG_KBCOL,    0,         15,        0                  }, /* sixteen colours */
+    {REG_KBNOTE,   REG_KBGATE,   0,         32767,     REG_RO             },
+    {REG_KBOCT,    REG_KBOCT,    0,         8,         0                  },
+    {REG_KBBLK,    REG_KBBLK,    -32768,    32767,     REG_SIGNED         }, /* a set of blocks */
+    {REG_KBROOT,   REG_KBROOT,   0,         32767,     0                  }, /* a pitch, 8.8 */
+    {REG_STKTYPE,  REG_STKTYPE,  0,         1,         0                  }, /* scales or colours */
+    {REG_STKSCALE, REG_STKSCALE, 0,         255,       0                  }, /* a scale, 0xGI, or one of 16 colours (both wrap) */
+    {REG_STKROOT,  REG_STKROOT,  0,         32767,     0                  }, /* a pitch, 8.8 */
+    {REG_STKMODE,  REG_STKMODE,  0,         1,         0                  }, /* play or swell */
+    {REG_STKSWELL, REG_STKSWELL, 50,        4000,      0                  }, /* milliseconds */
+    {REG_MP0,      REG_MP15,     -32767,    32767,     REG_RO             }, /* only the host sets a pot (fez_set_pot) */
+    {REG_OSC0,     REG_OSC15,    -32768,    32767,     REG_SIGNED         },
+};
+const int REG_LIMITS_COUNT = (int)(sizeof REG_LIMITS / sizeof REG_LIMITS[0]);
+
 const HelpDef HELP_TABLE[] = {
     {"PITCH",    "Voice pitch, 256 to a semitone (C4 is 15360)"    },
     {"FOLD",     "Wavefolder depth: more folds, more harmonics"    },

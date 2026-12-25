@@ -80,6 +80,42 @@ void test_tables(void) {
         }
     CHECK(ok, "every example patch route names a real matrix source");
   }
+  /* REG_LIMITS: in address order with no overlap, a row for every named register and for nothing else, and a write goes no
+     further than the row says */
+  {
+    static FezSynth t;
+    int ordered = 1, named = 1, held = 1;
+    for (int i = 0; i < REG_LIMITS_COUNT; i++) {
+      const RegLimits *r = &REG_LIMITS[i];
+      if (r->first > r->last || r->lo > r->hi || (i && r->first <= REG_LIMITS[i - 1].last)) ordered = 0;
+      for (int a = r->first; a <= r->last; a++)
+        if (!fez_reg_name(a)) {
+          named = 0;
+          printf("  REG_LIMITS covers address %d, which has no name\n", a);
+        }
+    }
+    for (int i = 0; i < NAME_COUNT; i++) {
+      int a = NAME_TABLE[i].addr;
+      const RegLimits *r = fez_reg_limits(a);
+      if (!r) {
+        named = 0;
+        printf("  %s has no row in REG_LIMITS\n", NAME_TABLE[i].name);
+        continue;
+      }
+      if (r->flags & (REG_RO | REG_WO)) continue;
+      fez_init(&t, 1);
+      fez_reg_write(&t, a, -32768);
+      int low = fez_reg_read(&t, a);
+      fez_reg_write(&t, a, 32767);
+      if (low != r->lo || fez_reg_read(&t, a) != r->hi) {
+        held = 0;
+        printf("  %s is not held to its limits\n", NAME_TABLE[i].name);
+      }
+    }
+    CHECK(ordered, "REG_LIMITS is in address order, with sensible limits");
+    CHECK(named, "REG_LIMITS and NAME_TABLE cover the same registers");
+    CHECK(held, "a write is clamped to the register's limits");
+  }
   CHECK(PARAM_COUNT <= PARAM_MAX, "every parameter has a smoothing slot in the audio side (PARAM_MAX in audio.h)");
   CHECK(WORD_COUNT == OP_COUNT, "the word table has one entry per operation");
   for (int i = 0; i < WORD_COUNT && i < OP_COUNT; i++) {

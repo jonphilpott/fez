@@ -20,6 +20,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "host.h"
 #include "pad.h"
 #include "touch.h"
@@ -47,14 +48,24 @@ static int deck_mode;      /* --tablet or --dap: there is a touch deck, so finge
 static int tablet_mode;    /* --tablet: the handheld UI with a touch deck under it (brick_mode is set too) */
 static Touch touch;
 
+/* the scope's part of the snapshot the screen is drawn from (display_synth is the rest) */
+static float display_scope[2 * SCOPE_RING];
+static unsigned display_head;
+
+static SDL_Window *window;
+static SDL_Renderer *ren;
+static int pw, ph;        /* the picture's size in its own pixels (0 until the first frame) */
+static int repaint = 1;   /* the window needs the picture again, even if it has not changed */
+static Uint32 last_frame; /* when the last frame was drawn (SDL_GetTicks) */
+
 /* The system clipboard, for the editor's copy, cut and paste. */
 static void clip_set(const char *text) { SDL_SetClipboardText(text); }
 static int clip_get(char *buf, int max) {
   char *t = SDL_GetClipboardText();
   if (!t) return 0;
-  snprintf(buf, (size_t)max, "%s", t);
+  int len = snprintf(buf, (size_t)max, "%s", t); /* the whole text's length, even if buf holds only part of it */
   SDL_free(t);
-  return (int)strlen(buf);
+  return len;
 }
 
 /* The keyboard device plays by where a key IS, not what it types, so a French or German keyboard has the same piano under
@@ -405,7 +416,7 @@ static void desktop_event(SDL_Window *win, const SDL_Event *ev) {
     /* A file dragged onto the window, or (macOS) a .fez double-clicked in Finder: Finder does not pass it as an
        argument but sends an "open file" message, which SDL delivers as a drop, also at start-up. */
     audio_lock();
-    desk_patches_load_path(&desk, ev->drop.file);
+    desk_open_path(&desk, ev->drop.file);
     audio_unlock();
     SDL_free(ev->drop.file);
     /* Bring the window forward. Without this, a launch by a Finder double-click or a drop on the app's icon left the window
@@ -449,24 +460,35 @@ static void dap_event(SDL_Window *win, const SDL_Event *ev, int pw, int ph) {
   if (!deck_event(ev, pw, ph)) hand_event(win, ev);
 }
 
-int main(int argc, char **argv) {
-  /* Arguments, in any order: --brick for the handheld UI, --fullscreen to start full screen (the live USB image does),
-     --uitest to show the UI toolkit's test page (for developers), and a patch file to load at start (fez my.fez). */
-  const char *patch_arg = NULL;
-  int start_fullscreen = 0, uitest = 0;
+/* ---------------------------------------------------------------- starting up */
+
+typedef struct {
+  const char *patch; /* a patch file to load at start, or NULL */
+  int fullscreen, uitest;
+} Options;
+
+/* Arguments, in any order: --brick for the handheld UI, --tablet, --dap, --fullscreen to start full screen (the live USB
+   image does), --uitest to show the UI toolkit's test page (for developers), and a patch file to load (fez my.fez).
+   The UI's choice goes into brick_mode and the rest at the top of this file. */
+static void read_args(int argc, char **argv, Options *o) {
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--brick")) brick_mode = 1;
-    else if (!strcmp(argv[i], "--tablet")) 
+    else if (!strcmp(argv[i], "--tablet"))
       brick_mode = tablet_mode = deck_mode = 1; /* the handheld UI, with a touch deck under it */
     else if (!strcmp(argv[i], "--dap")) brick_mode = dap_mode = deck_mode = 1; /* the handheld UI over its own buttons */
-    else if (!strcmp(argv[i], "--fullscreen")) start_fullscreen = 1;
-    else if (!strcmp(argv[i], "--uitest")) uitest = 1; /* the UI toolkit's test page instead of the tabs (desk/uitest.c) */
-    else if (argv[i][0] != '-') patch_arg = argv[i];
+    else if (!strcmp(argv[i], "--fullscreen")) o->fullscreen = 1;
+    else if (!strcmp(argv[i], "--uitest"))
+      o->uitest = 1; /* the UI toolkit's test page instead of the tabs (desk/uitest.c) */
+    else if (argv[i][0] != '-') o->patch = argv[i];
     /* other "-" options (macOS adds -psn_... when launched from Finder) are ignored */
   }
+}
+
+/* Start SDL: the screen, gamepads and sound. 0: it failed, and said why. */
+static int start_sdl(void) {
   if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER) != 0) {
     fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
-    return 1;
+    return 0;
   }
 #ifdef __linux__
   /* The sound system: PipeWire first. Most Linux desktops now run PipeWire with a stand-in for the older PulseAudio server,
@@ -484,15 +506,35 @@ int main(int argc, char **argv) {
   if (!SDL_WasInit(SDL_INIT_AUDIO) && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) {
     fprintf(stderr, "SDL audio: %s\n", SDL_GetError());
     SDL_Quit();
-    return 1;
+    return 0;
   }
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
   /* the touch decks: the mouse is handled as a finger by our own code, so SDL must not also invent finger events from it */
   if (deck_mode) SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
   /* ... and typing is for a real keyboard only: never raise an on-screen one (the name, since older SDLs lack the constant) */
   if (deck_mode) SDL_SetHint("SDL_ENABLE_SCREEN_KEYBOARD", "0");
+  return 1;
+}
+
+/* Give the window its icon, on Linux. */
+static void set_icon(void) {
+#ifdef __linux__
+  /* The window's icon (title bar, Alt+Tab, taskbars under X11). Linux programs carry no icon of their own, so SDL is handed
+     the pixels; launchers and docks (GNOME under Wayland ignores this) find the icon through fez.desktop, which make install
+     puts in place. macOS and Windows take theirs from the app bundle and the .exe, and on a Mac this smaller copy would
+     replace the Dock's sharp one, hence Linux only. RGBA32 means the bytes are R, G, B, A in memory, as the header holds them. */
+  SDL_Surface *icon = SDL_CreateRGBSurfaceWithFormatFrom((void *)FEZ_ICON, FEZ_ICON_SIZE, FEZ_ICON_SIZE, 32,
+                                                         FEZ_ICON_SIZE * 4, SDL_PIXELFORMAT_RGBA32);
+  if (icon) {
+    SDL_SetWindowIcon(window, icon);
+    SDL_FreeSurface(icon);
+  } /* SDL keeps its own copy */
+#endif
+}
+
+/* Make the window and its renderer. 0: it failed, and said why. */
+static int open_window(int fullscreen) {
   /* 1024x600 is the Raspberry Pi LCD; the window can be resized, or taken full screen with Ctrl+F */
-  SDL_Window *win = NULL;
   int win_w = 1024, win_h = brick_mode ? 768 : 600; /* the handheld's is 4 x 256x192; 1024x600 is the Pi LCD */
   if (tablet_mode) {                                /* a tablet held upright: 400x600 times 2, or 1 if that does not fit */
     SDL_Rect usable; /* the screen (a whole number, so the picture is not scaled by a fraction) */
@@ -511,48 +553,42 @@ int main(int argc, char **argv) {
   if (tablet_mode) win_flags |= SDL_WINDOW_MAXIMIZED; /* win_w x win_h is then its size once the user un-maximises it */
 #if defined(__linux__) && !defined(__ANDROID__)
   SDL_Rect screen;
-  if (start_fullscreen && SDL_GetDisplayBounds(0, &screen) == 0)
+  if (fullscreen && SDL_GetDisplayBounds(0, &screen) == 0)
     /* --fullscreen on Linux, step 1: a borderless window exactly the size of the screen. (Asking SDL for full screen does
        nothing under X with no window manager, which is how the live USB image runs; a window placed by hand needs no manager
        to honour it.) Resizable, so that the desktop can reshape it when a tablet's screen is turned. */
-    win = SDL_CreateWindow("FEZ", screen.x, screen.y, screen.w, screen.h, SDL_WINDOW_BORDERLESS | SDL_WINDOW_RESIZABLE);
+    window = SDL_CreateWindow("FEZ", screen.x, screen.y, screen.w, screen.h, SDL_WINDOW_BORDERLESS | SDL_WINDOW_RESIZABLE);
 #else
   /* --fullscreen elsewhere: the system's own full screen, as Ctrl+F gives. A borderless window the size of the screen is not
      enough on macOS (the menu bar and the Dock stay on top of it) or on Android (the navigation bar stays). */
-  if (start_fullscreen) win_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
+  if (fullscreen) win_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
 #endif
-  if (!win) win = SDL_CreateWindow("FEZ", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, win_w, win_h, win_flags);
-  SDL_Renderer *ren = win ? SDL_CreateRenderer(win, -1, 0) : NULL;
-  if (!win || !ren) {
+  if (!window) window = SDL_CreateWindow("FEZ", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, win_w, win_h, win_flags);
+  ren = window ? SDL_CreateRenderer(window, -1, 0) : NULL;
+  if (!window || !ren) {
     fprintf(stderr, "window: %s\n", SDL_GetError());
-    SDL_Quit();
-    return 1;
+    return 0;
   }
 #if defined(__linux__) && !defined(__ANDROID__)
   /* --fullscreen on Linux, step 2: real full screen, where there is a window manager to ask. The borderless window alone is
      not enough: GNOME makes a resizable one maximised, and its top bar stays. */
-  if (start_fullscreen) SDL_SetWindowFullscreen(win, SDL_WINDOW_FULLSCREEN_DESKTOP);
+  if (fullscreen) SDL_SetWindowFullscreen(window, SDL_WINDOW_FULLSCREEN_DESKTOP);
 #endif
-#ifdef __linux__
-  /* The window's icon (title bar, Alt+Tab, taskbars under X11). Linux programs carry no icon of their own, so SDL is handed
-     the pixels; launchers and docks (GNOME under Wayland ignores this) find the icon through fez.desktop, which make install
-     puts in place. macOS and Windows take theirs from the app bundle and the .exe, and on a Mac this smaller copy would
-     replace the Dock's sharp one, hence Linux only. RGBA32 means the bytes are R, G, B, A in memory, as the header holds them. */
-  SDL_Surface *icon = SDL_CreateRGBSurfaceWithFormatFrom((void *)FEZ_ICON, FEZ_ICON_SIZE, FEZ_ICON_SIZE, 32,
-                                                         FEZ_ICON_SIZE * 4, SDL_PIXELFORMAT_RGBA32);
-  if (icon) {
-    SDL_SetWindowIcon(win, icon);
-    SDL_FreeSurface(icon);
-  } /* SDL keeps its own copy */
-#endif
-  if (brick_mode)
-    SDL_RenderSetIntegerScale(
-        ren,
-        SDL_TRUE); /* the handheld's and tablet's pictures are scaled by whole numbers only (desk_hand_size, touch_size) */
-  if (tablet_mode) SDL_SetWindowMinimumSize(win, 400, 600); /* the tablet's smallest picture, at 1 */
-  if (dap_mode) SDL_SetWindowMinimumSize(win, 256, 400);    /* and the DAP's */
+  set_icon();
+  /* the handheld's and tablet's pictures are scaled by whole numbers only (desk_hand_size, touch_size) */
+  if (brick_mode) SDL_RenderSetIntegerScale(ren, SDL_TRUE);
+  if (tablet_mode) SDL_SetWindowMinimumSize(window, 400, 600); /* the tablet's smallest picture, at 1 */
+  if (dap_mode) SDL_SetWindowMinimumSize(window, 256, 400);    /* and the DAP's */
+  return 1;
+}
 
-  fez_init(&synth, (uint32_t)SDL_GetTicks() | 1); /* seed the random generator from the clock */
+/* The synth, the desk and the controls of the UI that was asked for. */
+static void start_ui(int uitest) {
+  /* Seed both random generators, the synth's and libc's rand() (the device pages' random keys), so each run differs. The
+     date alone changes once a second; the fast counter tells apart two starts within one. */
+  uint32_t seed = (uint32_t)time(NULL) ^ (uint32_t)SDL_GetPerformanceCounter();
+  srand(seed);
+  fez_init(&synth, seed | 1); /* (| 1: never 0) */
   desk_init(&desk, &synth);
   desk.uitest = uitest;
   desk.has_switch = getenv("FEZ_SWITCH") != NULL; /* set by the KNULLI launch script only (see read_switch) */
@@ -566,42 +602,44 @@ int main(int argc, char **argv) {
   }
   if (tablet_mode) touch_init(&touch, &desk, &pad);
   if (dap_mode) touch_init_dap(&touch, &desk, &pad);
-  static float display_scope[2 * SCOPE_RING];
-  static unsigned display_head;
   desk.scope = display_scope;
   desk.scope_head = &display_head;
   desk.clip_set = clip_set;
   desk.clip_get = clip_get;
   desk.audio_unlock = audio_unlock;
   desk.audio_lock = audio_lock;
-  { /* one visible folder: ~/FEZ/patches/ and ~/FEZ/recordings/ (easy to find, back up and share) */
-#ifdef _WIN32
-    const char *home =
-        getenv("USERPROFILE"); /* C:\Users\<name>: Windows has no HOME. Forward slashes work in Windows paths. */
-#else
-    const char *home = getenv("HOME");
-#endif
-    const char *under = "%s/FEZ/";
-    if (home && home[0] && snprintf(home_fez, sizeof home_fez, under, home) < (int)sizeof home_fez) {
-      char sub[512];
-      mkdir(home_fez, 0755);
-      snprintf(sub, sizeof sub, "%srecordings/", home_fez);
-      mkdir(sub, 0755);
-      snprintf(sub, sizeof sub, "%spatches/", home_fez);
-      int fresh = mkdir(sub, 0755) == 0; /* 0 only if the folder did not exist yet */
-      snprintf(desk.pat.dir, sizeof desk.pat.dir, "%s", sub);
-      if (fresh) { /* first run with this folder: copy patches saved in the old hidden one (kept, not deleted) */
-        char *old = SDL_GetPrefPath(
-            "fez", "patches"); /* ~/Library/Application Support/fez/patches/ (macOS), ~/.local/share/fez/patches/ (Linux) */
-        if (old) {
-          userpatch_import(old, sub);
-          SDL_free(old);
-        }
-      }
-      desk_patches_refresh(&desk);
-    }
-  }
+}
 
+/* One visible folder: ~/FEZ/patches/ and ~/FEZ/recordings/ (easy to find, back up and share). */
+static void make_folders(void) {
+#ifdef _WIN32
+  const char *home =
+      getenv("USERPROFILE"); /* C:\Users\<name>: Windows has no HOME. Forward slashes work in Windows paths. */
+#else
+  const char *home = getenv("HOME");
+#endif
+  if (home && home[0] && snprintf(home_fez, sizeof home_fez, "%s/FEZ/", home) < (int)sizeof home_fez) {
+    char sub[512];
+    mkdir(home_fez, 0755);
+    snprintf(sub, sizeof sub, "%srecordings/", home_fez);
+    mkdir(sub, 0755);
+    snprintf(sub, sizeof sub, "%spatches/", home_fez);
+    int fresh = mkdir(sub, 0755) == 0; /* 0 only if the folder did not exist yet */
+    snprintf(desk.pat.dir, sizeof desk.pat.dir, "%s", sub);
+    if (fresh) { /* first run with this folder: copy patches saved in the old hidden one (kept, not deleted) */
+      char *old = SDL_GetPrefPath(
+          "fez", "patches"); /* ~/Library/Application Support/fez/patches/ (macOS), ~/.local/share/fez/patches/ (Linux) */
+      if (old) {
+        userpatch_import(old, sub);
+        SDL_free(old);
+      }
+    }
+    desk_patches_refresh(&desk);
+  }
+}
+
+/* The saved setup, the patch named on the command line, then the sound and the other devices. */
+static void start_devices(const char *patch) {
   /* The saved setup: the F2 page's choices and the handheld's pad swap, then the devices they name.
      The handheld saves through setup_apply too (SETUP_SAVE, from its Menu). FEZ_PAD_SWAP, if set, overrides the saved swap. */
   host_setup_init();
@@ -609,11 +647,9 @@ int main(int argc, char **argv) {
     desk_set_scale(&desk, desk.setup.scale); /* the saved text size and layout to start with (the F2 page) */
     desk_set_layout(&desk, desk.setup.layout);
   }
-  {
-    const char *e = getenv("FEZ_PAD_SWAP");
-    if (e) desk.setup.pad_swap = e[0] != '0';
-  }
-  if (patch_arg) desk_patches_load_path(&desk, patch_arg); /* before the audio starts, so the first sound is the patch's */
+  const char *swap = getenv("FEZ_PAD_SWAP");
+  if (swap) desk.setup.pad_swap = swap[0] != '0';
+  if (patch) desk_patches_load_path(&desk, patch); /* before the audio starts, so the first sound is the patch's */
   /* No usable output (e.g. a Pi with two HDMI ports where the default will not open) is not fatal: start silent, so the
      user can pick a device on the F2 page. SDL calls on device 0 do nothing, so the rest of the app runs unchanged. */
   if (open_audio(desk.setup.audio) < 0) {
@@ -622,11 +658,7 @@ int main(int argc, char **argv) {
     desk.msg_until = desk.now_ms + 8000;
   }
   host_inputs_start(brick_mode);
-  double lock_peak = 0,
-         lock_left = 0; /* the longest the per-frame tick held the audio lock lately, and how long to keep it */
-  uint32_t *pixels = NULL;
-  SDL_Texture *tex = NULL;
-  int pw = 0, ph = 0;
+
   if (!brick_mode) SDL_StartTextInput(); /* printable characters arrive as SDL_TEXTINPUT (the handheld has no typing) */
   /* The tablet turns typing on only once a real key is pressed, and off at the next touch: while it is on, the system may
      offer its on-screen keyboard, which the tablet never wants. SDL starts it by itself, so it is stopped here first. */
@@ -636,195 +668,247 @@ int main(int argc, char **argv) {
       if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
   /* (the desktop opens and counts gamepads as their SDL_CONTROLLERDEVICEADDED events arrive: SDL sends one for each pad
      already plugged in at start too) */
+}
 
-  Uint32 last_frame = SDL_GetTicks();
-  /* "Nothing changed": the last picture drawn, before the mono and glow passes, to compare each new one with. When a frame
-     comes out the same, the passes, the upload to the screen and the present are skipped, which is most of a frame's cost on
-     a small board. The screens are still drawn every frame (what they show depends on too much to track by hand), but the
-     comparison is exact, so nothing that changed can be missed. With the glow on, a still picture keeps changing on screen
-     until its trail has faded: each frame keeps PERSIST/256 (about 60 percent) of the last, so after GLOW_SETTLE frames
-     even a full-bright pixel's trail is below one step. */
-  uint32_t *shown = NULL;
-  int same_frames = 0, repaint = 1;
-  enum { GLOW_SETTLE = 12 };
-  /* macOS: every frame is shown, changed or not. When frames came in bursts (a hint scrolling, then seconds of nothing),
-     the Mac showed the same pixels at two brightnesses, switching between them every second or two (seen on PULSERS and
-     SEQ; screenshots did not catch it, as they read the pixels before the screen does). A steady stream of frames keeps it
-     in one state. A Mac has CPU to spare; the small boards keep the saving. */
+/* ---------------------------------------------------------------- one frame */
+
+static void handle_event(const SDL_Event *ev) {
+  if (ev->type == SDL_WINDOWEVENT) repaint = 1; /* uncovered, resized, shown again: the window needs the picture again */
+  if (ev->type == SDL_QUIT) desk.quit = 1;
+  else if (ev->type == SDL_APP_WILLENTERBACKGROUND) { /* Android: the screen went off, or another app came forward */
+    /* SDL stops the sound and this loop until FEZ is back, and Android may close it before that, so a take is finished
+       now, while its file can still be given a right header. */
+    if (desk.recording) rec_stop();
+  } else if (ev->type == SDL_APP_DIDENTERFOREGROUND)
+    last_frame = SDL_GetTicks(); /* back: the time away does not count, so "SAVED ..." is still there to read */
+  else if (ev->type == SDL_KEYDOWN && (ev->key.keysym.mod & CTRL_KEYS) && ev->key.keysym.sym == SDLK_m) {
+    if (!ev->key.repeat) {
+      desk.setup.mono = (desk.setup.mono + 1) % GFX_MONO_MODES;
+      setup_apply(&desk, SETUP_SAVE);
+    } /* Ctrl+M: white, amber, green */
+  } else if (tablet_mode) tablet_event(window, ev, pw, ph);
+  else if (dap_mode) dap_event(window, ev, pw, ph);
+  else if (brick_mode) hand_event(window, ev);
+  else desktop_event(window, ev);
+}
+
+/* The slide switch (KNULLI only, and only with the Menu's option on). */
+static void poll_switch(void) {
+  static Uint32 next = 0;
+  static int was = -1; /* the last reading; -1: none yet, so the first is not a flip */
+  static int told = 0; /* 1 once the pot holds the position (cleared when the option is off) */
+  const char *path = getenv("FEZ_SWITCH");
+  if (path && SDL_TICKS_PASSED(SDL_GetTicks(), next)) {
+    next = SDL_GetTicks() + 200; /* five reads a second is quick enough for a hand */
+    int on = read_switch(path);
+    if (on >= 0) {
+      int flipped = was >= 0 && on != was;
+      if (!desk.setup.switch_p3) told = 0;
+      else if (flipped || !told) {
+        /* The position goes into pot MP4 (full: down, 0: up), which blocks and the matrix can read. A flip also presses
+           pad 3, so the blocks in its set (PADBLK3) run on the next tick. Both under one lock, so those blocks see the new
+           position. The first reading, or ticking the option, sets the pot without pressing. */
+        audio_lock();
+        fez_set_pot(desk.synth, SWITCH_POT, on ? 32767 : 0);
+        if (flipped) fez_pad(desk.synth, 3);
+        audio_unlock();
+        told = 1;
+      }
+      was = on;
+    }
+  }
+}
+
+/* "Nothing changed": the last picture drawn, before the mono and glow passes, to compare each new one with. When a frame
+   comes out the same, the passes, the upload to the screen and the present are skipped, which is most of a frame's cost on
+   a small board. The screens are still drawn every frame (what they show depends on too much to track by hand), but the
+   comparison is exact, so nothing that changed can be missed. With the glow on, a still picture keeps changing on screen
+   until its trail has faded: each frame keeps PERSIST/256 (about 60 percent) of the last, so after GLOW_SETTLE frames
+   even a full-bright pixel's trail is below one step. */
+static uint32_t *pixels, *shown; /* the picture being drawn, and the last one shown */
+static SDL_Texture *tex;         /* its copy on the graphics side */
+static int same_frames;          /* how many frames in a row came out the same */
+enum { GLOW_SETTLE = 12 };
+
+/* macOS: every frame is shown, changed or not. When frames came in bursts (a hint scrolling, then seconds of nothing),
+   the Mac showed the same pixels at two brightnesses, switching between them every second or two (seen on PULSERS and
+   SEQ; screenshots did not catch it, as they read the pixels before the screen does). A steady stream of frames keeps it
+   in one state. A Mac has CPU to spare; the small boards keep the saving. */
 #ifdef __APPLE__
-  enum { EVERY_FRAME = 1 };
+enum { EVERY_FRAME = 1 };
 #else
-  enum { EVERY_FRAME = 0 };
+enum { EVERY_FRAME = 0 };
 #endif
+
+/* Make the picture fit the window: a new size means a new picture and a new texture. 0: out of memory. */
+static int size_picture(void) {
+  int w, h;
+  SDL_GetWindowSize(window, &w, &h);
+  if (brick_mode) { /* the handheld: a picture sized for the screen's real pixels, which SDL scales up */
+    int ow, oh, k;
+    SDL_GetRendererOutputSize(ren, &ow, &oh);
+    if (tablet_mode) touch_size(ow, oh, desk.setup.big_text, &w, &h); /* the menu's "Text" row changes it at once */
+    else if (dap_mode) dap_size(ow, oh, &w, &h);
+    else desk_hand_size(ow, oh, &w, &h, &k);
+    if (w != pw || h != ph) SDL_RenderSetLogicalSize(ren, w, h);
+  }
+  if (w != pw || h != ph) { /* new window size: new picture, new texture */
+    free(pixels);
+    if (tex) SDL_DestroyTexture(tex);
+    pw = w;
+    ph = h;
+    pixels = malloc((size_t)pw * (size_t)ph * sizeof *pixels);
+    free(shown);
+    shown = malloc((size_t)pw * (size_t)ph * sizeof *shown);
+    repaint = 1;
+    tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, pw, ph);
+    if (!pixels || !shown || !tex) {
+      fprintf(stderr, "out of memory for a %dx%d picture\n", pw, ph);
+      return 0;
+    }
+    if (deck_mode) touch_set_canvas(&touch, pixels, pw, ph); /* the screen on top, the deck below */
+    else desk_set_canvas(&desk, pixels, pw, ph);
+  }
+  return 1;
+}
+
+/* How long things took, for the status bar's load meter and FEZ_LOAD_LOG. */
+typedef struct {
+  double held;                 /* seconds this frame's tick held the audio lock */
+  double lock_peak, lock_left; /* the longest it did lately, and how many more seconds to keep that */
+  float callback_peak;         /* the audio callback's worst, as a share of a buffer */
+} Load;
+
+/* Under the lock: update the synth and take a snapshot (the UI's per-frame tick: key repeats, the handheld's sticks). ms is
+   the time since the last frame. While the lock is held the audio callback has to wait, so the meter's worst-case marker
+   adds the longest recent lock to the callback's own worst time, both as a share of how long one buffer lasts. */
+static void update_synth(double ms, Load *ld) {
+  audio_lock();
+  Uint64 lock_t0 =
+      SDL_GetPerformanceCounter(); /* timed from when we HOLD the lock: waiting to get it delays us, not the audio */
+  desk.peak = out_peak;
+  desk.cpu = cpu_avg;
+  desk.cpu_peak = cpu_peak + ld->lock_peak / buffer_secs;
+  desk.clip = clip_left > 0;
+  desk_tick(&desk, ms);
+  if (brick_mode) pad_tick(&pad);
+  if (deck_mode) touch_tick(&touch);
+  /* OSC output: copy out what blocks wrote to OSC0..OSC15 since the last frame. It shares this lock rather than taking
+     one of its own, which could mean waiting for the audio callback a second time every frame. */
+  static struct {
+    int n, value;
+  } osc_msg[OSC_QUEUE];
+  int osc_count = 0;
+  while (osc_count < OSC_QUEUE && fez_osc_pop(desk.synth, &osc_msg[osc_count].n, &osc_msg[osc_count].value)) osc_count++;
+  desk_snapshot(&display_synth, &synth);
+  memcpy(display_scope, scope_ring, sizeof display_scope);
+  display_head = scope_head;
+  ld->callback_peak = cpu_peak;
+  Uint64 lock_t1 = SDL_GetPerformanceCounter(); /* the lock's time ends here: the sending below is not part of it */
+  audio_unlock();
+  /* ... and send it without the lock. ponytail: up to 16 ms late, as MIDI in; a sending thread if timing matters */
+  for (int i = 0; i < osc_count; i++) {
+    unsigned char b[OSC_MSG];
+    osc_out_send(b, desk_osc_encode(b, osc_msg[i].n, osc_msg[i].value));
+  }
+  ld->held = (double)(lock_t1 - lock_t0) / (double)SDL_GetPerformanceFrequency();
+}
+
+/* Draw from the snapshot, without the lock, then put the live synth back before any more input is handled. Returns 1 if the
+   window needs the new picture. */
+static int draw_picture(void) {
+  desk.synth = &display_synth;
+  gfx_mono = desk.setup.mono; /* the saved screen choice drives the drawing */
+  desk_draw(&desk);
+  if (brick_mode) pad_draw(&pad);
+  else wordpick_desk_draw(pick);
+  if (deck_mode) touch_draw(&touch);
+  desk.synth = &synth;
+  size_t bytes = (size_t)pw * (size_t)ph * sizeof *pixels;
+  if (!repaint && !memcmp(pixels, shown, bytes)) same_frames++;
+  else {
+    memcpy(shown, pixels, bytes);
+    same_frames = 0;
+  }
+  int changed = repaint || EVERY_FRAME || same_frames < (desk.setup.glow ? GLOW_SETTLE : 1);
+  repaint = 0;
+  Canvas whole = {pixels, pw, ph, 0, 0, pw, ph}; /* (on the tablet the desk has only the top of the picture) */
+  if (changed && desk.setup.glow) gfx_phosphor(&whole);
+  return changed;
+}
+
+static void show_picture(void) {
+  SDL_UpdateTexture(tex, NULL, pixels, pw * (int)sizeof *pixels);
+  SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); /* the clear is black */
+  SDL_RenderClear(ren);
+  SDL_RenderCopy(ren, tex, NULL, NULL); /* (brick mode: the logical size does the placing) */
+  SDL_RenderPresent(ren);
+}
+
+/* Keep the worst lock time for CPU_PEAK_HOLD seconds, and write the log if it was asked for. */
+static void measure_load(Load *ld, double ms, double draw_secs, int changed) {
+  ld->lock_left -= ms / 1000.0;
+  if (ld->held >= ld->lock_peak || ld->lock_left <= 0) {
+    ld->lock_peak = ld->held;
+    ld->lock_left = CPU_PEAK_HOLD;
+  }
+  static Uint32 last_log; /* FEZ_LOAD_LOG=1: once a second, the two parts of the white marker */
+  Uint32 now = SDL_GetTicks();
+  if (getenv("FEZ_LOAD_LOG") && now - last_log >= 1000) {
+    last_log = now;
+    fprintf(stderr,
+            "load: audio avg %.1f%% worst %.1f%% | lock %.2f ms (worst %.2f ms) = %.1f%% of a %.1f ms buffer | drawing "
+            "%.2f ms\n",
+            desk.cpu * 100, ld->callback_peak * 100, ld->held * 1000, ld->lock_peak * 1000,
+            ld->lock_peak / buffer_secs * 100, buffer_secs * 1000, draw_secs * 1000);
+    fprintf(stderr, "      frames: %s\n", changed ? "drawn" : "unchanged, not shown again");
+  }
+}
+
+int main(int argc, char **argv) {
+  /* 1) start up */
+  Options opt = {0};
+  read_args(argc, argv, &opt);
+  if (!start_sdl()) return 1;
+  if (!open_window(opt.fullscreen)) {
+    SDL_Quit();
+    return 1;
+  }
+  start_ui(opt.uitest);
+  make_folders();
+  start_devices(opt.patch);
+
+  /* 2) run: handle what has happened, then draw, about 30 times a second */
+  Load load = {0};
+  last_frame = SDL_GetTicks();
   while (!desk.quit) {
     SDL_Event ev;
-    int got = SDL_WaitEventTimeout(&ev, 16);
-    while (got) {
-      if (ev.type == SDL_WINDOWEVENT) repaint = 1; /* uncovered, resized, shown again: the window needs the picture again */
-      if (ev.type == SDL_QUIT) desk.quit = 1;
-      else if (ev.type == SDL_APP_WILLENTERBACKGROUND) { /* Android: the screen went off, or another app came forward */
-        /* SDL stops the sound and this loop until FEZ is back, and Android may close it before that, so a take is finished
-           now, while its file can still be given a right header. */
-        if (desk.recording) rec_stop();
-      } else if (ev.type == SDL_APP_DIDENTERFOREGROUND)
-        last_frame = SDL_GetTicks(); /* back: the time away does not count, so "SAVED ..." is still there to read */
-      else if (ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_m) {
-        if (!ev.key.repeat) {
-          desk.setup.mono = (desk.setup.mono + 1) % GFX_MONO_MODES;
-          setup_apply(&desk, SETUP_SAVE);
-        } /* Ctrl+M: white, amber, green */
-      } else if (tablet_mode) tablet_event(win, &ev, pw, ph);
-      else if (dap_mode) dap_event(win, &ev, pw, ph);
-      else if (brick_mode) hand_event(win, &ev);
-      else desktop_event(win, &ev);
-      got = SDL_PollEvent(&ev);
-    }
+    for (int got = SDL_WaitEventTimeout(&ev, 16); got; got = SDL_PollEvent(&ev)) handle_event(&ev);
     if (desk.bench_req == 2) run_bench(); /* the speed test, a frame after it was asked for */
     if (desk.full_toggle) {               /* the tablet menu's "Full screen" */
       desk.full_toggle = 0;
-      toggle_fullscreen(win);
+      toggle_fullscreen(window);
     }
-    desk.fullscreen = is_fullscreen(win); /* for that row's checkbox: Ctrl+F and the system change it too */
+    desk.fullscreen = is_fullscreen(window); /* for that row's checkbox: Ctrl+F and the system change it too */
     host_inputs_poll();
-
-    { /* the slide switch (only with the Menu's option on) */
-      static Uint32 next = 0;
-      static int was = -1; /* the last reading; -1: none yet, so the first is not a flip */
-      static int told = 0; /* 1 once the pot holds the position (cleared when the option is off) */
-      const char *path = getenv("FEZ_SWITCH");
-      if (path && SDL_TICKS_PASSED(SDL_GetTicks(), next)) {
-        next = SDL_GetTicks() + 200; /* five reads a second is quick enough for a hand */
-        int on = read_switch(path);
-        if (on >= 0) {
-          int flipped = was >= 0 && on != was;
-          if (!desk.setup.switch_p3) told = 0;
-          else if (flipped || !told) {
-            /* The position goes into pot MP4 (full: down, 0: up), which blocks and the matrix can read. A flip also presses
-               pad 3, so the blocks in its set (PADBLK3) run on the next tick. Both under one lock, so those blocks see the new
-               position. The first reading, or ticking the option, sets the pot without pressing. */
-            audio_lock();
-            fez_set_pot(desk.synth, SWITCH_POT, on ? 32767 : 0);
-            if (flipped) fez_pad(desk.synth, 3);
-            audio_unlock();
-            told = 1;
-          }
-          was = on;
-        }
-      }
-    }
+    poll_switch();
     rec_tick(); /* recording: start, stop, and write what the audio thread queued */
 
     Uint32 now = SDL_GetTicks();
-    if (now - last_frame < 32)
-      continue; /* about 30 frames a second: drawing costs by the pixel. 32, not 33: the loop wakes every 16 ms */
-
-    int w, h;
-    SDL_GetWindowSize(win, &w, &h);
-    if (brick_mode) { /* the handheld: a picture sized for the screen's real pixels, which SDL scales up */
-      int ow, oh, k;
-      SDL_GetRendererOutputSize(ren, &ow, &oh);
-      if (tablet_mode) touch_size(ow, oh, desk.setup.big_text, &w, &h); /* the menu's "Text" row changes it at once */
-      else if (dap_mode) dap_size(ow, oh, &w, &h);
-      else desk_hand_size(ow, oh, &w, &h, &k);
-      if (w != pw || h != ph) SDL_RenderSetLogicalSize(ren, w, h);
-    }
-    if (w != pw || h != ph) { /* new window size: new picture, new texture */
-      free(pixels);
-      if (tex) SDL_DestroyTexture(tex);
-      pw = w;
-      ph = h;
-      pixels = malloc((size_t)pw * (size_t)ph * sizeof *pixels);
-      free(shown);
-      shown = malloc((size_t)pw * (size_t)ph * sizeof *shown);
-      repaint = 1;
-      tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, pw, ph);
-      if (!pixels || !shown || !tex) {
-        fprintf(stderr, "out of memory for a %dx%d picture\n", pw, ph);
-        break;
-      }
-      if (deck_mode) touch_set_canvas(&touch, pixels, pw, ph); /* the screen on top, the deck below */
-      else desk_set_canvas(&desk, pixels, pw, ph);
-    }
-    /* 1) Under the lock: update the synth and take a snapshot (the UI's per-frame tick: key repeats, the handheld's sticks). While the
-       lock is held the audio callback has to wait, so the meter's worst-case marker adds the longest recent lock to the
-       callback's own worst time, both as a share of how long one buffer lasts. */
-    audio_lock();
-    Uint64 lock_t0 =
-        SDL_GetPerformanceCounter(); /* timed from when we HOLD the lock: waiting to get it delays us, not the audio */
-    desk.peak = out_peak;
-    desk.cpu = cpu_avg;
-    desk.cpu_peak = cpu_peak + lock_peak / buffer_secs;
-    desk.clip = clip_left > 0;
-    desk_tick(&desk, (double)(now - last_frame));
-    if (brick_mode) pad_tick(&pad);
-    if (deck_mode) touch_tick(&touch);
-    /* OSC output: copy out what blocks wrote to OSC0..OSC15 since the last frame. It shares this lock rather than taking
-       one of its own, which could mean waiting for the audio callback a second time every frame. */
-    static struct {
-      int n, value;
-    } osc_msg[OSC_QUEUE];
-    int osc_count = 0;
-    while (osc_count < OSC_QUEUE && fez_osc_pop(desk.synth, &osc_msg[osc_count].n, &osc_msg[osc_count].value)) osc_count++;
-    desk_snapshot(&display_synth, &synth);
-    memcpy(display_scope, scope_ring, sizeof display_scope);
-    display_head = scope_head;
-    float callback_peak = cpu_peak;
-    Uint64 lock_t1 = SDL_GetPerformanceCounter(); /* the lock's time ends here: the sending below is not part of it */
-    audio_unlock();
-    /* ... and send it without the lock. ponytail: up to 16 ms late, as MIDI in; a sending thread if timing matters */
-    for (int i = 0; i < osc_count; i++) {
-      unsigned char b[OSC_MSG];
-      osc_out_send(b, desk_osc_encode(b, osc_msg[i].n, osc_msg[i].value));
-    }
-    /* 2) Draw from the snapshot. Restore the live synth before handling any more input. */
-    desk.synth = &display_synth;
+    if (now - last_frame < 32) continue; /* drawing costs by the pixel. 32, not 33: the loop wakes every 16 ms */
+    double ms = now - last_frame;
+    if (!size_picture()) break;
+    update_synth(ms, &load);
     Uint64 draw_t0 = SDL_GetPerformanceCounter();
-    gfx_mono = desk.setup.mono; /* the saved screen choice drives the drawing */
-    desk_draw(&desk);
-    if (brick_mode) pad_draw(&pad);
-    else wordpick_desk_draw(pick);
-    if (deck_mode) touch_draw(&touch);
-    desk.synth = &synth;
-    size_t bytes = (size_t)pw * (size_t)ph * sizeof *pixels;
-    if (!repaint && !memcmp(pixels, shown, bytes)) same_frames++;
-    else {
-      memcpy(shown, pixels, bytes);
-      same_frames = 0;
-    }
-    int changed = repaint || EVERY_FRAME || same_frames < (desk.setup.glow ? GLOW_SETTLE : 1);
-    repaint = 0;
-    Canvas whole = {pixels, pw, ph, 0, 0, pw, ph}; /* (on the tablet the desk has only the top of the picture) */
-    if (changed && desk.setup.glow) gfx_phosphor(&whole);
+    int changed = draw_picture();
     double draw_secs = (double)(SDL_GetPerformanceCounter() - draw_t0) / (double)SDL_GetPerformanceFrequency();
-    { /* the lock just held, kept as the worst for CPU_PEAK_HOLD seconds */
-      double held = (double)(lock_t1 - lock_t0) / (double)SDL_GetPerformanceFrequency();
-      lock_left -= (now - last_frame) / 1000.0;
-      if (held >= lock_peak || lock_left <= 0) {
-        lock_peak = held;
-        lock_left = CPU_PEAK_HOLD;
-      }
-      static Uint32 last_log; /* FEZ_LOAD_LOG=1: once a second, the two parts of the white marker */
-      if (getenv("FEZ_LOAD_LOG") && now - last_log >= 1000) {
-        last_log = now;
-        fprintf(stderr,
-                "load: audio avg %.1f%% worst %.1f%% | lock %.2f ms (worst %.2f ms) = %.1f%% of a %.1f ms buffer | drawing "
-                "%.2f ms\n",
-                desk.cpu * 100, callback_peak * 100, held * 1000, lock_peak * 1000, lock_peak / buffer_secs * 100,
-                buffer_secs * 1000, draw_secs * 1000);
-        fprintf(stderr, "      frames: %s\n", changed ? "drawn" : "unchanged, not shown again");
-      }
-    }
+    measure_load(&load, ms, draw_secs, changed);
     last_frame = now;
-    if (changed) {
-      SDL_UpdateTexture(tex, NULL, pixels, pw * (int)sizeof *pixels);
-      SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); /* the clear is black */
-      SDL_RenderClear(ren);
-      SDL_RenderCopy(ren, tex, NULL, NULL); /* (brick mode: the logical size does the placing) */
-      SDL_RenderPresent(ren);
-    }
+    if (changed) show_picture();
     if (desk.bench_req == 1) desk.bench_req = 2; /* the message is on screen now: run the test on the next pass */
   }
 
+  /* 3) shut down */
   if (desk.recording) rec_stop(); /* close the file properly so its header is right */
   host_inputs_close();
   close_audio();
@@ -832,7 +916,7 @@ int main(int argc, char **argv) {
   free(shown);
   if (tex) SDL_DestroyTexture(tex);
   SDL_DestroyRenderer(ren);
-  SDL_DestroyWindow(win);
+  SDL_DestroyWindow(window);
   SDL_Quit();
   return 0;
 }

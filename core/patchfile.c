@@ -136,13 +136,6 @@ static void convert_triggers(FezSynth *s, const OldTriggers *old) {
   }
 }
 
-/* The register's name, or NULL if it has none. */
-static const char *name_of(int addr) {
-  for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == addr) return NAME_TABLE[i].name;
-  return NULL;
-}
-
 /* A register by name (any case) or by decimal address. Returns the address, or -1. */
 static int addr_of(const char *word) {
   if (isdigit((unsigned char)word[0])) {
@@ -225,7 +218,7 @@ int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t 
     put(&o, "reg %s %d\n", list[i].name, value);
   }
   for (int i = 0; i < s->nroutes; i++) {
-    const char *dst = name_of(s->routes[i].dst);
+    const char *dst = fez_reg_name(s->routes[i].dst);
     put(&o, "route %s %s %d\n", SRC_TABLE[s->routes[i].src].name, dst ? dst : "?", s->routes[i].w);
   }
   put(&o, "ca %d %d %d\n", s->ca.rule, s->ca.row,
@@ -240,22 +233,37 @@ int patchfile_write(const FezSynth *s, const PatchInfo *info, char *out, size_t 
 /* Copy a line of text, cut to fit dst (cap is at least 1). Saying the cut in the format (%.*s) tells gcc it is meant. */
 static void copy_text(char *dst, size_t cap, const char *src) { snprintf(dst, cap, "%.*s", (int)cap - 1, src); }
 
+/* What patchfile_read is in the middle of: the settings it was given and what it has gathered so far. */
+#define LINE_MAX_LEN (BLOCK_SRC_MAX + 16) /* the longest line kept: a whole block's source on one line, and its "> " */
+enum { IN_HEADER, IN_BLOCK, IN_WORD };    /* whose source lines ("> ...") come next: nobody's, a block's, an old word's */
+typedef struct {
+  FezSynth *s;
+  PatchInfo *info;
+  int version;
+  /* the problems so far: how many, and the first one's text */
+  int bad, lineno;
+  char *err;
+  size_t errcap;
+  /* the source being collected */
+  int kind, block;
+  char src[BLOCK_SRC_MAX];
+  size_t srclen;
+  int srclines;
+  /* things to do once every line is read */
+  int grains;      /* looping grains to start again (the "grains" line) */
+  int fmrate;      /* FMRATE, which files before version 3 may hold */
+  OldTriggers old; /* files before version 8: see convert_triggers */
+} Reader;
+
 /* Remember the first problem only: the user fixes that one, then sees the next. */
-static void complain(char *err, size_t errcap, int *bad, int lineno, const char *msg, const char *detail) {
-  if (*bad == 0 && err && errcap) snprintf(err, errcap, "line %d: %s %s", lineno, msg, detail);
-  (*bad)++;
+static void complain(Reader *r, const char *msg, const char *detail) {
+  if (r->bad == 0 && r->err && r->errcap) snprintf(r->err, r->errcap, "line %d: %s %s", r->lineno, msg, detail);
+  r->bad++;
 }
 
-int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, size_t errcap) {
-  if (err && errcap) err[0] = '\0';
-  if (strncmp(text, "FEZ PATCH ", 10) != 0) return -1;
-  if (atoi(text + 10) > PATCH_FILE_VERSION) return -1; /* written by a newer program: do not guess */
-
-  /* 1) start from a blank patch: a file lists only what differs from it */
-  fez_load_blank(s);
-  int version = atoi(text + 10);
-  /* A file lists only what differs from the defaults, so one written before version 3 left out a delay mix of 9000 and a
-     spring mix of 8000 (the defaults then; both are 0 now). Put them back first; a line in the file still wins. */
+/* A file lists only what differs from the defaults, so when a default has changed since the file's version, a file that used
+   the old default does not mention it. Put the old defaults back before reading; a line in the file still wins. */
+static void old_defaults(FezSynth *s, int version) {
   if (version < 3) {
     fez_reg_write(s, REG_DLYMIX, 9000);
     fez_reg_write(s, REG_SPRMIX, 8000);
@@ -270,147 +278,130 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
   if (version < 7) {
     fez_reg_write(s, REG_QSCALE, 1);
     fez_reg_write(s, REG_STKSCALE, 1);
-  } /* both were major, 1, until version 7 (renumbered in step 4) */
-  info->name[0] = info->desc[0] = info->listen[0] = '\0';
+  } /* both were major, 1, until version 7 (renumbered in convert_old, step 3) */
+}
 
-  /* 2) one line at a time */
-  int bad = 0, lineno = 0;
-  int grains = 0;                   /* looping grains to start again (the "grains" line) */
-  int fmrate = 8000;                /* FMRATE, which files before version 3 may hold (8000 was its default) */
-  int kind = 0, index = 0;          /* source being collected: 1 block, 2 an old word (ignored) */
-  OldTriggers old = {{0}, 4, 4, 0}; /* files before version 8: see convert_triggers (4 was "no pulser") */
-  char src[BLOCK_SRC_MAX];
-  size_t srclen = 0;
-  const char *p = strchr(text, '\n'); /* skip the header line */
-  p = p ? p + 1 : text + strlen(text);
-  lineno = 1;
-  while (*p) {
-    char line[BLOCK_SRC_MAX + 16];
-    size_t len = strcspn(p, "\n");
-    if (len >= sizeof line) len = sizeof line - 1;
-    memcpy(line, p, len);
-    line[len] = '\0';
-    if (len && line[len - 1] == '\r') line[len - 1] = '\0'; /* tolerate files saved with Windows line endings */
-    p += strcspn(p, "\n");
-    if (*p) p++;
-    lineno++;
-
-    if (line[0] == '>') { /* a line of source for the current block or word */
-      if (!kind) {
-        complain(err, errcap, &bad, lineno, "source line outside a block:", line);
-        continue;
-      }
-      const char *t = line[1] == ' ' ? line + 2 : line + 1;
-      size_t tl = strlen(t);
-      if (kind == 2) continue; /* an old word's source: dropped (see "word" below) */
-      if (srclen + tl + 2 >= BLOCK_SRC_MAX) {
-        complain(err, errcap, &bad, lineno, "source too long in", "block");
-        continue;
-      }
-      if (srclen) src[srclen++] = '\n';
-      memcpy(src + srclen, t, tl);
-      srclen += tl;
-      src[srclen] = '\0';
-      continue;
-    }
-    if (kind) { /* any other line ends the source: store it */
-      if (kind == 1) {
-        if (version < 7) renumber_scales(src);
-        vm_set_block(&s->vm, index, src);
-      }
-      kind = 0;
-    }
-    if (!line[0] || line[0] == '#') continue;
-
-    /* split the line into its keyword and the rest. rest is as big as line, so the copy always fits. */
-    char word[32] = "", rest[sizeof line] = "";
-    sscanf(line, "%31s %[^\n]", word, rest);
-    int a, b, c, d, e;
-    char nm[32], sn[32];
-
-    if (!strcmp(word, "name")) copy_text(info->name, sizeof info->name, rest);
-    else if (!strcmp(word, "desc")) copy_text(info->desc, sizeof info->desc, rest);
-    else if (!strcmp(word, "listen")) copy_text(info->listen, sizeof info->listen, rest);
-    else if (!strcmp(word, "level") && sscanf(rest, "%d", &a) == 1) s->master_level = fez_clamp(a, 0, 32767);
-    else if (!strcmp(word, "cutoff")) {
-    } /* files before 0.4.9 carry an unused "cutoff 0" line: read and ignored */
-    else if (!strcmp(word, "pulser") && sscanf(rest, "%d on %d rate %d", &a, &b, &c) == 3 && a >= 0 && a < NUM_PULSERS) {
-      s->pulsers[a].on = b != 0;
-      s->mem[REG_PRATE0 + a] = (int16_t)fez_clamp(c, PRATE_MIN, PRATE_MAX);
-    } else if (!strcmp(word, "grains") && sscanf(rest, "%d", &a) == 1) grains = a & 255;
-    else if (!strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "FMRATE"))
-      fmrate = a; /* gone: see step 3 */
-    else if (version < 8 && !strcmp(word, "reg") && sscanf(rest, "BP%d %d", &b, &a) == 2 && b >= 0 && b < NUM_BLOCKS)
-      old.bp[b] = a & 15; /* gone: see step 6 */
-    else if (version < 8 && !strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "KBPUL"))
-      old.kbpul = a & 15;
-    else if (!strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2) {
-      int addr = addr_of(nm);
-      if (addr < 0) complain(err, errcap, &bad, lineno, "unknown register", nm);
-      else {
-        /* Through fez_write, like a block's "!": the same range checks, so a file cannot hold a value code could not
-           write (BUFMS 0 would divide by zero). Read-only registers are refused. fez_write also handles TMBITS. */
-        unsigned f = 0;
-        fez_write(s, addr, a, 0, &f);
-        if (f) complain(err, errcap, &bad, lineno, "register cannot be written:", nm);
-      }
-    } else if (!strcmp(word, "route") && sscanf(rest, "%31s %31s %d", sn, nm, &b) == 3) {
-      /* Through fez_set_route, like the ROUTE word, so a file and code follow one rule: a repeated source and destination
-         updates the first route's weight instead of adding a copy, and GATE (a switch, not a level) is refused. */
-      int dst = addr_of(nm);
-      unsigned f = 0;
-      a = fez_source_index(sn);
-      if (dst < 0 || a < 1) f = FAULT_ADDR;
-      else fez_set_route(s, SRC_TABLE[a].addr, dst, fez_clamp(b, -32768, 32767), &f);
-      if (f) complain(err, errcap, &bad, lineno, "bad route", rest);
-    }
-    /* the devices: through their own register writers, so the same limits apply as for code (a tap of -1 would shift by -1).
-       Before version 8 each line ended with the pulser it fired (see convert_triggers). */
-    else if (!strcmp(word, "ca") && sscanf(rest, "%d %d %d", &a, &b, &c) == 3) {
-      unsigned f = 0;
-      fez_ca_write(s, REG_CARULE, a & 255, &f);
-      fez_ca_write(s, REG_CAROW, b, &f);
-      fez_ca_write(s, REG_CATAP, c, &f);
-      if (version < 8 && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) old.catrig = d;
-    } else if (!strcmp(word, "lz") && sscanf(rest, "%d %d", &a, &b) == 2) {
-      unsigned f = 0;
-      fez_lz_write(s, REG_LZRATE, a, &f);
-      fez_lz_write(s, REG_LZRHO, b, &f);
-      if (version < 8 && sscanf(rest, "%d %d %d", &a, &b, &c) == 3) old.lztrig = c;
-    } else if (!strcmp(word, "block") && sscanf(rest, "%d", &e) == 1 && e >= 0 && e < NUM_BLOCKS) {
-      kind = 1;
-      index = e;
-      src[0] = '\0';
-      srclen = 0;
-    } else if (!strcmp(word, "word"))
-      kind = 2; /* words (W) were removed on 28 Nov 2026: an old file's word and its source are read and ignored */
-    else complain(err, errcap, &bad, lineno, "cannot read", line);
+/* A line of source: add it to what is being collected. */
+static void read_source(Reader *r, const char *line) {
+  if (r->kind == IN_HEADER) {
+    complain(r, "source line outside a block:", line);
+    return;
   }
-  if (kind == 1) {
-    if (version < 7) renumber_scales(src);
-    vm_set_block(&s->vm, index, src);
+  if (r->kind == IN_WORD) return; /* an old word's source: dropped (see "word" in read_setting) */
+  const char *t = line[1] == ' ' ? line + 2 : line + 1;
+  size_t len = strlen(t), newline = r->srclines > 0;   /* a newline goes before every line but the first */
+  if (r->srclen + newline + len + 1 > sizeof r->src) { /* + 1: the closing 0 */
+    complain(r, "source too long in", "block");
+    return;
   }
+  if (newline) r->src[r->srclen++] = '\n';
+  memcpy(r->src + r->srclen, t, len + 1);
+  r->srclen += len;
+  r->srclines++;
+}
 
-  /* 3) FMRATE, the mod oscillator's speed on its own log scale, is gone (version 3); MDPITCH tunes that oscillator now. An
-        older file keeps the frequency it had, as a pitch (8.8 is MIDI note x 256; 69 is A at 440 Hz; below about 8 Hz the
-        pitch bottoms out at 0):
-        - version 1: one oscillator, set by FMRATE, so always;
-        - version 2 (FEZ 0.4.1, when FM and the mod voice had separate oscillators): only if the FM is heard (FMAMT above 0)
-          and the mod voice is not (MDLVL 0). If both are heard the mod voice keeps its pitch and the FM moves with it. */
-  if (version < 2 || (version == 2 && s->mem[REG_FMAMT] > 0 && s->mem[REG_MDLVL] == 0)) {
-    double hz = fm_hz(fmrate);
+/* The block's source has ended: hand it to the synth. */
+static void end_source(Reader *r) {
+  if (r->kind == IN_BLOCK) {
+    if (r->version < 7) renumber_scales(r->src);
+    vm_set_block(&r->s->vm, r->block, r->src);
+  }
+  r->kind = IN_HEADER;
+}
+
+/* Any other line: a keyword, then its values. */
+static void read_setting(Reader *r, const char *line) {
+  FezSynth *s = r->s;
+  /* split the line into its keyword and the rest. rest is as big as line, so the copy always fits. */
+  char word[32] = "", rest[LINE_MAX_LEN] = "";
+  sscanf(line, "%31s %[^\n]", word, rest);
+  int a, b, c, d, e;
+  char nm[32], sn[32];
+
+  if (!strcmp(word, "name")) copy_text(r->info->name, sizeof r->info->name, rest);
+  else if (!strcmp(word, "desc")) copy_text(r->info->desc, sizeof r->info->desc, rest);
+  else if (!strcmp(word, "listen")) copy_text(r->info->listen, sizeof r->info->listen, rest);
+  else if (!strcmp(word, "level") && sscanf(rest, "%d", &a) == 1) s->master_level = fez_clamp(a, 0, 32767);
+  else if (!strcmp(word, "cutoff")) {
+  } /* files before 0.4.9 carry an unused "cutoff 0" line: read and ignored */
+  else if (!strcmp(word, "pulser") && sscanf(rest, "%d on %d rate %d", &a, &b, &c) == 3 && a >= 0 && a < NUM_PULSERS) {
+    s->pulsers[a].on = b != 0;
+    s->mem[REG_PRATE0 + a] = (int16_t)fez_reg_clamp(REG_PRATE0 + a, c);
+  } else if (!strcmp(word, "grains") && sscanf(rest, "%d", &a) == 1) r->grains = a & 255;
+  else if (!strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "FMRATE"))
+    r->fmrate = a; /* gone: see convert_old, step 1 */
+  else if (r->version < 8 && !strcmp(word, "reg") && sscanf(rest, "BP%d %d", &b, &a) == 2 && b >= 0 && b < NUM_BLOCKS)
+    r->old.bp[b] = a & 15; /* gone: see convert_triggers */
+  else if (r->version < 8 && !strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2 && !strcmp(nm, "KBPUL"))
+    r->old.kbpul = a & 15;
+  else if (!strcmp(word, "reg") && sscanf(rest, "%31s %d", nm, &a) == 2) {
+    int addr = addr_of(nm);
+    if (addr < 0) complain(r, "unknown register", nm);
+    else {
+      /* Through fez_write, like a block's "!": the same range checks, so a file cannot hold a value code could not
+         write (BUFMS 0 would divide by zero). Read-only registers are refused. fez_write also handles TMBITS. */
+      unsigned f = 0;
+      fez_write(s, addr, a, 0, &f);
+      if (f) complain(r, "register cannot be written:", nm);
+    }
+  } else if (!strcmp(word, "route") && sscanf(rest, "%31s %31s %d", sn, nm, &b) == 3) {
+    /* Through fez_set_route, like the ROUTE word, so a file and code follow one rule: a repeated source and destination
+       updates the first route's weight instead of adding a copy, and GATE (a switch, not a level) is refused. */
+    int dst = addr_of(nm);
+    unsigned f = 0;
+    a = fez_source_index(sn);
+    if (dst < 0 || a < 1) f = FAULT_ADDR;
+    else fez_set_route(s, SRC_TABLE[a].addr, dst, fez_clamp(b, -32768, 32767), &f);
+    if (f) complain(r, "bad route", rest);
+  }
+  /* the devices: through their own register writers, so the same limits apply as for code (a tap of -1 would shift by -1).
+     Before version 8 each line ended with the pulser it fired (see convert_triggers). */
+  else if (!strcmp(word, "ca") && sscanf(rest, "%d %d %d", &a, &b, &c) == 3) {
+    unsigned f = 0;
+    fez_ca_write(s, REG_CARULE, a & 255, &f);
+    fez_ca_write(s, REG_CAROW, b, &f);
+    fez_ca_write(s, REG_CATAP, c, &f);
+    if (r->version < 8 && sscanf(rest, "%d %d %d %d", &a, &b, &c, &d) == 4) r->old.catrig = d;
+  } else if (!strcmp(word, "lz") && sscanf(rest, "%d %d", &a, &b) == 2) {
+    unsigned f = 0;
+    fez_lz_write(s, REG_LZRATE, a, &f);
+    fez_lz_write(s, REG_LZRHO, b, &f);
+    if (r->version < 8 && sscanf(rest, "%d %d %d", &a, &b, &c) == 3) r->old.lztrig = c;
+  } else if (!strcmp(word, "block") && sscanf(rest, "%d", &e) == 1 && e >= 0 && e < NUM_BLOCKS) {
+    r->kind = IN_BLOCK;
+    r->block = e;
+    r->src[0] = '\0';
+    r->srclen = 0;
+    r->srclines = 0;
+  } else if (!strcmp(word, "word"))
+    r->kind = IN_WORD; /* words (W) were removed on 28 Nov 2026: an old file's word and its source are read and ignored */
+  else complain(r, "cannot read", line);
+}
+
+/* Settings whose meaning has changed since the file's version: turn them into what sounds the same now. (Each step looks at
+   the file's version, so a new file passes straight through.) */
+static void convert_old(Reader *r) {
+  FezSynth *s = r->s;
+  /* 1) FMRATE, the mod oscillator's speed on its own log scale, is gone (version 3); MDPITCH tunes that oscillator now. An
+     older file keeps the frequency it had, as a pitch (8.8 is MIDI note x 256; 69 is A at 440 Hz; below about 8 Hz the
+     pitch bottoms out at 0):
+     - version 1: one oscillator, set by FMRATE, so always;
+     - version 2 (FEZ 0.4.1, when FM and the mod voice had separate oscillators): only if the FM is heard (FMAMT above 0)
+       and the mod voice is not (MDLVL 0). If both are heard the mod voice keeps its pitch and the FM moves with it. */
+  if (r->version < 2 || (r->version == 2 && s->mem[REG_FMAMT] > 0 && s->mem[REG_MDLVL] == 0)) {
+    double hz = fm_hz(r->fmrate);
     fez_reg_write(s, REG_MDPITCH, (int)lround((69.0 + 12.0 * log2(hz / 440.0)) * 256.0));
   }
 
-  /* 4) BWSRC was renumbered in version 6. Before it: 0 the mixer, 1 the voice after the gate, 2 the mod voice after MDLVL,
-        3 those two together. Now: 0 the voice after the gate, 1 the raw oscillator, 2 the mod voice before MDLVL, 3 the
-        mixer. (0 is the default both times, and a file leaves the default out, so a 0 read here is the old mixer.)
-        - old 0, the mixer, is now 3;
-        - old 1, the voice after the gate, is now 0, exactly;
-        - old 2 stays 2, but the mod voice is now taken before MDLVL, at full level: BIN is turned down by MDLVL's share,
-          on the curve the mod voice's VCA uses, x * sqrt(x) (pow15 in audio.c), so it records as loud as it did;
-        - old 3, both voices, has no new number: it becomes 0, the voice after the gate, and the mod voice drops out. */
-  if (version < 6) {
+  /* 2) BWSRC was renumbered in version 6. Before it: 0 the mixer, 1 the voice after the gate, 2 the mod voice after MDLVL,
+     3 those two together. Now: 0 the voice after the gate, 1 the raw oscillator, 2 the mod voice before MDLVL, 3 the
+     mixer. (0 is the default both times, and a file leaves the default out, so a 0 read here is the old mixer.)
+     - old 0, the mixer, is now 3;
+     - old 1, the voice after the gate, is now 0, exactly;
+     - old 2 stays 2, but the mod voice is now taken before MDLVL, at full level: BIN is turned down by MDLVL's share,
+       on the curve the mod voice's VCA uses, x * sqrt(x) (pow15 in audio.c), so it records as loud as it did;
+     - old 3, both voices, has no new number: it becomes 0, the voice after the gate, and the mod voice drops out. */
+  if (r->version < 6) {
     static const int NEW_SRC[4] = {3, 0, 2, 0};
     int old = fez_clamp(s->mem[REG_BWSRC], 0, 3);
     fez_reg_write(s, REG_BWSRC, NEW_SRC[old]);
@@ -420,31 +411,72 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
     }
   }
 
-  /* 5) the scales were renumbered in version 7 (OLD_SCALE above). The stick's number is a colour, not a scale, when
-        STKTYPE is 1, and colours kept their numbers. The old stick read a scale above 7 as 7. */
-  if (version < 7) {
+  /* 3) the scales were renumbered in version 7 (OLD_SCALE above). The stick's number is a colour, not a scale, when
+     STKTYPE is 1, and colours kept their numbers. The old stick read a scale above 7 as 7. */
+  if (r->version < 7) {
     fez_reg_write(s, REG_QSCALE, OLD_SCALE[fez_clamp(s->mem[REG_QSCALE], 0, 7)]);
     if (!s->mem[REG_STKTYPE]) fez_reg_write(s, REG_STKSCALE, OLD_SCALE[fez_clamp(s->mem[REG_STKSCALE], 0, 7)]);
   }
 
-  /* 6) the trigger sets came in version 8 (convert_triggers above) */
-  if (version < 8) convert_triggers(s, &old);
+  /* 4) the trigger sets came in version 8 (convert_triggers above) */
+  if (r->version < 8) convert_triggers(s, &r->old);
 
-  /* 7) BWKP was a crossfade before version 9: new x (1 - keep) + old x keep. Now it is the old tape's level alone, added
-        to the new sound, so the new sound (BIN and BWFB, the two parts of it) is turned down by (1 - keep) to match.
-        A route to BWKP from the matrix is not converted: it now moves the old tape's level only. */
-  if (version < 9 && s->mem[REG_BWKP] > 0) {
+  /* 5) BWKP was a crossfade before version 9: new x (1 - keep) + old x keep. Now it is the old tape's level alone, added
+     to the new sound, so the new sound (BIN and BWFB, the two parts of it) is turned down by (1 - keep) to match.
+     A route to BWKP from the matrix is not converted: it now moves the old tape's level only. */
+  if (r->version < 9 && s->mem[REG_BWKP] > 0) {
     double rest = 1 - s->mem[REG_BWKP] / 32767.0;
     fez_reg_write(s, REG_BIN, (int)lround(s->mem[REG_BIN] * rest));
     fez_reg_write(s, REG_BWFB, (int)lround(s->mem[REG_BWFB] * rest));
   }
+}
 
-  /* 8) state that follows from the registers */
+int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, size_t errcap) {
+  if (err && errcap) err[0] = '\0';
+  if (strncmp(text, "FEZ PATCH ", 10) != 0) return -1;
+  Reader r = {0};
+  r.version = atoi(text + 10);
+  if (r.version > PATCH_FILE_VERSION) return -1; /* written by a newer program: do not guess */
+  r.s = s;
+  r.info = info;
+  r.err = err;
+  r.errcap = errcap;
+  r.fmrate = 8000;                 /* its default */
+  r.old.catrig = r.old.lztrig = 4; /* 4 was "no pulser" */
+
+  /* 1) start from a blank patch: a file lists only what differs from it */
+  fez_load_blank(s);
+  old_defaults(s, r.version);
+  info->name[0] = info->desc[0] = info->listen[0] = '\0';
+
+  /* 2) one line at a time, from the one after the header */
+  r.lineno = 1;
+  for (const char *p = strchr(text, '\n'); p && p[1]; p = strchr(p, '\n')) {
+    p++; /* past the newline, to the line's first character */
+    char line[LINE_MAX_LEN];
+    size_t len = strcspn(p, "\n");
+    if (len >= sizeof line) len = sizeof line - 1;
+    memcpy(line, p, len);
+    line[len] = '\0';
+    if (len && line[len - 1] == '\r') line[len - 1] = '\0'; /* tolerate files saved with Windows line endings */
+    r.lineno++;
+    if (line[0] == '>') read_source(&r, line);
+    else {
+      end_source(&r); /* any other line ends a block's source */
+      if (line[0] && line[0] != '#') read_setting(&r, line);
+    }
+  }
+  end_source(&r);
+
+  /* 3) bring an old file's settings up to date */
+  convert_old(&r);
+
+  /* 4) state that follows from the registers */
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
   fez_compute_eff(s);
-  if (grains)
-    fez_push_buf_event(s, EV_TRIG, grains); /* after the load's own "empty the tape", so they restart on the new tape */
-  return bad;
+  if (r.grains)
+    fez_push_buf_event(s, EV_TRIG, r.grains); /* after the load's own "empty the tape", so they restart on the new tape */
+  return r.bad;
 }
 
 void patchfile_info(const char *text, PatchInfo *info) {

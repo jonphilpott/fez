@@ -18,7 +18,7 @@
 #include "fastmath.h" /* fez_tanh */
 #include "rate.h"     /* FEZ_SAMPLE_RATE */
 
-#define FEZ_PI 3.14159265358979323846 /* the one pi of the core */
+#define FEZ_PI 3.14159265358979323846 /* the one pi (M_PI is not in strict C99); fez.h includes this file */
 
 /* x held to lo..hi (fez_clamp's twin for doubles).
    fmax and fmin rather than comparisons: the Daisy's processor has an instruction for each, while a compare makes it wait

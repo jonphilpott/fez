@@ -130,11 +130,6 @@ void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb) { gfx_round_
 
 void gfx_square_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb) { gfx_round_frame(c, x, y, w, h, 0, rgb); }
 
-void gfx_box(Canvas *c, int x, int y, int w, int h, uint32_t fill, uint32_t edge) {
-  gfx_round_fill(c, x, y, w, h, gfx_round(w, h), fill);
-  gfx_frame(c, x, y, w, h, edge);
-}
-
 /* Bresenham's line: walk from one end to the other one pixel at a time, always stepping along the longer axis and
    stepping along the shorter one when the accumulated error says it is time. Integer maths only. */
 void gfx_line(Canvas *c, int x0, int y0, int x1, int y1, uint32_t rgb) {

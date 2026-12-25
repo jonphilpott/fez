@@ -109,9 +109,7 @@ static void value_text(const Desk *d, const FxItem *it, char *out, size_t n) {
 /* The register's help line, for the status line. */
 static const char *item_help(const FxItem *it) {
   if (it->help) return it->help;
-  for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == it->addr) return regview_help(NAME_TABLE[i].name);
-  return NULL;
+  return regview_addr_help(it->addr);
 }
 
 /* ---------------------------------------------------------------- drawing */
@@ -338,15 +336,7 @@ void tab_fx_tap(Desk *d, int x, int y) {
     d->fx.sel[d->fx.sub] = i;
     entry_clear(&d->fx.in);
     if (row->kind == FXK_BAR) {
-      d->drag.tab = TAB_FX;
-      d->drag.addr = row->addr;
-      d->drag.route = -1;
-      d->drag.from = regview_pget(d->synth, row->addr);
-      d->drag.w = row->w;
-      d->drag.span = 32767;
-      d->drag.lo = 0;
-      d->drag.hi = 32767;
-      d->drag.snap = 1;
+      desk_drag_start(d, TAB_FX, row->addr, row->w);
     } else if (row->kind == FXK_SEL) {
       for (int c = 0; c < 2; c++)
         if (x >= row->cx[c] && x < row->cx[c] + row->cw[c]) fez_reg_write(d->synth, row->addr, c ? 32767 : 0);

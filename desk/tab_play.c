@@ -10,7 +10,7 @@
 #include <stdio.h>
 #include <string.h>
 
-/* How lit something is, 0..1, that last acted at tick `last` (0: never): magenta for 200 ms (40 ticks of 5 ms), fading. */
+/* How lit something is, 0..1, that last acted at tick `last` (0: never): full for a moment, then fading over 200 ms (40 ticks of 5 ms). */
 static double light_since(const FezSynth *s, unsigned long last) {
   unsigned long since = s->tick_count - last;
   return last && since < 40 ? 1.0 - since / 40.0 : 0.0;
@@ -118,7 +118,7 @@ void tab_play_draw_keys(Desk *d, View *v) {
     else if (a == REG_KBBLK)
       ui_block_set(&p, r.x, r.y, r.h, (unsigned)val & 0xffff); /* a set of blocks: the small glyph, where the control goes */
     else if (a == REG_KBCOL) ui_semitones(&p, r, (unsigned)fez_colour_mask(val)); /* the colour's five notes */
-    else ui_bar(&p, r, (double)(val - st[i].lo) / (st[i].hi - st[i].lo), UI_NO_NOW, 0);
+    else ui_bar(&p, r, regview_bar(a, val), UI_NO_NOW, 0);
   }
   if (mode == 1) { /* in swell mode the keys play no notes: how far the swell has opened the gate */
     UiRect r = ui_row(&p, "LPG", NULL, UI_PLAIN);
@@ -138,11 +138,7 @@ void tab_play_draw_keys(Desk *d, View *v) {
   }
 
   /* 4) the picked setting's help, on the status line */
-  for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == st[sel].addr) {
-      desk_page_help(v, regview_help(NAME_TABLE[i].name));
-      break;
-    }
+  desk_page_help(v, regview_addr_help(st[sel].addr));
 }
 
 /* ---------------------------------------------------------------- the stick (handheld, or a gamepad on the desktop)
@@ -244,7 +240,7 @@ void tab_play_draw_stick(Desk *d, View *v) {
   /* 1) the picture, and the page the rows go on */
   int avail = p.bottom - p.y, side;
   UiPage rp = p;
-  d->circle_r = 0;                                 /* not on screen, unless drawn below */
+  d->circle_r = 0; /* not on screen, unless drawn below */
   int wide = v->w >= 2 * 30 * p.cw && avail > 6 * p.ch;
   /* A handheld's square screen (720x720, drawn at 360x360) is wide enough by that count, but beside the circle the rows
      are cramped and half the page is empty: there, side by side needs a screen clearly wider than it is tall. */
@@ -285,7 +281,7 @@ void tab_play_draw_stick(Desk *d, View *v) {
     else if (a == REG_STKSCALE) {
       /* the scale as its twelve semitones, filled where it has a note (colours are rounded to a semitone) */
       ui_semitones(&rp, r, (unsigned)(colours ? fez_colour_mask(val & 15) : fez_scale_mask(val)));
-    } else ui_bar(&rp, r, (double)(val - st[i].lo) / (st[i].hi - st[i].lo), UI_NO_NOW, 0);
+    } else ui_bar(&rp, r, regview_bar(a, val), UI_NO_NOW, 0);
   }
   if (mode == 1) { /* swell: how far the swell has opened the gate */
     UiRect r = ui_row(&rp, "LPG", NULL, UI_PLAIN);
@@ -304,11 +300,7 @@ void tab_play_draw_stick(Desk *d, View *v) {
     ui_button(&rp, b, text, pad_light(s, k) > 0.5);
   }
   /* 4) the picked setting's help, on the status line */
-  for (int i = 0; i < NAME_COUNT; i++)
-    if (NAME_TABLE[i].addr == st[sel].addr) {
-      desk_page_help(v, regview_help(NAME_TABLE[i].name));
-      break;
-    }
+  desk_page_help(v, regview_addr_help(st[sel].addr));
 }
 
 /* ---------------------------------------------------------------- PLAY (the desktop)

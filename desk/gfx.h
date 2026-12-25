@@ -34,8 +34,6 @@ int gfx_round(int w, int h);
 void gfx_frame(Canvas *c, int x, int y, int w, int h, uint32_t rgb); /* 1 pixel outline, corners rounded to suit its size */
 void gfx_square_frame(Canvas *c, int x, int y, int w, int h,
                       uint32_t rgb); /* square corners: for pictures of square things (cells, keys) */
-void gfx_box(Canvas *c, int x, int y, int w, int h, uint32_t fill,
-             uint32_t edge); /* a filled box with an outline, both rounded */
 void gfx_round_fill(Canvas *c, int x, int y, int w, int h, int level,
                     uint32_t rgb); /* level: at most what gfx_round gives */
 void gfx_round_frame(Canvas *c, int x, int y, int w, int h, int level, uint32_t rgb);

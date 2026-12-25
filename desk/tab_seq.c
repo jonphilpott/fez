@@ -52,11 +52,6 @@ static void clocked_by(const FezSynth *s, char *out, size_t cap) {
   if (!l) snprintf(out, cap, "none");
 }
 
-static Hit hit_of(UiRect r) {
-  Hit h = {r.x, r.y, r.w, r.h};
-  return h;
-}
-
 /* Is there room under the page for another row? A short screen shows the rows that fit, from the top. */
 static int room(const UiPage *p) { return p->y + p->pitch <= p->bottom; }
 
@@ -90,8 +85,8 @@ void tab_seq_draw(Desk *d, View *v) {
     UiRect bar = {box.x + box.w + p.cw, r.y, r.x + r.w - (box.x + box.w + p.cw), r.h};
     double fr = (value / 256.0 - DISPLAY_LOW) / DISPLAY_SPAN;
     ui_bar(&p, bar, fr < 0 ? 0 : fr > 1 ? 1 : fr, UI_NO_NOW, 0);
-    d->seq.step[i][H_BOX] = hit_of(box);
-    d->seq.step[i][H_BAR] = hit_of(bar);
+    d->seq.step[i][H_BOX] = ui_hit(box);
+    d->seq.step[i][H_BAR] = ui_hit(bar);
     d->seq.step[i][H_ROW] = (Hit){p.x, r.y, p.w, r.h};
   }
   /* 3) the sequencer's own settings */
@@ -101,7 +96,7 @@ void tab_seq_draw(Desk *d, View *v) {
     snprintf(buf, sizeof buf, "%d steps", len);
     UiRect r = ui_row(&p, "LENGTH", buf, d->seq.sel == SEQ_LENGTH ? UI_SEL : UI_PLAIN);
     ui_bar(&p, r, (len - 1) / (double)(NSTEPS - 1), UI_NO_NOW, 0);
-    d->seq.len = hit_of(r);
+    d->seq.len = ui_hit(r);
   }
   /* What a clock sends: one selector, PITCH and GATE, either or both chosen (neither: blocks read SQOUT themselves). */
   if (room(&p)) {
@@ -110,8 +105,8 @@ void tab_seq_draw(Desk *d, View *v) {
     ui_selector(&p, r, SENDS, 2, (unsigned)(drv & 3));
     if (d->seq.sel == SEQ_SENDS)
       ui_cursor(&p, ui_selector_cell(&p, r, 2, d->seq.sends)); /* which one Left/Right and Space are on */
-    d->seq.pitch = hit_of(ui_selector_cell(&p, r, 2, 0));
-    d->seq.gate = hit_of(ui_selector_cell(&p, r, 2, 1));
+    d->seq.pitch = ui_hit(ui_selector_cell(&p, r, 2, 0));
+    d->seq.gate = ui_hit(ui_selector_cell(&p, r, 2, 1));
   }
   /* The clock, read only (it is set on the PULSERS page), with RESTART in the same row so the handheld has room for it. */
   if (room(&p)) {
@@ -122,7 +117,7 @@ void tab_seq_draw(Desk *d, View *v) {
     UiRect b = {r.x, r.y, 9 * p.cw, r.h};
     ui_button(&p, b, "RESTART", 0);
     if (d->seq.sel == SEQ_CLOCK) ui_cursor(&p, b);
-    d->seq.restart = hit_of(b);
+    d->seq.restart = ui_hit(b);
   }
   /* 4) the status line: the picked step's help, or why nothing plays */
   static char help[64];
@@ -136,10 +131,6 @@ void tab_seq_draw(Desk *d, View *v) {
 
 /* ---------------------------------------------------------------- a finger */
 
-static int in_hit(const Hit *h, int x, int y) {
-  return h->w > 0 && x >= h->x && x < h->x + h->w && y >= h->y && y < h->y + h->h;
-}
-
 static void restart(Desk *d) {
   d->synth->sq_cur = NSTEPS - 1;
   desk_say(d, "RESTARTED");
@@ -149,43 +140,31 @@ void tab_seq_tap(Desk *d, int x, int y) {
   FezSynth *s = d->synth;
   cancel_entry(d);
   for (int i = 0; i < NSTEPS; i++) {
-    if (!in_hit(&d->seq.step[i][H_ROW], x, y)) continue;
+    if (!ui_hit_in(&d->seq.step[i][H_ROW], x, y)) continue;
     d->seq.sel = i;
-    if (in_hit(&d->seq.step[i][H_BOX], x, y)) { /* the box: on or off (a step past the loop's end has none) */
+    if (ui_hit_in(&d->seq.step[i][H_BOX], x, y)) { /* the box: on or off (a step past the loop's end has none) */
       if (i < fez_clamp(s->mem[REG_SQLEN], 1, NSTEPS)) s->mem[REG_SQEN] ^= (int16_t)(1 << i);
-    } else if (in_hit(&d->seq.step[i][H_BAR], x, y)) { /* the bar: a drag sideways moves the note (desk_drag) */
-      d->drag.tab = TAB_SEQ;
-      d->drag.addr = STEP0 + i;
-      d->drag.route = -1;
-      d->drag.from = s->mem[STEP0 + i];
-      d->drag.w = d->seq.step[i][H_BAR].w;
-      d->drag.span = DISPLAY_SPAN * 256;
+    } else if (ui_hit_in(&d->seq.step[i][H_BAR], x, y)) { /* the bar: a drag sideways moves the note (desk_drag) */
+      desk_drag_start(d, TAB_SEQ, STEP0 + i, d->seq.step[i][H_BAR].w);
+      d->drag.span = DISPLAY_SPAN * 256; /* whole notes, over the range the bar shows */
       d->drag.lo = PITCH_MIN;
       d->drag.hi = PITCH_MAX;
       d->drag.snap = 256;
     }
     return;
   }
-  if (in_hit(&d->seq.len, x, y)) { /* LENGTH: a drag, 1 to 8 steps across the whole bar */
-    d->drag.tab = TAB_SEQ;
-    d->drag.addr = REG_SQLEN;
-    d->drag.route = -1;
-    d->drag.from = s->mem[REG_SQLEN];
-    d->drag.w = d->seq.len.w;
-    d->drag.span = NSTEPS - 1;
-    d->drag.lo = 1;
-    d->drag.hi = NSTEPS;
-    d->drag.snap = 1;
+  if (ui_hit_in(&d->seq.len, x, y)) { /* LENGTH: a drag, 1 to 8 steps across the whole bar */
+    desk_drag_start(d, TAB_SEQ, REG_SQLEN, d->seq.len.w);
     d->seq.sel = SEQ_LENGTH;
-  } else if (in_hit(&d->seq.pitch, x, y)) {
+  } else if (ui_hit_in(&d->seq.pitch, x, y)) {
     s->mem[REG_SQDRV] ^= 1;
     d->seq.sel = SEQ_SENDS;
     d->seq.sends = 0;
-  } else if (in_hit(&d->seq.gate, x, y)) {
+  } else if (ui_hit_in(&d->seq.gate, x, y)) {
     s->mem[REG_SQDRV] ^= 2;
     d->seq.sel = SEQ_SENDS;
     d->seq.sends = 1;
-  } else if (in_hit(&d->seq.restart, x, y)) {
+  } else if (ui_hit_in(&d->seq.restart, x, y)) {
     restart(d);
     d->seq.sel = SEQ_CLOCK;
   }

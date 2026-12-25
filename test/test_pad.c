@@ -2,8 +2,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
 #include "pad.h"
 #include "test.h"
+#include "userpatch.h"
 
 static FezSynth s;
 static Desk d;
@@ -22,11 +25,10 @@ static void count_save(Desk *dd, int what) {
   if (what == SETUP_SAVE) saves++;
 }
 
-static char test_clip[256];
+static char test_clip[4000];
 static void test_clip_set(const char *t) { snprintf(test_clip, sizeof test_clip, "%s", t); }
 static int test_clip_get(char *buf, int max) {
-  snprintf(buf, (size_t)max, "%s", test_clip);
-  return (int)strlen(buf);
+  return snprintf(buf, (size_t)max, "%s", test_clip); /* the full length, as main.c's does */
 }
 /* open the editor's Screen actions and choose the row-th action */
 static void editor_action(int row) {
@@ -404,7 +406,8 @@ void test_pad(void) {
     int first, count;
     wordpick_reg_group(&pad.pick, g, &first, &count);
     if (!strcmp(pad.pick.cells[first].name, "CV0"))
-      slews = count == 12 && !strcmp(pad.pick.cells[first + 4].name, "SLT0") && !strcmp(pad.pick.cells[first + 11].name, "SLO3");
+      slews =
+          count == 12 && !strcmp(pad.pick.cells[first + 4].name, "SLT0") && !strcmp(pad.pick.cells[first + 11].name, "SLO3");
   }
   CHECK(slews, "the REGS palette has the slews in the CVs' group");
   int r0 = pad.pick.cells[pad.pick.sel].row;
@@ -444,7 +447,8 @@ void test_pad(void) {
   tap(BTN_DOWN);
   d.setup.audio_buf = AUDIO_BUF_MAX / 2;
   tap(BTN_A);
-  CHECK(d.setup.audio_buf == AUDIO_BUF_MAX && pad.menu == 0, "the Audio buffer row doubles the size and keeps the menu open");
+  CHECK(d.setup.audio_buf == AUDIO_BUF_MAX && pad.menu == 0,
+        "the Audio buffer row doubles the size and keeps the menu open");
   tap(BTN_A);
   CHECK(d.setup.audio_buf == AUDIO_BUF_MIN, "and goes round from the largest to the smallest");
   saves = 2; /* the two presses above, so the counts below read as before */
@@ -1037,6 +1041,45 @@ void test_pad(void) {
     CHECK(d.pat.mode == PAT_NORMAL && strcmp(d.loaded_name, PATCH_TABLE[1].name) == 0, "A says yes and loads the patch");
     tap(BTN_A);
     CHECK(d.pat.mode == PAT_NORMAL, "with nothing unapplied a load does not ask");
+    /* applied code that was never saved asks too, also when a file is dropped on the window; saving (or loading) settles it */
+    vm_set_block(&s.vm, 2, "1 PITCH !");
+    snprintf(d.ed.text[2], BLOCK_SRC_MAX, "1 PITCH !");
+    CHECK(desk_unapplied(&d, un, sizeof un) == 0, "the edit is applied");
+    tap(BTN_A);
+    CHECK(d.pat.mode == PAT_CONFIRM_LOAD, "a load asks before losing applied code that is not saved");
+    tap(BTN_B);
+    desk_open_path(&d, "/no/such/file.fez");
+    CHECK(d.pat.mode == PAT_CONFIRM_LOAD && !strcmp(d.pat.load_path, "/no/such/file.fez"), "a dropped file asks as well");
+    tap(BTN_B);
+    desk_mark_saved(&d);
+    tap(BTN_A);
+    CHECK(d.pat.mode == PAT_NORMAL && !d.pat.load_path[0], "once the code is saved a load does not ask");
+    /* the file asked about is the file loaded, though the folder changed while the question was open */
+    {
+      char dir[400], was[sizeof d.pat.dir], path[700];
+      snprintf(was, sizeof was, "%s", d.pat.dir);
+      snprintf(dir, sizeof dir, "%.300sfez_test_load_%d/", d.pat.dir, (int)getpid());
+      CHECK(mkdir(dir, 0755) == 0, "a folder of its own for the load test");
+      snprintf(d.pat.dir, sizeof d.pat.dir, "%s", dir);
+      CHECK(!userpatch_write(dir, "bbb", "FEZ PATCH 9\nblock 0\n> 2 S0 !\n"), "bbb is written");
+      desk_patches_refresh(&d);
+      d.pat.sub = SUB_MINE;
+      d.pat.sel[SUB_MINE] = 1; /* under the NEW row */
+      snprintf(d.ed.text[2], BLOCK_SRC_MAX, "1 PITCH !");
+      tap(BTN_A);
+      CHECK(d.pat.mode == PAT_CONFIRM_LOAD, "loading bbb asks");
+      CHECK(!userpatch_write(dir, "aaa", "FEZ PATCH 9\nblock 0\n> 1 S0 !\n"), "aaa is written");
+      desk_patches_refresh(&d); /* aaa now has bbb's row */
+      tap(BTN_A);
+      CHECK(!strcmp(d.loaded_name, "bbb") && !strcmp(s.vm.blocks[0].src, "2 S0 !"), "yes loads the patch it asked about");
+      userpatch_delete(dir, "aaa");
+      userpatch_delete(dir, "bbb");
+      snprintf(path, sizeof path, "%.*s", (int)strlen(dir) - 1, dir);
+      rmdir(path);
+      snprintf(d.pat.dir, sizeof d.pat.dir, "%s", was);
+      desk_patches_refresh(&d);
+      d.pat.sub = SUB_EXAMPLES;
+    }
     /* a load while the matrix is half-way through adding a route: Esc there must not delete one of the new patch's routes */
     d.layouts[LAYOUT_HAND].tab[0] = TAB_MATRIX;
     d.mtx.row = s.nroutes;
@@ -1224,5 +1267,55 @@ void test_pad(void) {
     CHECK(!strcmp(pad_caption(&pad, BTN_A), "YES") && !strcmp(d.hint_override, "A yes  B no"), "pad: a question's buttons");
     tap(BTN_B);
     CHECK(d.pat.mode == PAT_NORMAL, "pad: B answers no");
+  }
+
+  /* a paste or a completion that does not fit changes nothing: no part of it goes in, and the selection stays */
+  {
+    static char before[BLOCK_SRC_MAX];
+    pad.menu = -1;
+    d.pat.mode = PAT_NORMAL;
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_EDITOR;
+    d.ed.blk = 0;
+    for (int typing = 0; typing < 2; typing++) { /* the handheld's paste, then the desktop's */
+      d.typing = typing;
+      memset(d.ed.text[0], 'x', 700);
+      d.ed.text[0][700] = '\0';
+      d.ed.cursor = 20;
+      d.ed.anchor = 5;
+      strcpy(before, d.ed.text[0]);
+      int undo = d.ed.nundo;
+      memset(test_clip, 'y', 700);
+      test_clip[700] = '\0';
+      desk_key(&d, 'v', MOD_CTRL);
+      CHECK(!strcmp(before, d.ed.text[0]) && d.ed.anchor == 5 && d.ed.nundo == undo,
+            "a paste that does not fit changes nothing");
+      memset(test_clip, 'y', sizeof test_clip - 1); /* longer than the editor's own buffer */
+      desk_key(&d, 'v', MOD_CTRL);
+      CHECK(!strcmp(before, d.ed.text[0]) && !strcmp(d.msg, "TOO LONG TO PASTE"), "nor does a huge one, and it says so");
+    }
+    d.ed.anchor = 0; /* everything selected: a paste that fits in its place goes in, a character that never could does not */
+    d.ed.cursor = 700;
+    memset(test_clip, 'y', BLOCK_SRC_MAX - 2);
+    test_clip[BLOCK_SRC_MAX - 2] = '\0';
+    desk_key(&d, 'v', MOD_CTRL);
+    CHECK(!strcmp(d.ed.text[0], test_clip), "a paste as long as the block replaces a selection of all of it");
+    d.typing = 0;
+  }
+
+  /* deleting a route ends a drag of a weight: the drag knew the route by its number, and the next one now has that number */
+  {
+    d.layouts[LAYOUT_HAND].tab[0] = TAB_MATRIX;
+    fez_load_blank(&s);
+    fez_set_route(&s, REG_LFO, REG_CUTOFF, 1000, &(unsigned){0});
+    fez_set_route(&s, REG_LFO, REG_FOLD, 2000, &(unsigned){0});
+    d.mtx.mode = MTX_NORMAL;
+    d.mtx.row = 0;
+    desk_draw(&d);
+    desk_tap(&d, d.mtx.bar_x + d.list.bar_w / 2, d.list.y + d.list.rh / 2);
+    CHECK(d.drag.w > 0 && d.drag.route == 0, "a finger on the first route's bar starts a drag");
+    desk_key(&d, KEY_DELETE, 0);
+    CHECK(s.nroutes == 1, "Delete takes the route away");
+    desk_drag(&d, 60);
+    CHECK(s.routes[0].w == 2000, "the finger still down does not move the route that took its place");
   }
 }

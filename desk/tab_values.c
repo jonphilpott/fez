@@ -127,7 +127,8 @@ static int ctrl_kind(const RegEntry *e) {
 /* A register's value as a position on its bar or meter: 0..1, or -1..1 for a signed register. */
 static double bar_position(const RegEntry *e, int v) {
   int lo, hi;
-  if (regview_range(e->addr, &lo, &hi)) return (double)(v - lo) / (hi - lo); /* a small register: the bar spans its own range */
+  if (regview_range(e->addr, &lo, &hi))
+    return (double)(v - lo) / (hi - lo); /* a small register: the bar spans its own range */
   return e->is_signed ? v / 32768.0 : v / 32767.0;
 }
 
@@ -253,17 +254,11 @@ void tab_ctrl_tap(Desk *d, int x, int y) {
   const RegEntry *e = &d->regs[d->crow[row]];
   int a = e->addr, kind = ctrl_kind(e);
   if (kind == CK_BAR) {
-    int hi = 32767, lo = e->is_signed ? -32768 : 0;
-    regview_range(a, &lo, &hi);
-    d->drag.tab = TAB_CTRL;
-    d->drag.addr = a;
-    d->drag.route = -1;
-    d->drag.from = regview_read(d->synth, a);
-    d->drag.w = d->list.bar_w;
-    d->drag.span = hi - lo;
-    d->drag.lo = lo;
-    d->drag.hi = hi;
-    d->drag.snap = 1;
+    desk_drag_start(d, TAB_CTRL, a, d->list.bar_w);
+    if (d->drag.lo < 0 && !e->is_signed) { /* CAROW and TMBITS are bits, not a number: their bar starts at 0 */
+      d->drag.lo = 0;
+      d->drag.span = d->drag.hi;
+    }
   } else if (kind == CK_SELECT) {
     const char *const *names;
     int n = regview_choices(a, &names);
@@ -295,16 +290,12 @@ static void step(Desk *d, int dir, int size) {
   int lo, hi;
   if (a == REG_QSCALE || (a == REG_STKSCALE && !regview_read(d->synth, REG_STKTYPE))) { /* a scale number: walk the list */
     regview_write(d->synth, a, fez_scale_step(regview_read(d->synth, a), dir));
-  } else if (regview_range(a, &lo, &hi)) { /* a small register: one a tap, a sixteenth of its range coarse, held in its range */
+  } else if (is_param(d->synth, a) && !d->ctl_raw) regview_pstep(d->synth, a, dir, size); /* a musical step */
+  else if (regview_range(a, &lo,
+                         &hi)) { /* a small register: one a tap, a sixteenth of its range coarse, held in its range */
     int by = size == STEP_COARSE ? fez_clamp((hi - lo) / 16, 1, hi - lo) : 1;
     regview_write(d->synth, a, fez_clamp(regview_read(d->synth, a) + dir * by, lo, hi));
-  } else if (is_param(d->synth, a) && !d->ctl_raw) regview_pstep(d->synth, a, dir, size); /* a musical step */
-  else { /* raw: always 1 (256 coarse); a plain-number switch (BWMODE) stays among its choices */ const char *const *names;
-    int n = regview_choices(a, &names);
-    regview_write(
-        d->synth, a,
-        fez_clamp(regview_read(d->synth, a) + dir * (size == STEP_COARSE ? 256 : 1), n ? 0 : -32768, n ? n - 1 : 32767));
-  }
+  } else regview_write(d->synth, a, regview_read(d->synth, a) + dir * (size == STEP_COARSE ? 256 : 1)); /* raw */
 }
 
 void tab_ctrl_key(Desk *d, int key, int mods) {

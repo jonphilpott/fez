@@ -225,57 +225,6 @@ void view_text(View *v, int col, int row, const char *s, int colour) {
   gfx_text(&v->d->cv, v->x + col * v->cw, v->y + row * v->rh, s, v->d->scale, gfx_colour(colour));
 }
 
-void view_text_right(View *v, int col, int width, int row, const char *s, int colour) {
-  int len = (int)strlen(s);
-  if (len > width) {
-    s += len - width;
-    len = width;
-  }
-  view_text(v, col + width - len, row, s, colour);
-}
-
-/* A set of blocks (a trigger set: bit n is block n) as a picture, right-aligned in `width` cells: sixteen 2x2 dots
-   (times the scale) a pixel apart, in two rows of eight: blocks 0 to 7 along the top, 8 to F along the bottom, as the
-   editor numbers them. A block in the set is a dot in `colour` (the row's ink), one not in it a dark grey dot. The
-   picture is 23 x 5 pixels at scale 1, so it fits the 6-character value column the hex "0x0012" used to fill (30 x 9);
-   a row of sixteen would need 31 pixels across even with 1-pixel dots. */
-void view_blocks(View *v, int col, int width, int row, int set, int colour) {
-  int s = v->d->scale;
-  int right = v->x + (col + width) * v->cw - s; /* where right-aligned text ends (letters leave their last column blank) */
-  ui_block_dots(&v->d->cv, s, right - 23 * s, v->y + row * v->rh, v->rh, (unsigned)set,
-                colour); /* the picture is ui.c's (23 pixels wide at scale 1) */
-}
-
-void view_fill(View *v, int col, int row, int cols, int rows, int colour) {
-  gfx_fill(&v->d->cv, v->x + col * v->cw, v->y + row * v->rh, cols * v->cw, rows * v->rh, gfx_colour(colour));
-}
-
-/* A horizontal bar one text row high (with a little air above and below). value is 0..1. */
-void view_bar(View *v, int col, int row, int cols, double value, int fg, int bg) {
-  int s = v->d->scale, x = v->x + col * v->cw, y = v->y + row * v->rh + 2 * s, w = cols * v->cw, h = v->rh - 4 * s;
-  value = value < 0 ? 0 : value > 1 ? 1 : value;
-  gfx_fill(&v->d->cv, x, y, w, h, gfx_colour(bg));
-  gfx_fill(&v->d->cv, x, y, (int)(value * w + 0.5), h, gfx_colour(fg));
-}
-
-/* Text too long for its space scrolls by itself, so nothing has to be cut off: 3 s still at the top (time to start
-   reading), then up one line every 1.2 s, 3 s still at the end, and back to the top. The time is d->now_ms, so the
-   drawing needs no state of its own: the caller only says when this text first showed. */
-#define SCROLL_HOLD_MS 3000.0
-#define SCROLL_LINE_MS 1200.0
-void view_lines_scroll(View *v, int col, int row, int rows, char lines[][64], const int *colours, int n, double since_ms) {
-  if (rows <= 0) return;
-  int extra = n - rows, top = 0; /* extra: how many lines do not fit */
-  if (extra > 0) {
-    double cycle = 2 * SCROLL_HOLD_MS + extra * SCROLL_LINE_MS;
-    double t = fmod(v->d->now_ms - since_ms, cycle);
-    if (t < 0) t = 0;
-    top = t < SCROLL_HOLD_MS ? 0 : (int)((t - SCROLL_HOLD_MS) / SCROLL_LINE_MS);
-    if (top > extra) top = extra;
-  }
-  for (int i = 0; i < rows && top + i < n; i++) view_text(v, col, row + i, lines[top + i], colours[top + i]);
-}
-
 /* Break text into lines of at most `width` characters at spaces. Returns the number of lines (at most max_lines). */
 int wrap_text(const char *s, int width, char lines[][64], int max_lines) {
   int n = 0, len = 0;
@@ -356,6 +305,21 @@ int desk_tap(Desk *d, int x, int y) {
   return -1;
 }
 
+void desk_drag_start(Desk *d, int tab, int addr, int w) {
+  const RegLimits *r =
+      fez_reg_limits(addr); /* NULL for a route's weight, which is not a register: tab_matrix.c fills it in */
+  d->drag.tab = tab;
+  d->drag.addr = addr;
+  d->drag.route = -1;
+  d->drag.from = r ? regview_read(d->synth, addr) : 0;
+  d->drag.w = w;
+  d->drag.lo = r ? r->lo : 0;
+  d->drag.hi = r ? r->hi : 0;
+  d->drag.span = d->drag.hi - d->drag.lo;
+  d->drag.snap = 1;
+  d->drag.curve = 0;
+}
+
 /* Relative, not absolute: the value moves by how far the finger has gone, so landing on a row never changes it. The whole
    bar's width is worth drag.span, the range the bar shows, so the bar's end follows the finger. A few pixels of wobble are
    ignored, so a tap stays a tap. The screen that started the drag (drag.tab) must still be in front. */
@@ -421,7 +385,7 @@ static void draw_tile(Desk *d, int i) {
       if (desk_tab_shown(d, t) || t == tab) {
         if (t == tab) at = n;
         list[n++] = t;
-      }                                               /* the showing tab always (a gamepad unplugged while STICKS shows) */
+      } /* the showing tab always (a gamepad unplugged while STICKS shows) */
     int cw = GFX_CELL_W * s, room = (w - 2 * s) / cw; /* the bar's width in cells */
     int first = at, last = at, used = (int)strlen(TAB_NAME(tab)) + 2;
     for (int grew = 1; grew;) {
@@ -788,6 +752,25 @@ void desk_all_notes_off(Desk *d) {
   d->pad_held = 0;
 } /* also forget held pad keys: their key-ups may never come */
 
+/* Put the Patches tab in front, for a question it draws. A tile whose tab is fixed keeps it: then it goes in the first tile
+   that is free. Returns 0 if there is none. */
+static int show_patches(Desk *d) {
+  Layout *l = &d->layouts[d->layout];
+  if ((l->fixed >> d->focus) & 1) {
+    int t = 0;
+    while (t < l->ntiles && ((l->fixed >> t) & 1)) t++;
+    if (t >= l->ntiles) return 0;
+    d->focus = t;
+  }
+  l->tab[d->focus] = TAB_PATCHES;
+  return 1;
+}
+
+void desk_open_path(Desk *d, const char *path) {
+  if (desk_unsaved_code(d) && show_patches(d)) desk_patches_begin_load_path(d, path);
+  else desk_patches_load_path(d, path);
+}
+
 void desk_key(Desk *d, int key, int mods) {
   Layout *l = &d->layouts[d->layout];
   int *tab = &l->tab[d->focus];
@@ -823,7 +806,7 @@ void desk_key(Desk *d, int key, int mods) {
   if (d->help) {
     desk_help_key(d, key);
     return;
-  }              /* ... which takes every key until F1 or Esc closes it */
+  } /* ... which takes every key until F1 or Esc closes it */
   switch (key) { /* F5 to F9 jump the focused tile straight to a tab */
   case KEY_F5:
     if (!fixed) *tab = TAB_EDITOR;
@@ -880,14 +863,7 @@ void desk_key(Desk *d, int key, int mods) {
       return;
     case 'n':
     case 's':
-      if (fixed) { /* the Patches tab goes in another tile */
-        int t = 0;
-        while (t < l->ntiles && ((l->fixed >> t) & 1)) t++;
-        if (t >= l->ntiles) return;
-        d->focus = t;
-        tab = &l->tab[t];
-      }
-      *tab = TAB_PATCHES;
+      if (!show_patches(d)) return;
       if (key == 'n') desk_patches_begin_new(d);
       else desk_patches_begin_save(d);
       return; /* new blank patch: asks first, in the Patches tab */

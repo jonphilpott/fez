@@ -43,14 +43,11 @@ int regview_list(RegEntry *out, int max) {
     RegEntry e;
     e.name = NAME_TABLE[i].name;
     e.addr = a;
-    e.ro = a == REG_LFO || a == REG_ENV || a == REG_NOISE || a == REG_AMP || a == REG_LEVEL ||
-           (a >= REG_MP0 && a <= REG_MP15) || (a >= REG_SLO0 && a <= REG_SLO3) || (a >= REG_CACOUNT && a <= REG_CADENS) ||
-           a == REG_CABIT || (a >= REG_LZX && a <= REG_LZZ) || a == REG_SQOUT || a == REG_BWPOS || a == REG_BWSTAT ||
-           a == REG_TMOUT || a == REG_KBNOTE || a == REG_KBGATE;
-    e.is_signed = fez_is_trigger_set(a) || a == REG_LFO || a == REG_NOISE || (a >= REG_CV0 && a <= REG_CV3) ||
-                  (a >= REG_S0 && a <= REG_S15) || (a >= REG_OSC0 && a <= REG_OSC15);
-    e.wo = a == REG_CASTEP || a == REG_LZSEED || a == REG_GATE || a == REG_SQCLK || a == REG_BWTRIG || a == REG_GTRIG ||
-           a == REG_GSTOP || a == REG_TMSTEP || a == REG_RUN;
+    const RegLimits *r = fez_reg_limits(a);
+    int flags = r ? r->flags : 0;
+    e.ro = (flags & REG_RO) != 0;
+    e.wo = (flags & REG_WO) != 0;
+    e.is_signed = (flags & REG_SIGNED) != 0;
     int k = n++;
     while (k > 0 && out[k - 1].addr > a) {
       out[k] = out[k - 1];
@@ -180,6 +177,11 @@ const char *regview_help(const char *name) {
   return "";
 }
 
+const char *regview_addr_help(int addr) {
+  const char *name = fez_reg_name(addr);
+  return name ? regview_help(name) : "";
+}
+
 /* ---------------------------------------------------------------- access */
 
 int regview_read(FezSynth *s, int a) {
@@ -189,14 +191,14 @@ int regview_read(FezSynth *s, int a) {
 }
 
 void regview_write(FezSynth *s, int a, int v) {
-  if (a == REG_LEVEL) s->master_level = fez_clamp(v, 0, 32767);
+  if (a == REG_LEVEL) s->master_level = fez_reg_clamp(a, v);
   else fez_reg_write(s, a, v);
 }
 
 int regview_pget(FezSynth *s, int a) { return a == REG_LEVEL ? s->master_level : s->mem[a]; }
 
 void regview_pset(FezSynth *s, int a, int v) {
-  v = a >= REG_PRATE0 && a <= REG_PRATE3 ? fez_clamp(v, PRATE_MIN, PRATE_MAX) : fez_clamp(v, 0, 32767);
+  v = fez_reg_clamp(a, v);
   if (a == REG_LEVEL) s->master_level = v;
   else s->mem[a] = (int16_t)v;
 }
@@ -211,25 +213,25 @@ static int switch_choices(int a) {
                                                                    : 0;
 }
 
+/* The limits come from REG_LIMITS. The usual whole ranges are left to the caller: a bar already spans them, and 1..32767 (BWLEN)
+   looks the same as 0..32767. */
+int regview_range(int a, int *lo, int *hi) {
+  const RegLimits *r = fez_reg_limits(a);
+  if (!r || (r->flags & (REG_RO | REG_WO)) || r->hi == 32767) return 0;
+  *lo = r->lo;
+  *hi = r->hi;
+  return 1;
+}
+
+double regview_bar(int addr, double value) {
+  const RegLimits *r = fez_reg_limits(addr);
+  return r ? (value - r->lo) / (r->hi - r->lo) : 0;
+}
+
 /* The names of a register's choices, in order (the first is the lowest value), or 0 for an ordinary register. CTRL and the
    device pages draw these as a row of buttons instead of a bar. The names match what regview_fmt_param prints. Two kinds:
    switches among the parameters (cut into bands of the 0..32767 range: switch_choices) and small plain numbers (BWMODE 0..2,
    BWSRC 0..3, QON 0..1), where the choice is the value itself. */
-int regview_range(int a, int *lo, int *hi) {
-  static const struct {
-    int addr, lo, hi;
-  } R[] = {{REG_CARULE, 0, 255}, {REG_CATAP, 0, 15},  {REG_KBOCT, 0, 8},    {REG_KBCOL, 0, 15},   {REG_KBSWELL, 50, 4000},
-           {REG_STKSCALE, 0, 255}, {REG_STKSWELL, 50, 4000}, {REG_QSCALE, 0, 255}, {REG_TMLEN, 2, 16},
-           {REG_SQPUL, 0, 15}, {REG_GRPUL, 0, 15}, {REG_TMPUL, 0, 15}};
-  for (size_t i = 0; i < sizeof R / sizeof R[0]; i++)
-    if (R[i].addr == a) {
-      *lo = R[i].lo;
-      *hi = R[i].hi;
-      return 1;
-    }
-  return 0;
-}
-
 int regview_choices(int a, const char *const **names) {
   static const char *const CX[3] = {"TRI", "SQR", "SAW"}, *const MD[4] = {"SIN", "TRI", "SQR", "SAW"};
   static const char *const OFFON[2] = {"OFF", "ON"}, *const SPR[2] = {"SPRING", "FEZVERB"};

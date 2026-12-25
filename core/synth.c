@@ -108,7 +108,6 @@ static void reset_machine(FezSynth *s) {
   s->gate_hold = 0; /* a new patch lets go of every key */
   s->sq_cur = 7;
   s->sq_count = 0; /* so the first clock lands on step 0 */
-  s->bw.pos = 0;
   s->bw.rec = 0;
   s->grn_next = 0;
   s->env.v = 0;
@@ -350,12 +349,9 @@ static void grain_trigger(FezSynth *s) {
 static void advance(FezSynth *s, double dt_ms) {
   fez_lz_advance(s, dt_ms);
 
-  /* the write head of the buffer device always moves; "frozen" only stops it writing */
-  double ms = s->mem[REG_BUFMS];
-  s->bw.pos += dt_ms / ms;
-  if (s->bw.pos >= 1) s->bw.pos -= floor(s->bw.pos);
+  /* a one-shot recording ends after BWLEN of the tape (the head itself moves on the audio side, buf.c) */
   if (s->bw.state == 2) {
-    s->bw.rec += dt_ms / ms;
+    s->bw.rec += dt_ms / s->mem[REG_BUFMS];
     if (s->bw.rec >= s->mem[REG_BWLEN] / 32767.0) s->bw.state = 0;
   }
 

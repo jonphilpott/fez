@@ -30,8 +30,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RATE_MIN         10
-#define RATE_MAX         600
 #define FIRE_LIGHT_TICKS 40 /* a glow lasts 40 ticks of 5 ms: 200 ms, as in the trigger pop-up */
 
 /* The three kinds of line, and the cells in a pulser's line. */
@@ -61,7 +59,7 @@ static int cur_pulser(const Desk *d) {
 
 static void set_rate(Desk *d, int p, int rate) {
   fez_reg_write(d->synth, REG_PRATE0 + p, rate);
-} /* the register clamps to RATE_MIN..RATE_MAX */
+} /* the register clamps to PRATE_MIN..PRATE_MAX */
 
 /* How brightly pulser p glows, 0..1: 1 as it fires, fading to 0 over FIRE_LIGHT_TICKS. */
 static double fire_light(const FezSynth *s, int p) {
@@ -80,7 +78,7 @@ static const char *cell_help(const Desk *d) {
   switch (kind_of(line)) {
   case K_PULSER:
     snprintf(buf, sizeof buf, field == C_RUN ? "Start or stop pulser %d" : "Pulses per minute, %d to %d",
-             field == C_RUN ? p : RATE_MIN, RATE_MAX);
+             field == C_RUN ? p : PRATE_MIN, PRATE_MAX);
     break;
   case K_CLOCK: {
     static const char *const DOES[NUM_CLOCKS] = {"steps the sequencer", "steps the Turing machine",
@@ -125,10 +123,10 @@ static void draw_line(Desk *d, UiPage *p, int line, int heads) {
                           (fire_light(s, pl) > 0.5 ? UI_FLASH : 0)); /* the label flashes as the pulser fires */
     UiRect box = ui_checkbox(p, r.x, r, on);
     UiRect bar = {box.x + box.w + p->cw, r.y, r.x + r.w - (box.x + box.w + p->cw), r.h};
-    ui_bar(p, bar, (double)(rate - RATE_MIN) / (RATE_MAX - RATE_MIN), UI_NO_NOW, 0);
+    ui_bar(p, bar, regview_bar(REG_PRATE0 + pl, rate), UI_NO_NOW, 0);
     if (sel) ui_cursor(p, field == C_RUN ? box : bar);
-    d->pul.line[line].cell[C_RUN] = (Hit){box.x, box.y, box.w, box.h};
-    d->pul.line[line].cell[C_RATE] = (Hit){bar.x, bar.y, bar.w, bar.h};
+    d->pul.line[line].cell[C_RUN] = ui_hit(box);
+    d->pul.line[line].cell[C_RATE] = ui_hit(bar);
     d->pul.line[line].y = r.y;
     d->pul.line[line].h = r.h;
     return;
@@ -147,7 +145,7 @@ static void draw_line(Desk *d, UiPage *p, int line, int heads) {
     ui_block_marks(p, r, n, on, 0, on); /* a dot on each block the pulser has just run */
   for (int i = 0; i < n; i++) {
     UiRect c = ui_block_cell(p, r, n, labels, i);
-    d->pul.line[line].cell[i] = (Hit){c.x, c.y, c.w, c.h};
+    d->pul.line[line].cell[i] = ui_hit(c);
   }
   d->pul.line[line].y = r.y;
   d->pul.line[line].h = r.h;
@@ -260,7 +258,7 @@ void tab_pulsers_key(Desk *d, int key, int mods) {
     if (d->pul.in.editing) {
       set_rate(d, cur_pulser(d), entry_number(&d->pul.in, 0, 32767));
       stop_entry(d);
-    }                                                                     /* store a typed rate */
+    } /* store a typed rate */
     else if (kind_of(d->pul.row) == K_PULSER && d->pul.field == C_RATE) { /* start or stop adjusting the rate */
       d->pul.adjusting = !d->pul.adjusting;
       desk_say(d, d->pul.adjusting ? (desk_buttons(d) ? "ADJUSTING: Left/Right, A when done"
@@ -311,15 +309,7 @@ void tab_pulsers_tap(Desk *d, int x, int y) {
       toggle_field(d);
       return;
     }
-    d->drag.tab = TAB_PULSERS;
-    d->drag.addr = REG_PRATE0 + l;
-    d->drag.route = -1;
-    d->drag.from = d->synth->mem[REG_PRATE0 + l];
-    d->drag.w = row[C_RATE].w;
-    d->drag.span = RATE_MAX - RATE_MIN;
-    d->drag.lo = RATE_MIN;
-    d->drag.hi = RATE_MAX;
-    d->drag.snap = 1;
+    desk_drag_start(d, TAB_PULSERS, REG_PRATE0 + l, row[C_RATE].w);
     return;
   }
 }
