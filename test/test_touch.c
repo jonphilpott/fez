@@ -108,7 +108,120 @@ static void check_layouts(int w, int h) {
   pad_goto(&pad, TAB_EDITOR);
 }
 
+/* The DAP (fez --dap): the handheld's screens over the handheld's buttons. */
+static void test_dap(void) {
+  fez_init(&s, 1);
+  desk_init(&d, &s);
+  desk_set_handheld(&d);
+  pad_init(&pad, &d);
+  touch_init_dap(&t, &d, &pad);
+
+  /* the picture's size */
+  int w, h, x, y, x2, y2;
+  dap_size(720, 1280, &w, &h);
+  CHECK(w == 360 && h == 640, "dap: 720x1280 is 2x");
+  dap_size(1080, 1920, &w, &h);
+  CHECK(w == 270 && h == 480, "dap: 1080x1920 is 4x");
+  dap_size(1280, 720, &w, &h);
+  CHECK(w == 540 && h == 720, "dap: a wide window gets an upright picture");
+  dap_size(256, 400, &w, &h);
+  CHECK(w == 256 && h == 400, "dap: the smallest window");
+
+  /* every screen's buttons fit, and all of them are always there */
+  static const int SIZE[4][2] = {{256, 400}, {270, 480}, {360, 720}, {360, 640}};
+  for (int i = 0; i < 4; i++) {
+    touch_set_canvas(&t, px, SIZE[i][0], SIZE[i][1]);
+    for (int tab = 0; tab < TAB_COUNT; tab++) {
+      if (!desk_tab_shown(&d, tab)) continue;
+      TouchCtl c[TOUCH_CTLS];
+      pad_goto(&pad, tab);
+      touch_tick(&t);
+      CHECK(touch_page(&t) == DECK_DAP && touch_layout(&t, DECK_DAP, c) == BTN_VOLU, "dap: a button for each but the volume");
+      check_page(DECK_DAP);
+    }
+    CHECK(t.top >= 192, "dap: the screen has the handheld's height");
+  }
+  CHECK(t.top == 360, "dap: the screen is square on a 720x1280 player");
+
+  /* the screen buttons, and the tab bar tapped */
+  pad_goto(&pad, TAB_EDITOR);
+  find_ctl(CTL_BUTTON, BTN_R1, &x, &y);
+  touch_down(&t, 1, x, y);
+  touch_up(&t, 1);
+  CHECK(d.layouts[LAYOUT_HAND].tab[0] == TAB_PATCHES, "dap: SCREEN > is the next screen");
+  desk_draw(&d);
+  CHECK(d.bar.n > 2, "dap: the handheld's tab bar is there");
+  touch_down(&t, 1, (d.bar.x0[2] + d.bar.x1[2]) / 2, d.bar.y + 1);
+  touch_up(&t, 1);
+  CHECK(d.layouts[LAYOUT_HAND].tab[0] == d.bar.tab[2], "dap: a tab's name goes to it");
+
+  /* the D-pad: a thumb rolls from arrow to arrow, and off the edge; its corners work and its middle does not */
+  find_ctl(CTL_BUTTON, BTN_UP, &x, &y);
+  touch_down(&t, 1, x, y);
+  CHECK(pad.held == 1u << BTN_UP, "dap: up is held");
+  find_ctl(CTL_BUTTON, BTN_RIGHT, &x2, &y2);
+  touch_move(&t, 1, x2, y2);
+  CHECK(pad.held == 1u << BTN_RIGHT, "dap: rolling to right lets go of up");
+  touch_move(&t, 1, x, y2);
+  CHECK(pad.held == 1u << BTN_RIGHT, "dap: the middle keeps the arrow");
+  touch_move(&t, 1, x, t.h + 50);
+  CHECK(pad.held == 1u << BTN_DOWN, "dap: straying below is still down");
+  touch_up(&t, 1);
+  CHECK(pad.held == 0, "dap: lifting lets go");
+  touch_down(&t, 1, x, y2);
+  CHECK(pad.held == 0, "dap: landing in the middle does nothing");
+  touch_up(&t, 1);
+  touch_down(&t, 1, x2, y); /* the corner above right and right of up: one of the two */
+  CHECK(pad.held == 1u << BTN_UP || pad.held == 1u << BTN_RIGHT, "dap: a corner is an arrow");
+  touch_up(&t, 1);
+  /* two fingers: Y held is still held while the other thumb rolls */
+  int yx, yy;
+  find_ctl(CTL_BUTTON, BTN_Y, &yx, &yy);
+  touch_down(&t, 2, yx, yy);
+  touch_down(&t, 1, x, y);
+  touch_move(&t, 1, x2, y2);
+  touch_move(&t, 2, x2, y2); /* a finger on another button does not roll onto the D-pad */
+  CHECK(pad.held == (1u << BTN_Y | 1u << BTN_RIGHT), "dap: Y and an arrow together");
+  touch_release_all(&t);
+  CHECK(pad.held == 0, "dap: all let go");
+
+  /* the menu is the handheld's, without the swap of buttons it does not have */
+  find_ctl(CTL_BUTTON, BTN_MENU, &x, &y);
+  touch_down(&t, 1, x, y);
+  touch_up(&t, 1);
+  CHECK(pad_overlay(&pad), "dap: MENU opens the menu");
+  touch_down(&t, 1, x, y);
+  touch_up(&t, 1);
+  CHECK(!pad_overlay(&pad), "dap: and closes it");
+  for (int i = 0; i < pad_menu_count(&pad); i++)
+    CHECK(!strstr(pad_menu_label(&pad, i), "Swap A/B"), "dap: no A/B swap");
+
+  /* the trigger pop-up is on the screen, driven by the buttons: a finger on the screen leaves it alone */
+  pad_goto(&pad, TAB_EDITOR);
+  trigpick_open_block(&d, 0);
+  touch_down(&t, 1, t.w / 2, t.top / 2);
+  touch_up(&t, 1);
+  CHECK(d.tp.mode == TP_BLOCK, "dap: a tap does not close the trigger pop-up");
+  find_ctl(CTL_BUTTON, BTN_B, &x, &y);
+  touch_down(&t, 1, x, y);
+  touch_up(&t, 1);
+  CHECK(d.tp.mode == TP_CLOSED, "dap: B does");
+
+  /* STICKS: the circle plays while the D-pad moves through the settings */
+  pad_goto(&pad, TAB_STICKS);
+  touch_tick(&t);
+  desk_draw(&d);
+  CHECK(d.circle_r > 0, "dap: the circle is on the screen");
+  touch_down(&t, 1, d.circle_x + d.circle_r / 2, d.circle_y);
+  CHECK(t.finger[0].has && t.finger[0].ctl.kind == CTL_CIRCLE, "dap: a finger plays the circle");
+  find_ctl(CTL_BUTTON, BTN_DOWN, &x, &y);
+  touch_down(&t, 2, x, y);
+  CHECK(!d.stick.dpad, "dap: the D-pad does not play");
+  touch_release_all(&t);
+}
+
 void test_touch(void) {
+  test_dap();
   fez_init(&s, 1);
   desk_init(&d, &s);
   desk_set_handheld(&d);

@@ -2,6 +2,9 @@
    controls underneath. The screens are the handheld's own (desk.c and pad.c); this file only draws the deck and turns
    fingers into the same calls the buttons make.
 
+   The DAP (`fez --dap`, a music player with a touch screen and no buttons) is the same idea made smaller: the handheld's
+   screens exactly as the handheld has them, tab bar and menu included, over one deck that is just the handheld's buttons.
+
    There is no SDL here. The shell (main.c) turns its events into finger down / move / up, in pixels of the whole
    picture, and gives this file the part of the picture below the screen to draw in.
    Call every function that changes anything with the audio callback locked out, like the desk's own. */
@@ -10,7 +13,7 @@
 
 #include "pad.h"
 
-enum { DECK_PLAY, DECK_EDIT, DECK_PAGES };
+enum { DECK_PLAY, DECK_EDIT, DECK_DAP, DECK_PAGES }; /* DAP: the DAP's only page; the other two are the tablet's */
 
 /* What a control is. `arg` in TouchCtl says which one: the page, the slider (0..7), the pad (0..3), the screen (a TAB_
    number, or -1 for MENU), the screen's n-th action (-1: the note that there are none) or the handheld Button. */
@@ -77,7 +80,7 @@ typedef struct {
   Pad *pad;
   Canvas cv;      /* the deck's own rows of the picture */
   int top;        /* the picture row where the deck starts (the screen's height) */
-  int page, bank; /* DECK_PLAY or DECK_EDIT; bank 0: sliders are MP0..7, bank 1: MP8..15 */
+  int page, bank; /* the tablet: DECK_PLAY or DECK_EDIT; bank 0: sliders are MP0..7, bank 1: MP8..15 */
   uint32_t *pixels;
   int w, h;                /* the whole picture */
   int list, group, octave; /* the editor's deck: the word list showing, the register group and the octave chosen */
@@ -95,11 +98,15 @@ int touch_coding(const Touch *t);
 /* Call once a frame after pad_tick, before drawing: the screen and deck split follows what is showing. */
 void touch_tick(Touch *t);
 
-void touch_init(Touch *t, Desk *d, Pad *pad);
+/* The DAP's picture for a screen of screen_w x screen_h real pixels (720x1280: 360x640, drawn at 2). */
+void dap_size(int screen_w, int screen_h, int *w, int *h);
+
+void touch_init(Touch *t, Desk *d, Pad *pad);     /* the tablet */
+void touch_init_dap(Touch *t, Desk *d, Pad *pad); /* or the DAP */
 /* The whole picture (w x h): the desk gets the top rows, the deck the rows below. Call again when the size changes. */
 void touch_set_canvas(Touch *t, uint32_t *pixels, int w, int h);
 
-/* The page showing: the one chosen, except that EDIT is shown while the handheld's menu or a question is open. */
+/* The page showing: on the DAP its one page; on the tablet the one chosen, except that EDIT is shown while the handheld's menu or a question is open. */
 int touch_page(const Touch *t);
 /* The controls of a page for the deck as it is now; returns how many. Drawing and hit testing both use this. */
 int touch_layout(const Touch *t, int page, TouchCtl *out);

@@ -307,6 +307,7 @@ typedef struct Desk {
   int has_switch; /* 1 when the launch script found the Brick's slide switch (FEZ_SWITCH; KNULLI only): only then does the Menu show its checkbox */
   int handheld;   /* 1 on the small screen (256x192): one tile, a shorter status bar, hints supplied by pad.c */
   int tablet;     /* the handheld UI with a touch deck: unlike the Brick it has the help (F1) and setup (F2) pages */
+  int dap;        /* the handheld UI with its buttons drawn under it, for a player with only a touch screen (touch.c) */
   int typing;     /* the tablet: a real keyboard was used last, so the editor and hints behave as on the desktop */
   const char
       *hint_override; /* if set, the status bar shows this instead of the tab's own key hint (the handheld's button hints) */

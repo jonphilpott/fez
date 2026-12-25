@@ -49,7 +49,7 @@ You need a C compiler, `make` and SDL2 (`brew install sdl2` on a Mac, `libsdl2-d
 | Command | What it does |
 |---|---|
 | `make` | Builds the app, `build/fez`. |
-| `build/fez [--brick \| --tablet] [--fullscreen] [file.fez]` | Runs it: desktop, handheld or tablet face. |
+| `build/fez [--brick \| --tablet \| --dap] [--fullscreen] [file.fez]` | Runs it: desktop, handheld, tablet or DAP face. |
 | `build/fez --uitest` | Shows the UI toolkit's test page instead of the tabs. |
 | `make test` | Builds and runs `build/test_core`. Must end `all tests ok`. |
 | `make check` | The tests, a render of every example patch, a stress render, then both again built with the undefined-behaviour checker. Must end `check ok`. **Run it before you call any work done.** |
@@ -302,9 +302,9 @@ on it.** So a changed default or meaning needs a version bump (`PATCH_FILE_VERSI
 
 ## 5. The user interface
 
-### 5.1 One code base, three faces
+### 5.1 One code base, four faces
 
-There is one UI. The handheld and the tablet are the desktop screens shown in a different way, not separate programs.
+There is one UI. The handheld, the tablet and the DAP are the desktop screens shown in a different way, not separate programs.
 
 - **Desktop** (`desk.c`): the window is split into tiles (up to `MAX_TILES`), each showing one tab. `Ctrl+Tab` cycles
   `DESK_LAYOUTS` layouts. It is built for a keyboard.
@@ -313,6 +313,9 @@ There is one UI. The handheld and the tablet are the desktop screens shown in a 
   to a desktop tab is therefore a fix to the handheld too.
 - **Tablet** (`fez --tablet`, `touch.c`): the handheld's screens on top of a deck of touch controls. A finger on the deck
   becomes the same call a button makes, through `pad.c`. The tablet has no tab bar; the PAGE control changes screen.
+- **DAP** (`fez --dap`, `touch.c` too): for music players with only a touch screen. The handheld's screens, tab bar and
+  menu, over a drawing of the handheld's own buttons (`DAP_PAGE`). `Desk.dap` is set, not `Desk.tablet`. The D-pad
+  follows a thumb that rolls from arrow to arrow (`roll_dpad`), and the STICKS circle is played with a finger.
 
 The rule that keeps this working: **never write a second version of a `pad.c` behaviour in `touch.c`; ask `pad.c`.**
 Functions like `pad_caption`, `pad_deck_actions` and `pad_menu_choose` exist so the deck can do exactly what the buttons
@@ -737,7 +740,7 @@ Display only.
 key repeat, and the functions the tablet's deck asks (`pad_caption`, `pad_deck_actions`, `pad_menu_choose`). The button
 map is in `pad.h`'s opening comment.
 
-**`touch.c`, `touch.h`** The tablet's touch deck: `touch_layout` (the one source of every control's rectangle),
+**`touch.c`, `touch.h`** The tablet's touch deck and the DAP's: `touch_layout` (the one source of every control's rectangle),
 `touch_down` / `touch_move` / `touch_up`, and `touch_draw`. Taps on the screen part go through `desk_tap` and
 `desk_drag`, using where things were last drawn.
 
@@ -778,7 +781,7 @@ amber and green, to `.ppm` files (`build/uishot [PREFIX]`).
 microseconds a frame (`make drawbench && build/drawbench [FRAMES]`). `brick/build.sh` builds it for the Brick too and puts
 it beside `fez`, to run over ssh. Run it before and after a change to drawing code.
 
-**`deskshot.c`**, **`padshot.c`**, **`tabshot.c`** Draw the desktop, handheld or tablet screens to `.ppm` files, pressing
+**`deskshot.c`**, **`padshot.c`**, **`tabshot.c`** Draw the desktop, handheld or tablet (and DAP: `tabshot 1 out 360 640 dap`) screens to `.ppm` files, pressing
 keys or buttons to reach each screen. `tools/shots.sh` runs them and converts the pictures the manual uses.
 
 **`demo.c`** Makes the 30-second portrait demo video (`demo OUT_DIR randomtone` for the Random Tone reel): plays a scripted performance on the real synth and UI, offline,

@@ -238,11 +238,11 @@ static const char *main_label(const Pad *p, int row) {
 }
 
 /* Some MENU tab rows are not on every machine. "Switch presses pad 3" is there only where the launch script found the slide
-   switch (KNULLI). "Swap A/B and X/Y" is not on the tablet: it is for a handheld's own buttons, and a tablet has none. Nor is
-   "Audio buffer": the tablet sets it on its Setup page. */
+   switch (KNULLI). "Swap A/B and X/Y" is not on the tablet or the DAP: it is for a handheld's own buttons, and they have none.
+   Nor is "Audio buffer" on the tablet, which sets it on its Setup page. */
 static int main_shown(const Pad *p, int mm) {
   if (mm == MM_SWITCH) return p->d->has_switch;
-  if (mm == MM_SWAP) return !p->d->tablet;
+  if (mm == MM_SWAP) return !p->d->tablet && !p->d->dap;
   if (mm == MM_AUDIO) return !p->d->tablet;
   if (mm == MM_TEXT) return p->d->tablet; /* the Brick's screen has one size; the desktop has Ctrl+= and F2 */
   if (mm == MM_FULL) return p->d->tablet; /* the Brick is always full screen; the desktop has Ctrl+F */

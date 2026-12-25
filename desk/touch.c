@@ -1,7 +1,8 @@
-/* The tablet's touch deck: see touch.h. */
+/* The tablet's touch deck, and the DAP's: see touch.h. */
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
+#include <stdlib.h>
 #include "touch.h"
 #include "ui.h"
 
@@ -12,6 +13,7 @@
 #define EDIT_H     142 /* EDIT_PAGE's height, with its bottom row: the screen's actions (or the trigger pop-up) */
 #define ACTION_ROW 20  /* that row takes this much, from y 120; a screen with none leaves it out, and the deck is shorter */
 #define CODE_H     179 /* the editor's deck is taller (see "the editor's deck") */
+#define DAP_H      195 /* the DAP's deck: what a square screen leaves of a 9:16 player's picture */
 
 /* The picture is the screen divided by a scale: how many whole times 600 pixels fit in the screen's short side (2 on a
    1920x1280 or 1920x1200 tablet, either way up), and at least 1. 3, which 400x600 gave, made the text bigger than it needs
@@ -38,9 +40,23 @@ void touch_size(int screen_w, int screen_h, int big, int *w, int *h) {
   if (*h < sh) *h = sh;
 }
 
+/* The DAP: the largest whole scale that leaves the handheld's 256 pixels across and 400 down (its 192, and a deck of about
+   as much again). 720x1280 gives 360x640 at 2; 1080x1920 gives 270x480 at 4. A screen wider than 3:4 (only a
+   desktop window: a player is held upright) gets a picture 3:4 of its height, with black either side. */
+void dap_size(int screen_w, int screen_h, int *w, int *h) {
+  int scale = screen_w / 256 < screen_h / 400 ? screen_w / 256 : screen_h / 400;
+  if (scale < 1) scale = 1;
+  *w = screen_w / scale;
+  *h = screen_h / scale;
+  if (*w > *h * 3 / 4) *w = *h * 3 / 4;
+  if (*w < 256) *w = 256; /* (only a window smaller than 256x400, which main.c does not allow) */
+  if (*h < 400) *h = 400;
+}
+
 static int cur_screen(const Touch *t) { return t->d->layouts[t->d->layout].tab[t->d->focus]; }
 
 int touch_page(const Touch *t) {
+  if (t->d->dap) return DECK_DAP;
   return pad_overlay(t->pad) || t->d->tp.mode != TP_CLOSED ? DECK_EDIT : t->page;
 } /* (the trigger pop-up's boxes are on the EDIT deck) */
 static int circle_live(const Touch *t);
@@ -51,17 +67,27 @@ int touch_coding(const Touch *t) {
 
 static int deck_units(const Touch *t, int page);
 
+/* The DAP's share: the screen is square and the deck has the rest, but never less than three quarters of the width, the
+   least its buttons fit in (only a picture shorter than 4:7 needs that; its screen is then wider than it is high). */
+static int dap_top(const Touch *t) {
+  int deck = t->h - t->w, least = t->w * 3 / 4;
+  return t->h - (deck > least ? deck : least);
+}
+
 /* Share the picture out: the editor's deck needs half of it, the others 40 percent, less when a row is left out
    (deck_units), so the screen gets what the deck does not use. */
 static void fit(Touch *t) {
   if (!t->pixels) return;
-  int top = touch_coding(t) ? t->h / 2 : t->h - t->h * 40 * deck_units(t, touch_page(t)) / (100 * DECK_H);
+  int top = t->d->dap         ? dap_top(t)
+            : touch_coding(t) ? t->h / 2
+                              : t->h - t->h * 40 * deck_units(t, touch_page(t)) / (100 * DECK_H);
   if (top == t->top && t->d->cv.px == t->pixels && t->d->cv.w == t->w && t->d->cv.h == top) return;
   t->top = top;
-  /* The scope's tile (1): a strip over the screen when the tablet is upright; turned on its side, a column on the right, as a
+  /* The scope's tile (1; the DAP has none): a strip over the screen when the tablet is upright; turned on its side, a column on the right, as a
      strip would be too short for the waves to move (desk_set_canvas works the tiles' pixels out from these) */
   Layout *l = &t->d->layouts[LAYOUT_HAND];
-  if (t->w > t->h) {
+  if (t->d->dap) l->rect[0] = (Frac){0, 0, 1000, 1000};
+  else if (t->w > t->h) {
     l->rect[0] = (Frac){0, 0, 650, 1000};
     l->rect[1] = (Frac){650, 0, 1000, 1000};
   } else {
@@ -139,12 +165,27 @@ static const TouchCtl EDIT_PAGE[] = {
     {CTL_ACTION, 0,         3,   120, 244, 18}
 }; /* one row, shared out between the screen's actions */
 
+/* The DAP's deck: every button the handheld has (its volume keys aside: a player has its own). The previous and next screen
+   and page along the top, the D-pad on the left, A B X Y where the handheld has them, and MENU, gate and mute along the
+   bottom. A and Y meet under X and over B, which leaves all four wide enough for their captions. One unit is about a quarter
+   of a millimetre on a 4.7 inch screen, so the D-pad's arrows are 9 mm each way. */
+#define DAP_BUTTON(b, x, y, w, h) {CTL_BUTTON, b, x, y, w, h}
+
+static const TouchCtl DAP_PAGE[] = {
+    DAP_BUTTON(BTN_L1, 3, 3, 59, 28),     DAP_BUTTON(BTN_R1, 64, 3, 59, 28),     DAP_BUTTON(BTN_L2, 127, 3, 59, 28),
+    DAP_BUTTON(BTN_R2, 188, 3, 59, 28),   DAP_BUTTON(BTN_UP, 43, 37, 38, 40),    DAP_BUTTON(BTN_LEFT, 3, 79, 38, 40),
+    DAP_BUTTON(BTN_RIGHT, 83, 79, 38, 40), DAP_BUTTON(BTN_DOWN, 43, 121, 38, 40), DAP_BUTTON(BTN_X, 160, 37, 57, 40),
+    DAP_BUTTON(BTN_Y, 131, 79, 57, 40),   DAP_BUTTON(BTN_A, 190, 79, 57, 40),    DAP_BUTTON(BTN_B, 160, 121, 57, 40),
+    DAP_BUTTON(BTN_MENU, 3, 167, 80, 26), DAP_BUTTON(BTN_START, 85, 167, 80, 26), DAP_BUTTON(BTN_SELECT, 167, 167, 80, 26)
+};
+
 static const struct {
   const TouchCtl *c;
   int n;
 } PAGES[DECK_PAGES] = {
     {PLAY_PAGE, (int)(sizeof PLAY_PAGE / sizeof *PLAY_PAGE)},
-    {EDIT_PAGE, (int)(sizeof EDIT_PAGE / sizeof *EDIT_PAGE)}
+    {EDIT_PAGE, (int)(sizeof EDIT_PAGE / sizeof *EDIT_PAGE)},
+    {DAP_PAGE,  (int)(sizeof DAP_PAGE / sizeof *DAP_PAGE)  }
 };
 
 #define MAX_ROW 8 /* the most actions a screen may put in the row */
@@ -216,6 +257,7 @@ static int bottom_row(const Touch *t) {
 
 /* The page's height in table units (touch_layout stretches them to the deck, fit gives the deck its share of the picture). */
 static int deck_units(const Touch *t, int page) {
+  if (page == DECK_DAP) return DAP_H;
   if (page == DECK_EDIT && touch_coding(t)) return CODE_H;
   if (page == DECK_EDIT) return bottom_row(t) ? EDIT_H : EDIT_H - ACTION_ROW;
   return DECK_H;
@@ -262,7 +304,8 @@ static int page_layout(const Touch *t, int page, TouchCtl *out) {
           o.w = c.x + (k + 1) * (c.w + 2) / parts - 2 - o.x;
         }
       }
-      if (o.kind == CTL_BUTTON && !enabled(t, &o)) continue; /* a button that does nothing on this screen is left out */
+      /* a button that does nothing on this screen is left out (the DAP keeps its own in place, dim, as real ones would be) */
+      if (page != DECK_DAP && o.kind == CTL_BUTTON && !enabled(t, &o)) continue;
       if (n < TOUCH_CTLS) out[n++] = o;
     }
   }
@@ -373,9 +416,35 @@ int touch_layout(const Touch *t, int page, TouchCtl *out) {
   return n;
 }
 
+/* Does the screen showing have pages, for L2 and R2 to change? */
+static int has_pages(const Touch *t) {
+  int tab = cur_screen(t);
+  return tab == TAB_EDITOR || tab == TAB_PATCHES || tab == TAB_DEVICES || tab == TAB_FX || tab == TAB_BUFFER;
+}
+
+/* The DAP's buttons are the handheld's, so pad.c decides what a press does; this only says which would do nothing. */
+static int dap_enabled(const Touch *t, Button b) {
+  int popup = t->d->tp.mode != TP_CLOSED, overlay = pad_overlay(t->pad);
+  switch (b) {
+  case BTN_A:
+  case BTN_B:
+  case BTN_X:
+  case BTN_Y: return pad_caption(t->pad, b) != NULL;
+  case BTN_L2:
+  case BTN_R2: return !popup && !overlay && (t->pad->pick.open || has_pages(t)); /* (the palette's lists are pages too) */
+  case BTN_L1:
+  case BTN_R1: return !popup && !t->pad->help; /* (in the menu they change its tab) */
+  case BTN_START: return popup || !overlay;
+  case BTN_SELECT: return !popup && !overlay;
+  case BTN_MENU: return !popup;
+  default: return 1; /* the D-pad */
+  }
+}
+
 /* Whether a control does anything just now. One that does not is drawn dim, stays where it is and ignores fingers. */
 static int enabled(const Touch *t, const TouchCtl *c) {
-  int overlay = pad_overlay(t->pad), tab = cur_screen(t);
+  int overlay = pad_overlay(t->pad);
+  if (t->d->dap) return dap_enabled(t, (Button)c->arg);
   /* The trigger pop-up is open: only its boxes and the ways to close it work (TRIGGERS on the editor's deck, DONE on the
      others), so everything else is dim until it closes. A finger on the screen above the deck closes it too. */
   if (t->d->tp.mode != TP_CLOSED)
@@ -395,7 +464,7 @@ static int enabled(const Touch *t, const TouchCtl *c) {
     if (c->arg == BTN_L2 || c->arg == BTN_R2) { /* pages: only where there are some */
       if (t->d->setup_open) return 1;           /* the setup page's tabs */
       if (overlay) return 0;
-      return tab == TAB_EDITOR || tab == TAB_PATCHES || tab == TAB_DEVICES || tab == TAB_FX || tab == TAB_BUFFER;
+      return has_pages(t);
     }
     return 1;
   default: return 1;
@@ -475,6 +544,12 @@ const char *touch_label(const Touch *t, const TouchCtl *c) {
       return s ? s : "";
     }
     if (c->arg == BTN_START) return "GATE";
+    if (c->arg == BTN_SELECT) return "MUTE";
+    if (c->arg == BTN_MENU) return "MENU";
+    if (c->arg == BTN_L1) return "< SCREEN";
+    if (c->arg == BTN_R1) return "SCREEN >";
+    if (t->d->dap && c->arg == BTN_L2) return "< PAGE";
+    if (t->d->dap && c->arg == BTN_R2) return "PAGE >";
     if (c->arg == BTN_R2) return "NEXT >";
     if (c->arg == BTN_L2) return "< PREV";
     return ""; /* the D-pad has arrows, drawn by hand */
@@ -484,10 +559,21 @@ const char *touch_label(const Touch *t, const TouchCtl *c) {
 
 /* ---------------------------------------------------------------- fingers */
 
-void touch_init(Touch *t, Desk *d, Pad *pad) {
+/* What both decks start with. */
+static void init_deck(Touch *t, Desk *d, Pad *pad) {
   memset(t, 0, sizeof *t);
   t->d = d;
   t->pad = pad;
+  pad->dpad_edits = 1; /* the STICKS circle plays, so the D-pad is free for the settings */
+}
+
+void touch_init_dap(Touch *t, Desk *d, Pad *pad) {
+  init_deck(t, d, pad);
+  d->dap = 1;
+}
+
+void touch_init(Touch *t, Desk *d, Pad *pad) {
+  init_deck(t, d, pad);
   d->tablet = 1;
   /* The scope always on show, as layout 1 keeps it beside the editor on the desktop. It is tile 1, never focused, so every
      "current screen" (tab[focus]) is still tile 0's, and desk.c draws it without a tab bar. Where it goes: fit. */
@@ -495,7 +581,6 @@ void touch_init(Touch *t, Desk *d, Pad *pad) {
   l->ntiles = 2;
   l->tab[1] = TAB_SCOPE;
   if (l->tab[0] == TAB_SCOPE) l->tab[0] = TAB_PATCHES;
-  pad->dpad_edits = 1; /* the circle plays, so the D-pad is free for the settings */
   t->page = DECK_EDIT; /* the deck opens on EDIT (Jon, 8 Dec 2026) */
   t->list = PT_STACK;
   t->octave = 3;
@@ -653,6 +738,40 @@ static void press(Touch *t, const TouchCtl *c, int y) {
   }
 }
 
+/* The DAP's D-pad. A thumb rolls from arrow to arrow without lifting, and lands in the corners between them, so the four are
+   one control: the way from the middle of the cross to the finger picks the arrow. Only its own square can be landed on, but
+   a thumb already on it (holding) may stray outside. Fills c with the arrow; returns 0 for none (near the middle, or
+   outside). x, y: picture pixels. */
+static int dap_dpad(const Touch *t, int x, int y, int holding, TouchCtl *c) {
+  /* 1) the four arrows as laid out, by their Button numbers */
+  TouchCtl all[TOUCH_CTLS], way[4] = {{CTL_BUTTON, 0, 0, 0, 0, 0}};
+  int n = touch_layout(t, DECK_DAP, all);
+  for (int i = 0; i < n; i++)
+    if (all[i].arg <= BTN_RIGHT) way[all[i].arg] = all[i];
+  /* 2) the square they stand in, and how far the finger is from its middle */
+  int x0 = way[BTN_LEFT].x, x1 = way[BTN_RIGHT].x + way[BTN_RIGHT].w;
+  int y0 = way[BTN_UP].y, y1 = way[BTN_DOWN].y + way[BTN_DOWN].h;
+  y -= t->top;
+  if (!holding && (x < x0 || x >= x1 || y < y0 || y >= y1)) return 0;
+  int dx = x - (x0 + x1) / 2, dy = y - (y0 + y1) / 2;
+  int ax = abs(dx), ay = abs(dy), dead = (x1 - x0) / 10;
+  if (ax < dead && ay < dead) return 0;
+  /* 3) the longer way wins */
+  *c = way[ax > ay ? (dx < 0 ? BTN_LEFT : BTN_RIGHT) : (dy < 0 ? BTN_UP : BTN_DOWN)];
+  return 1;
+}
+
+/* A finger already on the D-pad moved: if it is now on another arrow, the old one comes up and the new one goes down. */
+static void roll_dpad(Touch *t, TouchFinger *f, int x, int y) {
+  TouchCtl c;
+  if (!dap_dpad(t, x, y, 1, &c) || c.arg == f->ctl.arg) return;
+  let_go(t, f);
+  int already = held_down(t, &c); /* another finger is on that arrow */
+  f->has = 1;
+  f->ctl = c;
+  if (!already) press(t, &c, y);
+}
+
 static TouchFinger *find(Touch *t, long long id) {
   for (int i = 0; i < TOUCH_FINGERS; i++)
     if (t->finger[i].down && t->finger[i].id == id) return &t->finger[i];
@@ -677,7 +796,7 @@ void touch_down(Touch *t, long long id, int x, int y) {
         control under the finger */
   if (y < t->top) {
     t->drop = DROP_NONE;
-    if (pad_overlay(t->pad) || t->pad->pick.open)
+    if (pad_overlay(t->pad) || t->pad->pick.open || (t->d->dap && t->d->tp.mode != TP_CLOSED))
       return; /* a menu, question or page is over the screen: the deck drives it */
     int tab = desk_tap(t->d, x, y);
     if (tab >= 0) { /* the tab bar: what other fingers hold belongs to the screen being left */
@@ -693,6 +812,11 @@ void touch_down(Touch *t, long long id, int x, int y) {
   }
   TouchCtl c[TOUCH_CTLS];
   int n = touch_layout(t, touch_page(t), c), dy = y - t->top;
+  if (t->d->dap && dap_dpad(t, x, y, 0, &c[0])) { /* the D-pad is one control, corners and all */
+    x = c[0].x;
+    dy = c[0].y;
+    n = 1;
+  }
   for (int i = 0; i < n; i++)
     if (x >= c[i].x && x < c[i].x + c[i].w && dy >= c[i].y && dy < c[i].y + c[i].h) {
       /* 3) it belongs to this finger from now until it lifts. A page change lets go of every finger, this one
@@ -709,11 +833,12 @@ void touch_down(Touch *t, long long id, int x, int y) {
 }
 
 void touch_move(Touch *t, long long id, int x, int y) {
-  TouchFinger *f = find(t, id); /* only sliders and the circle follow a moving finger */
+  TouchFinger *f = find(t, id); /* sliders, the circle, a bar and the DAP's D-pad follow a moving finger */
   if (!f || !f->has) return;
   if (f->ctl.kind == CTL_SLIDER) slide(t, &f->ctl, y);
   if (f->ctl.kind == CTL_CIRCLE && circle_live(t)) push_stick(t, &f->ctl, x, y);
   if (f->ctl.kind == CTL_DRAG) desk_drag(t->d, x - f->ctl.x);
+  if (t->d->dap && f->ctl.kind == CTL_BUTTON && f->ctl.arg <= BTN_RIGHT) roll_dpad(t, f, x, y);
 }
 
 void touch_up(Touch *t, long long id) {
@@ -770,7 +895,8 @@ static void draw_button(Touch *t, const TouchCtl *c) {
   int on = enabled(t, c),
       face = c->kind == CTL_BUTTON && c->arg >= BTN_A && c->arg <= BTN_Y && !touch_coding(t) &&
              !(cur_screen(t) == TAB_STICKS && !pad_overlay(t->pad)); /* (no letters there: see page_layout) */
-  int lit = held_down(t, c) || (c->kind == CTL_PAGE && c->arg == touch_page(t)) || (c->kind == CTL_MUTE && t->d->muted);
+  int lit = held_down(t, c) || (c->kind == CTL_PAGE && c->arg == touch_page(t)) || (c->kind == CTL_MUTE && t->d->muted) ||
+            (c->kind == CTL_BUTTON && c->arg == BTN_SELECT && t->d->muted);
   if (c->kind == CTL_DROP && t->drop) lit = 1;
   if (c->kind == CTL_RUNS && t->d->tp.mode == TP_BLOCK) lit = 1;
   if (c->kind == CTL_SCREEN && screen_here(t, c->arg)) lit = 1;
@@ -803,6 +929,16 @@ static void draw_button(Touch *t, const TouchCtl *c) {
   if (face) { /* the button's letter in the corner */
     char letter[2] = {"ABXY"[c->arg - BTN_A], '\0'};
     gfx_text(cv, c->x + 3, c->y + 3, letter, 1, text);
+  }
+  if (t->d->dap && c->kind == CTL_BUTTON) { /* and the names the hints, the button help and the manual use */
+    const char *name = c->arg == BTN_L1       ? "L1"
+                       : c->arg == BTN_R1     ? "R1"
+                       : c->arg == BTN_L2     ? "L2"
+                       : c->arg == BTN_R2     ? "R2"
+                       : c->arg == BTN_START  ? "START"
+                       : c->arg == BTN_SELECT ? "SELECT"
+                                              : "";
+    gfx_text(cv, c->x + 3, c->y + 3, name, 1, text);
   }
 }
 

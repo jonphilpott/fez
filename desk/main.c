@@ -13,7 +13,9 @@
    TrimUI Brick (see pad.c). A game controller works; so does the keyboard, standing in for the buttons (see key_to_button).
    Ctrl+F and --fullscreen work in both, so the handheld can be shown on a projector with a gamepad.
 
-   `fez --tablet` is the handheld UI held upright with a touch deck below it (desk/touch.c), for Linux tablets. */
+   `fez --tablet` is the handheld UI held upright with a touch deck below it (desk/touch.c), for Linux tablets.
+   `fez --dap` is the handheld UI over the handheld's own buttons, drawn (desk/touch.c too), for music players that have only
+   a touch screen. */
 #include <SDL.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -40,6 +42,8 @@ static WordPick desk_pick; /* the desktop's palette of words (F3 in the editor) 
 static WordPick *pick;     /* the palette the keyboard reaches: desk_pick, or on the tablet the pad's own, so a
                                              keyboard and the deck share one */
 static int brick_mode;     /* --brick: the handheld UI (256x192 or a little more), driven by buttons */
+static int dap_mode;       /* --dap: the handheld UI over its buttons, drawn on a touch screen (brick_mode is set too) */
+static int deck_mode;      /* --tablet or --dap: there is a touch deck, so fingers and the mouse go to touch.c */
 static int tablet_mode;    /* --tablet: the handheld UI with a touch deck under it (brick_mode is set too) */
 static Touch touch;
 
@@ -151,7 +155,7 @@ static Button key_to_button(SDL_Keycode k) {
    setup.txt), and so does FEZ_PAD_SWAP=0 at start. A tablet has no buttons of its own, so a gamepad plugged into one is
    never swapped (and its menu has no checkbox). */
 static Button controller_to_button(Uint8 b) {
-  int swap = !tablet_mode && desk.setup.pad_swap;
+  int swap = !deck_mode && desk.setup.pad_swap;
   switch (b) {
   case SDL_CONTROLLER_BUTTON_DPAD_UP: return BTN_UP;
   case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return BTN_DOWN;
@@ -174,7 +178,7 @@ static Button controller_to_button(Uint8 b) {
   }
 }
 
-/* ---- the tablet (--tablet): fingers and the mouse go to the touch deck (desk/touch.c) */
+/* ---- the tablet (--tablet) and the DAP (--dap): fingers and the mouse go to the touch deck (desk/touch.c) */
 
 /* Where an event happened, in pixels of our w x h picture. This is the one place that knows how SDL reports positions
    once a logical size is set (checked with SDL 2.32): the black bars around the picture are already taken off, mouse
@@ -280,7 +284,7 @@ static void toggle_fullscreen(SDL_Window *win) {
 }
 
 /* ---- events: one function for each UI. main() handles the few every UI shares (quit, Ctrl+M) and hands the rest to the
-   one for this run: desktop_event, hand_event (--brick) or tablet_event (--tablet, which passes some on to the other two). */
+   one for this run: desktop_event, hand_event (--brick), tablet_event (--tablet, which passes some on to the other two) or dap_event (--dap). */
 
 /* The handheld: its buttons (or the computer keyboard standing in for them: key_to_button), and a game controller's
    buttons, triggers and sticks. The tablet sends its gamepad's events here too. Mouse, text and dropped files mean
@@ -440,6 +444,11 @@ static void tablet_event(SDL_Window *win, const SDL_Event *ev, int pw, int ph) {
   else hand_event(win, ev);
 }
 
+/* The DAP: fingers and the mouse go to the deck; anything else is the handheld's (a gamepad, or keys as its buttons). */
+static void dap_event(SDL_Window *win, const SDL_Event *ev, int pw, int ph) {
+  if (!deck_event(ev, pw, ph)) hand_event(win, ev);
+}
+
 int main(int argc, char **argv) {
   /* Arguments, in any order: --brick for the handheld UI, --fullscreen to start full screen (the live USB image does),
      --uitest to show the UI toolkit's test page (for developers), and a patch file to load at start (fez my.fez). */
@@ -447,7 +456,9 @@ int main(int argc, char **argv) {
   int start_fullscreen = 0, uitest = 0;
   for (int i = 1; i < argc; i++) {
     if (!strcmp(argv[i], "--brick")) brick_mode = 1;
-    else if (!strcmp(argv[i], "--tablet")) brick_mode = tablet_mode = 1; /* the handheld UI, with a touch deck under it */
+    else if (!strcmp(argv[i], "--tablet")) 
+      brick_mode = tablet_mode = deck_mode = 1; /* the handheld UI, with a touch deck under it */
+    else if (!strcmp(argv[i], "--dap")) brick_mode = dap_mode = deck_mode = 1; /* the handheld UI over its own buttons */
     else if (!strcmp(argv[i], "--fullscreen")) start_fullscreen = 1;
     else if (!strcmp(argv[i], "--uitest")) uitest = 1; /* the UI toolkit's test page instead of the tabs (desk/uitest.c) */
     else if (argv[i][0] != '-') patch_arg = argv[i];
@@ -476,10 +487,10 @@ int main(int argc, char **argv) {
     return 1;
   }
   SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "nearest");
-  /* the tablet: the mouse is handled as a finger by our own code, so SDL must not also invent finger events from it */
-  if (tablet_mode) SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
+  /* the touch decks: the mouse is handled as a finger by our own code, so SDL must not also invent finger events from it */
+  if (deck_mode) SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "0");
   /* ... and typing is for a real keyboard only: never raise an on-screen one (the name, since older SDLs lack the constant) */
-  if (tablet_mode) SDL_SetHint("SDL_ENABLE_SCREEN_KEYBOARD", "0");
+  if (deck_mode) SDL_SetHint("SDL_ENABLE_SCREEN_KEYBOARD", "0");
   /* 1024x600 is the Raspberry Pi LCD; the window can be resized, or taken full screen with Ctrl+F */
   SDL_Window *win = NULL;
   int win_w = 1024, win_h = brick_mode ? 768 : 600; /* the handheld's is 4 x 256x192; 1024x600 is the Pi LCD */
@@ -489,6 +500,12 @@ int main(int argc, char **argv) {
     if (k > 2) k = 2; /* at most 800x1200: a window, not the whole screen (Ctrl+F for that) */
     win_w = 400 * k;
     win_h = 600 * k;
+  }
+  if (dap_mode) { /* half a 720x1280 player's pixels each way, times 2 if that fits: the same picture as on the player */
+    SDL_Rect usable;
+    int twice = SDL_GetDisplayUsableBounds(0, &usable) == 0 && usable.w >= 720 && usable.h >= 1280;
+    win_w = twice ? 720 : 360;
+    win_h = twice ? 1280 : 640;
   }
   Uint32 win_flags = SDL_WINDOW_RESIZABLE;
   if (tablet_mode) win_flags |= SDL_WINDOW_MAXIMIZED; /* win_w x win_h is then its size once the user un-maximises it */
@@ -533,6 +550,7 @@ int main(int argc, char **argv) {
         ren,
         SDL_TRUE); /* the handheld's and tablet's pictures are scaled by whole numbers only (desk_hand_size, touch_size) */
   if (tablet_mode) SDL_SetWindowMinimumSize(win, 400, 600); /* the tablet's smallest picture, at 1 */
+  if (dap_mode) SDL_SetWindowMinimumSize(win, 256, 400);    /* and the DAP's */
 
   fez_init(&synth, (uint32_t)SDL_GetTicks() | 1); /* seed the random generator from the clock */
   desk_init(&desk, &synth);
@@ -547,6 +565,7 @@ int main(int argc, char **argv) {
     pick = &desk_pick;
   }
   if (tablet_mode) touch_init(&touch, &desk, &pad);
+  if (dap_mode) touch_init_dap(&touch, &desk, &pad);
   static float display_scope[2 * SCOPE_RING];
   static unsigned display_head;
   desk.scope = display_scope;
@@ -611,7 +630,7 @@ int main(int argc, char **argv) {
   if (!brick_mode) SDL_StartTextInput(); /* printable characters arrive as SDL_TEXTINPUT (the handheld has no typing) */
   /* The tablet turns typing on only once a real key is pressed, and off at the next touch: while it is on, the system may
      offer its on-screen keyboard, which the tablet never wants. SDL starts it by itself, so it is stopped here first. */
-  if (tablet_mode) SDL_StopTextInput();
+  if (deck_mode) SDL_StopTextInput();
   if (brick_mode)
     for (int i = 0; i < SDL_NumJoysticks(); i++)
       if (SDL_IsGameController(i)) SDL_GameControllerOpen(i);
@@ -643,12 +662,19 @@ int main(int argc, char **argv) {
     while (got) {
       if (ev.type == SDL_WINDOWEVENT) repaint = 1; /* uncovered, resized, shown again: the window needs the picture again */
       if (ev.type == SDL_QUIT) desk.quit = 1;
+      else if (ev.type == SDL_APP_WILLENTERBACKGROUND) { /* Android: the screen went off, or another app came forward */
+        /* SDL stops the sound and this loop until FEZ is back, and Android may close it before that, so a take is finished
+           now, while its file can still be given a right header. */
+        if (desk.recording) rec_stop();
+      } else if (ev.type == SDL_APP_DIDENTERFOREGROUND)
+        last_frame = SDL_GetTicks(); /* back: the time away does not count, so "SAVED ..." is still there to read */
       else if (ev.type == SDL_KEYDOWN && (ev.key.keysym.mod & CTRL_KEYS) && ev.key.keysym.sym == SDLK_m) {
         if (!ev.key.repeat) {
           desk.setup.mono = (desk.setup.mono + 1) % GFX_MONO_MODES;
           setup_apply(&desk, SETUP_SAVE);
         } /* Ctrl+M: white, amber, green */
       } else if (tablet_mode) tablet_event(win, &ev, pw, ph);
+      else if (dap_mode) dap_event(win, &ev, pw, ph);
       else if (brick_mode) hand_event(win, &ev);
       else desktop_event(win, &ev);
       got = SDL_PollEvent(&ev);
@@ -698,6 +724,7 @@ int main(int argc, char **argv) {
       int ow, oh, k;
       SDL_GetRendererOutputSize(ren, &ow, &oh);
       if (tablet_mode) touch_size(ow, oh, desk.setup.big_text, &w, &h); /* the menu's "Text" row changes it at once */
+      else if (dap_mode) dap_size(ow, oh, &w, &h);
       else desk_hand_size(ow, oh, &w, &h, &k);
       if (w != pw || h != ph) SDL_RenderSetLogicalSize(ren, w, h);
     }
@@ -715,7 +742,7 @@ int main(int argc, char **argv) {
         fprintf(stderr, "out of memory for a %dx%d picture\n", pw, ph);
         break;
       }
-      if (tablet_mode) touch_set_canvas(&touch, pixels, pw, ph); /* the screen on top, the deck below */
+      if (deck_mode) touch_set_canvas(&touch, pixels, pw, ph); /* the screen on top, the deck below */
       else desk_set_canvas(&desk, pixels, pw, ph);
     }
     /* 1) Under the lock: update the synth and take a snapshot (the UI's per-frame tick: key repeats, the handheld's sticks). While the
@@ -730,7 +757,7 @@ int main(int argc, char **argv) {
     desk.clip = clip_left > 0;
     desk_tick(&desk, (double)(now - last_frame));
     if (brick_mode) pad_tick(&pad);
-    if (tablet_mode) touch_tick(&touch);
+    if (deck_mode) touch_tick(&touch);
     /* OSC output: copy out what blocks wrote to OSC0..OSC15 since the last frame. It shares this lock rather than taking
        one of its own, which could mean waiting for the audio callback a second time every frame. */
     static struct {
@@ -756,7 +783,7 @@ int main(int argc, char **argv) {
     desk_draw(&desk);
     if (brick_mode) pad_draw(&pad);
     else wordpick_desk_draw(pick);
-    if (tablet_mode) touch_draw(&touch);
+    if (deck_mode) touch_draw(&touch);
     desk.synth = &synth;
     size_t bytes = (size_t)pw * (size_t)ph * sizeof *pixels;
     if (!repaint && !memcmp(pixels, shown, bytes)) same_frames++;

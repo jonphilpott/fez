@@ -14,12 +14,12 @@ functions). No libraries beyond libc, libm and SDL2 (the apps only). No iOS code
              regs.c, synth.c, devices.c, buf.c, audio.c, filters.c, scales.c, play.c (what keys and sticks play),
              tables.c (names, parameters, help, sources), examples.c (the example patches), reg_names.h (the register map),
              regview.c (formatting and editing registers) and patchfile.c (a patch as text and back), shared by every UI
-    desk/    every UI's screens and controls (desktop, handheld --brick, tablet --tablet). Only main.c, host_audio.c,
+    desk/    every UI's screens and controls (desktop, handheld --brick, tablet --tablet, touch-screen music player --dap). Only main.c, host_audio.c,
              midi.c and osc.c touch SDL or the OS (PLATFORM in the Makefile); tests and tools build the rest.
              host.h shares main.c's and host_audio.c's globals. userpatch.c is the only patch disk code, wavrec.c the only
              recording disk code. palette.c is the one colour table. ui.c is the UI toolkit (every control, one style;
              uitest.c shows them all: fez --uitest, make uishot). pad.c is the handheld's buttons (SCREEN_RULES: one row
-             per screen), touch.c the tablet's deck, wordpick.c the word palette and number dial (every UI's),
+             per screen), touch.c the tablet's deck and the DAP's, wordpick.c the word palette and number dial (every UI's),
              tab_*.c one screen each (tab_play.c: KEYS and STICKS).
     test/    test_*.c, one binary (build/test_core)
     tools/   render.c (offline render, level check), deskshot.c, padshot.c, tabshot, manual.c, demo.c, shots.sh,
@@ -35,7 +35,7 @@ functions). No libraries beyond libc, libm and SDL2 (the apps only). No iOS code
     make test        # must end "all tests ok"
     make check       # tests, render of every example, a stress render, and both again under UBSan; must end "check ok".
                      # Run it before calling work done.
-    make && build/fez [--brick | --tablet] [--fullscreen] [file.fez]
+    make && build/fez [--brick | --tablet | --dap] [--fullscreen] [file.fez]
     make render && build/render all
     make deskshot / padshot / tabshot      # screens to .ppm, no window
     make manual                            # rebuild docs/manual.html after changing chapters, words or tables

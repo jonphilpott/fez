@@ -1,7 +1,9 @@
-/* Draws the tablet UI (fez --tablet) to PPM files without a window: ./tabshot PATCH OUTPREFIX [W H]
-   The PLAY deck, the EDIT deck on each screen, and the menu. W H is the picture, by default 640x960 (a Surface Go 2 at 2x); 600 960 is the FZ-G1. */
+/* Draws the tablet UI (fez --tablet) to PPM files without a window: ./tabshot PATCH OUTPREFIX [W H [dap]]
+   The PLAY deck, the EDIT deck on each screen, and the menu. W H is the picture, by default 640x960 (a Surface Go 2 at 2x); 600 960 is the FZ-G1.
+   With dap: the DAP UI (fez --dap) instead, every screen and pop-up; 360 640 is a 720x1280 player at 2x. */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include "touch.h"
 
 static FezSynth synth;
@@ -36,11 +38,49 @@ static void shot(const char *prefix, const char *name) {
   fclose(f);
 }
 
+static const char *const SCREENS[TAB_COUNT] = {"editor", "patches", "ctrl", "devices", "fx",     "buffer", "pulsers",
+                                               "seq",    "matrix",  "keys", "play",    "sticks", "scope"};
+
+static void tap(Button b) {
+  pad_button(&pad, b, 1);
+  pad_button(&pad, b, 0);
+}
+
+/* The DAP: each screen, then the pop-ups, reached with the buttons as a player's owner would. */
+static void dap_shots(const char *prefix) {
+  for (int tab = 0; tab < TAB_COUNT; tab++) {
+    if (!desk_tab_shown(&desk, tab)) continue;
+    pad_goto(&pad, tab);
+    shot(prefix, SCREENS[tab]);
+  }
+  pad_goto(&pad, TAB_EDITOR);
+  tap(BTN_A);
+  shot(prefix, "words");
+  tap(BTN_B);
+  trigpick_open_block(&desk, desk.ed.blk);
+  shot(prefix, "triggers");
+  trigpick_close(&desk);
+  tap(BTN_MENU);
+  shot(prefix, "menu_editor");
+  tap(BTN_R1);
+  shot(prefix, "menu");
+  tap(BTN_B);
+  pad_goto(&pad, TAB_PATCHES);
+  snprintf(desk.pat.dir, sizeof desk.pat.dir, "./"); /* saving needs a folder; nothing is written, only the name asked */
+  tap(BTN_X);
+  shot(prefix, "naming");
+}
+
 int main(int argc, char **argv) {
   int patch = argc > 1 ? atoi(argv[1]) : 1;
   const char *prefix = argc > 2 ? argv[2] : "tab";
   int w = argc > 4 ? atoi(argv[3]) : 640, h = argc > 4 ? atoi(argv[4]) : 960;
-  if ((w < h ? w < 400 || h < 600 : w < 600 || h < 400) || w > 1024 || h > 1024) {
+  int dap = argc > 5 && !strcmp(argv[5], "dap");
+  if (dap && (w < 256 || h < 400 || w > 1024 || h > 1024)) {
+    fprintf(stderr, "size: 256x400 to 1024x1024\n");
+    return 1;
+  }
+  if (!dap && ((w < h ? w < 400 || h < 600 : w < 600 || h < 400) || w > 1024 || h > 1024)) {
     fprintf(stderr, "size: 400x600 (or 600x400) to 1024x1024\n");
     return 1;
   }
@@ -56,7 +96,8 @@ int main(int argc, char **argv) {
   desk.scope_head = &head;
   desk_set_handheld(&desk);
   pad_init(&pad, &desk);
-  touch_init(&touch, &desk, &pad);
+  if (dap) touch_init_dap(&touch, &desk, &pad);
+  else touch_init(&touch, &desk, &pad);
   touch_set_canvas(&touch, px, w, h);
   static float out[2 * 480];
   for (int i = 0; i < 200; i++) {
@@ -75,11 +116,14 @@ int main(int argc, char **argv) {
   desk.layouts[LAYOUT_HAND].tab[0] = TAB_CTRL;
   static const int POTS[8] = {16000, 22000, 8000, 19000, 12000, 26000, 5000, 15000}; /* so the sliders show something */
   for (int i = 0; i < 8; i++) fez_set_pot(&synth, i, POTS[i]);
+  if (dap) {
+    dap_shots(prefix);
+    printf("done\n");
+    return 0;
+  }
   touch.page = DECK_PLAY;
   shot(prefix, "play");
   touch.page = DECK_EDIT;
-  static const char *const SCREENS[TAB_COUNT] = {"editor", "patches", "ctrl", "devices", "fx",     "buffer", "pulsers",
-                                                 "seq",    "matrix",  "keys", "play",    "sticks", "scope"};
   for (int tab = 0; tab < TAB_COUNT; tab++) {
     if (!desk_tab_shown(&desk, tab)) continue;
     pad_goto(&pad, tab);
