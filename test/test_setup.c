@@ -263,8 +263,16 @@ void test_setup(void) {
   CHECK(!desk_pot_key(&d, 'f', 0) && s.trig == 0, "PLAY: while it is open, the block keys leave it the keys");
   desk_key(&d, KEY_ESC, 0);
   desk_draw(&d); /* (UBSan watches the drawing) */
-  /* KEYS: K L ; ' press the pads */
+  /* KEYS: the top row runs on past U, up to the E two octaves and a third above the bottom C */
   d.layouts[d.layout].tab[d.focus] = TAB_KEYS;
+  static const char TOP_KEYS[] = "ui9o0p";
+  int bottom = (fez_reg_read(&s, REG_KBOCT) + 1) * 12, in_order = 1;
+  for (int i = 0; TOP_KEYS[i]; i++) {
+    in_order &= desk_note_key(&d, TOP_KEYS[i], 1, 0) && fez_reg_read(&s, REG_PITCH) == (bottom + 23 + i) * 256;
+    desk_note_key(&d, TOP_KEYS[i], 0, 0);
+  }
+  CHECK(in_order, "KEYS: U I 9 O 0 P play B, C, C#, D, D#, E");
+  /* KEYS: K L ; ' press the pads */
   s.trig = 0;
   desk_note_key(&d, 'k', 1, 0);
   desk_note_key(&d, 'k', 1, 0);

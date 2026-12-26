@@ -31,7 +31,7 @@ typedef struct {
 
 void play_keys_init(PlayKeys *k);
 /* Key `key` (0..127) went down or up. semitone is its place on the keyboard, in semitones above the bottom key (the
-   desktop's layout gives 0..23, two octaves). It is not range-checked: a larger value plays higher, and the pitch is
+   desktop's layout gives 0..28, two octaves and a third). It is not range-checked: a larger value plays higher, and the pitch is
    clamped to the MIDI range (in colour mode it climbs on up the degrees). A key up ignores it.
    Returns 1 if the key was taken: every key down is (a silent black key in colour mode too), and a key up only if that
    key was down. */

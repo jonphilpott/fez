@@ -73,6 +73,7 @@ static int clip_get(char *buf, int max) {
 static int note_key_char(SDL_Scancode sc) {
   if (sc >= SDL_SCANCODE_A && sc <= SDL_SCANCODE_Z) return 'a' + (int)(sc - SDL_SCANCODE_A);
   if (sc >= SDL_SCANCODE_1 && sc <= SDL_SCANCODE_9) return '1' + (int)(sc - SDL_SCANCODE_1);
+  if (sc == SDL_SCANCODE_0) return '0'; /* SDL puts 0 after 9, as the keyboard does, so it is not in the run above */
   if (sc == SDL_SCANCODE_SEMICOLON) return ';'; /* K L ; ' press the pads on the KEYS tab */
   if (sc == SDL_SCANCODE_APOSTROPHE) return '\'';
   if (sc == SDL_SCANCODE_COMMA) return ','; /* the PLAY tab's last block key, after M */

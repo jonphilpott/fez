@@ -45,7 +45,7 @@ static void draw_trace(Desk *d, UiRect pn) {
   int sc = d->scale, x0 = pn.x + 2 * sc, y0 = pn.y + 2 * sc, w = pn.w - 4 * sc, h = pn.h - 4 * sc;
   int base = (fez_reg_read(s, REG_KBOCT) + 1) * 12; /* the bottom key's MIDI note */
   int lo = base - 12 < 0 ? 0 : base - 12,
-      span = 48;                         /* four octaves shown: one below the keys, the two the keys cover, one above */
+      span = 48;                         /* four octaves shown: one below the keys, then the two and a bit the keys cover */
   for (int n = lo; n < lo + span; n++) { /* a line at every C, labelled */
     if (n % 12) continue;
     int y = y0 + h - 1 - (n - lo) * (h - 1) / span;
@@ -91,7 +91,7 @@ void tab_play_draw_keys(Desk *d, View *v) {
 
   /* 1) the trace: what is left of the height after the rows (the settings, the pad buttons, an LPG bar in swell mode) */
   int octave = fez_reg_read(s, REG_KBOCT), rows = n + 1 + (mode == 1);
-  snprintf(buf, sizeof buf, "C%d - B%d", octave, octave + 1);
+  snprintf(buf, sizeof buf, "C%d - E%d", octave, octave + 2);
   ui_group(&p, "NOTES", buf);
   int ph = p.bottom - p.y - rows * p.pitch - 2 * p.s;
   if (ph > 10 * p.ch) ph = 10 * p.ch;
@@ -106,7 +106,7 @@ void tab_play_draw_keys(Desk *d, View *v) {
     int a = st[i].addr, val = fez_reg_read(s, a);
     int state = i == sel ? UI_SEL : (a == REG_KBCOL || a == REG_KBROOT) && !colour ? UI_OFF : UI_PLAIN;
     buf[0] = '\0';
-    if (a == REG_KBOCT) snprintf(buf, sizeof buf, "C%d-B%d", val, val + 1);
+    if (a == REG_KBOCT) snprintf(buf, sizeof buf, "C%d-E%d", val, val + 2);
     else if (a == REG_KBCOL) snprintf(buf, sizeof buf, "%d", val);
     else if (a == REG_KBROOT) regview_fmt_note(buf, sizeof buf, val);
     else if (a == REG_KBSWELL) snprintf(buf, sizeof buf, "%d ms", val);

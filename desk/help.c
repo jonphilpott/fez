@@ -52,6 +52,7 @@ static const HelpLine LEFT[] = {
     {"KEYS tab",        "the keyboard plays notes"        },
     {"  low row",       "Z S X D C V G B H N J M"         },
     {"  high row",      "Q 2 W 3 E R 5 T 6 Y 7 U"         },
+    {"",                "I 9 O 0 P"                       },
     {"  K L ; '",       "pads: trigger their blocks"      },
     {"  Shift+K L ; '", "assign a pad's blocks"           },
     {"  Space",         "let go of every key"             },

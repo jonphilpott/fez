@@ -34,7 +34,7 @@ static const TabDef TABS[TAB_COUNT] = {
     {"SEQ",     "SEQ",   tab_seq_draw,     tab_seq_key,     tab_seq_text,     "Enter clock  R restart  P T pitch/gate  + - length"},
     {"MATRIX",  "MTRX",  tab_matrix_draw,  tab_matrix_key,  tab_matrix_text,  "Backspace delete route"                            },
     {"KEYS",    "KEYS",  tab_keys_draw,    tab_keys_key,    tab_keys_text,
-     "Z-M low keys  Q-U high keys  K L ; ' pads  Shift+pad assign  Space all off"                                                 },
+     "Z-M low keys  Q-P high keys  K L ; ' pads  Shift+pad assign  Space all off"                                                 },
     {"PLAY",    "PLAY",  tab_play_draw,    tab_play_key,    tab_play_text,
      "1-8 raise  Q-I lower  A-K blocks 0-7  Z-, blocks 8-F  Space bank"                                                           },
     {"STICKS",  "STCK",  tab_sticks_draw,  tab_sticks_key,  tab_sticks_text,  "left stick plays  A/B/X/Y press the pads"          },
@@ -657,20 +657,21 @@ static void move_focus(Desk *d, int dx, int dy) {
 /* ---------------------------------------------------------------- the keyboard device's keys */
 
 /* The tracker layout, the one trackers and many DAWs use for "musical typing": two rows of piano. The bottom row's white
-   keys are Z X C V B N M with the black keys S D G H J above; the next row up repeats it an octave higher (Q W E R T Y U
-   with 2 3 5 6 7). A key's position in these strings is its distance in semitones above the bottom C. The characters are
+   keys are Z X C V B N M with the black keys S D G H J above; the next row up starts an octave higher and is longer
+   (Q W E R T Y U I O P with 2 3 5 6 7 9 0), so it runs on past its octave to an E. A key's position in KB_KEYS_LOW is its
+   distance in semitones above the bottom C; in KB_KEYS_HIGH, above the C an octave up. The characters are
    physical positions (the app converts scancodes), so it works on any keyboard layout. */
 const char KB_KEYS_LOW[13] = "zsxdcvgbhnjm";
-const char KB_KEYS_HIGH[13] = "q2w3er5t6y7u";
+const char KB_KEYS_HIGH[18] = "q2w3er5t6y7ui9o0p";
 
 const char KB_KEYS_PAD[4] = {'k', 'l', ';', '\''};
 const char PLAY_BLOCK_KEYS[NUM_BLOCKS + 1] = "asdfghjkzxcvbnm,";
 
 static int kb_semitones(int ch) {
-  for (int i = 0; i < 12; i++) {
-    if (KB_KEYS_LOW[i] == ch) return i;
-    if (KB_KEYS_HIGH[i] == ch) return 12 + i;
-  }
+  if (!ch) return -1; /* (strchr would find the ending '\0') */
+  const char *low = strchr(KB_KEYS_LOW, ch), *high = strchr(KB_KEYS_HIGH, ch);
+  if (low) return (int)(low - KB_KEYS_LOW);
+  if (high) return 12 + (int)(high - KB_KEYS_HIGH);
   return -1;
 }
 

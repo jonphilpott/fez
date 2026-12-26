@@ -575,7 +575,7 @@ void tab_devices_key(Desk *d, int key, int mods);
 void tab_devices_text(Desk *d, int ch);
 void tab_devices_stick(Desk *d, int x, int y); /* the STICKS tab: the left stick moved (x right, y up, -32767..32767) */
 void tab_devices_stick_release(Desk *d);       /* let go of the stick's note and LPG (leaving the tab) */
-extern const char KB_KEYS_LOW[13], KB_KEYS_HIGH[13]; /* the keyboard device's two rows of keys, in semitone order */
+extern const char KB_KEYS_LOW[13], KB_KEYS_HIGH[18]; /* the keyboard device's two rows of keys, in semitone order */
 extern const char KB_KEYS_PAD
     [4]; /* the KEYS tab's pad keys, pads 0..3: k l ; ' (by position, like the piano keys); Shift+key opens the pad's pop-up */
 extern const char
