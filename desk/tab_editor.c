@@ -1121,6 +1121,7 @@ static void draw_text(Desk *d, UiPage *p, UiRect a, int focused, int bad_s, int 
   int sa = 0, sb = 0, has_sel = selection(d, &sa, &sb);
   int wa = -1, wb = -1;
   if (focused && !has_sel && !word_span(t, e->cursor, &wa, &wb)) wa = wb = -1;
+  if (e->cursor == wb) wa = wb = -1; /* just after the word is not on it (word_span counts it, for the status line's help) */
   /* while Tab or Up/Down is cycling through the popup, the word it put in the text is still a choice, not settled text: it is boxed */
   int pick_s = -1, pick_e = -1;
   if (focused && e->cycle) {
