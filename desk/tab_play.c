@@ -85,7 +85,7 @@ void tab_play_draw_keys(Desk *d, View *v) {
   UiPage p;
   ui_begin_view(&p, v);
   int n;
-  const Setting *st = settings_of(DEV_KEYS, &n);
+  const Setting *st = settings_of(d, DEV_KEYS, &n);
   int sel = d->dev.sel[DEV_KEYS], colour = fez_reg_read(s, REG_KBTYPE), mode = fez_reg_read(s, REG_KBMODE);
   char buf[32];
 
@@ -110,6 +110,7 @@ void tab_play_draw_keys(Desk *d, View *v) {
     else if (a == REG_KBCOL) snprintf(buf, sizeof buf, "%d", val);
     else if (a == REG_KBROOT) regview_fmt_note(buf, sizeof buf, val);
     else if (a == REG_KBSWELL) snprintf(buf, sizeof buf, "%d ms", val);
+    else if (a == REG_GLIDE) regview_fmt_param(buf, sizeof buf, a, val);
     UiRect r = ui_row(&p, st[i].name, buf[0] ? buf : NULL, state);
     if (a == REG_KBTYPE || a == REG_KBMODE)
       r.w = p.x + p.w - r.x; /* these rows show no value: the selector takes its column too, so the names fit */
@@ -223,7 +224,8 @@ static void draw_circle(Desk *d, UiPage *p, int x0, int y0, int side) {
 }
 
 /* The STICKS page: the circle in a panel (beside the rows on a wide tile, above them otherwise), then a row for each of the STK
-   settings in the order of STK_SETTINGS (tab_devices.c: Up/Down and Left/Right are its page_key), an LPG meter in swell mode,
+   settings in the order of STK_SETTINGS (tab_devices.c: Up/Down and Left/Right are its page_key), an LPG meter in swell mode
+   (not on the handheld),
    and the four face buttons as pads that light when a block in their set runs. The picked row's help is on the status line. */
 void tab_play_draw_stick(Desk *d, View *v) {
   static const char *const TYPE_NAMES[] = {"SCALES", "COLOURS"};
@@ -232,11 +234,12 @@ void tab_play_draw_stick(Desk *d, View *v) {
   UiPage p;
   ui_begin_view(&p, v);
   int n;
-  const Setting *st = settings_of(DEV_STICK, &n);
+  const Setting *st = settings_of(d, DEV_STICK, &n);
   int sel = d->dev.sel[DEV_STICK], mode = fez_reg_read(s, REG_STKMODE), colours = fez_reg_read(s, REG_STKTYPE);
-  int rows = n + (mode == 1) + 1; /* the settings, the LPG meter, the pads */
-  /* The handheld's SCALE row is words alone: beside the circle its twelve semitone cells would run into the scale's name. */
-  int scale_words = d->handheld && !d->tablet;
+  /* The handheld's small screen (not the tablet's) goes without two things: the LPG meter in swell mode, whose row the circle
+     needs more, and the SCALE row's twelve semitone cells, which beside the circle would run into the scale's name. */
+  int small = d->handheld && !d->tablet, meter = mode == 1 && !small, scale_words = small;
+  int rows = n + meter + 1; /* the settings, the LPG meter, the pads */
   /* 1) the picture, and the page the rows go on */
   int avail = p.bottom - p.y, side;
   UiPage rp = p;
@@ -270,6 +273,7 @@ void tab_play_draw_stick(Desk *d, View *v) {
       else snprintf(buf, sizeof buf, "%s", fez_scale_name(val));
     } else if (a == REG_STKROOT) regview_fmt_note(buf, sizeof buf, val);
     else if (a == REG_STKSWELL) snprintf(buf, sizeof buf, "%d ms", val);
+    else if (a == REG_GLIDE) regview_fmt_param(buf, sizeof buf, a, val);
     int words = a == REG_STKSCALE && scale_words; /* drawn below: the words need more than the value column */
     UiRect r = ui_row(&rp, st[i].name, buf[0] && !words ? buf : NULL, i == sel ? UI_SEL : UI_PLAIN);
     if (a == REG_STKTYPE || a == REG_STKMODE)
@@ -283,7 +287,7 @@ void tab_play_draw_stick(Desk *d, View *v) {
       ui_semitones(&rp, r, (unsigned)(colours ? fez_colour_mask(val & 15) : fez_scale_mask(val)));
     } else ui_bar(&rp, r, regview_bar(a, val), UI_NO_NOW, 0);
   }
-  if (mode == 1) { /* swell: how far the swell has opened the gate */
+  if (meter) { /* swell: how far the swell has opened the gate */
     UiRect r = ui_row(&rp, "LPG", NULL, UI_PLAIN);
     ui_meter(&rp, r, fez_reg_read(s, REG_LPG) / 32767.0, UI_NO_NOW, 0);
   }

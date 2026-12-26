@@ -22,6 +22,12 @@
 
 <p><code>CXBLEND</code> goes from sine alone at 0 to the shaped wave alone at full.</p>
 
+<h4 id="glide">Glide</h4>
+
+<p><code>GLIDE</code> makes the pitch slide from each note to the next, which is also called <b>portamento</b>. It sets how long the slide takes, from 1 millisecond to 5 seconds, on the same curve as a <a href="#slew">slew</a>. At 0, where it starts, the pitch jumps.</p>
+
+<p>It works on every note, whoever plays it: a block, the sequencer, the keys or a stick. PITCH itself changes at once and always reads as the note you are heading for. Routes to PITCH are added after the glide, so a vibrato keeps its speed however long the slide.</p>
+
 <h4>Frequency modulation</h4>
 
 <p>The mod oscillator can push the main oscillator's pitch up and down. Done slowly this is vibrato. Done hundreds of times a second, the ear no longer follows the movement and hears new tones instead. This is <b>FM</b>, frequency modulation, the sound of many electric pianos and bells.</p>

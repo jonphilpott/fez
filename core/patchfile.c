@@ -473,7 +473,7 @@ int patchfile_read(FezSynth *s, const char *text, PatchInfo *info, char *err, si
 
   /* 4) state that follows from the registers */
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
-  fez_compute_eff(s);
+  fez_settle(s);
   if (r.grains)
     fez_push_buf_event(s, EV_TRIG, r.grains); /* after the load's own "empty the tape", so they restart on the new tape */
   return r.bad;

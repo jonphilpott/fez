@@ -151,7 +151,7 @@ Inside the core there are two halves, both in the one `FezSynth` struct.
   2. runs every triggered block once: those in `s->trig` (set since the last tick by `fez_trigger`: RUN, a pad, a key,
      the automaton, Lorenz, MIDI) plus those in each firing pulser's set (`PBLK0`..`PBLK3`); then clocks the sequencer,
      Turing machine and grains if they listen to a firing pulser;
-  3. moves time forward for the Lorenz attractor, the LFO, the slew generators and the control envelope (`advance`);
+  3. moves time forward for the Lorenz attractor, the LFO, the slew generators, the pitch's glide and the control envelope (`advance`);
   4. recomputes `eff`, the effective value of every parameter (section 4.3).
 - **The audio side** (`core/audio.c`) makes sound one sample at a time, but changes its parameters only once per chunk of
   16 samples (`begin_chunk`): it smooths each parameter towards `eff`, converts it to real units (Hz, seconds), and ramps
@@ -243,6 +243,10 @@ route aimed at it, clamped to the register's range. The result goes into `eff[ad
 The rule: **the voice, the effects and the devices read `eff`, never the raw register.** If you read `mem[REG_X]` where
 you meant `eff[REG_X]`, modulating X will do nothing and nobody will notice until a user does. The audio side reads
 `eff` through its smoothed copies: `P(s, REG_X)` in `audio.c` is `audio.sm[param_index[REG_X]]`.
+
+PITCH has one step more: the matrix adds to `s->glide`, which follows the register over the time in `GLIDE`, not to the
+register itself (`advance_glide`). So a vibrato is not slowed by the glide. A patch load calls `fez_settle`, which puts the
+glide on PITCH before working out `eff`, so nothing slides in from the last patch.
 
 One subtlety: `eff` is up to a tick old. When a block writes `ATK` and fires `GATE` in the same run, the envelope must
 see the new attack at once, so `fez_fire_gate` asks `fez_modulated_now` instead.

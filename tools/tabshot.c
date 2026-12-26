@@ -155,7 +155,7 @@ int main(int argc, char **argv) {
   touch.drop = 0;
   {
     int n;
-    const Setting *st = settings_of(DEV_CELLULAR, &n); /* its BLOCKS setting, and the row of sixteen A opens */
+    const Setting *st = settings_of(&desk, DEV_CELLULAR, &n); /* its BLOCKS setting, and the row of sixteen A opens */
     for (int i = 0; i < n; i++)
       if (st[i].addr == REG_CABLK) desk.dev.sel[DEV_CELLULAR] = i;
   }

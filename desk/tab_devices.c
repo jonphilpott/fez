@@ -65,6 +65,7 @@ static const Setting KB_SETTINGS[] = {
     {"COLOUR", REG_KBCOL,   1,   4   }, /* chromatic, or the white keys play a colour */
     {"ROOT",   REG_KBROOT,  256, 1792}, /* the colour's first step: a semitone, or a fifth with Shift */
     {"MODE",   REG_KBMODE,  1,   1   },
+    {"GLIDE",  REG_GLIDE,   512, 4096}, /* portamento, whatever plays the note */
     {"SWELL",  REG_KBSWELL, 50,  500 }, /* play notes, pitch only, or swell LPG by time held */
     {"BLOCKS", REG_KBBLK,   0,   0   }
 };
@@ -73,10 +74,14 @@ static const Setting STK_SETTINGS[] = {
     {"SCALE", REG_STKSCALE, 1,   4   }, /* SCALE: a scale number, or 0..15 for colours (see setting_hi) */
     {"ROOT",  REG_STKROOT,  256, 1792},
     {"MODE",  REG_STKMODE,  1,   1   }, /* ROOT: a semitone, or a fifth with Shift */
-    {"SWELL", REG_STKSWELL, 50,  500 }
-}; /* the D-pad's swell time, in ms */
+    {"GLIDE", REG_GLIDE,    512, 4096}, /* portamento, whatever plays the note */
+    {"SWELL", REG_STKSWELL, 50,  500 }  /* the D-pad's swell time, in ms. Kept last: see settings_of */
+};
 
-const Setting *settings_of(int sub, int *n) {
+/* A device page's rows, and how many it shows now. The stick's SWELL does nothing in play mode, so there it is left out, to
+   save the handheld a row: it is the last row, so the page is simply one shorter. If it was the picked row when the mode
+   changed, the pick moves up to the row above. */
+const Setting *settings_of(Desk *d, int sub, int *n) {
   static const Setting *const TABLE[DEV_COUNT] = {
       [DEV_CELLULAR] = CA_SETTINGS, [DEV_LORENZ] = LZ_SETTINGS, [DEV_QUANTISER] = QT_SETTINGS,
       [DEV_TURING] = TM_SETTINGS,   [DEV_KEYS] = KB_SETTINGS,   [DEV_STICK] = STK_SETTINGS};
@@ -88,6 +93,8 @@ const Setting *settings_of(int sub, int *n) {
                                        [DEV_KEYS] = (int)(sizeof KB_SETTINGS / sizeof KB_SETTINGS[0]),
                                        [DEV_STICK] = (int)(sizeof STK_SETTINGS / sizeof STK_SETTINGS[0])};
   *n = COUNT[sub];
+  if (sub == DEV_STICK && fez_reg_read(d->synth, REG_STKMODE) != 1) (*n)--;
+  if (d->dev.sel[sub] >= *n) d->dev.sel[sub] = *n - 1;
   return TABLE[sub];
 }
 
@@ -162,7 +169,7 @@ static void value_text(const Desk *d, int addr, int val, char *out, size_t n) {
 static void setting_row(Desk *d, UiPage *p, int sub, int i) {
   static const char *const PULSER_LABELS[NUM_PULSERS] = {"P0", "P1", "P2", "P3"};
   int n;
-  const Setting *st = settings_of(sub, &n);
+  const Setting *st = settings_of(d, sub, &n);
   const Setting *t = &st[i];
   FezSynth *s = d->synth;
   int a = t->addr, val = fez_reg_read(s, a), sel = i == d->dev.sel[sub], top = p->y;
@@ -529,7 +536,7 @@ static void turn_page(Desk *d, int step) { /* step +1 or -1, wrapping */
 /* The help of the selected setting goes on the status line. */
 static void page_help(Desk *d, View *v, int sub) {
   int n;
-  const Setting *st = settings_of(sub, &n);
+  const Setting *st = settings_of(d, sub, &n);
   desk_page_help(v, regview_addr_help(st[d->dev.sel[sub]].addr));
 }
 
@@ -592,7 +599,7 @@ static void action(Desk *d, int sub) {
 
 static void page_key(Desk *d, int sub, int key, int mods) {
   int n;
-  const Setting *st = settings_of(sub, &n);
+  const Setting *st = settings_of(d, sub, &n);
   int *sel = &d->dev.sel[sub];
   switch (key) {
   case KEY_UP:
@@ -640,7 +647,7 @@ static void page_text(Desk *d, int sub, int ch) {
   if (sub == DEV_KEYS && ch != ' ')
     return; /* on the KEYS tab the letters and digits are notes (played from key events), not typing */
   int n;
-  const Setting *st = settings_of(sub, &n);
+  const Setting *st = settings_of(d, sub, &n);
   if ((ch >= '0' && ch <= '9') ||
       (ch == '.' && d->dev.in.len > 0 && regview_has_setting_units(d->synth, st[d->dev.sel[sub]].addr))) {
     entry_add(&d->dev.in, ch, 7); /* 7 characters: 32767, or a decimal such as 0.25 */
@@ -710,7 +717,7 @@ void tab_devices_tap(Desk *d, int x, int y) {
     return;
   }
   int n;
-  const Setting *st = settings_of(sub, &n);
+  const Setting *st = settings_of(d, sub, &n);
   for (int i = 0; i < n && i < 8; i++) {
     const Hit *b = &d->dev.band[i], *c = &d->dev.ctl[i];
     if (!ui_hit_in(b, x, y)) continue;

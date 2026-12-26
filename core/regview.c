@@ -80,6 +80,13 @@ static void fmt_sec(char *o, size_t n, double s) {
   else snprintf(o, n, "%.1fs", s);
 }
 
+/* The registers that are slew times: SLT0..SLT3, and GLIDE for the pitch. 0 is "off", else a time on slew_sec's curve. */
+static int is_slew_time(int a) { return a == REG_GLIDE || (a >= REG_SLT0 && a <= REG_SLT3); }
+static void fmt_slew(char *o, size_t n, int v) {
+  if (v == 0) snprintf(o, n, "off");
+  else fmt_sec(o, n, slew_sec(v));
+}
+
 void regview_fmt_pct(char *o, size_t n, int v) { snprintf(o, n, "%.0f%%", floor(v / 32767.0 * 100 + 0.5)); }
 
 /* A pitch in 8.8 semitones as a note name with cents, e.g. C4 or A4+12. */
@@ -110,6 +117,7 @@ void regview_fmt_param(char *o, size_t n, int a, int v) {
   case REG_MDCUT: fmt_hz(o, n, cut_hz(v)); break;
   case REG_ATK: fmt_sec(o, n, atk_sec(v)); break;
   case REG_REL: fmt_sec(o, n, rel_sec(v)); break;
+  case REG_GLIDE: fmt_slew(o, n, v); break;
   case REG_LFORATE: fmt_hz(o, n, lfo_hz(v)); break;
   case REG_FMAMT: snprintf(o, n, "%.0fHz", floor(fm_depth_hz(v) + 0.5)); break;
   case REG_NZTONE: fmt_hz(o, n, fmin(nz_hz(v), 20000)); break;
@@ -147,10 +155,8 @@ int regview_fmt_device(char *o, size_t n, const FezSynth *s, int a, int v) {
     if (v == 0) snprintf(o, n, "cont");
     else snprintf(o, n, "%dms", v);
   } else if (a >= REG_GLVL0 && a <= REG_GLVL7) regview_fmt_pct(o, n, v);
-  else if (a >= REG_SLT0 && a <= REG_SLT3) {
-    if (v == 0) snprintf(o, n, "off");
-    else fmt_sec(o, n, slew_sec(v));
-  } else return 0;
+  else if (is_slew_time(a)) fmt_slew(o, n, v);
+  else return 0;
   return 1;
 }
 
@@ -356,7 +362,7 @@ static int unit_of(const FezSynth *s, int a) {
   if (a >= REG_GRATE0 && a <= REG_GRATE7) return UN_NOTE;
   if (a >= REG_GLEN0 && a <= REG_GLEN7) return UN_SEC;
   if (a >= REG_GLVL0 && a <= REG_GLVL7) return UN_PCT;
-  if (a >= REG_SLT0 && a <= REG_SLT3) return UN_SEC;
+  if (is_slew_time(a)) return UN_SEC;
   if (a == REG_DLYFB || a == REG_LEVEL || is_param_reg(a)) return UN_PCT;
   return UN_NONE;
 }
@@ -517,7 +523,7 @@ static int parse_unit(const FezSynth *s, int a, int unit, const char *text, int 
       *raw = rounded(n, 0, 32767);
       return 1;
     }
-    if (a >= REG_SLT0 && a <= REG_SLT3 && starts_ci(text, "off")) {
+    if (is_slew_time(a) && starts_ci(text, "off")) {
       *raw = 0;
       return 1;
     }
@@ -528,7 +534,7 @@ static int parse_unit(const FezSynth *s, int a, int unit, const char *text, int 
     else if (!suf[0]) sec = in_sec(a, cur) < 1 ? n / 1000 : n; /* bare: what the row shows now, "250ms" or "1.5s" */
     else return 0;
     *raw = bisect(a, 1, sec);
-    if (a >= REG_SLT0 && a <= REG_SLT3 && *raw < 1) *raw = 1; /* 0 is "off" for a slew */
+    if (is_slew_time(a) && *raw < 1 && n > 0) *raw = 1; /* a typed 0 is "off"; any other time, however short, is not */
     return 1;
   }
   default: return 0;

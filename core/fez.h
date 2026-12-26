@@ -100,6 +100,7 @@ typedef struct FezSynth {
 
   /* ---- slow modulators ---- */
   double slew[NUM_SLEW]; /* CV0..CV3 smoothed by their slew time (the SLO registers hold the rounded value) */
+  double glide;          /* PITCH on its way to a new note: what the matrix adds to and the voice plays (see GLIDE) */
   double lfo_phase;      /* cycles, 0..1 */
   int lfo_val;           /* -32767..32767 */
   struct {
@@ -208,6 +209,7 @@ const char *fez_reg_name(int addr);     /* the register's name, or NULL if it ha
 int fez_source_index(const char *name); /* a matrix source's number from its name (any case), or -1 */
 int fez_modulated_now(const FezSynth *s, int addr); /* one register plus its routes, worked out now (eff is a tick old) */
 void fez_compute_eff(FezSynth *s);
+void fez_settle(FezSynth *s); /* after a patch load: the pitch starts on PITCH, with no glide to it, then fez_compute_eff */
 int fez_matrix_source(const FezSynth *s, int src); /* a matrix source's current value, -32768..32767 */
 void fez_fire_gate(FezSynth *s);
 

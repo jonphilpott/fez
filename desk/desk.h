@@ -638,7 +638,7 @@ void tab_keys_text(Desk *d, int ch); /* in tab_devices.c */
 void tab_sticks_draw(Desk *d, View *v);
 void tab_sticks_key(Desk *d, int key, int mods);
 void tab_sticks_text(Desk *d, int ch);       /* in tab_devices.c */
-const Setting *settings_of(int sub, int *n); /* a device page's settings rows (tab_devices.c), and how many */
+const Setting *settings_of(Desk *d, int sub, int *n); /* a device page's settings rows (tab_devices.c), and how many */
 void tab_play_draw_keys(Desk *d, View *v);   /* the KEYS page (tab_play.c); the STICKS picture is tab_play_draw_stick */
 void tab_play_draw_stick(Desk *d, View *v);
 void tab_play_draw(Desk *d, View *v);

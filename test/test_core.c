@@ -37,7 +37,8 @@ void test_tables(void) {
       CHECK(PARAM_TABLE[i].addr != PARAM_TABLE[j].addr, "two parameters share an address");
   CHECK(REG_CXWAVE > REG_PITCH && REG_CXBLEND < REG_GATE && REG_GATE < REG_CV0,
         "CXWAVE and CXBLEND belong to the voice run");
-  CHECK(REG_LPG == REG_GATE + 1 && REG_CV0 == REG_LPG + 1, "LPG sits in the voice run, between GATE and CV0");
+  CHECK(REG_LPG == REG_GATE + 1 && REG_GLIDE == REG_LPG + 1 && REG_CV0 == REG_GLIDE + 1,
+        "LPG and GLIDE sit in the voice run, between GATE and CV0");
   CHECK(REG_CV3 == REG_CV0 + 3 && REG_MP15 == REG_MP0 + 15, "numbered families are contiguous");
   CHECK(!strcmp(SRC_TABLE[9].name, "MP0") && !strcmp(SRC_TABLE[24].name, "MP15") && !strcmp(SRC_TABLE[25].name, "CADENS") &&
             !strcmp(SRC_TABLE[35].name, "KB"),
@@ -189,6 +190,10 @@ static void test_regview(void) {
   CHECK(regview_parse_setting(&s, REG_TMCHANCE, "0", &raw) && raw == 0 &&
             regview_parse_setting(&s, REG_TMCHANCE, "100", &raw) && raw == 16384,
         "0% random is a locked loop, 100% the coin toss");
+  CHECK(regview_parse_param(&s, REG_GLIDE, "off", &raw) && raw == 0 && regview_parse_param(&s, REG_GLIDE, "0", &raw) && raw == 0,
+        "off, or a typed 0, turns GLIDE off");
+  CHECK(regview_parse_param(&s, REG_GLIDE, "200ms", &raw) && fabs(slew_sec(raw) - 0.2) < 0.005, "200ms on GLIDE");
+  CHECK(regview_parse_param(&s, REG_GLIDE, "1ms", &raw) && raw > 0, "the shortest glide is not off");
   /* matrix weights */
   CHECK(regview_is_pitch(REG_PITCH) && regview_is_pitch(REG_MDPITCH) && !regview_is_pitch(REG_CUTOFF),
         "the pitch destinations");

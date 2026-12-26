@@ -233,7 +233,86 @@ static void test_play_random(void) {
   CHECK(open_gate == 0, "random playing: and once the swells have had time, the gate is shut");
 }
 
+/* GLIDE: the heard pitch, eff[REG_PITCH], slides to the PITCH register, whatever wrote it */
+static int heard_after(int ticks) {
+  for (int i = 0; i < ticks; i++) fez_tick(&s, 5);
+  return s.eff[REG_PITCH];
+}
+static void test_glide(void) {
+  /* 1) off by default: a new note is heard at the next tick */
+  fresh();
+  play_key(&keys, &s, 'z', 0, 1);
+  CHECK(reg(REG_GLIDE) == 0 && heard_after(1) == C3, "GLIDE is off in a blank patch: the pitch jumps");
+
+  /* 2) on: PITCH is the new note at once, the heard pitch is on its way, and then arrives exactly */
+  fez_reg_write(&s, REG_GLIDE, 16000);
+  play_key(&keys, &s, 'm', 12, 1);
+  int early = heard_after(2);
+  CHECK(reg(REG_PITCH) == C4 && early > C3 && early < C4, "a key glides up from the note before");
+  CHECK(heard_after(400) == C4, "and arrives exactly");
+
+  /* 3) letting go of the newer key glides back to the one still held */
+  play_key(&keys, &s, 'm', 0, 0);
+  early = heard_after(2);
+  CHECK(reg(REG_PITCH) == C3 && early < C4 && early > C3, "back to the held key: a glide too");
+  CHECK(heard_after(400) == C3, "which also arrives");
+  play_keys_off(&keys, &s);
+
+  /* 4) the ways to play that only move PITCH: keys in swell and pitch modes, the stick in swell mode */
+  for (int mode = 1; mode <= 2; mode++) {
+    fez_reg_write(&s, REG_KBMODE, mode);
+    play_key(&keys, &s, 'm', 12, 1);
+    early = heard_after(2);
+    CHECK(early > C3 && early < C4 && heard_after(400) == C4, "keys in swell and pitch modes glide");
+    play_keys_off(&keys, &s);
+    fez_reg_write(&s, REG_PITCH, C3);
+    heard_after(400);
+  }
+  fez_reg_write(&s, REG_STKMODE, 1);
+  push(0, 32767); /* straight up: the root, C4 */
+  early = heard_after(2);
+  CHECK(early > C3 && early < C4 && heard_after(400) == C4, "the stick in swell mode glides");
+  play_stick_release(&stick, &s);
+
+  /* 5) a route to PITCH is added after the glide, so it is not slowed */
+  unsigned fault = 0;
+  fez_set_pot(&s, 0, 32767);
+  fez_set_route(&s, REG_MP0, REG_PITCH, 512, &fault);
+  CHECK(!fault && abs(heard_after(1) - (C4 + 512)) <= 1, "a pitch route is heard in full at once");
+  s.nroutes = 0;
+
+  /* 6) a route to GLIDE sets the time, and a block that writes GLIDE then PITCH gets the new time for that note */
+  fez_reg_write(&s, REG_GLIDE, 0);
+  heard_after(1);
+  fez_set_route(&s, REG_MP0, REG_GLIDE, 16000, &fault);
+  fez_reg_write(&s, REG_PITCH, C3);
+  early = heard_after(1);
+  CHECK(!fault && early > C3 && early < C4, "a route to GLIDE turns the glide on");
+  s.nroutes = 0;
+  fez_set_pot(&s, 0, 0);
+  heard_after(1);
+  vm_set_block(&s.vm, 0, "16000 GLIDE ! C4 PITCH !");
+  fez_reg_write(&s, REG_RUN, 0);
+  early = heard_after(1);
+  CHECK(early > C3 && early < C4, "a block's new GLIDE applies to the note it plays next");
+
+  /* 7) with the quantiser on, a glide is heard as a run of whole notes */
+  heard_after(400);
+  fez_reg_write(&s, REG_QON, 1);
+  fez_reg_write(&s, REG_PITCH, C3);
+  int whole = 1;
+  for (int i = 0; i < 400; i++) whole &= heard_after(1) % 256 == 0;
+  CHECK(whole && s.eff[REG_PITCH] == C3, "the quantiser turns a glide into steps");
+
+  /* 8) a patch load starts on its own pitch: nothing glides in from the last patch */
+  fez_reg_write(&s, REG_PITCH, 0);
+  heard_after(400);
+  fez_load_blank(&s);
+  CHECK(s.eff[REG_PITCH] == C4 && s.glide == C4, "a load does not glide in from the patch before");
+}
+
 void test_play(void) {
+  test_glide();
   test_keys();
   test_stick();
   test_play_random();

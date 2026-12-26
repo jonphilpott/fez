@@ -17,6 +17,7 @@ const ParamDef PARAM_TABLE[] = {
     {"CXBLEND", REG_CXBLEND,    0,     0.01 },
     {"GATE",    REG_GATE,       0,     0    },
     {"LPG",     REG_LPG,        0,     0    }, /* no plain smoothing: it has its own small vactrol (audio.c, LPG_RISE) */
+    {"GLIDE",   REG_GLIDE,      0,     0    }, /* 0: no glide. A time, read by the control side (synth.c, advance_glide) */
     {"MIXCX",   REG_MIXCX,      32767, 0.01 },
     {"MIXMD",   REG_MIXMD,      0,     0.01 },
     {"MIXNZ",   REG_MIXNZ,      0,     0.01 },
@@ -101,6 +102,7 @@ const NameDef NAME_TABLE[] = {
     {"LEVEL",    REG_LEVEL   },
     {"GATE",     REG_GATE    },
     {"LPG",      REG_LPG     },
+    {"GLIDE",    REG_GLIDE   },
     {"MIXCX",    REG_MIXCX   },
     {"MIXMD",    REG_MIXMD   },
     {"MIXNZ",    REG_MIXNZ   },
@@ -338,7 +340,7 @@ const RegLimits REG_LIMITS[] = {
     {REG_AMP,      REG_AMP,      0,         32767,     REG_RO             },
     {REG_PITCH,    REG_CXBLEND,  0,         32767,     0                  }, /* the voice */
     {REG_GATE,     REG_GATE,     -32768,    32767,     REG_WO             }, /* anything but 0 fires the envelope */
-    {REG_LPG,      REG_LPG,      0,         32767,     0                  },
+    {REG_LPG,      REG_GLIDE,    0,         32767,     0                  },
     {REG_CV0,      REG_CV3,      -32768,    32767,     REG_SIGNED         },
     {REG_MIXCX,    REG_NZTONE,   0,         32767,     0                  },
     {REG_LEVEL,    REG_LEVEL,    0,         32767,     REG_RO             }, /* the master volume: a person sets it, never code */
@@ -413,6 +415,7 @@ const int REG_LIMITS_COUNT = (int)(sizeof REG_LIMITS / sizeof REG_LIMITS[0]);
 
 const HelpDef HELP_TABLE[] = {
     {"PITCH",    "Voice pitch, 256 to a semitone (C4 is 15360)"    },
+    {"GLIDE",    "Portamento: PITCH slides, 1 ms to 5 s, 0 is off" },
     {"FOLD",     "Wavefolder depth: more folds, more harmonics"    },
     {"CUTOFF",   "Lowpass gate cutoff, 40 Hz to 14 kHz"            },
     {"ATK",      "Envelope attack, 1 ms to 10 s"                   },

@@ -945,7 +945,7 @@ void test_touch(void) {
   touch_tick(&t);
   {
     int row = -1, n;
-    const Setting *st = settings_of(DEV_CELLULAR, &n);
+    const Setting *st = settings_of(&d, DEV_CELLULAR, &n);
     for (int i = 0; i < n; i++)
       if (st[i].addr == REG_CABLK) row = i;
     d.dev.sel[DEV_CELLULAR] = row;

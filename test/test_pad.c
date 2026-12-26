@@ -836,6 +836,19 @@ void test_pad(void) {
     UP(BTN_RIGHT);
     CHECK(s.mem[REG_KBGATE] == 0 && fez_reg_read(&s, REG_PITCH) == pitch0 && fez_reg_read(&s, REG_STKMODE) != mode0,
           "with R2 held the D-pad edits the settings (here MODE to swell) and plays nothing");
+    /* SWELL is a row only in swell mode; picked when the mode changes back, it hands the pick to the row above, GLIDE */
+    int rows;
+    const Setting *st = settings_of(&d, DEV_STICK, &rows);
+    CHECK(st[rows - 1].addr == REG_STKSWELL, "STICKS: swell mode shows the SWELL row");
+    d.dev.sel[DEV_STICK] = rows - 1;
+    fez_reg_write(&s, REG_STKMODE, 0);
+    st = settings_of(&d, DEV_STICK, &rows);
+    CHECK(st[rows - 1].addr == REG_GLIDE && d.dev.sel[DEV_STICK] == rows - 1, "STICKS: play mode shows GLIDE, not SWELL");
+    DOWN(BTN_RIGHT);
+    UP(BTN_RIGHT);
+    CHECK(fez_reg_read(&s, REG_GLIDE) > 0, "STICKS: Right on GLIDE lengthens it");
+    fez_reg_write(&s, REG_GLIDE, 0);
+    fez_reg_write(&s, REG_STKMODE, 1);
     UP(BTN_R2);
     /* swell: the time held opens LPG over STKSWELL (default 1000 ms), and letting go closes it over the same time */
     CHECK(fez_reg_read(&s, REG_STKSWELL) == 1000, "STKSWELL defaults to a second");

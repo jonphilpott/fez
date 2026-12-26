@@ -164,26 +164,22 @@ A1 PITCH !
 
 <h3 id="recipe-glide">Notes that slide</h3>
 
-<p>To glide between notes, let a <a href="#slew">slew</a> carry the pitch. Switch on P0.</p>
+<p>To slide between notes, set <a href="#glide"><code>GLIDE</code></a>. Switch on P0.</p>
 
 <pre class="fez">\ block 0
 120 PRATE0 !  2 PBLK0 !
 .75 CXBLEND !  18000 CUTOFF !  26000 REL !
-20000 SLT0 !  \ how long a slide takes
-0 PITCH !
-\ the pitch comes from the slew
-SLO0 PITCH 32767 ROUTE</pre>
+20000 GLIDE !  \ how long a slide takes</pre>
 
 <pre class="fez">\ block 1
-\ not PITCH: the slew's input
-8 RND 18 SCALE A2 + CV0 !
+8 RND 18 SCALE A2 + PITCH !
 1 GATE !</pre>
 
 <figure class="clip"><audio controls preload="metadata" src="audio/recipe-glide.mp3" aria-label="Recipe: Notes that slide"></audio></figure>
 
-<p>The block writes its note to CV0, SLO0 follows it smoothly, and the route passes SLO0 on to the pitch at full strength. PITCH itself stays at 0 so that nothing is added to it.</p>
+<p>The block writes its note to PITCH as usual. PITCH changes at once, but the voice takes its time getting there.</p>
 
-<p><b>Change it:</b> SLT0 at 12000 gives a quick slur, and at 28000 the notes hardly arrive before the next begins.</p>
+<p><b>Change it:</b> GLIDE at 12000 gives a quick slur, and at 28000 the notes hardly arrive before the next begins.</p>
 
 <h3 id="recipe-chords">A chord progression</h3>
 

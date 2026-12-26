@@ -176,7 +176,7 @@ void fez_load_patch(FezSynth *s, int index) {
 
   /* 5) setup blocks run once (they fill scratch registers with scales, chords and so on) */
   for (int i = 0; i < p->nsetup; i++) vm_run_block(&s->vm, p->setup[i]);
-  fez_compute_eff(s);
+  fez_settle(s);
 }
 
 /* A blank patch: default registers, no code, no matrix routes, every pulser off, the master volume at half. The starting
@@ -194,7 +194,7 @@ void fez_load_blank(FezSynth *s) {
   s->mem[REG_LZRATE] = 8000;
   s->lz.rho = 15291;
   s->bw.state = s->mem[REG_BWMODE] == 1 ? 1 : 0;
-  fez_compute_eff(s);
+  fez_settle(s);
 }
 
 void fez_clear_buffer(FezSynth *s) { fez_push_buf_event(s, EV_CLEAR, 0); }
@@ -294,9 +294,11 @@ static double contribution(const FezSynth *s, const RouteDef *route) {
 }
 
 /* Apply the full sum once, so opposite routes can cancel before rounding or clipping.
-   A full weight on a pulser sweeps its range in pulses per minute. */
+   A full weight on a pulser sweeps its range in pulses per minute.
+   PITCH starts from where its glide has got to, not from the register: so a route to PITCH (a vibrato, say) is added
+   after the glide and is not slowed by it. */
 static int modulated(const FezSynth *s, int a, double sum) {
-  double base = a == REG_LEVEL ? s->master_level : s->mem[a];
+  double base = a == REG_LEVEL ? s->master_level : a == REG_PITCH ? s->glide : s->mem[a];
   if (a >= REG_PRATE0 && a <= REG_PRATE3)
     return fez_clamp(fez_round(base + sum * (PRATE_MAX - PRATE_MIN) / 32767.0), PRATE_MIN, PRATE_MAX);
   return fez_clamp(fez_round(base + sum), 0, 32767);
@@ -330,6 +332,11 @@ void fez_compute_eff(FezSynth *s) {
                                      s->mem[REG_QROOT]); /* the quantiser snaps what the voice hears */
 }
 
+void fez_settle(FezSynth *s) {
+  s->glide = s->mem[REG_PITCH];
+  fez_compute_eff(s);
+}
+
 /* ---------------------------------------------------------------- the clock */
 
 /* A pulser aimed at GRN starts the next grain voice, round robin, skipping voices with no length or no level. */
@@ -343,6 +350,22 @@ static void grain_trigger(FezSynth *s) {
       return;
     }
   }
+}
+
+/* One step of a slew, for the slew generators and GLIDE: y after dt_ms of moving toward target, where time_reg is the raw
+   value of its time register (SLT0..3, GLIDE). It is a one-pole filter: each step covers a fixed fraction of the distance
+   left, y += (target - y) * (1 - e^(-dt/tau)), so it moves fast at first and slows as it arrives. */
+static double slew_step(double y, double target, int time_reg, double dt_ms) {
+  if (time_reg == 0) return target; /* time 0 means off */
+  y += (target - y) * (1 - exp(-dt_ms / 1000.0 / slew_sec(time_reg)));
+  return fabs(target - y) < 1 ? target : y; /* snap when close, so the tail ends */
+}
+
+/* Portamento: the pitch the voice plays follows the PITCH register, taking GLIDE to get there. PITCH itself changes at once,
+   so whoever wrote it (a key, a stick, the sequencer, a block) reads back the note it asked for. GLIDE is worked out
+   on the spot, so a block that writes GLIDE and then PITCH gets the new time at once. */
+static void advance_glide(FezSynth *s, double dt_ms) {
+  s->glide = slew_step(s->glide, s->mem[REG_PITCH], fez_modulated_now(s, REG_GLIDE), dt_ms);
 }
 
 /* Move everything that changes continuously over time forward by dt_ms. */
@@ -363,19 +386,12 @@ static void advance(FezSynth *s, double dt_ms) {
   s->lfo_phase -= floor(s->lfo_phase);
   s->lfo_val = fez_round(wave(md_shape(s->eff[REG_LFOWAVE]), s->lfo_phase, 0, 0) * 32767);
 
-  /* slew generators: one-pole smoothing of CV0..CV3, written to SLO0..SLO3. A one-pole filter moves a fixed
-     fraction of the remaining distance each step: y += (target - y) * (1 - e^(-dt/tau)). */
+  /* slew generators: CV0..CV3 smoothed, written to SLO0..SLO3; and the pitch's glide */
   for (int i = 0; i < NUM_SLEW; i++) {
-    double target = s->mem[REG_CV0 + i], y = s->slew[i];
-    int t = s->mem[REG_SLT0 + i];
-    if (t == 0) y = target; /* slew time 0 means off */
-    else {
-      y += (target - y) * (1 - exp(-dt_ms / 1000.0 / slew_sec(t)));
-      if (fabs(target - y) < 1) y = target; /* snap when close, so the tail ends */
-    }
-    s->slew[i] = y;
-    s->mem[REG_SLO0 + i] = (int16_t)fez_round(y);
+    s->slew[i] = slew_step(s->slew[i], s->mem[REG_CV0 + i], s->mem[REG_SLT0 + i], dt_ms);
+    s->mem[REG_SLO0 + i] = (int16_t)fez_round(s->slew[i]);
   }
+  advance_glide(s, dt_ms);
 
   /* control envelope: linear attack, then exponential release with time constant rel/3 */
   double sec = dt_ms / 1000.0;
