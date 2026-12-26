@@ -5,7 +5,7 @@
 #include "reg_names.h"
 
 const ParamDef PARAM_TABLE[] = {
-    {"PITCH",   REG_PITCH,      15360, 0.012},
+    {"PITCH",   REG_PITCH,      15360, 0.002},
     {"FOLD",    REG_FOLD,       0,     0.01 }, /* 0 (no fold) since patch file version 4; 12000 before */
     {"CUTOFF",  REG_CUTOFF,     12000, 0.015},
     {"ATK",     REG_ATK,        1349,  0    },
@@ -23,7 +23,7 @@ const ParamDef PARAM_TABLE[] = {
     {"DRIVE",   REG_DRIVE,      0,     0.01 }, /* 0: a clean mix, as before this register existed */
     {"NZTONE",  REG_NZTONE,     32767, 0.02 },
     {"LEVEL",   REG_LEVEL,      16384, 0.01 },
-    {"MDPITCH", REG_MDPITCH,    15360, 0.012}, /* as PITCH: C4, and the same glide */
+    {"MDPITCH", REG_MDPITCH,    15360, 0.002}, /* as PITCH: C4, and the same glide */
     {"MDWAVE",  REG_MDWAVE,     0,     0.01 },
     {"MDCUT",   REG_MDCUT,      32767, 0.015},
     {"MDLVL",   REG_MDLVL,      0,     0.01 },
