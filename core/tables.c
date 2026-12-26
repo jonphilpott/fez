@@ -7,7 +7,7 @@
 const ParamDef PARAM_TABLE[] = {
     {"PITCH",   REG_PITCH,      15360, 0.002},
     {"FOLD",    REG_FOLD,       0,     0.01 }, /* 0 (no fold) since patch file version 4; 12000 before */
-    {"CUTOFF",  REG_CUTOFF,     12000, 0.015},
+    {"CUTOFF",  REG_CUTOFF,     12000, 0.002},
     {"ATK",     REG_ATK,        1349,  0    },
     {"REL",     REG_REL,        9000,  0    },
     {"LFORATE", REG_LFORATE,    26802, 0    },
@@ -25,7 +25,7 @@ const ParamDef PARAM_TABLE[] = {
     {"LEVEL",   REG_LEVEL,      16384, 0.01 },
     {"MDPITCH", REG_MDPITCH,    15360, 0.002}, /* as PITCH: C4, and the same glide */
     {"MDWAVE",  REG_MDWAVE,     0,     0.01 },
-    {"MDCUT",   REG_MDCUT,      32767, 0.015},
+    {"MDCUT",   REG_MDCUT,      32767, 0.002},
     {"MDLVL",   REG_MDLVL,      0,     0.01 },
     {"MDNZ",    REG_MDNZ,       0,     0.01 },
     {"MDRES",   REG_MDRES,      0,     0.02 },
