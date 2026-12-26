@@ -25,6 +25,13 @@ static void swell_move(double *level, FezSynth *s, int held, int time_reg, doubl
 
 /* ---------------------------------------------------------------- the keyboard device's keys */
 
+/* A key press that moves PITCH and triggers the KBBLK blocks, but is no note: no attack, and KBNOTE and KBGATE stay put.
+   The blocks run on the next tick, so they read the new PITCH. */
+static void pitch_only(FezSynth *s, int pitch) {
+  fez_reg_write(s, REG_PITCH, pitch);
+  fez_trigger(s, s->mem[REG_KBBLK]);
+}
+
 void play_keys_init(PlayKeys *k) { memset(k, 0, sizeof *k); }
 
 int play_key_held(const PlayKeys *k, int key) { return key >= 0 && key < 128 && k->key_note[key] != 0; }
@@ -61,18 +68,20 @@ int play_key(PlayKeys *k, FezSynth *s, int key, int semitone, int down) {
   pitch = fez_clamp(pitch, 0, 127 * 256);
   int note = (pitch + 128) / 256;
 
-  /* 2) swell mode: the key only moves PITCH, with no attack; play_keys_tick opens LPG while any such key is held.
+  /* 2) swell mode: the key moves PITCH and triggers its blocks, with no attack; play_keys_tick opens LPG while any such
+        key is held.
         The key is remembered as a negative number, so its key up knows there is no note to let go of. */
   int mode = fez_reg_read(s, REG_KBMODE);
   if (mode == 1) {
-    fez_reg_write(s, REG_PITCH, pitch);
+    pitch_only(s, pitch);
     k->key_note[key] = -(note + 1);
     return 1;
   }
-  /* 2b) pitch-only mode: the same, but nothing else moves, so a pot or a block can shape the sound (a swell on a knob, say).
+  /* 2b) pitch-only mode: the same, but LPG is left alone too, so a pot or the key's own blocks can shape the sound (a swell
+         on a knob, a grain on each key).
          The key is marked PLAY_PITCH_ONLY: held (it lights on the piano) but with no note to let go of and no swell to hold open. */
   if (mode == 2) {
-    fez_reg_write(s, REG_PITCH, pitch);
+    pitch_only(s, pitch);
     k->key_note[key] = PLAY_PITCH_ONLY;
     return 1;
   }

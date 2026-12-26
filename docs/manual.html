@@ -2004,11 +2004,11 @@ hit    x . x . x x . x</pre>
 
 <h3 id="keyboard">The keyboard</h3>
 
-<p>Keys and sticks arrive in the patch through one device, so a patch does not care which you use. A press sets PITCH, opens the gate until you let go, and triggers the blocks in <code>KBBLK</code>. If you hold several keys, the newest one sounds. Let it go and the pitch returns to the one before, without a new attack.</p>
+<p>Keys and sticks arrive in the patch through one device, so a patch does not care which you use. A press normally sets PITCH, opens the gate until you let go, and triggers the blocks in <code>KBBLK</code>. If you hold several keys, the newest one sounds. Let it go and the pitch returns to the one before, without a new attack.</p>
 
 <ul>
   <li><code>KBNOTE</code> is the note being played and <code>KBGATE</code> is 1 while a key is down. Both can only be read.</li>
-  <li><code>KBMODE</code> is what a key does. 0 plays a note. 1 is a <b>swell</b>: the gate opens slowly for as long as you hold on, over the time in <code>KBSWELL</code>. 2 sets the pitch and leaves the rest to your blocks.</li>
+  <li><code>KBMODE</code> is what a key does. 0 plays a note. 1 is a <b>swell</b>: the gate opens slowly for as long as you hold on, over the time in <code>KBSWELL</code>. 2 sets the pitch and leaves the rest to your blocks: the gate stays as it was, so what you hear is up to the code you write. In all three, a key press triggers the blocks in <code>KBBLK</code>.</li>
   <li><code>KBTYPE</code> 1 lays out the notes of one <a href="#colours">colour</a> on the white keys, so that nothing you play is out of the scale. <code>KBCOL</code> is the colour and <code>KBROOT</code> its lowest note.</li>
   <li><code>KBOCT</code> is the lowest octave when all the keys are in use.</li>
 </ul>

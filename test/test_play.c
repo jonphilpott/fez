@@ -33,6 +33,29 @@ static void push(double deg, double amount) {
   play_stick(&stick, &s, (int)lround(amount * sin(a)), (int)lround(amount * cos(a)));
 }
 
+/* In every KBMODE a key press triggers the KBBLK blocks, once, after PITCH has moved */
+static void test_key_blocks(void) {
+  for (int mode = 0; mode <= 2; mode++) {
+    fresh();
+    fez_reg_write(&s, REG_KBMODE, mode);
+    play_key(&keys, &s, 'z', 0, 1);
+    CHECK(s.trig == 0, "with no blocks in KBBLK a key triggers none");
+    play_key(&keys, &s, 'z', 0, 0);
+
+    fez_reg_write(&s, REG_KBBLK, 1 << 3);
+    play_key(&keys, &s, 'x', 2, 1);
+    CHECK(s.trig == 1u << 3 && reg(REG_PITCH) == C3 + 2 * 256, "a key moves PITCH and triggers KBBLK's block");
+    s.trig = 0;
+    play_key(&keys, &s, 'x', 2, 1);
+    play_key(&keys, &s, 'x', 2, 0);
+    CHECK(s.trig == 0, "key repeat and the key up trigger nothing");
+
+    fez_reg_write(&s, REG_KBTYPE, 1);
+    play_key(&keys, &s, 's', 1, 1);
+    CHECK(s.trig == 0, "nor does a silent black key in colour mode");
+  }
+}
+
 static void test_keys(void) {
   /* 1) play mode: a key is a note, held until its key up */
   fresh();
@@ -51,7 +74,7 @@ static void test_keys(void) {
   CHECK(play_key(&keys, &s, 'z', 0, 0) == 0, "a key up for a key that is not down is not taken");
   CHECK(play_key(&keys, &s, 'a', -1, 1) == 0, "a key that is not on the keyboard is not taken");
 
-  /* 2) pitch only: PITCH moves, nothing else */
+  /* 2) pitch only: PITCH moves, with no note and no swell (the blocks are test_key_blocks) */
   fresh();
   fez_reg_write(&s, REG_KBMODE, 2);
   play_key(&keys, &s, 'x', 2, 1);
@@ -314,6 +337,7 @@ static void test_glide(void) {
 void test_play(void) {
   test_glide();
   test_keys();
+  test_key_blocks();
   test_stick();
   test_play_random();
 }

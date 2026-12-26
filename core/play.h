@@ -19,7 +19,8 @@
 /* ---- the keyboard device's keys ----
    Up to 128 keys, each named by a number the caller picks (the desktop uses the key's lower-case ASCII code), so a key up
    always finds the key down it belongs to. What a key plays is set by the registers KBMODE (play, swell, pitch only),
-   KBTYPE (chromatic, or the degrees of colour KBCOL above KBROOT), KBOCT and KBSWELL. */
+   KBTYPE (chromatic, or the degrees of colour KBCOL above KBROOT), KBOCT and KBSWELL. In every KBMODE a key that sounds
+   triggers the KBBLK blocks; a silent black key in colour mode does not. */
 enum {
   PLAY_PITCH_ONLY = 1000
 }; /* key_note for a key down in pitch-only mode: positive (so not a swell key) but above any note + 1 */
