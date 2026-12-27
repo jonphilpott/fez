@@ -203,19 +203,19 @@ enum {
   REG_TMBITS = 544,
   REG_TMOUT = 545,
   REG_KBMODE =
-      546, /* keyboard: 0 keys play notes, 1 keys swell LPG, 2 keys set only the pitch (the first of the KEYBOARD group) */
+      546, /* keyboard: 0 keys play notes, 1 keys swell LPG, 2 code: keys set PITCH, the blocks do the rest (the first of the KEYBOARD group) */
   REG_KBSWELL = 547, /* keyboard swell time, ms, 50 to 4000 */
   REG_KBTYPE = 548,  /* keyboard: 0 chromatic, 1 the white keys play a colour */
   REG_KBCOL = 549,   /* keyboard: which colour, 0 to 15 */
   REG_KBNOTE = 550,
   REG_KBGATE = 551,
   REG_KBOCT = 552,
-  REG_KBBLK = 553,  /* the blocks each key press triggers (a trigger set) */
+  REG_KBBLK = 553,  /* the blocks each key press, or push of the stick, triggers (a trigger set) */
   REG_KBROOT = 554, /* keyboard colour mode: the note step 0 plays, a pitch like PITCH (default C3) */
   REG_STKTYPE = 555,
   REG_STKSCALE = 556,
   REG_STKROOT = 557,
-  REG_STKMODE = 558,
+  REG_STKMODE = 558, /* stick: 0 plays notes, 1 swells LPG, 2 code (as KBMODE) */
   REG_STKSWELL = 559,
   REG_MP0 = 560,
   REG_MP1 = 561,

@@ -14,6 +14,13 @@ static int pitch_on(FezSynth *s, int pitch) {
   return note;
 }
 
+/* The swell and code modes' press, of a key or a stick: it moves PITCH and triggers the KBBLK blocks, but is no note: no
+   attack, and KBNOTE and KBGATE stay put. The blocks run on the next tick, so they read the new PITCH. */
+static void pitch_and_blocks(FezSynth *s, int pitch) {
+  fez_reg_write(s, REG_PITCH, pitch);
+  fez_trigger(s, s->mem[REG_KBBLK]);
+}
+
 /* A swell: the lowpass gate opened by time held instead of by an envelope. *level (0..1) moves toward open while held and
    toward shut otherwise, taking the ms in register time_reg (KBSWELL, STKSWELL) to cross, and LPG follows it. */
 static void swell_move(double *level, FezSynth *s, int held, int time_reg, double dt_ms) {
@@ -25,13 +32,6 @@ static void swell_move(double *level, FezSynth *s, int held, int time_reg, doubl
 
 /* ---------------------------------------------------------------- the keyboard device's keys */
 
-/* A key press that moves PITCH and triggers the KBBLK blocks, but is no note: no attack, and KBNOTE and KBGATE stay put.
-   The blocks run on the next tick, so they read the new PITCH. */
-static void pitch_only(FezSynth *s, int pitch) {
-  fez_reg_write(s, REG_PITCH, pitch);
-  fez_trigger(s, s->mem[REG_KBBLK]);
-}
-
 void play_keys_init(PlayKeys *k) { memset(k, 0, sizeof *k); }
 
 int play_key_held(const PlayKeys *k, int key) { return key >= 0 && key < 128 && k->key_note[key] != 0; }
@@ -41,10 +41,9 @@ int play_key(PlayKeys *k, FezSynth *s, int key, int semitone, int down) {
   if (!down) { /* a key up is always honoured, or the note would hang */
     int n = k->key_note[key];
     if (!n) return 0;
-    if (n > 0 && n != PLAY_PITCH_ONLY)
+    if (n > 0 && n != PLAY_CODE_KEY)
       fez_note_off(
-          s,
-          n - 1); /* a swell key (negative) only stops holding the swell open; a pitch-only key has no note to let go of */
+          s, n - 1); /* a swell key (negative) only stops holding the swell open; a code key has no note to let go of */
     k->key_note[key] = 0;
     return 1;
   }
@@ -73,16 +72,16 @@ int play_key(PlayKeys *k, FezSynth *s, int key, int semitone, int down) {
         The key is remembered as a negative number, so its key up knows there is no note to let go of. */
   int mode = fez_reg_read(s, REG_KBMODE);
   if (mode == 1) {
-    pitch_only(s, pitch);
+    pitch_and_blocks(s, pitch);
     k->key_note[key] = -(note + 1);
     return 1;
   }
-  /* 2b) pitch-only mode: the same, but LPG is left alone too, so a pot or the key's own blocks can shape the sound (a swell
+  /* 2b) code mode: the same, but LPG is left alone too, so a pot or the key's own blocks can shape the sound (a swell
          on a knob, a grain on each key).
-         The key is marked PLAY_PITCH_ONLY: held (it lights on the piano) but with no note to let go of and no swell to hold open. */
+         The key is marked PLAY_CODE_KEY: held (it lights on the piano) but with no note to let go of and no swell to hold open. */
   if (mode == 2) {
-    pitch_only(s, pitch);
-    k->key_note[key] = PLAY_PITCH_ONLY;
+    pitch_and_blocks(s, pitch);
+    k->key_note[key] = PLAY_CODE_KEY;
     return 1;
   }
 
@@ -137,15 +136,16 @@ void play_stick_release(PlayStick *p, FezSynth *s) {
 }
 
 void play_stick(PlayStick *p, FezSynth *s, int x, int y) {
-  int swell = fez_reg_read(s, REG_STKMODE) == 1;
+  int mode = fez_reg_read(s, REG_STKMODE); /* 0 play, 1 swell, 2 code */
+  int was = p->dir;                        /* the direction before this move, to see a new one */
   p->x = x;
   p->y = y;
   /* 1) a change of mode lets go of what the other mode held */
-  if (swell && p->note >= 0) {
+  if (mode != 0 && p->note >= 0) {
     fez_note_off(s, p->note);
     p->note = -1;
   }
-  if (!swell && p->swell) {
+  if (mode != 1 && p->swell) {
     fez_reg_write(s, REG_LPG, 0);
     p->swell = 0;
   }
@@ -163,9 +163,10 @@ void play_stick(PlayStick *p, FezSynth *s, int x, int y) {
     }
     p->dir = dir;
   }
+  int fresh = p->dir >= 0 && p->dir != was; /* pushed out, or moved round to another direction */
   /* 3) play: a new direction is a new note (pitch_on: the nearest key, then the exact pitch). The new key goes down before
      the old one comes up, so the voice never sees no key held between them. */
-  if (!swell) {
+  if (mode == 0) {
     int pitch = p->dir >= 0 ? play_stick_pitch(s, p->dir) : -1;
     if (pitch != (p->note >= 0 ? p->pitch : -1)) {
       int old = p->note, note = pitch >= 0 ? pitch_on(s, pitch) : -1;
@@ -175,14 +176,19 @@ void play_stick(PlayStick *p, FezSynth *s, int x, int y) {
     }
     return;
   }
-  /* 4) swell: the direction moves PITCH (no attack); the distance past the dead zone opens the gate, 0 to full */
+  /* 4) swell and code: a new direction moves PITCH and triggers the blocks (no attack). In code mode that is all: PITCH is
+     written once, so a block may change it while the stick is held. */
+  if (fresh) pitch_and_blocks(s, play_stick_pitch(s, p->dir));
+  if (mode == 2) return;
+  /* 5) swell: PITCH follows the direction (and a change of root or scale) as the stick moves; the distance past the dead
+     zone opens the gate, 0 to full */
   if (p->dir >= 0) fez_reg_write(s, REG_PITCH, play_stick_pitch(s, p->dir));
   double open = (mag > 32767 ? 32767 : mag) - STK_DEAD;
   fez_reg_write(s, REG_LPG, open > 0 ? (int)(open * 32767 / (32767 - STK_DEAD)) : 0);
   p->swell = 1;
 }
 
-/* The D-pad. To play notes a press goes through play_stick as a full push that way; for a swell, play_stick_tick opens
+/* The D-pad. In play and code modes a press goes through play_stick as a full push that way; for a swell, play_stick_tick opens
    LPG over STKSWELL ms while a direction is held and closes it over the same time once none is; changing direction
    meanwhile only changes the note. */
 static const signed char DPAD_DIR[16] =
@@ -201,15 +207,16 @@ void play_dpad(PlayStick *p, FezSynth *s) {
   if (fez_reg_read(s, REG_STKMODE) != 1) {
     play_stick(p, s, x, y);
     return;
-  } /* play: a full push that way */
+  } /* play or code: a full push that way */
   p->x = x;
-  p->y = y; /* swell: the note now (no attack), the gate in the tick */
+  p->y = y; /* swell: the note and its blocks now (no attack), the gate in the tick */
+  int fresh = dir != p->dir;
   p->dir = dir;
   /* swell = 1 marks LPG as ours, so play_stick_release (leaving the tab) puts it back to 0. It is set here, on the press,
      because PITCH has moved and the ramp's first LPG write comes on the next tick; play_stick_tick sets it again each time
      it writes LPG. The two overlap; the second is a safeguard and may be redundant. */
   if (dir >= 0) {
-    fez_reg_write(s, REG_PITCH, play_stick_pitch(s, dir));
+    if (fresh) pitch_and_blocks(s, play_stick_pitch(s, dir));
     p->swell = 1;
   }
 }

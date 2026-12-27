@@ -158,13 +158,16 @@
 <tr><td>TYPE</td><td><code>STKTYPE</code></td><td>take the notes from a <a href="#scale-table">scale</a> (0) or a <a href="#colours">colour</a> (1)</td></tr>
 <tr><td>SCALE</td><td><code>STKSCALE</code></td><td>which scale or colour</td></tr>
 <tr><td>ROOT</td><td><code>STKROOT</code></td><td>the note that straight up plays</td></tr>
-<tr><td>MODE</td><td><code>STKMODE</code></td><td>play (0) or swell (1)</td></tr>
+<tr><td>MODE</td><td><code>STKMODE</code></td><td>play (0), swell (1) or code (2)</td></tr>
 <tr><td>GLIDE</td><td><code>GLIDE</code></td><td>how long the pitch takes to <a href="#glide">slide</a> to each new note</td></tr>
+<tr><td>BLOCKS</td><td><code>KBBLK</code></td><td>the blocks that each push triggers. The handheld has no room for this row: there, choose <b>Stick blocks...</b> in the menu</td></tr>
 <tr><td>SWELL</td><td><code>STKSWELL</code></td><td>shown in swell mode only: for the D-pad, how long the gate takes to open and to close, in milliseconds</td></tr>
 </tbody>
 </table>
 
-<p>In <b>play</b> mode each push starts a note, and letting go releases it. In <b>swell</b> mode the distance you push is the volume, so you can lean into a note and ease off. Play mode also triggers the blocks in <code>KBBLK</code> as <a href="#keyboard">the keyboard</a> does.</p>
+<p>In <b>play</b> mode each push starts a note, and letting go releases it. In <b>swell</b> mode the distance you push is the volume, so you can lean into a note and ease off. In <b>code</b> mode a push only sets <code>PITCH</code>, and what you hear is up to the blocks it triggers.</p>
+
+<p>In every mode, each new direction triggers the blocks in <code>KBBLK</code>. <a href="#keyboard">The keyboard</a> uses the same set.</p>
 
 <h3 id="sticks">The sticks on the other screens</h3>
 

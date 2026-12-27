@@ -514,7 +514,12 @@ void test_pad(void) {
   tap(BTN_Y);
   CHECK(s.trig == 8 && s.vm.pending == 0, "STICKS: Y presses pad 3, which triggers block 3");
   tap(BTN_MENU);
-  for (int i = 0; i < 1; i++) tap(BTN_DOWN);
+  tap(BTN_DOWN);
+  tap(BTN_A);
+  CHECK(d.tp.mode == TP_SOURCE && d.tp.target == REG_KBBLK, "STICKS: the menu's Stick blocks... opens the stick's pop-up");
+  tap(BTN_B);
+  tap(BTN_MENU);
+  for (int i = 0; i < 2; i++) tap(BTN_DOWN);
   tap(BTN_A);
   CHECK(d.tp.mode == TP_SOURCE && d.tp.target == REG_PADBLK0, "STICKS: the menu's Pad A blocks... opens pad 0's pop-up");
   tap(BTN_RIGHT);
@@ -844,6 +849,11 @@ void test_pad(void) {
     fez_reg_write(&s, REG_STKMODE, 0);
     st = settings_of(&d, DEV_STICK, &rows);
     CHECK(st[rows - 1].addr == REG_GLIDE && d.dev.sel[DEV_STICK] == rows - 1, "STICKS: play mode shows GLIDE, not SWELL");
+    for (int k = 0; k < rows; k++) CHECK(st[k].addr != REG_KBBLK, "STICKS: no BLOCKS row on the handheld");
+    d.tablet = 1;
+    st = settings_of(&d, DEV_STICK, &rows);
+    CHECK(st[rows - 1].addr == REG_KBBLK, "STICKS: but the tablet has one");
+    d.tablet = 0;
     DOWN(BTN_RIGHT);
     UP(BTN_RIGHT);
     CHECK(fez_reg_read(&s, REG_GLIDE) > 0, "STICKS: Right on GLIDE lengthens it");

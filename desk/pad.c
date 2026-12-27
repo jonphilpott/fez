@@ -121,11 +121,12 @@ static const Action A_MATRIX[] = {
     {"Delete route", KEY_BACKSPACE, 0, 0, NULL, 0}
 };
 static const Action A_STICKS[] = {
-    {"Play / swell",    ' ',                   0, 1, "PLAY / SWELL", 0},
-    {"Pad A blocks...", KEY_SET + REG_PADBLK0, 0, 0, NULL,           0},
-    {"Pad B blocks...", KEY_SET + REG_PADBLK1, 0, 0, NULL,           0},
-    {"Pad X blocks...", KEY_SET + REG_PADBLK2, 0, 0, NULL,           0},
-    {"Pad Y blocks...", KEY_SET + REG_PADBLK3, 0, 0, NULL,           0}
+    {"Next mode",       ' ',                   0, 1, "NEXT MODE", 0},
+    {"Stick blocks...", KEY_SET + REG_KBBLK,   0, 0, "BLOCKS",    0}, /* the handheld has no room for a BLOCKS row */
+    {"Pad A blocks...", KEY_SET + REG_PADBLK0, 0, 0, NULL,        0},
+    {"Pad B blocks...", KEY_SET + REG_PADBLK1, 0, 0, NULL,        0},
+    {"Pad X blocks...", KEY_SET + REG_PADBLK2, 0, 0, NULL,        0},
+    {"Pad Y blocks...", KEY_SET + REG_PADBLK3, 0, 0, NULL,        0}
 };
 #define ACT(a) a, (int)(sizeof a / sizeof *a)
 static const struct {

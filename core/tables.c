@@ -395,7 +395,7 @@ const RegLimits REG_LIMITS[] = {
     {REG_TMSTEP,   REG_TMSTEP,   -32768,    32767,     REG_WO             },
     {REG_TMBITS,   REG_TMBITS,   -32768,    32767,     0                  }, /* sixteen bits */
     {REG_TMOUT,    REG_TMOUT,    0,         32767,     REG_RO             },
-    {REG_KBMODE,   REG_KBMODE,   0,         2,         0                  }, /* play, swell, pitch only */
+    {REG_KBMODE,   REG_KBMODE,   0,         2,         0                  }, /* notes, swell, code */
     {REG_KBSWELL,  REG_KBSWELL,  50,        4000,      0                  }, /* milliseconds */
     {REG_KBTYPE,   REG_KBTYPE,   0,         1,         0                  }, /* chromatic or colour */
     {REG_KBCOL,    REG_KBCOL,    0,         15,        0                  }, /* sixteen colours */
@@ -406,7 +406,7 @@ const RegLimits REG_LIMITS[] = {
     {REG_STKTYPE,  REG_STKTYPE,  0,         1,         0                  }, /* scales or colours */
     {REG_STKSCALE, REG_STKSCALE, 0,         255,       0                  }, /* a scale, 0xGI, or one of 16 colours (both wrap) */
     {REG_STKROOT,  REG_STKROOT,  0,         32767,     0                  }, /* a pitch, 8.8 */
-    {REG_STKMODE,  REG_STKMODE,  0,         1,         0                  }, /* play or swell */
+    {REG_STKMODE,  REG_STKMODE,  0,         2,         0                  }, /* play, swell, code */
     {REG_STKSWELL, REG_STKSWELL, 50,        4000,      0                  }, /* milliseconds */
     {REG_MP0,      REG_MP15,     -32767,    32767,     REG_RO             }, /* only the host sets a pot (fez_set_pot) */
     {REG_OSC0,     REG_OSC15,    -32768,    32767,     REG_SIGNED         },
@@ -516,7 +516,7 @@ const HelpDef HELP_TABLE[] = {
     {"TMSTEP",   "Write nonzero to step the Turing machine"        },
     {"TMBITS",   "Turing: the 16 bits; writing sets them"          },
     {"TMOUT",    "Turing output, 0 to 32767, matrix source"        },
-    {"KBMODE",   "Keys: 0 play, 1 swell LPG, 2 pitch only"         },
+    {"KBMODE",   "Keys: 0 notes, 1 swell LPG, 2 PITCH + blocks"    },
     {"KBSWELL",  "Keys swell: ms to open fully, and to close"      },
     {"KBTYPE",   "Keys: 0 chromatic, 1 white keys play KBCOL"      },
     {"KBCOL",    "Keys: colour 0 to 15, for KBTYPE 1"              },
@@ -524,11 +524,11 @@ const HelpDef HELP_TABLE[] = {
     {"KBNOTE",   "Keyboard: the last note played (read only)"      },
     {"KBGATE",   "Keyboard: 1 while a key is held (read only)"     },
     {"KBOCT",    "Keyboard octave, 0 to 8 (the bottom key is C)"   },
-    {"KBBLK",    "Blocks each key press triggers (bit n, block n)" },
+    {"KBBLK",    "Blocks a key or stick triggers (bit n, block n)" },
     {"STKTYPE",  "Stick: 0 scales (as SCALE), 1 colours (COLOUR)"  },
     {"STKSCALE", "Stick: scale (as QSCALE), or colour 0 to 15"     },
     {"STKROOT",  "Stick: the note pointing up plays (C4 = 15360)"  },
-    {"STKMODE",  "Stick: 0 plays notes, 1 swells LPG"              },
+    {"STKMODE",  "Stick: 0 notes, 1 swell LPG, 2 PITCH + blocks"   },
     {"STKSWELL", "D-pad swell: ms to open fully, and to close"     },
     {"PRATE#",   "Pulser # rate, pulses per minute (10 to 600)"    },
     {"PBLK#",    "Blocks pulser # triggers (bit n is block n)"     },
@@ -548,7 +548,7 @@ const TrigSourceDef TRIG_SOURCE_TABLE[] = {
     {"P3",   REG_PBLK3,   "pulser 3 fires",     0},
     {"CA",   REG_CABLK,   "a cell is born",     1},
     {"LZ",   REG_LZBLK,   "Lorenz X crosses 0", 1},
-    {"KB",   REG_KBBLK,   "a key is pressed",   1},
+    {"KB",   REG_KBBLK,   "a key/stick plays",  1},
     {"PAD0", REG_PADBLK0, "pad 0 is pressed",   2},
     {"PAD1", REG_PADBLK1, "pad 1 is pressed",   2},
     {"PAD2", REG_PADBLK2, "pad 2 is pressed",   2},

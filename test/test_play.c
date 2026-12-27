@@ -56,6 +56,40 @@ static void test_key_blocks(void) {
   }
 }
 
+/* In every STKMODE a new direction, of the stick or the D-pad, triggers the KBBLK blocks once */
+static void test_stick_blocks(void) {
+  for (int mode = 0; mode <= 2; mode++) {
+    fresh();
+    fez_reg_write(&s, REG_STKMODE, mode);
+    fez_reg_write(&s, REG_KBBLK, 1 << 3);
+    push(90, 32767);
+    CHECK(s.trig == 1u << 3 && reg(REG_PITCH) == play_stick_pitch(&s, 2), "a push moves PITCH and triggers the block");
+    s.trig = 0;
+    push(92, 30000);
+    CHECK(s.trig == 0, "the same direction again triggers nothing");
+    push(180, 32767);
+    CHECK(s.trig == 1u << 3, "moving round to another direction does");
+    s.trig = 0;
+    push(0, 0);
+    CHECK(s.trig == 0, "and the centre does not");
+    play_dpad_bit(&stick, DPAD_RIGHT, 1);
+    play_dpad(&stick, &s);
+    CHECK(s.trig == 1u << 3 && reg(REG_PITCH) == play_stick_pitch(&s, 2), "so does the D-pad");
+    s.trig = 0;
+    play_dpad(&stick, &s);
+    CHECK(s.trig == 0, "once");
+  }
+
+  /* code mode moves nothing but PITCH, and only on a new direction, so a block may change it meanwhile */
+  fresh();
+  fez_reg_write(&s, REG_STKMODE, 2);
+  push(90, 32767);
+  CHECK(reg(REG_KBGATE) == 0 && reg(REG_LPG) == 0 && s.kb_n == 0, "code: no note and no swell");
+  fez_reg_write(&s, REG_PITCH, C3);
+  push(92, 30000);
+  CHECK(reg(REG_PITCH) == C3, "code: a held direction leaves PITCH to the blocks");
+}
+
 static void test_keys(void) {
   /* 1) play mode: a key is a note, held until its key up */
   fresh();
@@ -74,13 +108,13 @@ static void test_keys(void) {
   CHECK(play_key(&keys, &s, 'z', 0, 0) == 0, "a key up for a key that is not down is not taken");
   CHECK(play_key(&keys, &s, 'a', -1, 1) == 0, "a key that is not on the keyboard is not taken");
 
-  /* 2) pitch only: PITCH moves, with no note and no swell (the blocks are test_key_blocks) */
+  /* 2) code: PITCH moves, with no note and no swell (the blocks are test_key_blocks) */
   fresh();
   fez_reg_write(&s, REG_KBMODE, 2);
   play_key(&keys, &s, 'x', 2, 1);
-  CHECK(reg(REG_PITCH) == C3 + 2 * 256 && reg(REG_KBGATE) == 0 && s.kb_n == 0, "pitch only: PITCH, but no note");
+  CHECK(reg(REG_PITCH) == C3 + 2 * 256 && reg(REG_KBGATE) == 0 && s.kb_n == 0, "code: PITCH, but no note");
   keys_ticks(10, 100);
-  CHECK(reg(REG_LPG) == 0, "pitch only: no swell either");
+  CHECK(reg(REG_LPG) == 0, "code: no swell either");
   CHECK(play_key(&keys, &s, 'x', 2, 0) == 1 && !play_key_held(&keys, 'x'), "its key up is taken and lets go of nothing");
 
   /* 3) swell: PITCH with no attack, and LPG opens over KBSWELL ms while held */
@@ -225,7 +259,7 @@ static void test_play_random(void) {
     else if (op < 91) {
       fez_reg_write(&s, REG_KBTYPE, rnd(2));
       fez_reg_write(&s, REG_KBCOL, rnd(16));
-    } else if (op < 94) fez_reg_write(&s, REG_STKMODE, rnd(2));
+    } else if (op < 94) fez_reg_write(&s, REG_STKMODE, rnd(3));
     else if (op < 96) {
       fez_reg_write(&s, REG_STKTYPE, rnd(2));
       fez_reg_write(&s, REG_STKSCALE, rnd(16));
@@ -281,12 +315,12 @@ static void test_glide(void) {
   CHECK(heard_after(400) == C3, "which also arrives");
   play_keys_off(&keys, &s);
 
-  /* 4) the ways to play that only move PITCH: keys in swell and pitch modes, the stick in swell mode */
+  /* 4) the ways to play that only move PITCH: keys in swell and code modes, the stick in swell mode */
   for (int mode = 1; mode <= 2; mode++) {
     fez_reg_write(&s, REG_KBMODE, mode);
     play_key(&keys, &s, 'm', 12, 1);
     early = heard_after(2);
-    CHECK(early > C3 && early < C4 && heard_after(400) == C4, "keys in swell and pitch modes glide");
+    CHECK(early > C3 && early < C4 && heard_after(400) == C4, "keys in swell and code modes glide");
     play_keys_off(&keys, &s);
     fez_reg_write(&s, REG_PITCH, C3);
     heard_after(400);
@@ -338,6 +372,7 @@ void test_play(void) {
   test_glide();
   test_keys();
   test_key_blocks();
+  test_stick_blocks();
   test_stick();
   test_play_random();
 }

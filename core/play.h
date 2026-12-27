@@ -18,15 +18,15 @@
 
 /* ---- the keyboard device's keys ----
    Up to 128 keys, each named by a number the caller picks (the desktop uses the key's lower-case ASCII code), so a key up
-   always finds the key down it belongs to. What a key plays is set by the registers KBMODE (play, swell, pitch only),
+   always finds the key down it belongs to. What a key plays is set by the registers KBMODE (notes, swell, code),
    KBTYPE (chromatic, or the degrees of colour KBCOL above KBROOT), KBOCT and KBSWELL. In every KBMODE a key that sounds
    triggers the KBBLK blocks; a silent black key in colour mode does not. */
 enum {
-  PLAY_PITCH_ONLY = 1000
-}; /* key_note for a key down in pitch-only mode: positive (so not a swell key) but above any note + 1 */
+  PLAY_CODE_KEY = 1000
+}; /* key_note for a key down in code mode: positive (so not a swell key) but above any note + 1 */
 typedef struct {
   int key_note[128]; /* the note each key started, plus one (0: the key is up; negative: held in swell mode;
-                             PLAY_PITCH_ONLY: held in pitch-only mode, with no note to let go of) */
+                             PLAY_CODE_KEY: held in code mode, with no note to let go of) */
   double swell;      /* swell mode: how far LPG is open, 0..1 */
 } PlayKeys;
 
@@ -44,10 +44,12 @@ int play_key_held(const PlayKeys *k, int key);               /* 1 while that key
 /* ---- a stick that plays a scale ----
    The stick's direction picks a degree: up is degree 0 and each 45 degrees clockwise is the next, so the eight directions
    are degrees 0 to 7 of the scale (or colour) STKTYPE and STKSCALE pick, above STKROOT. STKMODE picks how it sounds:
-     play   pushing out plays the note (through fez_note_on, like a key: the envelope fires and holds; the KBBLK blocks are triggered);
+     play   pushing out plays the note (through fez_note_on, like a key: the envelope fires and holds);
             moving round to another direction plays the next, and letting the stick go back to the centre lets go.
      swell  the direction sets PITCH without a new attack, and how far the stick is pushed sets LPG (the gate held
             open by hand), so a note swells in and fades as the stick returns.
+     code   the direction sets PITCH and nothing else: what it sounds like is up to the blocks it triggers.
+   In every mode each new direction triggers the KBBLK blocks, as a key does: keys and stick share the one set.
    A D-pad plays too: its eight directions (diagonals included) are the stick pushed all the way that way. It cannot say
    how far it is pushed, so for a swell the time held stands in for the distance (STKSWELL ms to open, the same to close). */
 enum { DPAD_UP = 1, DPAD_RIGHT = 2, DPAD_DOWN = 4, DPAD_LEFT = 8 }; /* the D-pad's directions, as bits */

@@ -66,36 +66,50 @@ static const Setting KB_SETTINGS[] = {
     {"ROOT",   REG_KBROOT,  256, 1792}, /* the colour's first step: a semitone, or a fifth with Shift */
     {"MODE",   REG_KBMODE,  1,   1   },
     {"GLIDE",  REG_GLIDE,   512, 4096}, /* portamento, whatever plays the note */
-    {"SWELL",  REG_KBSWELL, 50,  500 }, /* play notes, pitch only, or swell LPG by time held */
+    {"SWELL",  REG_KBSWELL, 50,  500 }, /* the swell's time, in ms */
     {"BLOCKS", REG_KBBLK,   0,   0   }
 };
 static const Setting STK_SETTINGS[] = {
-    {"TYPE",  REG_STKTYPE,  1,   1   },
-    {"SCALE", REG_STKSCALE, 1,   4   }, /* SCALE: a scale number, or 0..15 for colours (see setting_hi) */
-    {"ROOT",  REG_STKROOT,  256, 1792},
-    {"MODE",  REG_STKMODE,  1,   1   }, /* ROOT: a semitone, or a fifth with Shift */
-    {"GLIDE", REG_GLIDE,    512, 4096}, /* portamento, whatever plays the note */
-    {"SWELL", REG_STKSWELL, 50,  500 }  /* the D-pad's swell time, in ms. Kept last: see settings_of */
+    {"TYPE",   REG_STKTYPE,  1,   1   },
+    {"SCALE",  REG_STKSCALE, 1,   4   }, /* SCALE: a scale number, or 0..15 for colours (see setting_hi) */
+    {"ROOT",   REG_STKROOT,  256, 1792},
+    {"MODE",   REG_STKMODE,  1,   1   }, /* ROOT: a semitone, or a fifth with Shift */
+    {"GLIDE",  REG_GLIDE,    512, 4096}, /* portamento, whatever plays the note */
+    {"BLOCKS", REG_KBBLK,    0,   0   }, /* the keyboard's set: keys and stick share it. Not on the handheld: see settings_of */
+    {"SWELL",  REG_STKSWELL, 50,  500 }  /* the D-pad's swell time, in ms. Kept last: see settings_of */
 };
 
-/* A device page's rows, and how many it shows now. The stick's SWELL does nothing in play mode, so there it is left out, to
-   save the handheld a row: it is the last row, so the page is simply one shorter. If it was the picked row when the mode
-   changed, the pick moves up to the row above. */
+/* The stick's rows, without those that are not on show, copied to rows; returns how many. BLOCKS is left out on the
+   handheld's small screen, which has no room for it (it is in the menu there: A_STICKS in pad.c). SWELL does nothing
+   outside swell mode, so there it is left out. */
+static int stick_settings(const Desk *d, Setting *rows) {
+  int n = 0, small = d->handheld && !d->tablet, swell = fez_reg_read(d->synth, REG_STKMODE) == 1;
+  for (int i = 0; i < (int)(sizeof STK_SETTINGS / sizeof STK_SETTINGS[0]); i++) {
+    int a = STK_SETTINGS[i].addr;
+    if ((a == REG_KBBLK && small) || (a == REG_STKSWELL && !swell)) continue;
+    rows[n++] = STK_SETTINGS[i];
+  }
+  return n;
+}
+
+/* A device page's rows, and how many it shows now. SWELL is the stick's last row, so if it was the picked row when the
+   mode changed, the pick moves up to the row above. */
 const Setting *settings_of(Desk *d, int sub, int *n) {
-  static const Setting *const TABLE[DEV_COUNT] = {
-      [DEV_CELLULAR] = CA_SETTINGS, [DEV_LORENZ] = LZ_SETTINGS, [DEV_QUANTISER] = QT_SETTINGS,
-      [DEV_TURING] = TM_SETTINGS,   [DEV_KEYS] = KB_SETTINGS,   [DEV_STICK] = STK_SETTINGS};
+  static const Setting *const TABLE[DEV_COUNT] = {[DEV_CELLULAR] = CA_SETTINGS,
+                                                  [DEV_LORENZ] = LZ_SETTINGS,
+                                                  [DEV_QUANTISER] = QT_SETTINGS,
+                                                  [DEV_TURING] = TM_SETTINGS,
+                                                  [DEV_KEYS] = KB_SETTINGS}; /* (the stick's: stick_settings) */
   /* counted from the tables themselves, so adding a setting to a table cannot leave a stale number here */
   static const int COUNT[DEV_COUNT] = {[DEV_CELLULAR] = (int)(sizeof CA_SETTINGS / sizeof CA_SETTINGS[0]),
                                        [DEV_LORENZ] = (int)(sizeof LZ_SETTINGS / sizeof LZ_SETTINGS[0]),
                                        [DEV_QUANTISER] = (int)(sizeof QT_SETTINGS / sizeof QT_SETTINGS[0]),
                                        [DEV_TURING] = (int)(sizeof TM_SETTINGS / sizeof TM_SETTINGS[0]),
-                                       [DEV_KEYS] = (int)(sizeof KB_SETTINGS / sizeof KB_SETTINGS[0]),
-                                       [DEV_STICK] = (int)(sizeof STK_SETTINGS / sizeof STK_SETTINGS[0])};
-  *n = COUNT[sub];
-  if (sub == DEV_STICK && fez_reg_read(d->synth, REG_STKMODE) != 1) (*n)--;
+                                       [DEV_KEYS] = (int)(sizeof KB_SETTINGS / sizeof KB_SETTINGS[0])};
+  static Setting stick_rows[sizeof STK_SETTINGS / sizeof STK_SETTINGS[0]]; /* filled afresh on each call */
+  *n = sub == DEV_STICK ? stick_settings(d, stick_rows) : COUNT[sub];
   if (d->dev.sel[sub] >= *n) d->dev.sel[sub] = *n - 1;
-  return TABLE[sub];
+  return sub == DEV_STICK ? stick_rows : TABLE[sub];
 }
 
 /* ---------------------------------------------------------------- recording (once a frame) */
@@ -590,8 +604,8 @@ static void action(Desk *d, int sub) {
   else if (sub == DEV_KEYS) desk_all_notes_off(d); /* a stuck note, or just tidying up */
   else if (sub == DEV_STICK) {
     tab_devices_stick_release(d);
-    fez_reg_write(d->synth, REG_STKMODE, !fez_reg_read(d->synth, REG_STKMODE));
-  } /* play or swell */
+    fez_reg_write(d->synth, REG_STKMODE, (fez_reg_read(d->synth, REG_STKMODE) + 1) % 3);
+  } /* the next mode: play, swell, code */
   else
     fez_reg_write(d->synth, REG_LZSEED,
                   rand() & 0x7fff); /* ponytail: libc rand, not the synth's generator: a UI gesture needs no replay */

@@ -80,7 +80,7 @@ static void draw_trace(Desk *d, UiRect pn) {
    line. A tile too short for the trace leaves it out. */
 void tab_play_draw_keys(Desk *d, View *v) {
   static const char *const TYPE_NAMES[] = {"CHROMATIC", "COLOUR"};
-  static const char *const MODE_NAMES[] = {"NOTES", "SWELL", "PITCH"};
+  static const char *const MODE_NAMES[] = {"NOTES", "SWELL", "CODE"};
   FezSynth *s = d->synth;
   UiPage p;
   ui_begin_view(&p, v);
@@ -229,7 +229,7 @@ static void draw_circle(Desk *d, UiPage *p, int x0, int y0, int side) {
    and the four face buttons as pads that light when a block in their set runs. The picked row's help is on the status line. */
 void tab_play_draw_stick(Desk *d, View *v) {
   static const char *const TYPE_NAMES[] = {"SCALES", "COLOURS"};
-  static const char *const MODE_NAMES[] = {"PLAY", "SWELL"};
+  static const char *const MODE_NAMES[] = {"PLAY", "SWELL", "CODE"};
   FezSynth *s = d->synth;
   UiPage p;
   ui_begin_view(&p, v);
@@ -279,7 +279,8 @@ void tab_play_draw_stick(Desk *d, View *v) {
     if (a == REG_STKTYPE || a == REG_STKMODE)
       r.w = rp.x + rp.w - r.x; /* these rows show no value: the selector takes its column too, so the names fit */
     if (a == REG_STKTYPE) ui_selector(&rp, r, TYPE_NAMES, 2, 1u << (val ? 1 : 0));
-    else if (a == REG_STKMODE) ui_selector(&rp, r, MODE_NAMES, 2, 1u << (val ? 1 : 0));
+    else if (a == REG_STKMODE) ui_selector(&rp, r, MODE_NAMES, 3, 1u << val);
+    else if (a == REG_KBBLK) ui_block_set(&rp, r.x, r.y, r.h, (unsigned)val & 0xffff); /* as on KEYS */
     else if (words) /* right-aligned, in line with the other rows' values */
       ui_glyphs(&rp, rp.x + rp.w - (int)strlen(buf) * rp.cw, r.y, r.h, buf, UI_T_PLAIN);
     else if (a == REG_STKSCALE) {
