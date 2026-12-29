@@ -64,6 +64,26 @@ void test_vm(void) {
     CHECK(fez_reg_read(&s, REG_S1) == 10, "a pulser follows the rate a block wrote");
   }
 
+  /* a pulse due exactly on a tick is not a tick late: at 450 a minute (every 133.333... ms) pulse n is due at tick
+     n x 12000 / 450, rounded up, as there are 12000 ticks of 5 ms in a minute */
+  {
+    static FezSynth s;
+    fez_init(&s, 1);
+    fez_load_blank(&s);
+    fez_reg_write(&s, REG_PRATE0, 450);
+    fez_compute_eff(&s); /* the pulser reads its rate from eff */
+    s.pulsers[0].on = 1;
+    s.pulsers[0].acc = 0;
+    long pulses = 0, off_time = 0;
+    for (long tick = 1; tick <= 12000; tick++) {
+      fez_tick(&s, 5);
+      if (s.pulsers[0].last_fire != s.tick_count) continue;
+      pulses++;
+      if (tick != (pulses * 12000 + 449) / 450) off_time++;
+    }
+    CHECK(pulses == 450 && off_time == 0, "at 450 a minute every pulse fires on the tick it is due");
+  }
+
   /* triggers: each source triggers the blocks in its set; a block triggered several times in one tick runs once */
   {
     static FezSynth s;

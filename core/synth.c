@@ -441,7 +441,9 @@ void fez_tick(FezSynth *s, double dt_ms) {
     double period =
         60000.0 / s->eff[REG_PRATE0 +
                          i]; /* read every tick (with its modulation), so a block writing PRATE changes the rhythm at once */
-    if (s->pulsers[i].acc >= period) {
+    /* The tiny allowance (a millionth of a ms) is for rounding. At 450 a minute the period is 133.333... ms, so every third
+       pulse is due exactly on a tick, but the sums leave acc a hair short of it and the pulse would wait for the next tick. */
+    if (s->pulsers[i].acc >= period - 1e-6) {
       s->pulsers[i].acc -= period;
       if (s->pulsers[i].acc > period) s->pulsers[i].acc = 0; /* we fell far behind: do not fire a burst */
       fire |= 1u << i;
