@@ -353,6 +353,9 @@ static void hand_event(SDL_Window *win, const SDL_Event *ev) {
 
 /* The desktop: the keyboard (keys, typed text, the KEYS tab's piano), a gamepad (STICKS), dropped files and focus. The tablet sends its keyboard's events and dropped files here too. */
 static void desktop_event(SDL_Window *win, const SDL_Event *ev) {
+  /* Set while the last key pressed was a Ctrl chord. Some of them also send their character as typed text (Ctrl with +
+     does), which must not reach the editor. AltGr, which Windows reports as Ctrl+Alt, is real typing. */
+  static int chord = 0;
   if (ev->type == SDL_CONTROLLERDEVICEADDED) { /* a gamepad plugged in shows the STICKS tab */
     if (SDL_GameControllerOpen(ev->cdevice.which)) desk.gamepads++;
   } else if (ev->type == SDL_CONTROLLERDEVICEREMOVED) {
@@ -380,6 +383,7 @@ static void desktop_event(SDL_Window *win, const SDL_Event *ev) {
     audio_unlock();
   } else if (ev->type == SDL_KEYDOWN) { /* (key repeats are wanted: held arrows keep stepping) */
     int mods = translate_mods(ev->key.keysym.mod), key = translate_key(ev->key.keysym.sym);
+    chord = (mods & MOD_CTRL) && !(mods & MOD_ALT);
     if (ev->key.repeat && (key == KEY_LEFT || key == KEY_RIGHT))
       mods |= MOD_REPEAT; /* held: values step faster (only arrows, so nothing else sees it) */
     int nk = note_key_char(ev->key.keysym.scancode), played = 0;
@@ -427,7 +431,7 @@ static void desktop_event(SDL_Window *win, const SDL_Event *ev) {
     audio_lock();
     desk_all_notes_off(&desk);
     audio_unlock(); /* the key-ups will never arrive: do not leave a note hanging */
-  } else if (ev->type == SDL_TEXTINPUT) {
+  } else if (ev->type == SDL_TEXTINPUT && !chord) {
     const char *t = ev->text.text;
     audio_lock();
     for (; *t; t++) {
