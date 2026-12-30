@@ -216,7 +216,7 @@ typedef struct {
 
 #define BF_MAX_ROWS 10                     /* the TAPE page has ten settings */
 enum { BFP_TAPE, BFP_VOICES, BFP_COUNT };  /* the BUFFER tab's pages */
-enum { BFM_NORMAL, BFM_ADJUST, BFM_TYPE }; /* what the keys do on a voice cell */
+enum { BFV_VOICE, BFV_POS, BFV_RATE, BFV_LEN, BFV_LEVEL, BFV_FLAGS, BFV_COUNT }; /* the rows of the VOICES page */
 enum { DEV_LORENZ, DEV_CELLULAR, DEV_TURING, DEV_QUANTISER, DEV_KEYS, DEV_STICK, DEV_COUNT };
 #define DEV_PAGES                                                                                                           \
   4 /* the DEVICES tab's pages are the first four; KEYS and STICK are drawn by the same code as tabs of their own */
@@ -383,14 +383,13 @@ typedef struct Desk {
   struct {           /* BUFFER */
     int page;        /* BFP_TAPE or BFP_VOICES */
     int set;         /* TAPE: the setting under the cursor */
-    int voice, cell; /* VOICES: the row, and the cell in it (0 pos, 1 rate, 2 length, 3 level, 4 to 7 the flags) */
-    int mode;
-    Entry in;                                /* adjusting a value, or typing one */
-    UiTabs tabs;                             /* where the page names were last drawn */
-    Hit band[BF_MAX_ROWS], ctl[BF_MAX_ROWS]; /* TAPE: each setting's row and its control, as last drawn (w 0: not drawn) */
-    Hit hit
-        [BUF_VOICES]
-        [9]; /* VOICES: each voice's cells (0 to 3 the pos, rate, length and level values, 4 to 7 the flags, 8 the pos bar), as last drawn */
+    int voice;       /* VOICES: the chosen voice */
+    int row, flag;   /* VOICES: the row under the cursor (BFV_*), and the flag on the FLAGS row (0 to 3) */
+    int typing;      /* a number is being typed for the row under the cursor */
+    Entry in;        /* that number */
+    UiTabs tabs;     /* where the page names were last drawn */
+    Hit band[BF_MAX_ROWS], ctl[BF_MAX_ROWS]; /* each page's rows and their controls, as last drawn (w 0: not drawn) */
+    Hit lane[BUF_VOICES];                    /* VOICES: each voice's bar in the overview, as last drawn */
   } bf;
   struct {              /* DEVICES */
     int sub;            /* which device page */
@@ -506,7 +505,7 @@ void tab_seq_tap(Desk *d, int x, int y);     /* pick a step; on ON switch it; on
 void tab_matrix_tap(
     Desk *d, int x,
     int y); /* pick a route and cell (again: open its list), drag a weight; in a list, pick (again: choose) */
-void tab_buffer_tap(Desk *d, int x, int y);  /* VOICES: pick a cell, switch a flag; on the position bar start a drag */
+void tab_buffer_tap(Desk *d, int x, int y);  /* pick a row or a voice, switch a flag; on a bar start a drag */
 void tab_pulsers_tap(Desk *d, int x, int y); /* pick a cell and toggle it; on the rate bar start a drag of the rate */
 void desk_say(Desk *d, const char *msg);
 /* The trigger pop-up (trigpick.c): choose which blocks a trigger source triggers. While it is open, desk_key and desk_text

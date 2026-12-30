@@ -678,10 +678,22 @@ void test_pad(void) {
   desk_draw(&d);
   {
     int f0 = s.mem[REG_GFLG0 + 1];
-    desk_tap(&d, d.bf.hit[1][5].x + 2, d.bf.hit[1][5].y + 2);
-    CHECK(s.mem[REG_GFLG0 + 1] == (f0 ^ 2) && d.bf.voice == 1,
-          "BUFFER: a finger on a flag box picks its voice and switches it");
+    desk_tap(&d, d.bf.lane[1].x + 2, d.bf.lane[1].y + 2);
+    CHECK(d.bf.voice == 1, "BUFFER: a finger on a voice's bar picks the voice");
+    desk_draw(&d);
+    const Hit *h = &d.bf.ctl[BFV_FLAGS];
+    desk_tap(&d, h->x + 2, h->y + 2);
+    CHECK(d.bf.row == BFV_FLAGS && s.mem[REG_GFLG0 + 1] != f0, "BUFFER: a finger on a flag switches it");
     s.mem[REG_GFLG0 + 1] = f0;
+    /* the keys: Left/Right pick the voice on its row, and change a value on the others */
+    d.bf.row = BFV_VOICE;
+    tap(BTN_RIGHT);
+    CHECK(d.bf.voice == 2, "BUFFER: Right on the VOICE row picks the next voice");
+    tap(BTN_DOWN);
+    int pos = s.mem[REG_GPOS0 + 2];
+    tap(BTN_RIGHT);
+    CHECK(s.mem[REG_GPOS0 + 2] > pos, "BUFFER: Right on POS moves the chosen voice");
+    s.mem[REG_GPOS0 + 2] = (int16_t)pos;
   }
   d.bf.page = BFP_TAPE;
   d.bf.voice = 0;
