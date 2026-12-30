@@ -279,6 +279,7 @@ static void old_defaults(FezSynth *s, int version) {
     fez_reg_write(s, REG_QSCALE, 1);
     fez_reg_write(s, REG_STKSCALE, 1);
   } /* both were major, 1, until version 7 (renumbered in convert_old, step 3) */
+  if (version < 10) fez_reg_write(s, REG_MDLPG, 32767); /* the mod voice had no gate until version 10: hold it open */
 }
 
 /* A line of source: add it to what is being collected. */

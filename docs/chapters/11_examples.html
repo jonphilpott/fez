@@ -86,7 +86,7 @@ CACOUNT @ 10 SHL FMAMT !
 
 <h4>Crosscurrent: three against two</h4>
 
-<p>One block, triggered ten times a second, plays a melody on the main voice and a bass on the mod voice. The first half sets the brightness of both:</p>
+<p>One block, triggered ten times a second, plays a melody on the main voice and a bass on the mod voice. The patch sets <code>MDLPG</code> to 32767, which holds the mod voice's gate open, and the code shapes the bass with its level. The first half sets the brightness of both:</p>
 
 <pre class="fez">LFO @ 2 / 16384 + S0 !
 8500 20300 S0 @ LERP CUTOFF !

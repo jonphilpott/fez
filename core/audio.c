@@ -7,7 +7,7 @@
      noise --> tone lowpass ------------------------------------> mixer ----+      ^ gate envelope
      buffer device (MIXBP) ---------------------------------------------- +
 
-     mod osc / noise --> Moog ladder filter --> mod VCA ------------------------> bus
+     mod osc / noise --> Moog ladder filter + its own lowpass gate --> MDLVL ---> bus
      (voice + mod voice) --> tape delay --> spring (two tanks that feed each other: a stereo pair) --> bus (left, right)
      buffer device (MIXBF) ------------------------------------------------------> bus
      bus --> compressor (one detector for both ears) --> master level --> output (left, right)
@@ -110,14 +110,14 @@ static double ramp_next(Ramp *r) {
   return r->cur;
 }
 
-/* LPG's own vactrol: time constants in seconds, opening and closing. A real vactrol opens in a few ms and closes over a
+/* LPG's and MDLPG's own vactrol: time constants in seconds, opening and closing. A real vactrol opens in a few ms and closes over a
    few hundred; these are quicker, so a swell still follows the hand. Each coefficient is 1 / (tau * rate), which for taus
    this long is 1 - e^(-1/(tau * rate)) to within 0.5 percent, and the compiler folds it to a constant (no exp() per sample).
    ponytail: a plain asymmetric lag; the real part also slows as it closes (as the main vactrol below does), add that if it sounds too even */
-#define LPG_RISE   0.005
-#define LPG_FALL   0.05
-#define LPG_K_RISE (1.0 / (LPG_RISE * FEZ_SAMPLE_RATE))
-#define LPG_K_FALL (1.0 / (LPG_FALL * FEZ_SAMPLE_RATE))
+#define HOLD_RISE   0.005
+#define HOLD_FALL   0.05
+#define HOLD_K_RISE (1.0 / (HOLD_RISE * FEZ_SAMPLE_RATE))
+#define HOLD_K_FALL (1.0 / (HOLD_FALL * FEZ_SAMPLE_RATE))
 
 /* x to the power 1.5, for x >= 0: the same as pow(x, 1.5), at a quarter of the cost. */
 static double pow15(double x) { return x * sqrt(x); }
@@ -194,11 +194,11 @@ static double advance_phase(double ph, double hz) {
 
 /* ---------------------------------------------------------------- setup */
 
-/* The release time of the vactrol, and the slow part's fall coefficient that goes with it (see the gate in render_sample).
+/* The release time of the vactrol, and the slow part's fall coefficient that goes with it (see vactrol_run).
    That coefficient depends on the release time alone, so it is worked out here, once per gate, not once per sample. */
-static void set_rel(Audio *a, double rel) {
-  a->rel = rel;
-  a->k_slow = 1.0 - exp(-1.0 / (rel * 0.8 * FEZ_SAMPLE_RATE));
+static void set_rel(Vactrol *v, double rel) {
+  v->rel = rel;
+  v->k_slow = 1.0 - exp(-1.0 / (rel * 0.8 * FEZ_SAMPLE_RATE));
 }
 
 void audio_init(Audio *a, float *dly, float *buf) {
@@ -223,7 +223,8 @@ void audio_init(Audio *a, float *dly, float *buf) {
   a->amp_ka = 1.0 - exp(-1.0 / (0.005 * FEZ_SAMPLE_RATE));  /* AMP rises in 5 ms ... */
   a->amp_kr = 1.0 - exp(-1.0 / (0.150 * FEZ_SAMPLE_RATE));  /* ... and falls in 150 ms */
   a->dly_len = 0.3 * FEZ_SAMPLE_RATE;
-  set_rel(a, 0.2); /* so the gate maths never divides by zero before the first note */
+  set_rel(&a->gate, 0.2); /* so the gate maths never divides by zero before the first note */
+  set_rel(&a->md_gate, 0.2);
   a->lpg_y = -1;   /* no gate coefficient worked out yet (y is never below 0) */
 }
 
@@ -264,9 +265,11 @@ void audio_clear_fx(Audio *a) {
   memset(&a->lpg_lp, 0, sizeof a->lpg_lp);
   memset(&a->nz_svf, 0, sizeof a->nz_svf);
   memset(&a->md_ladder, 0, sizeof a->md_ladder);
-  a->yf = a->ys = 0;
-  a->lpg = 0;
-  a->led_left = 0; /* a gate still holding the LED on would open the next patch's gate */
+  Vactrol *gates[2] = {&a->gate, &a->md_gate};
+  for (int i = 0; i < 2; i++) {
+    gates[i]->yf = gates[i]->ys = gates[i]->hold = 0;
+    gates[i]->led_left = 0; /* a gate still holding the LED on would open the next patch's gate */
+  }
   a->buf_prev = 0;
 }
 
@@ -312,10 +315,11 @@ static void service_events(FezSynth *s) {
      ATK sets how fast it opens (time constant ATK/3, held for five of them); REL is used as it falls. */
   GateEvent g;
   while (fez_pop_gate_event(s, &g)) {
+    Vactrol *v = g.mod ? &a->md_gate : &a->gate;
     double tau_r = g.atk / 3.0 < 0.0005 ? 0.0005 : g.atk / 3.0;
-    a->k_rise = 1.0 - exp(-1.0 / (tau_r * FEZ_SAMPLE_RATE));
-    a->led_left = (int)(5.0 * tau_r * FEZ_SAMPLE_RATE) + 1;
-    set_rel(a, g.rel);
+    v->k_rise = 1.0 - exp(-1.0 / (tau_r * FEZ_SAMPLE_RATE));
+    v->led_left = (int)(5.0 * tau_r * FEZ_SAMPLE_RATE) + 1;
+    set_rel(v, g.rel);
   }
 }
 
@@ -396,7 +400,8 @@ static void set_gains(FezSynth *s, double md_cut) { /* md_cut: the mod voice's c
 static void set_filters(FezSynth *s, double md_cut) {
   Audio *a = &s->audio;
   svf_coef(&a->nz_c, fmin(nz_hz(P(s, REG_NZTONE)), 20000.0), 0.5);
-  ladder_coef(&a->md_c, md_cut, P(s, REG_MDRES) / FULL);
+  a->md_ln_ratio = log(md_cut / 40.0); /* the ladder's coefficients follow the mod gate: see render_sample */
+  a->md_res = P(s, REG_MDRES) / FULL;
   a->lpg_ln_ratio = log(cut_hz(P(s, REG_CUTOFF)) / 40.0);
 }
 
@@ -528,6 +533,44 @@ static void begin_chunk(FezSynth *s) {
 
 /* ---------------------------------------------------------------- one sample */
 
+#define FULL_GATE 32767.0 /* LPG's and MDLPG's top value */
+
+/* One sample of a vactrol: returns how open its gate is, 0..1. key_down holds the LED on; hold is LPG or MDLPG, 0..32767. */
+static double vactrol_run(Vactrol *v, int key_down, double hold) {
+  double drive = 0;
+  if (v->led_left > 0) {
+    drive = 1;
+    v->led_left--;
+  }
+  if (key_down) drive = 1;     /* the LED stays on until the key is let go, then REL takes over */
+  if (drive > 0) {             /* LED on: the photoresistor opens quickly */
+    v->yf += (1 - v->yf) * v->k_rise;
+    v->ys += (1 - v->ys) * v->k_rise * 0.3;
+  } else {
+    /* LED off: it closes, and the lower it gets the slower it goes (tau grows as y falls). That long tail is
+       the vactrol's signature. A second, slower part adds the photoresistor's "memory". */
+    double tau_f = (v->rel * (1.0 / 3.0)) * (0.4 + 1.6 * (1.0 - v->yf));
+    /* The fall coefficient is 1 - e^(-u) with u = 1 / (tau_f x rate). u is small: REL is at least 10 ms, so tau_f is at
+       least 1.3 ms and u at most 0.016. For u that small, the series u - u^2/2 + u^3/6 is exact to 1e-10, and costs a
+       few multiplies where exp() costs about 140 cycles on the Daisy, every sample the gate is closing. */
+    double u = 1.0 / (tau_f * FEZ_SAMPLE_RATE);
+    v->yf -= v->yf * (u * (1.0 - u * (0.5 - u * (1.0 / 6.0))));
+    v->ys -= v->ys * v->k_slow; /* 1 - e^(-1 / (0.8 REL x rate)): see set_rel */
+    v->yf = flush_denormal(v->yf);
+    v->ys = flush_denormal(v->ys);
+  }
+  double y = 0.7 * v->yf + 0.3 * v->ys;
+  /* LPG (MDLPG) holds the gate open by a fixed amount; the envelope (the vactrol above) adds to it. 0 leaves it to the
+     envelope, full is a gate that is always wide open, so the voice drones. Both limits are 0 and 1, the vactrol's own range. */
+  /* The held amount passes through a second, fixed vactrol of its own before it is added: quick to open (HOLD_RISE), slower to close
+     (HOLD_FALL). So a block can write it in jumps (sample and hold, random levels) and each jump comes out as a short swell
+     up or a sag down, never a click. It is a one-pole lag (see filters.h) with a different speed each way. */
+  double lpg_target = hold * (1.0 / FULL_GATE);
+  v->hold += (lpg_target - v->hold) * (lpg_target > v->hold ? HOLD_K_RISE : HOLD_K_FALL);
+  v->hold = flush_denormal(v->hold);
+  return fez_clampd(y + v->hold, 0.0, 1.0);
+}
+
 /* A Schroeder allpass (the spring's diffusers are the same thing): delays by `len` and mixes in -g of its input and +g of its
    own output, which smears an echo into many without changing the level of any frequency. `w` is the shared write counter. */
 static double vrb_allpass(float *ring, int len, unsigned w, double x) {
@@ -629,38 +672,7 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   }
 
   /* ---- lowpass gate: a vactrol. y is how open it is. ---- */
-  double drive = 0;
-  if (a->led_left > 0) {
-    drive = 1;
-    a->led_left--;
-  }
-  if (s->gate_hold) drive = 1; /* a keyboard key is down: the LED stays on until it is let go, then REL takes over */
-  if (drive > 0) {             /* LED on: the photoresistor opens quickly */
-    a->yf += (1 - a->yf) * a->k_rise;
-    a->ys += (1 - a->ys) * a->k_rise * 0.3;
-  } else {
-    /* LED off: it closes, and the lower it gets the slower it goes (tau grows as y falls). That long tail is
-       the vactrol's signature. A second, slower part adds the photoresistor's "memory". */
-    double tau_f = (a->rel * (1.0 / 3.0)) * (0.4 + 1.6 * (1.0 - a->yf));
-    /* The fall coefficient is 1 - e^(-u) with u = 1 / (tau_f x rate). u is small: REL is at least 10 ms, so tau_f is at
-       least 1.3 ms and u at most 0.016. For u that small, the series u - u^2/2 + u^3/6 is exact to 1e-10, and costs a
-       few multiplies where exp() costs about 140 cycles on the Daisy, every sample the gate is closing. */
-    double u = 1.0 / (tau_f * FEZ_SAMPLE_RATE);
-    a->yf -= a->yf * (u * (1.0 - u * (0.5 - u * (1.0 / 6.0))));
-    a->ys -= a->ys * a->k_slow; /* 1 - e^(-1 / (0.8 REL x rate)): see set_rel */
-    a->yf = flush_denormal(a->yf);
-    a->ys = flush_denormal(a->ys);
-  }
-  double y = 0.7 * a->yf + 0.3 * a->ys;
-  /* LPG holds the gate open by a fixed amount; the envelope (the vactrol above) adds to it. 0 is the old behaviour, full is a
-     gate that is always wide open, so the voice drones. Both limits are 0 and 1, the vactrol's own range. */
-  /* LPG passes through a second, fixed vactrol of its own before it is added: quick to open (LPG_RISE), slower to close
-     (LPG_FALL). So a block can write LPG in jumps (sample and hold, random levels) and each jump comes out as a short swell
-     up or a sag down, never a click. It is a one-pole lag (see filters.h) with a different speed each way. */
-  double lpg_target = P(s, REG_LPG) * (1.0 / 32767.0);
-  a->lpg += (lpg_target - a->lpg) * (lpg_target > a->lpg ? LPG_K_RISE : LPG_K_FALL);
-  a->lpg = flush_denormal(a->lpg);
-  y = fez_clampd(y + a->lpg, 0.0, 1.0);
+  double y = vactrol_run(&a->gate, s->gate_hold, P(s, REG_LPG)); /* a keyboard key held down keeps the LED on */
   /* one gate state drives both the level and the cutoff, as in a west-coast lowpass gate: closing the gate also dulls the sound */
   /* The cutoff is 40 Hz * e^(y * ln(ceiling / 40)): 40 Hz shut, the CUTOFF ceiling wide open. It costs two exp() (here and in
      onepole_coef), so it is worked out once a chunk (16 samples, 0.33 ms), at the chunk's first sample, and only if y or CUTOFF
@@ -675,16 +687,19 @@ static void render_sample(FezSynth *s, double *out_l, double *out_r) {
   double lpg_in = mix + a->buf_prev * ramp_next(&a->out_bp);
   double vca = onepole_run(&a->lpg_lp, a->lpg_a, lpg_in) * y;
 
-  /* ---- mod voice: oscillator and noise through a Moog ladder, its own VCA ---- */
+  /* ---- mod voice: oscillator and noise through a Moog ladder and its own lowpass gate, then its level ---- */
+  /* Its gate works like the main one, but the filter it moves is the ladder: 40 Hz shut, MDCUT wide open, so a ping sweeps
+     the resonance. The coefficients are worked out once a chunk, like the main gate's. */
+  double md_y = vactrol_run(&a->md_gate, 0, P(s, REG_MDLPG));
+  if (a->chunk_pos == 0) ladder_coef(&a->md_c, 40.0 * exp(md_y * a->md_ln_ratio), a->md_res);
   double md_src = m * ramp_next(&a->md_osc_g) + zraw * ramp_next(&a->md_nz_g);
-  double md_rec =
-      ladder_run(&a->md_ladder, &a->md_c, md_src); /* the mod voice before MDLVL: what the buffer records (BWSRC 2, 3) */
+  double md_rec = ladder_run(&a->md_ladder, &a->md_c, md_src) * md_y; /* after the gate, before MDLVL: BWSRC 2 records it */
   double md = md_rec * ramp_next(&a->md_vca);
 
   /* ---- buffer device. Its input is chosen by BWSRC; its output returns one sample late.
        0: the voice after the gate, as you hear it (with MIXBP this loops the buffer back to itself: see buf.c)
        1: the complex oscillator, raw: after the wavefolder, before MIXCX and the gate
-       2: the mod voice before its level MDLVL (out of the ladder filter, before its VCA)
+       2: the mod voice after its gate, before its level MDLVL
        3: the mixer's sum: every source at its MIX* level, before the gate
      1 and 2 are taken before any level you hear by, like a send before a mixing desk's fader: MIXCX 0 or MDLVL 0
      silences that sound in your ears but not on the tape. To record something shaped by the gate, use 0. ---- */

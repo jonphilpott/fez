@@ -144,6 +144,10 @@ void test_patchfile(void) {
         "version 5, the mod voice: still 2, BIN times MDLVL's share on the VCA's curve (a quarter gives an eighth)");
   patchfile_read(&copy, "FEZ PATCH 5\nreg BWSRC 3\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_BWSRC] == 0, "version 5, both voices: now 0, the voice after the gate");
+  patchfile_read(&copy, "FEZ PATCH 9\nreg MDLVL 8192\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_MDLPG] == 32767, "version 9, before the mod voice had a gate: MDLPG full");
+  patchfile_read(&copy, "FEZ PATCH 10\nreg MDLVL 8192\n", &back, err, sizeof err);
+  CHECK(copy.mem[REG_MDLPG] == 0, "version 10: MDLPG as written, here its default");
   patchfile_read(&copy, "FEZ PATCH 6\nreg BWSRC 1\nreg MDLVL 8192\n", &back, err, sizeof err);
   CHECK(copy.mem[REG_BWSRC] == 1 && copy.mem[REG_BIN] == 32767, "version 6: BWSRC and BIN as written");
   /* The scales were renumbered in version 7 (0xGI). An old file's QSCALE and STKSCALE, and a number typed before SCALE in

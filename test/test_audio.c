@@ -228,12 +228,12 @@ void test_audio(void) {
     fez_load_blank(&s);
     fez_reg_write(&s, REG_LPG, 32767);
     fez_render_stereo(&s, buf, 48); /* 1 ms */
-    double one_ms = s.audio.lpg;
+    double one_ms = s.audio.gate.hold;
     fez_render_stereo(&s, buf, 1440); /* 31 ms in all */
-    double open = s.audio.lpg;
+    double open = s.audio.gate.hold;
     fez_reg_write(&s, REG_LPG, 0);
     fez_render_stereo(&s, buf, 1440); /* 30 ms later */
-    CHECK(one_ms < 0.3 && open > 0.99 && s.audio.lpg > 0.4 && s.audio.lpg < 0.7,
+    CHECK(one_ms < 0.3 && open > 0.99 && s.audio.gate.hold > 0.4 && s.audio.gate.hold < 0.7,
           "LPG opens in a few ms and closes over tens of ms");
   }
 
@@ -284,6 +284,31 @@ void test_audio(void) {
           "BWPOS follows the head after the tape's length changes");
   }
 
+  /* The mod voice's own lowpass gate: shut until MDGATE pings it or MDLPG holds it, and independent of the main voice */
+  {
+    static float buf[48000];
+    double peak[3], tail = 0; /* shut; pinged; held */
+    int env_moved = 0;
+    for (int k = 0; k < 3; k++) {
+      fez_init(&s, 1);
+      fez_load_blank(&s);
+      fez_reg_write(&s, REG_MDLVL, 32767);
+      fez_reg_write(&s, REG_MDREL, 4000);
+      if (k == 1) fez_reg_write(&s, REG_MDGATE, 1);
+      if (k == 2) fez_reg_write(&s, REG_MDLPG, 32767);
+      fez_render(&s, buf, 48000);
+      peak[k] = 0;
+      for (int i = 0; i < 48000; i++) peak[k] = fmax(peak[k], fabsf(buf[i]));
+      if (k == 1)
+        for (int i = 43200; i < 48000; i++) tail = fmax(tail, fabsf(buf[i]));
+      env_moved |= fez_reg_read(&s, REG_ENV) != 0 || s.audio.gate.yf > 0;
+    }
+    CHECK(peak[0] < 1e-4, "mod voice: its gate is shut with no MDGATE and MDLPG 0");
+    CHECK(peak[1] > 0.05 && tail < 0.01, "mod voice: MDGATE pings it, and it dies away");
+    CHECK(peak[2] > 0.05, "mod voice: MDLPG holds it open");
+    CHECK(!env_moved, "MDGATE fires neither ENV nor the main voice's gate");
+  }
+
   /* A patch load ends the last patch's gate: with a long attack, the gate used to go on opening in the new patch */
   {
     static float buf[4800];
@@ -291,7 +316,7 @@ void test_audio(void) {
     fez_reg_write(&s, REG_ATK, 32767);
     fez_reg_write(&s, REG_GATE, 1);
     for (int i = 0; i < 3; i++) fez_render(&s, buf, 4800);
-    CHECK(s.audio.led_left > 0, "a long attack is still opening the gate");
+    CHECK(s.audio.gate.led_left > 0, "a long attack is still opening the gate");
     fez_load_blank(&s);
     float loudest = 0;
     for (int i = 0; i < 10; i++) {
@@ -457,13 +482,14 @@ void test_audio(void) {
   for (int b = 0; b < 100; b++) fez_render_stereo(&s, lr, 4800); /* 10 seconds */
   CHECK(s.audio.nan_count == 0, "the buffer looping through the gate stays finite");
 
-  /* What the tape holds for each BWSRC, with MIXCX 0, MDLVL 0 and the gate shut (no envelope, LPG 0): you hear nothing,
+  /* What the tape holds for each BWSRC, with MIXCX 0, MDLVL 0 and the main gate shut (no envelope, LPG 0): you hear nothing,
      but 1 and 2 are taken before those levels and before the gate, so they still record. */
   for (int src = 0; src <= 3; src++) {
     fez_init(&s, 1);
     fez_load_blank(&s);
     fez_reg_write(&s, REG_MIXCX, 0);
     fez_reg_write(&s, REG_MDLVL, 0);
+    fez_reg_write(&s, REG_MDLPG, 32767); /* the mod voice's own gate is before the tap, unlike its level */
     fez_reg_write(&s, REG_BUFMS, 100);
     fez_reg_write(&s, REG_BWSRC, src);
     for (int b = 0; b < 4; b++) fez_render_stereo(&s, lr, 4800);

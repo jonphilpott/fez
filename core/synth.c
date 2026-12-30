@@ -201,19 +201,26 @@ void fez_clear_buffer(FezSynth *s) { fez_push_buf_event(s, EV_CLEAR, 0); }
 
 /* ---------------------------------------------------------------- envelope gate */
 
-void fez_fire_gate(FezSynth *s) {
-  double atk = atk_sec(fez_modulated_now(s, REG_ATK)),
-         rel = rel_sec(fez_modulated_now(s, REG_REL)); /* with their modulation (ENV to REL, a pot to ATK ...) */
-  if (s->gate_q_count < GATE_Q_SIZE) {
-    GateEvent *g = &s->gate_q[(s->gate_q_head + s->gate_q_count++) % GATE_Q_SIZE];
-    g->atk = atk;
-    g->rel = rel;
-    g->v0 = s->env.v;
-  }
-  s->env.phase = ENV_ATT;
-  s->env.atk = atk;
-  s->env.rel = rel;
+/* Tell the audio side to light one voice's vactrol, with the attack and release in registers atk_reg and rel_reg, their
+   modulation included (ENV to REL, a pot to ATK ...). A full queue drops the event: 32 gates in 5 ms is noise anyway. */
+static void queue_gate(FezSynth *s, int atk_reg, int rel_reg, int mod) {
+  if (s->gate_q_count >= GATE_Q_SIZE) return;
+  GateEvent *g = &s->gate_q[(s->gate_q_head + s->gate_q_count++) % GATE_Q_SIZE];
+  g->atk = atk_sec(fez_modulated_now(s, atk_reg));
+  g->rel = rel_sec(fez_modulated_now(s, rel_reg));
+  g->v0 = s->env.v;
+  g->mod = mod;
 }
+
+void fez_fire_gate(FezSynth *s) {
+  queue_gate(s, REG_ATK, REG_REL, 0);
+  s->env.phase = ENV_ATT;
+  s->env.atk = atk_sec(fez_modulated_now(s, REG_ATK));
+  s->env.rel = rel_sec(fez_modulated_now(s, REG_REL));
+}
+
+/* The mod voice's gate is only a vactrol: it does not restart ENV, which belongs to GATE. */
+void fez_fire_mod_gate(FezSynth *s) { queue_gate(s, REG_MDATK, REG_MDREL, 1); }
 
 /* ---------------------------------------------------------------- the keyboard device */
 

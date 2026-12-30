@@ -35,7 +35,7 @@ Choose a [release download](https://github.com/jonphilpott/fez/releases) for you
 
 ## Explore the instrument
 
-- Shape a note with FM, a wavefolder and a lowpass gate. Add a drone with the independent mod voice.
+- Shape a note with FM, a wavefolder and a lowpass gate. Add a drone or a second percussive line with the independent mod voice.
 - Trigger blocks from four clocks, pads or a keyboard. Play loops with the eight-step sequencer. Generate patterns with a cellular automaton, a Lorenz attractor or a Turing machine.
 - Connect controls through 16 modulation routes. Move them with code, MIDI controllers or analogue sticks.
 - Record up to 30 seconds into the buffer, replay grains and add tape delay and stereo reverb.

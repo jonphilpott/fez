@@ -142,6 +142,18 @@ void test_vm(void) {
   }
 
   /* every destination the matrix accepts really moves (ATK, REL and LFORATE once took routes and ignored them) */
+  { /* the mod voice's gate registers are matrix destinations; MDGATE, like GATE, is not */
+    static FezSynth s;
+    unsigned f = 0;
+    fez_init(&s, 1);
+    fez_set_route(&s, REG_MP0, REG_MDLPG, 8192, &f);
+    fez_set_route(&s, REG_MP0, REG_MDATK, 8192, &f);
+    fez_set_route(&s, REG_MP0, REG_MDREL, 8192, &f);
+    CHECK(f == 0 && s.nroutes == 3, "routes to MDLPG, MDATK and MDREL");
+    fez_set_route(&s, REG_MP0, REG_MDGATE, 8192, &f);
+    CHECK((f & FAULT_ADDR) && s.nroutes == 3, "no route to MDGATE");
+  }
+
   {
     static FezSynth s;
     unsigned f = 0;

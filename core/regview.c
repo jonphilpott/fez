@@ -115,7 +115,9 @@ void regview_fmt_param(char *o, size_t n, int a, int v) {
   case REG_MDPITCH: regview_fmt_note(o, n, v); break;
   case REG_CUTOFF:
   case REG_MDCUT: fmt_hz(o, n, cut_hz(v)); break;
-  case REG_ATK: fmt_sec(o, n, atk_sec(v)); break;
+  case REG_ATK:
+  case REG_MDATK: fmt_sec(o, n, atk_sec(v)); break;
+  case REG_MDREL:
   case REG_REL: fmt_sec(o, n, rel_sec(v)); break;
   case REG_GLIDE: fmt_slew(o, n, v); break;
   case REG_LFORATE: fmt_hz(o, n, lfo_hz(v)); break;
@@ -244,7 +246,7 @@ int regview_choices(int a, const char *const **names) {
   static const char *const MODE[3] = {"HOLD", "RUN", "ONCE"},
                            *const SRC[4] = {
                                "GATE", "OSC", "MOD",
-                               "MIX"}; /* BWMODE: frozen, running, one-shot. BWSRC: post-gate, raw osc, raw mod, mixer */
+                               "MIX"}; /* BWMODE: frozen, running, one-shot. BWSRC: post-gate, raw osc, mod voice, mixer */
   switch (a) {
   case REG_CXWAVE: *names = CX; return 3;
   case REG_MDWAVE:
@@ -345,6 +347,8 @@ static int unit_of(const FezSynth *s, int a) {
   case REG_DLYLP: return UN_HZ;
   case REG_ATK:
   case REG_REL:
+  case REG_MDATK:
+  case REG_MDREL:
   case REG_DLYTIME: return UN_SEC;
   case REG_PRATE0:
   case REG_PRATE1:
@@ -392,7 +396,9 @@ static double in_hz(int a, double v) {
 }
 static double in_sec(int a, double v) {
   switch (a) {
-  case REG_ATK: return atk_sec(v);
+  case REG_ATK:
+  case REG_MDATK: return atk_sec(v);
+  case REG_MDREL:
   case REG_REL: return rel_sec(v);
   case REG_DLYTIME: return dly_sec(v);
   default: return slew_sec(v);

@@ -34,7 +34,7 @@
 <table class="regs wide">
 <thead><tr><th scope="col">Line</th><th scope="col">Meaning</th></tr></thead>
 <tbody>
-<tr><td><code>FEZ PATCH 9</code></td><td>the version of the format. FEZ still reads every older version and converts it, so that old patches sound as they did</td></tr>
+<tr><td><code>FEZ PATCH 10</code></td><td>the version of the format. FEZ still reads every older version and converts it, so that old patches sound as they did</td></tr>
 <tr><td><code>name</code>, <code>desc</code>, <code>listen</code></td><td>what PATCHES shows. You can edit the description and the listening notes here</td></tr>
 <tr><td><code>level 16384</code></td><td>the master level</td></tr>
 <tr><td><code>pulser 0 on 1 rate 240</code></td><td>a pulser, whether it is running, and its rate in pulses a minute</td></tr>
@@ -52,7 +52,7 @@
 
 <p>This is the patch from <a href="#tutorial">the lessons</a>, as FEZ saves it. If you would rather not type it in block by block, save this text, or <a href="harbour.fez">download the file</a>, as <code>~/FEZ/patches/Harbour.fez</code> and load it under FILES.</p>
 
-<pre>FEZ PATCH 9
+<pre>FEZ PATCH 10
 name Harbour
 desc The patch from the lessons
 listen A rolling pentatonic tune over a drone that moves between A and F
@@ -70,6 +70,7 @@ reg MDPITCH 8448
 reg MDWAVE 32767
 reg MDCUT 9000
 reg MDLVL 9000
+reg MDLPG 32767
 reg DLYTIME 2048
 reg DLYFB 14000
 reg DLYMIX 9000
@@ -95,7 +96,7 @@ block 0
 &gt; 2048 DLYTIME !  14000 DLYFB !  9000 DLYMIX !
 &gt; 32767 SPRTYPE !  20000 SPRDEC !  9000 SPRMIX !  32767 SPRWID !
 &gt; A1 MDPITCH !  32767 MDWAVE !
-&gt; 9000 MDCUT !  9000 MDLVL !
+&gt; 9000 MDCUT !  9000 MDLVL !  32767 MDLPG !
 block 1
 &gt; \ block 1: the tune. Triggered by P0
 &gt; CTR @ 5 8 EUCLID 1 JZ

@@ -23,7 +23,7 @@
 #define NUM_SLEW    4  /* slew generators: CV0..CV3 smoothed into SLO0..SLO3 */
 #define MAX_ROUTES  16 /* modulation matrix size */
 #define BUF_Q_SIZE  64 /* events waiting for the audio side; extra events are dropped */
-#define GATE_Q_SIZE 16
+#define GATE_Q_SIZE 32
 #define NUM_SOURCES 37 /* matrix sources, 0 (none) to 36 (SWELL); test_core checks it against SRC_TABLE */
 #define KB_MAX_HELD 16 /* keys the keyboard device tracks at once */
 
@@ -35,7 +35,8 @@ typedef struct {
 } BufEvent; /* mask: bit n is grain voice n */
 typedef struct {
   double atk, rel, v0;
-} GateEvent; /* envelope fired: times in seconds, level it started from */
+  int mod; /* 1: the mod voice's gate (MDGATE), 0: the main voice's (GATE) */
+} GateEvent; /* a gate fired: times in seconds, and the level the envelope started from (main voice only) */
 
 enum { ENV_IDLE, ENV_ATT, ENV_REL };
 
@@ -212,6 +213,7 @@ void fez_compute_eff(FezSynth *s);
 void fez_settle(FezSynth *s); /* after a patch load: the pitch starts on PITCH, with no glide to it, then fez_compute_eff */
 int fez_matrix_source(const FezSynth *s, int src); /* a matrix source's current value, -32768..32767 */
 void fez_fire_gate(FezSynth *s);
+void fez_fire_mod_gate(FezSynth *s);
 
 /* ---- the keyboard device (also where MIDI will land) ---- Notes are MIDI numbers 0..127. */
 void fez_note_on(

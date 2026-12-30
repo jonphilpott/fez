@@ -86,7 +86,7 @@ A1 PITCH !  32767 CXWAVE !  .5 CXBLEND !
 9000 CUTOFF !
 32767 LPG !                  \ hold the gate open
 E2 MDPITCH !  32767 MDWAVE !  9000 MDCUT !
-9000 MDLVL !
+9000 MDLVL !  32767 MDLPG !
 5000 LFORATE !
 LFO CUTOFF 5000 ROUTE  \ as one voice brightens
 LFO MDCUT 5000 NEG ROUTE     \ the other darkens
@@ -104,6 +104,7 @@ LFO MDCUT 5000 NEG ROUTE     \ the other darkens
 <pre class="fez">\ block 0
 32767 MDNZ !  \ the mod voice is all noise
 18000 MDCUT !  22000 MDRES !  20000 MDLVL !
+32767 MDLPG !  \ no gating: it blows all the time
 11000 LZRATE !
 LZX MDCUT 9000 ROUTE         \ it gusts
 LZX MDLVL 14000 ROUTE
@@ -296,6 +297,7 @@ LZX CUTOFF 8000 ROUTE</pre>
 240 PRATE0 !  14 PBLK0 !
 .75 CXBLEND !  20000 CUTOFF !  14000 REL !
 A1 MDPITCH !  32767 MDWAVE !  8000 MDCUT !
+32767 MDLPG !         \ hold the mod voice's gate open
 ENV MDLVL 8000 ROUTE  \ a low A under every note</pre>
 
 <pre class="fez">\ block 1: the melody

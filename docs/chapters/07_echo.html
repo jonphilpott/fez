@@ -35,12 +35,13 @@
 
 <h3 id="echo-drone">Something underneath</h3>
 
-<p>The tune plays on FEZ's main voice. There is a second one, the <b>mod voice</b>, which sounds all the time, whatever the gate does. It has been silent only because its level starts at zero. Add these last lines to block 0.</p>
+<p>The tune plays on FEZ's main voice. There is a second one, the <b>mod voice</b>, with a gate of its own. <code>MDLPG</code> holds that gate open, so the voice sounds all the time, whatever the notes do. Add these last lines to block 0.</p>
 
 <pre class="fez">A1 MDPITCH !         \ an octave below the tune
 32767 MDWAVE !       \ a saw wave
 9000 MDCUT !         \ with most of the buzz taken off
-9000 MDLVL !         \ and turned up a little</pre>
+9000 MDLVL !         \ turned up a little
+32767 MDLPG !        \ and its gate held open</pre>
 
 <p>A low A now holds steady under everything. It gives the ear a home note to measure the tune against, so the melody sounds more definite even though not one of its notes has changed.</p>
 
@@ -59,7 +60,7 @@ ENV FOLD 6000 ROUTE
 2048 DLYTIME !  14000 DLYFB !  9000 DLYMIX !
 32767 SPRTYPE !  20000 SPRDEC !  9000 SPRMIX !  32767 SPRWID !
 A1 MDPITCH !  32767 MDWAVE !
-9000 MDCUT !  9000 MDLVL !</pre>
+9000 MDCUT !  9000 MDLVL !  32767 MDLPG !</pre>
 
 <h3 id="echo-try">Try it</h3>
 

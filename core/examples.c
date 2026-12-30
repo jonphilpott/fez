@@ -22,7 +22,7 @@ const PatchDef PATCH_TABLE[] = {
       {REG_GPOS0, 2080},    {REG_GPOS1, 10368},  {REG_GPOS2, 20480},  {REG_GPOS3, 16753},  {REG_GRATE0, 21504},
       {REG_GRATE1, 12288},  {REG_GRATE2, 20224}, {REG_GRATE3, 18944}, {REG_GLEN0, 50},     {REG_GLEN1, 50},
       {REG_GLEN2, 50},      {REG_GLEN3, 50},     {REG_GLVL0, 4288},   {REG_GLVL1, 28672},  {REG_GLVL2, 20480},
-      {REG_GLVL3, 24256},   {REG_GFLG0, 1},      {REG_GFLG1, 3},      {REG_GFLG2, 1},      {REG_GFLG3, 2}},
+      {REG_GLVL3, 24256},   {REG_GFLG0, 1},      {REG_GFLG1, 3},      {REG_GFLG2, 1},      {REG_GFLG3, 2},      {REG_MDLPG, 32767}},
      {"\\ every tick (pulser 0, 290 a minute): fire a random set of grain voices, and step the cellular automaton\n255 RND "
       "GTRIG !\n1 CASTEP !",
       "\\ a cell is born (the automaton triggers this block): a note from colour 10 above C3 or F3, then one grain jumps to "
@@ -40,7 +40,7 @@ const PatchDef PATCH_TABLE[] = {
     {"Crosscurrent",
      "Three melody notes against two low D pulses every six seconds. A slow sine opens the top filter as it closes the bass "
      "filter.",                                                                                                              "Count three high notes and two low swells. They meet on the downbeat, each time on a different melody note.",
-     {{REG_MDPITCH, 9728},  {REG_MDLVL, 1500},   {REG_MDCUT, 9000},   {REG_LFORATE, 3500}, {REG_REL, 23200},
+     {{REG_MDPITCH, 9728},  {REG_MDLVL, 1500}, {REG_MDLPG, 32767},   {REG_MDCUT, 9000},   {REG_LFORATE, 3500}, {REG_REL, 23200},
       {REG_DLYTIME, 3686},  {REG_DLYFB, 19200},  {REG_DLYMIX, 12500}, {REG_DLYLP, 18000},  {REG_DLYWOB, 5000},
       {REG_SPRTYPE, 32767}, {REG_SPRMIX, 16500}, {REG_SPRDEC, 27000}, {REG_SQLEN, 7},      {REG_SQ0, 12800},
       {REG_SQ1, 14592},     {REG_SQ2, 16384},    {REG_SQ3, 15104},    {REG_SQ4, 13568},    {REG_SQ5, 14592},
@@ -278,7 +278,7 @@ const PatchDef PATCH_TABLE[] = {
      {{REG_DLYLP, 24000},  {REG_FOLD, 1500},     {REG_CUTOFF, 12000}, {REG_ATK, 21592},   {REG_REL, 32000},
       {REG_FMAMT, 0},      {REG_LFORATE, 10091}, {REG_CXBLEND, 0},    {REG_MIXCX, 12000}, {REG_MIXBF, 20000},
       {REG_BWFB, 15000},   {REG_DLYTIME, 869},   {REG_DLYFB, 8000},   {REG_DLYMIX, 3000}, {REG_SPRMIX, 12000},
-      {REG_SPRDEC, 24000}, {REG_MDNZ, 32767},    {REG_MDCUT, 9000},   {REG_MDLVL, 4500},  {REG_GLVL0, 11000},
+      {REG_SPRDEC, 24000}, {REG_MDNZ, 32767},    {REG_MDCUT, 9000},   {REG_MDLVL, 4500}, {REG_MDLPG, 32767},  {REG_GLVL0, 11000},
       {REG_BWSRC, 0},      {REG_BUFMS, 8000},    {REG_GPOS0, 11877},  {REG_GPOS1, 17611}, {REG_GPOS2, 24984},
       {REG_GPOS3, 31535},  {REG_GLVL1, 11000},   {REG_GLVL2, 11000},  {REG_GLVL3, 11000}, {REG_GFLG0, 1},
       {REG_GFLG1, 1},      {REG_GFLG2, 1},       {REG_GFLG3, 1},      {REG_SLT0, 0},      {REG_SLT1, 0},
@@ -337,7 +337,7 @@ const PatchDef PATCH_TABLE[] = {
      "ones at chaotic times, each one shifting the grain cloud. On the KEYS tab, hold white keys to swell notes in the same "
      "colour.",                                                                                                                         {{REG_FOLD, 12000},   {REG_ATK, 20000},    {REG_REL, 24000},     {REG_CXWAVE, 30000},  {REG_CXBLEND, 18},
       {REG_MIXCX, 17920},  {REG_MIXNZ, 18944},  {REG_NZTONE, 13311},  {REG_MIXBF, 2559},    {REG_MDPITCH, 9216},
-      {REG_MDWAVE, 30000}, {REG_MDCUT, 8000},   {REG_MDLVL, 16000},   {REG_DLYTIME, 28124}, {REG_DLYFB, 30384},
+      {REG_MDWAVE, 30000}, {REG_MDCUT, 8000},   {REG_MDLVL, 16000}, {REG_MDLPG, 32767},   {REG_DLYTIME, 28124}, {REG_DLYFB, 30384},
       {REG_DLYMIX, 24576}, {REG_DLYLP, 19904},  {REG_DLYWOB, 8704},   {REG_DLYNZ, 3072},    {REG_DLYIN, 13311},
       {REG_SPRMIX, 15360}, {REG_SPRWID, 26624}, {REG_SPRTONE, 28672}, {REG_BUFMS, 5600},    {REG_GPOS0, 5407},
       {REG_GPOS1, 9101},   {REG_GPOS2, 9480},   {REG_GPOS3, 2411},    {REG_GPOS4, 1024},    {REG_GPOS5, 5349},
@@ -373,7 +373,7 @@ const PatchDef PATCH_TABLE[] = {
      "12 over C3, opens the gate, and re-sets the echo, the Fezverb, a low drone on the mod voice and a random mod cutoff.", "Every note has a different timbre, some bright, some dull, some fat with drive, over a low drone and a smeared echo.",
      {{REG_PITCH, 13563},   {REG_CUTOFF, 7952},   {REG_ATK, 23346},    {REG_REL, 23874},     {REG_LFORATE, 29675},
       {REG_LFOWAVE, 16991}, {REG_FMAMT, 6257},    {REG_CXWAVE, 26007}, {REG_CXBLEND, 11851}, {REG_CV1, 32767},
-      {REG_DRIVE, 27667},   {REG_MDPITCH, 9216},  {REG_MDWAVE, 30000}, {REG_MDCUT, 12694},   {REG_MDLVL, 18000},
+      {REG_DRIVE, 27667},   {REG_MDPITCH, 9216},  {REG_MDWAVE, 30000}, {REG_MDCUT, 12694},   {REG_MDLVL, 18000}, {REG_MDLPG, 32767},
       {REG_DLYTIME, 2048},  {REG_DLYFB, 16384},   {REG_DLYMIX, 16384}, {REG_DLYLP, 32767},   {REG_SPRMIX, 16384},
       {REG_SPRDEC, 32767},  {REG_SPRTYPE, 32767}, {REG_S1, 102},       {REG_S2, 32767},      {REG_S4, 32767},
       {REG_S9, 32767},      {REG_PBLK1, 0x0001},  {REG_PBLK0, 0x0002}},

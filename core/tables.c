@@ -31,6 +31,9 @@ const ParamDef PARAM_TABLE[] = {
     {"MDNZ",    REG_MDNZ,       0,     0.01 },
     {"MDRES",   REG_MDRES,      0,     0.02 },
     {"MDTRACK", REG_MDTRACK,    0,     0    }, /* a switch (16384 and up is on): no smoothing */
+    {"MDLPG",   REG_MDLPG,      0,     0    }, /* as LPG: its own small vactrol does the smoothing */
+    {"MDATK",   REG_MDATK,      1349,  0    }, /* as ATK and REL */
+    {"MDREL",   REG_MDREL,      9000,  0    },
     {"DLYTIME", REG_DLYTIME,    814,   0.05 },
     {"DLYFB",   REG_DLYFB,      0,     0.02 },
     {"DLYMIX",  REG_DLYMIX,     0,     0.02 }, /* dry: a blank patch has no echo (9000 until 26 Nov 2026) */
@@ -117,6 +120,10 @@ const NameDef NAME_TABLE[] = {
     {"MDNZ",     REG_MDNZ    },
     {"MDRES",    REG_MDRES   },
     {"MDTRACK",  REG_MDTRACK },
+    {"MDGATE",   REG_MDGATE  },
+    {"MDLPG",    REG_MDLPG   },
+    {"MDATK",    REG_MDATK   },
+    {"MDREL",    REG_MDREL   },
     {"DLYTIME",  REG_DLYTIME },
     {"DLYFB",    REG_DLYFB   },
     {"DLYMIX",   REG_DLYMIX  },
@@ -344,7 +351,9 @@ const RegLimits REG_LIMITS[] = {
     {REG_CV0,      REG_CV3,      -32768,    32767,     REG_SIGNED         },
     {REG_MIXCX,    REG_NZTONE,   0,         32767,     0                  },
     {REG_LEVEL,    REG_LEVEL,    0,         32767,     REG_RO             }, /* the master volume: a person sets it, never code */
-    {REG_MIXBF,    REG_SLT3,     0,         32767,     0                  }, /* mixer, mod voice, delay, spring, slew times */
+    {REG_MIXBF,    REG_MDTRACK,  0,         32767,     0                  }, /* mixer, mod voice */
+    {REG_MDGATE,   REG_MDGATE,   -32768,    32767,     REG_WO             }, /* as GATE */
+    {REG_MDLPG,    REG_SLT3,     0,         32767,     0                  }, /* mod gate, delay, spring, slew times */
     {REG_SLO0,     REG_SLO3,     -32768,    32767,     REG_RO             },
     {REG_P0,       REG_P15,      -32768,    32767,     REG_SIGNED         }, /* each block has its own sixteen */
     {REG_CTR,      REG_CTR,      0,         32767,     REG_RO             },
@@ -443,8 +452,12 @@ const HelpDef HELP_TABLE[] = {
     {"OSC#",     "OSC output #: each write sends the value out"    },
     {"MDPITCH",  "Mod oscillator pitch: the mod voice and FM"      },
     {"MDWAVE",   "Mod oscillator wave: sine, tri, square, saw"     },
-    {"MDCUT",    "Mod voice lowpass cutoff"                        },
-    {"MDLVL",    "Mod voice level, never gated"                    },
+    {"MDCUT",    "Mod voice filter cutoff with its gate fully open"},
+    {"MDLVL",    "Mod voice level, after its gate"                 },
+    {"MDGATE",   "Write nonzero to fire the mod voice's gate"      },
+    {"MDLPG",    "How far the mod gate stays open: full drones"    },
+    {"MDATK",    "Mod gate attack, 1 ms to 10 s"                   },
+    {"MDREL",    "Mod gate release, 10 ms to 4 s"                  },
     {"MDNZ",     "Mod voice: oscillator to white noise blend"      },
     {"MDRES",    "Mod voice filter resonance"                      },
     {"MDTRACK",  "On: MDPITCH is an interval above PITCH, C4 same" },
@@ -492,7 +505,7 @@ const HelpDef HELP_TABLE[] = {
     {"BWMODE",   "What the write head does"                        },
     {"BWFB",     "Buffer feedback, soft clipped"                   },
     {"BWKP",     "Keep: level of the old tape under the head"      },
-    {"BWSRC",    "Record: post-gate, raw osc, raw mod voice, mixer"},
+    {"BWSRC",    "Record: post-gate, raw osc, mod voice, mixer"},
     {"BWLEN",    "One-shot record length, fraction of buffer"      },
     {"BWTRIG",   "Write nonzero to start a one-shot recording"     },
     {"BUFMS",    "Buffer length in ms, 50 to 30000"                },

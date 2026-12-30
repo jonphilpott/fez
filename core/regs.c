@@ -173,6 +173,9 @@ void fez_write(FezSynth *s, int a, int v, int b, unsigned *fault) {
   case REG_GATE:
     if (v != 0) fez_fire_gate(s);
     break;
+  case REG_MDGATE:
+    if (v != 0) fez_fire_mod_gate(s);
+    break;
   case REG_CARULE:
   case REG_CAROW:
   case REG_CASTEP:

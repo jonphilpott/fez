@@ -639,7 +639,7 @@ the authority; if a description disagrees with `exec`, the description is wrong.
 (`fez_seq_clock`), the quantiser and scales (`fez_quantise`, `fez_scale_degree`, `fez_colour_degree`), and the Turing
 machine (`fez_tm_step`, `fez_tm_out`). Control side only.
 
-**`audio.c`, `audio.h`** The audio side: oscillators, wavefolder, mixer, lowpass gate, mod voice with its ladder filter,
+**`audio.c`, `audio.h`** The audio side: oscillators, wavefolder, mixer, lowpass gate, mod voice with its ladder filter and gate (both gates are one `Vactrol`, run twice),
 tape delay, spring and Fezverb, compressor and master level. The signal-flow diagram is at the top of `audio.c`.
 `begin_chunk` runs once per 16 samples (and calls `fez_tick` every `TICK_CHUNKS`); `render_sample` runs once per
 sample; `fez_render_stereo` and `fez_render` are the entry points. `audio.h` holds the `Audio` struct and its size

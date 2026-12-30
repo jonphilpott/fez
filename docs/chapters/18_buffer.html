@@ -6,7 +6,7 @@
 
 <ul>
   <li><code>BUFMS</code> is the length of the tape in milliseconds, 50 to 30000.</li>
-  <li><code>BWSRC</code> is what to record. 0 is the main voice after the gate, as you hear it. 1 is the main oscillator before its level, 2 the mod voice before its level, and 3 the whole mixer before the gate. With 1 or 2 you can silence a sound and hear only its recording.</li>
+  <li><code>BWSRC</code> is what to record. 0 is the main voice after the gate, as you hear it. 1 is the main oscillator before its level, 2 the mod voice after its gate and before its level, and 3 the whole mixer before the gate. With 1 or 2 you can silence a sound and hear only its recording.</li>
   <li><code>BIN</code> is the recording level.</li>
   <li><code>BWMODE</code> is what the head does. 1 records all the time. 0 stops recording and keeps what is there, while the head moves on. 2 waits for BWTRIG.</li>
   <li><code>BWTRIG</code> records once and then stops by itself. <code>BWLEN</code> says how much of the tape to use. The rest is left as it was.</li>

@@ -24,6 +24,16 @@
   8192 /* samples in each comb's ring, the pre-delay's and the feedback's (170 ms; the longest use is 121 ms) */
 #define VRB_AP_RING 1024 /* samples in each allpass's ring (the longest allpass is 648) */
 
+/* A vactrol: a photoresistor lit by an LED, the part that opens and closes a lowpass gate. Each voice has its own
+   (see vactrol_run in audio.c). */
+typedef struct {
+  double yf, ys;      /* fast and slow parts of the photoresistor's response */
+  int led_left;       /* samples the LED stays on */
+  double k_rise, rel; /* rise coefficient (per sample); release time of the last gate, seconds */
+  double k_slow;      /* the slow part's fall coefficient (per sample): set with rel, as it depends on nothing else */
+  double hold;        /* LPG or MDLPG after its own fixed vactrol, 0..1 (see HOLD_RISE in audio.c) */
+} Vactrol;
+
 /* A gain that moves linearly from where it is to a new target over one chunk, so a parameter change never
    makes a step (a step in gain is a click). */
 typedef struct {
@@ -59,12 +69,8 @@ typedef struct {
   double lpg_y, lpg_ln, lpg_a; /* the gate lowpass's coefficient lpg_a, kept with the opening y and lpg_ln_ratio it was
                                            worked out for: worked out again once a chunk, if either has moved */
 
-  /* ---- the vactrol: a photoresistor lit by an LED. y is how open the gate is, 0..1. ---- */
-  double yf, ys;      /* fast and slow parts of the photoresistor's response */
-  int led_left;       /* samples the LED stays on */
-  double k_rise, rel; /* rise coefficient (per sample); release time of the last gate, seconds */
-  double k_slow;      /* the slow part's fall coefficient (per sample): set with rel, as it depends on nothing else */
-  double lpg;         /* LPG after its own fixed vactrol, 0..1 (see LPG_RISE in audio.c) */
+  Vactrol gate, md_gate; /* one for each voice: GATE and LPG, MDGATE and MDLPG */
+  double md_ln_ratio, md_res; /* ln(MDCUT / 40 Hz) and MDRES as 0..1: the mod gate moves the ladder's cutoff */
 
   /* ---- effects ---- */
   float *dly;
