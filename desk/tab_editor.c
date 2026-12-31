@@ -918,7 +918,7 @@ void tab_editor_text(Desk *d, int ch) {
      BLOCKS ........................ 38/128 - changed       sixteen cells, the block being edited filled
      [0][1][2]...[F]                                          a square top right: unapplied changes; the cell's ground pulses: it just ran
       1  \ a comment                                         the code: line numbers and comments dim, register names underlined,
-      2  1 PITCH !                                           the word under the cursor inverted, a word that will not compile boxed
+      2  1 PITCH !                                           a block cursor, a word that will not compile boxed
      (!) the alert, when the block will not compile or halted
      TRIGGER ....................
      FIRED BY:  [P0][P1][P2][P3][CA][LZ][KB][PAD0]...        the trigger sources that fire this block; a tap toggles one
@@ -1112,16 +1112,14 @@ static void draw_text(Desk *d, UiPage *p, UiRect a, int focused, int bad_s, int 
   if (cur_row < e->top) e->top = cur_row;
   if (cur_row >= e->top + vis_rows) e->top = cur_row - vis_rows + 1;
 
-  /* 2. what is marked: the word to flag (bad_s: where it starts), the word under the cursor (inverted), a selection (inverted) */
+  /* 2. what is marked: the word to flag (bad_s: where it starts), a selection (inverted). The word the
+     cursor is in is not marked: the status line explains it, and a whole inverted word hid where the cursor was */
   int bad_e = -1;
   if (bad_s >= 0) {
     bad_e = bad_s;
     while (t[bad_e] && !isspace((unsigned char)t[bad_e]) && t[bad_e] != '\\') bad_e++;
   }
   int sa = 0, sb = 0, has_sel = selection(d, &sa, &sb);
-  int wa = -1, wb = -1;
-  if (focused && !has_sel && !word_span(t, e->cursor, &wa, &wb)) wa = wb = -1;
-  if (e->cursor == wb) wa = wb = -1; /* just after the word is not on it (word_span counts it, for the status line's help) */
   /* while Tab or Up/Down is cycling through the popup, the word it put in the text is still a choice, not settled text: it is boxed */
   int pick_s = -1, pick_e = -1;
   if (focused && e->cycle) {
@@ -1147,7 +1145,7 @@ static void draw_text(Desk *d, UiPage *p, UiRect a, int focused, int bad_s, int 
       if (sr >= 0 && sr < vis_rows) {
         for (int x = 0; x < vis_cols && cs + x < le; x++) {
           int ci = cs + x;
-          int inv = (has_sel && ci >= sa && ci < sb) || (ci >= wa && ci < wb);
+          int inv = has_sel && ci >= sa && ci < sb;
           char ch[2] = {t[ci], '\0'};
           int st = styles[ci - ls];
           ui_glyphs(p, tx0 + x * p->cw, y, lh, ch,
@@ -1176,7 +1174,7 @@ static void draw_text(Desk *d, UiPage *p, UiRect a, int focused, int bad_s, int 
     ls = le + 1;
   }
 
-  /* 4. the cursor: a block that blinks (cursor_lit). In an unfocused tile it is an outline. On the inverted word, or in a selection, it is the other way round, so it still shows. */
+  /* 4. the cursor: a block that blinks (cursor_lit). In an unfocused tile it is an outline. In a selection it is the other way round, so it still shows. */
   *cx = cur_col;
   *cy = cur_row - e->top;
   e->cur_y = *cy >= 0 && *cy < vis_rows ? a.y + *cy * lh : -1;
@@ -1184,7 +1182,7 @@ static void draw_text(Desk *d, UiPage *p, UiRect a, int focused, int bad_s, int 
     int x = tx0 + cur_col * p->cw, y = a.y + *cy * lh;
     char ch[2] = {t[e->cursor] && t[e->cursor] != '\n' ? t[e->cursor] : ' ', '\0'};
     if (focused) {
-      int on_ink = (e->cursor >= wa && e->cursor < wb) || (has_sel && e->cursor >= sa && e->cursor < sb);
+      int on_ink = has_sel && e->cursor >= sa && e->cursor < sb;
       /* a plain letter paints no ground of its own, so the ink under it has to be cleared first */
       if (on_ink) gfx_fill(&d->cv, x, y, p->cw, lh, gfx_colour(COL_BG));
       ui_glyphs(p, x, y, lh, ch, on_ink ? UI_T_PLAIN : UI_T_INVERT);
