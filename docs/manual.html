@@ -1591,6 +1591,25 @@ hit    x . x . x x . x</pre>
 
 <p><code>EUCLID</code> takes a step, a number of hits and a length, and answers whether that step is a hit when the hits are spread as evenly as possible. <code>CTR @ 3 8 EUCLID</code> is true on steps 0, 3 and 6. The step may be any size, since it wraps by itself.</p>
 
+<p><code>ARP</code> plays through a set of notes in a chosen order, as the arpeggiator on a synth does. It takes a count, a length and the number of a shape, and leaves a step from 0 to the length minus 1. <code>CTR @ 5 2 ARP</code> goes up five steps and back down. Follow it with <code>SCALE</code> to turn the step into a note:</p>
+
+<pre class="fez"><code><span class="reg">CTR</span> <span class="op">@</span> <span class="num">5</span> <span class="num">2</span> <span class="op">ARP</span> <span class="num">18</span> <span class="op">SCALE</span> <span class="note">A2</span> <span class="op">+</span> <span class="reg">PITCH</span> <span class="op">!</span></code></pre>
+
+<table>
+<tr><th>Shape</th><th>Name</th><th>Steps for a length of 5, before they repeat</th></tr>
+<tr><td>0</td><td>up</td><td>0 1 2 3 4</td></tr>
+<tr><td>1</td><td>down</td><td>4 3 2 1 0</td></tr>
+<tr><td>2</td><td>up and down</td><td>0 1 2 3 4 3 2 1</td></tr>
+<tr><td>3</td><td>pedal</td><td>0 1 0 2 0 3 0 4</td></tr>
+<tr><td>4</td><td>converge</td><td>0 4 1 3 2</td></tr>
+<tr><td>5</td><td>leapfrog</td><td>0 2 1 3 2 4 3 0 4 1</td></tr>
+<tr><td>6</td><td>threes</td><td>0 1 2 1 2 3 2 3 4 3 4 0 4 0 1</td></tr>
+<tr><td>7</td><td>ruler</td><td>0 1 0 2 0 1 0 3 0 1 0 2 0 1 0 4</td></tr>
+<tr><td>8</td><td>growing</td><td>0 0 1 0 1 2 0 1 2 3 0 1 2 3 4</td></tr>
+</table>
+
+<p>A length of 1 or less, or a shape that is not in the table, leaves 0.</p>
+
 <h4 id="rotate">Patterns made of bits</h4>
 
 <p>A rhythm of sixteen steps fits in one number, with one bit for each step. <code>AND</code> looks at a bit, and <code>ROL</code> and <code>ROR</code> turn the whole pattern, with bits that fall off one end coming back at the other.</p>
@@ -3155,6 +3174,7 @@ block 3
 <div class="ref ref-row" id="w-STEP"><span class="name">STEP</span><span class="stack">( addr length -- index )</span><p>P0 8 STEP leaves the step (0 to 7) and moves P0 on, wrapping at the length. A length of 0 or less leaves 0.</p></div>
 <div class="ref ref-row" id="w-EUCLID"><span class="name">EUCLID</span><span class="stack">( index hits length -- flag )</span><p>Is step index a hit when hits are spread evenly over length steps? 3 hits in 8 gives x..x..x. (Euclidean).</p></div>
 <div class="ref ref-row" id="w-LERP"><span class="name">LERP</span><span class="stack">( a b fraction -- value )</span><p>Blend from a to b, rounding down. 4000 24000 .5 LERP leaves 14000. A fraction of 0 or less gives a, and 32767 gives b.</p></div>
+<div class="ref ref-row" id="w-ARP"><span class="name">ARP</span><span class="stack">( count length shape -- step )</span><p>Arpeggio step. 0 up 1 down 2 up-down 3 pedal 4 converge 5 leapfrog 6 threes 7 ruler 8 growing.</p></div>
 </section>
 <section class="chapter" id="families">
 <h2 id="families-h"><span class="num">27</span><svg class="px" style="--w:101" viewBox="0 0 101 8" aria-hidden="true" focusable="false"><path d="M0 1h3v1h-3zM0 2h1v1h-1zM3 2h1v1h-1zM0 3h1v1h-1zM3 3h1v1h-1zM0 4h3v1h-3zM0 5h1v1h-1zM3 5h1v1h-1zM0 6h1v1h-1zM3 6h1v1h-1zM6 1h4v1h-4zM6 2h1v1h-1zM6 3h3v1h-3zM6 4h1v1h-1zM6 5h1v1h-1zM6 6h4v1h-4zM13 1h2v1h-2zM12 2h1v1h-1zM15 2h1v1h-1zM12 3h1v1h-1zM12 4h1v1h-1zM14 4h2v1h-2zM12 5h1v1h-1zM15 5h1v1h-1zM13 6h2v1h-2zM19 1h3v1h-3zM20 2h1v1h-1zM20 3h1v1h-1zM20 4h1v1h-1zM20 5h1v1h-1zM19 6h3v1h-3zM25 1h2v1h-2zM24 2h1v1h-1zM27 2h1v1h-1zM25 3h1v1h-1zM26 4h1v1h-1zM24 5h1v1h-1zM27 5h1v1h-1zM25 6h2v1h-2zM31 1h3v1h-3zM32 2h1v1h-1zM32 3h1v1h-1zM32 4h1v1h-1zM32 5h1v1h-1zM32 6h1v1h-1zM36 1h4v1h-4zM36 2h1v1h-1zM36 3h3v1h-3zM36 4h1v1h-1zM36 5h1v1h-1zM36 6h4v1h-4zM42 1h3v1h-3zM42 2h1v1h-1zM45 2h1v1h-1zM42 3h1v1h-1zM45 3h1v1h-1zM42 4h3v1h-3zM42 5h1v1h-1zM45 5h1v1h-1zM42 6h1v1h-1zM45 6h1v1h-1zM54 1h4v1h-4zM54 2h1v1h-1zM54 3h3v1h-3zM54 4h1v1h-1zM54 5h1v1h-1zM54 6h1v1h-1zM61 1h2v1h-2zM60 2h1v1h-1zM63 2h1v1h-1zM60 3h1v1h-1zM63 3h1v1h-1zM60 4h4v1h-4zM60 5h1v1h-1zM63 5h1v1h-1zM60 6h1v1h-1zM63 6h1v1h-1zM66 1h1v1h-1zM69 1h1v1h-1zM66 2h4v1h-4zM66 3h4v1h-4zM66 4h1v1h-1zM69 4h1v1h-1zM66 5h1v1h-1zM69 5h1v1h-1zM66 6h1v1h-1zM69 6h1v1h-1zM73 1h3v1h-3zM74 2h1v1h-1zM74 3h1v1h-1zM74 4h1v1h-1zM74 5h1v1h-1zM73 6h3v1h-3zM78 1h1v1h-1zM78 2h1v1h-1zM78 3h1v1h-1zM78 4h1v1h-1zM78 5h1v1h-1zM78 6h4v1h-4zM85 1h3v1h-3zM86 2h1v1h-1zM86 3h1v1h-1zM86 4h1v1h-1zM86 5h1v1h-1zM85 6h3v1h-3zM90 1h4v1h-4zM90 2h1v1h-1zM90 3h3v1h-3zM90 4h1v1h-1zM90 5h1v1h-1zM90 6h4v1h-4zM97 1h2v1h-2zM96 2h1v1h-1zM99 2h1v1h-1zM97 3h1v1h-1zM98 4h1v1h-1zM96 5h1v1h-1zM99 5h1v1h-1zM97 6h2v1h-2z"/></svg><span class="sr">Register families</span></h2>
@@ -3563,6 +3583,8 @@ block 3
 <dl class="gloss">
   <dt id="term-apply"><a href="#edit">Apply</a></dt>
   <dd>To make FEZ use the code you have typed. Until you do, the block keeps running the version before.</dd>
+  <dt id="term-arpeggio"><a href="#euclid">Arpeggio</a></dt>
+  <dd>The notes of a chord or scale played one at a time, in a set order. <code>ARP</code> gives the order.</dd>
   <dt id="term-attack"><a href="#voice-path">Attack</a></dt>
   <dd>How long a note takes to reach full volume. ATK sets it.</dd>
   <dt id="term-block"><a href="#blocks">Block</a></dt>

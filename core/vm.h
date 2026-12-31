@@ -81,6 +81,7 @@ enum {
   OP_STEP,
   OP_EUCLID,
   OP_LERP,
+  OP_ARP,
   OP_COUNT
 };
 #define NOTE_NEEDS_OCTAVE (-100) /* for vm_parse_note: the octave must be written */

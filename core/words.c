@@ -107,6 +107,8 @@ const WordDef WORD_TABLE[] = {
     {"LERP",   "( a b fraction -- value )",
      "Blend from a to b, rounding down. 4000 24000 .5 LERP leaves 14000. A fraction of 0 or less gives a, and 32767 gives "
      "b."                                                                                                                                  },
+    {"ARP",    "( count length shape -- step )",
+     "Arpeggio step. 0 up 1 down 2 up-down 3 pedal 4 converge 5 leapfrog 6 threes 7 ruler 8 growing."                                 },
 };
 
 const int WORD_COUNT = (int)(sizeof WORD_TABLE / sizeof WORD_TABLE[0]);

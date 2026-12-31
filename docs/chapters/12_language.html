@@ -135,6 +135,25 @@ S0 1 DJNZ</pre>
 
 <p><code>EUCLID</code> takes a step, a number of hits and a length, and answers whether that step is a hit when the hits are spread as evenly as possible. <code>CTR @ 3 8 EUCLID</code> is true on steps 0, 3 and 6. The step may be any size, since it wraps by itself.</p>
 
+<p><code>ARP</code> plays through a set of notes in a chosen order, as the arpeggiator on a synth does. It takes a count, a length and the number of a shape, and leaves a step from 0 to the length minus 1. <code>CTR @ 5 2 ARP</code> goes up five steps and back down. Follow it with <code>SCALE</code> to turn the step into a note:</p>
+
+<pre class="fez">CTR @ 5 2 ARP 18 SCALE A2 + PITCH !</pre>
+
+<table>
+<tr><th>Shape</th><th>Name</th><th>Steps for a length of 5, before they repeat</th></tr>
+<tr><td>0</td><td>up</td><td>0 1 2 3 4</td></tr>
+<tr><td>1</td><td>down</td><td>4 3 2 1 0</td></tr>
+<tr><td>2</td><td>up and down</td><td>0 1 2 3 4 3 2 1</td></tr>
+<tr><td>3</td><td>pedal</td><td>0 1 0 2 0 3 0 4</td></tr>
+<tr><td>4</td><td>converge</td><td>0 4 1 3 2</td></tr>
+<tr><td>5</td><td>leapfrog</td><td>0 2 1 3 2 4 3 0 4 1</td></tr>
+<tr><td>6</td><td>threes</td><td>0 1 2 1 2 3 2 3 4 3 4 0 4 0 1</td></tr>
+<tr><td>7</td><td>ruler</td><td>0 1 0 2 0 1 0 3 0 1 0 2 0 1 0 4</td></tr>
+<tr><td>8</td><td>growing</td><td>0 0 1 0 1 2 0 1 2 3 0 1 2 3 4</td></tr>
+</table>
+
+<p>A length of 1 or less, or a shape that is not in the table, leaves 0.</p>
+
 <h4 id="rotate">Patterns made of bits</h4>
 
 <p>A rhythm of sixteen steps fits in one number, with one bit for each step. <code>AND</code> looks at a bit, and <code>ROL</code> and <code>ROR</code> turn the whole pattern, with bits that fall off one end coming back at the other.</p>

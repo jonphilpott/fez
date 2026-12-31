@@ -24,7 +24,7 @@ typedef struct {
 #define LIST(a) a, (int)(sizeof a / sizeof *a)
 static const char *const P_STK[] = {"DUP", "DROP", "SWAP", "OVER", "ROT", "?"};
 static const char *const P_MTH[] = {"+",   "-",   "*",  "F*", "/",      "*/",    "NEG",  "ABS",   "MIN",
-                                    "MAX", "MOD", "ST", "HZ", "COLOUR", "SCALE", "LERP", "EUCLID"};
+                                    "MAX", "MOD", "ST", "HZ", "COLOUR", "SCALE", "LERP", "EUCLID", "ARP"};
 static const char *const P_LOG[] = {"AND", "OR", "XOR", "NOT", "SHL", "SHR", "ROL", "ROR", "=", "<", ">", "U<"};
 static const char *const P_CHC[] = {"RND", "P"};
 static const char *const P_MEM[] = {"@", "!", "INC", "DEC", "BSET", "BCLR", "BFLP", "TRIG", "ROUTE", "STEP"};

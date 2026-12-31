@@ -13,7 +13,7 @@ const char *const OP_NAMES[OP_COUNT] = {
     "DUP",    "DROP", "SWAP",  "OVER", "ROT", "+",   "-",    "*",    "F*",    "/",    "*/",    "NEG",    "ABS", "MIN",
     "MAX",    "MOD",  "AND",   "OR",   "XOR", "NOT", "SHL",  "SHR",  "ROL",   "ROR",  "=",     "<",      ">",   "U<",
     "@",      "!",    "L",     "JMP",  "JZ",  "JNZ", "SKIP", "EXIT", "YIELD", "TRIG", "ROUTE", "RND",    "ST",  "HZ",
-    "COLOUR", "?",    "SCALE", "P",    "INC", "DEC", "BSET", "BCLR", "BFLP",  "DJNZ", "STEP",  "EUCLID", "LERP"};
+    "COLOUR", "?",    "SCALE", "P",    "INC", "DEC", "BSET", "BCLR", "BFLP",  "DJNZ", "STEP",  "EUCLID", "LERP", "ARP"};
 
 /* ---------------------------------------------------------------- small integer helpers */
 
@@ -26,6 +26,48 @@ static int floor_mod(int a, int n) { return a - fez_floor_div(a, n) * n; }
 /* Arithmetic shift right by 15, written as a division so it does not depend on how the compiler shifts
    negative numbers. This is F*: a fraction multiply (32768 is 1.0) keeps 15 fraction bits. */
 static int shr15(int x) { return fez_floor_div(x, 32768); }
+
+/* ---------------------------------------------------------------- the ARP word */
+
+/* Which of `len` notes (0 to len-1) is played at position `count` of an arpeggio. words.c lists the shapes. Each one is
+   worked out from the count alone, so there is nothing to store and any count may be asked for. */
+static int arp(int count, int len, int shape) {
+  if (len <= 1) return 0;
+  switch (shape) {
+    case 0: return floor_mod(count, len);           /* up */
+    case 1: return len - 1 - floor_mod(count, len); /* down */
+    case 2:                                         /* up and down, each end played once */
+    case 3: {                                       /* pedal: 0 between each of the others */
+      int p = floor_mod(count, 2 * len - 2);
+      if (shape == 2) return p < len ? p : 2 * len - 2 - p;
+      return p % 2 ? (p + 1) / 2 : 0;
+    }
+    case 4: { /* converge: lowest, highest, next lowest, next highest */
+      int p = floor_mod(count, len);
+      return p % 2 ? len - 1 - p / 2 : p / 2;
+    }
+    case 5: { /* leapfrog: pairs "k, k+2", with k going up one each pair */
+      int p = floor_mod(count, 2 * len);
+      return (p / 2 + (p % 2 ? 2 : 0)) % len;
+    }
+    case 6: { /* threes: runs of three, each starting one higher than the last */
+      int p = floor_mod(count, 3 * len);
+      return (p / 3 + p % 3) % len;
+    }
+    case 7: { /* ruler: how many times 2 divides count+1, like the marks on a ruler */
+      int p = floor_mod(count, 32768) + 1, halvings = 0;
+      for (; p % 2 == 0 && halvings < len - 1; p /= 2) halvings++;
+      return halvings;
+    }
+    case 8: { /* growing: 0, then 0 1, then 0 1 2, up to the whole length */
+      int p = floor_mod(count, len * (len + 1) / 2);
+      /* k phrases of lengths 1..k take k(k+1)/2 steps. Solving that for k says how many are already finished. */
+      int k = (int)((sqrt(8.0 * p + 1.0) - 1.0) / 2.0);
+      return p - k * (k + 1) / 2;
+    }
+    default: return 0;
+  }
+}
 
 /* ---------------------------------------------------------------- the HZ word */
 
@@ -606,6 +648,12 @@ static int exec(Vm *vm, const Compiled *c, int ip, int b) {
       /* Advance by hits each step around a ring of size length. A wrap lands in the first
            hits positions. Counting step zero as a wrap puts the first hit on the downbeat. */
       PUSH(a > 0 && x > 0 && (x >= a || floor_mod(d * x, a) < x));
+      break;
+    case OP_ARP: /* ( count length shape -- step ) */
+      POP(a);
+      POP(x);
+      POP(d);
+      PUSH(arp(d, x, a));
       break;
     case OP_DJNZ: { /* ( addr n -- ): DEC the register, then jump to label n while it is above 0 */
       POP(a);

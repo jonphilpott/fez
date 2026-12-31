@@ -390,6 +390,31 @@ void test_vm(void) {
   CHECK(run_and_read("10 20 1 NEG LERP S0 !", REG_S0) == 10, "LERP clamps negative fractions");
   CHECK(run_and_read("10 20 32767 LERP S0 !", REG_S0) == 20, "LERP at full scale reaches the end");
 
+  CHECK(!strcmp(why_of("ARP"), "ARP needs 3, stack had 0"), "ARP underflow");
+  {
+    /* each shape over 5 notes, run for two or more of its cycles: the digits are the notes */
+    static const char *const want[] = {
+        "01234", "43210", "01234321", "01020304", "04132", "0213243041", "012123234340401",
+        "0102010301020104", "001012012301234"};
+    for (int shape = 0; shape < 9; shape++) {
+      static FezSynth s;
+      fez_init(&s, 1);
+      char src[32];
+      snprintf(src, sizeof src, "CTR @ 5 %d ARP S0 !", shape);
+      vm_set_block(&s.vm, 0, src);
+      int period = (int)strlen(want[shape]);
+      for (int i = 0; i < 3 * period; i++) {
+        vm_run_block(&s.vm, 0);
+        CHECK(fez_reg_read(&s, REG_S0) == want[shape][i % period] - '0', "ARP plays its shape");
+      }
+    }
+  }
+  CHECK(run_and_read("1 NEG 5 0 ARP S0 !", REG_S0) == 4, "ARP wraps a negative count");
+  CHECK(run_and_read("7 1 2 ARP 7 0 3 ARP + 7 5 NEG 8 ARP + S0 !", REG_S0) == 0, "ARP of fewer than two notes is 0");
+  CHECK(run_and_read("7 5 9 ARP 7 5 1 NEG ARP + S0 !", REG_S0) == 0, "ARP with an unknown shape is 0");
+  CHECK(run_and_read("32767 32767 7 ARP S0 !", REG_S0) == 15, "ARP ruler at the largest count");
+  CHECK(run_and_read("1 NEG 32767 8 ARP S0 !", REG_S0) == 32766, "ARP growing at the largest length");
+
   /* DJNZ: ( addr n -- ) takes 1 from the register and jumps to label n while it is still above 0 */
   CHECK(run_and_read("5 S0 ! 0 S1 ! 1 L S1 INC S0 1 DJNZ S1 @ S0 !", REG_S0) == 5,
         "DJNZ: a loop from 5 runs its body 5 times");
